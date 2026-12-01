@@ -396,9 +396,9 @@ XG_ATS_BEIGAS = [("The call went {r}.", "No hiding misses. Follow for weekly NHL
                  ("{r} this time.", "Every call, no edits. Follow, and we'll check the next list too."),
                  ("That's {r}.", "Hits and misses, all on the record. Follow for the next check-back."),
                  ("Final count: {r}.", "We always check our work. Follow for the next one.")]
-FAN_ATS_IEVADS = ["How did our fantasy picks do last week? Week of {no} to {lidz}.",
-                  "Time to check last week's fantasy calls. {no} to {lidz}.",
-                  "Did last week's pickups pay off? {no} to {lidz}."]
+FAN_ATS_IEVADS = ["Here's how our fantasy picks did, week of {no} to {lidz}.",     # bez jautājuma: jaunajā izskatā pirms tā
+                  "Time to check last week's fantasy calls. {no} to {lidz}.",     # jau ir rezultāts ("3 for 3 last week")
+                  "Last week's pickups, {no} to {lidz}."]
 FAN_ATS_BEIGAS = ["We went {t} for {k} last week{vien}, and {H} for {T} this season. Follow for weekly fantasy hockey tips.",
                   "{t} for {k} last week{vien}, {H} for {T} on the season. New picks every Sunday. Follow so you don't miss them.",
                   "Last week: {t} for {k}{vien}. Season: {H} for {T}. Follow for Sunday's pickups."]
@@ -410,6 +410,10 @@ VIRSR_FAN_ATS = ["Our fantasy hockey picks went {rez} last week – full results
                  "Did our fantasy pickups pay off? {rez} last week",
                  "{rez}: every fantasy hockey pick from last week, checked",
                  "Fantasy waiver recap: we went {rez} – no edits"]
+# kad nesaskaitīto (EVEN / gandrīz nespēlēja) vairāk nekā skaitīto – virsrakstā nav "1/1" (tas maldinātu)
+VIRSR_FAN_ATS_KLUSS = ["Every fantasy hockey pick from last week, checked 🏒",
+                       "Fantasy waiver recap: how last week's picks really did",
+                       "Our fantasy hockey picks from last week – the full results, no edits"]
 VIRSR_TIESNESI = ["NHL referee report: {Men} {gads} – Who called the most penalties? 🦓",
                   "Which NHL ref called the most penalties in {Men}?",
                   "The strictest NHL referee of {Men} – the numbers",
@@ -2923,8 +2927,11 @@ def atskats_fantasy(j, m, a):
             else:
                 nr_drop += 1
                 nr = nr_drop
-                ok = None if (GP > 0 and P == med) else (P < med)
-                verd = "EVEN" if ok is None else ("GOOD CALL" if ok else "BAD CALL")
+                if GP < 2:                                            # gandrīz nespēlēja (trauma / sēdēja) – nopelns nav mūsu
+                    ok, verd = None, ("NO GAMES" if GP == 0 else "1 GAME ONLY")
+                else:
+                    ok = None if P == med else (P < med)
+                    verd = "EVEN" if ok is None else ("GOOD CALL" if ok else "BAD CALL")
                 augsa = f"WE SAID: {r['veids']}" + (f"  ·  {r['rostered']:.0f}% ROSTERED" if r.get("rostered") is not None else "")
             if ok is not None:
                 kopa += 1
@@ -2949,9 +2956,12 @@ def atskats_fantasy(j, m, a):
                            else f"{P} pt{'' if P == 1 else 's'} vs {med:.0f} for a typical rostered player"),
             })
             fg_ = {"HIT": "fa_hit", "MISS": "fa_miss", "GOOD CALL": "fa_good", "BAD CALL": "fa_bad"}.get(verd)
-            frase = F(fg_) if fg_ else {"DIDN'T PLAY": "He didn't play. That one counts as a miss.", "EVEN": "Even."}[verd]
+            frase = F(fg_) if fg_ else {"DIDN'T PLAY": "That one counts as a miss.",
+                                        "EVEN": ("Even with a typical pickup." if grupa == "add" else "Even with a typical rostered player."),
+                                        "NO GAMES": "That one doesn't count.", "1 GAME ONLY": "That one doesn't count."}[verd]
             # (līdz 10.11.2026 te tika izsauktas visas 4 grupas katrai kartītei – vēsturē nonāca visas frāzes)
-            kartes[-1]["_frase"] = frase if verd != "DIDN'T PLAY" else "He didn't play."
+            kartes[-1]["_frase"] = frase if verd not in ("DIDN'T PLAY", "NO GAMES", "1 GAME ONLY") else \
+                {"DIDN'T PLAY": "He didn't play.", "NO GAMES": "He didn't play.", "1 GAME ONLY": "He played just one game."}[verd]
             kartes[-1]["_pts"], kartes[-1]["_med"] = P, med
             kartes[-1]["_pirms"] = {"veids": r.get("veids"), "poz": r.get("poz", ""), "rost": r.get("rostered"),
                                     "P": int(pre14.loc[pid, "P"]) if pre14 is not None and pid in pre14.index else None,
@@ -2961,10 +2971,18 @@ def atskats_fantasy(j, m, a):
             kartes[-1]["_a"] = {"pid": pid, "grupa": grupa, "G": G, "A": A, "P": P, "SOG": SOG, "PPP": PPP, "GP": GP,
                                 "med": med, "verd": verd, "rost0": r.get("rostered"), "poz": r.get("poz", ""),
                                 "spel": [(pd.Timestamp(g_.datums).weekday(), info.get((g_.game_id, g_.team), ("vs", "?")), int(g_.points),
-                                          int(g_.sog)) for g_ in w[w["playerId"] == pid].sort_values("datums").itertuples(index=False)]}
-            runa.append((f"{r['vards']}: " if grupa == "add" else f"Our {r['veids'].lower()} call, {r['vards']}: ")
-                        + f"{G} goal{'' if G == 1 else 's'}, {A} assist{'' if A == 1 else 's'}, {P} point{'' if P == 1 else 's'} in {GP} games. "
-                        + frase)
+                                          int(g_.sog)) for g_ in w[w["playerId"] == pid].sort_values("datums").itertuples(index=False)],
+                                "kom_sp": [(pd.Timestamp(g_.datums).weekday(), info.get((g_.game_id, kom_), ("vs", "?")))
+                                           for kom_ in [w[w["playerId"] == pid]["team"].iloc[-1] if (w["playerId"] == pid).any() else r["team"]]
+                                           for g_ in sg[(sg["home_team"] == kom_) | (sg["away_team"] == kom_)].itertuples(index=False)]}
+            kas_ = r["vards"] if grupa == "add" else f"Our {r['veids'].lower()} call, {r['vards']}"
+            if GP == 0:
+                runa.append(f"{kas_}{'' if grupa == 'add' else ','} didn't play a game last week. {frase}")
+            elif grupa == "drop" and GP == 1:
+                runa.append(f"{kas_}: {'no points' if P == 0 else f'{P} point' + ('' if P == 1 else 's')}, "
+                            f"but he played just one game. {frase}")
+            else:
+                runa.append(f"{kas_}: {atskata_statistika(G, A, P, GP)}. {frase}")
             saraksts.append(f"{grupa.upper()} {r['vards']} ({r['team']}): {GP} GP, {G}G {A}A, {P} P, {SOG} SOG → {verd}")
     if not kartes:
         return None
@@ -2975,7 +2993,7 @@ def atskats_fantasy(j, m, a):
         json.dump(sorted(rez, key=lambda x: x["nedela"]), f, ensure_ascii=False, indent=1)
     H, T = sum(x["trapijumi"] for x in rez), sum(x["kopa"] for x in rez)
     runa = [reta_frase(FAN_ATS_IEVADS, veids="atskats_fantasy", n=2).format(no=dat(no), lidz=dat(lidz))] + runa
-    vien_txt = f", with {vien} even call{'' if vien == 1 else 's'} not counted" if vien else ""
+    vien_txt = f", with {vien} call{'' if vien == 1 else 's'} not counted" if vien else ""
     runa.append(reta_frase(FAN_ATS_BEIGAS, veids="atskats_fantasy", n=2).format(t=trap, k=kopa, vien=vien_txt, H=H, T=T))
     kr_rez = ZALS if kopa and trap / kopa >= 0.5 else SARKANS
 
@@ -2984,7 +3002,7 @@ def atskats_fantasy(j, m, a):
                   [("POINTS", f"{c_['_pts']}"), ("TYPICAL", f"{c_['_med']:.0f}")], c_["augsa"].replace("WE SAID: ", "We said ").lower().capitalize(),
                   c_.get("_frase", ""), c_["akc"], vizu="badge", badge=c_["badge"], bkr=c_["bkr"])
     verdikts = [vk("THE SCORE", "LAST WEEK'S CALLS", [("LAST WEEK", f"{trap}/{kopa}"), ("SEASON", f"{H}/{T}")],
-                   (f"{vien} even (not counted)  ·  " if vien else "") + f"season {H / max(T, 1) * 100:.0f}%",
+                   (f"{vien} not counted  ·  " if vien else "") + f"season {H / max(T, 1) * 100:.0f}%",
                    "No hiding misses", kr_rez, vizu="skaitlis", liels=f"{trap}/{kopa}")]
     # cik labs ieteikums: ADD – punkti virs tipiskā; DROP – punkti zem tipiskā (agrāk DROP kļūdas tika kārtotas otrādi)
     starp = lambda c_: (c_["_pts"] - c_["_med"]) * (-1 if c_.get("_a", {}).get("grupa") == "drop" else 1)
@@ -3003,7 +3021,7 @@ def atskats_fantasy(j, m, a):
     # jaunā izskata dati: āķis, kartīšu "viz", kuras 2 kartītes rādīt – aizsargāti (kļūda nesalauž video)
     aki_f, aki_runa, izvele = None, "", []
     try:
-        aki_f, aki_runa, izvele = atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j)
+        aki_f, aki_runa, izvele = atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j, vien=vien)
     except Exception as ex:                                           # noqa: BLE001
         print(f"  (atskata jaunā izskata dati: {type(ex).__name__} – izlaisti)")
     for c_ in kartes:
@@ -3015,23 +3033,35 @@ def atskats_fantasy(j, m, a):
                   "legenda": [("GOOD CALL  →  we got it right", ZALS, MELNS), ("BAD CALL  →  we missed", SARKANS, BALTS)]},
         "kartes": kartes,
         "outro": {"rindas": [(f"LAST WEEK: {trap}/{kopa}", BALTS), (f"SEASON: {H}/{T} ({H / max(T, 1) * 100:.0f}%)", DZELTENS)],
-                  "info": ([f"{trap} right · {kopa - trap} wrong · {vien} even (not counted)"] if vien else [f"{trap} right · {kopa - trap} wrong"])
+                  "info": ([f"{trap} right · {kopa - trap} wrong · {vien} not counted (even / barely played)"] if vien
+                           else [f"{trap} right · {kopa - trap} wrong"])
                           + ["Typical = median points in the same rostered % range"],
                   "komentars": jautajums("atskats"), "komentars2": "Tell us in the comments", "verdikts": verdikts},
         "zimogs": f"WEEK OF {dat(no).upper()} – {dat(lidz).upper()}  ·  RESULTS", "runa": runa, "lidz": lidz,
         "periods": f"week of {dat(no)} – {dat(lidz, True)}",
-        "virsraksts": reta_frase(VIRSR_FAN_ATS, veids="atskats_fantasy", n=3).format(rez=f"{trap}/{kopa}"),
+        "virsraksts": reta_frase(VIRSR_FAN_ATS_KLUSS if vien > kopa else VIRSR_FAN_ATS, veids="atskats_fantasy", n=3)
+                      .format(rez=f"{trap}/{kopa}"),
         "saraksts": saraksts + [f"Typical waiver player: {med_add:.0f} pt{'' if round(med_add) == 1 else 's'}; "
                                f"typical rostered player: {med_drop:.0f} pt{'' if round(med_drop) == 1 else 's'}",
                                 f"Season record: {H}/{T}"],
         "apraksts": f"Fantasy hockey recap for the week of {dat(no)} – {dat(lidz, True)}: how our pickups and drops performed.",
-        "piezime": "Typical = median points of players in the same ESPN rostered % range that week (2+ games).",
+        "piezime": "Typical = median points of players in the same ESPN rostered % range that week (2+ games). "
+                   "Even calls and drops who played fewer than 2 games are not counted.",
         "tagi": "#NHL #hockey #fantasyhockey #NHLstats #Shorts",
         "nosaukums": f"xg_atskats_fantasy_{no}",
         "thumb": {"tag": "NHL  ·  FANTASY RECAP", "hook": ["HOW DID", "WE DO?"], "vards": "FANTASY PICKS", "badge": "",
                   "skaitlis": f"{trap}/{kopa}", "kr": kr_rez, "apaksa": f"season {H}/{T} ({H / max(T, 1) * 100:.0f}%)",
                   "datums": None, "nedela": f"WEEK OF {dat(no).upper()}"},
     }
+
+
+def atskata_statistika(G, A, P, GP):
+    """Balsij: "1 goal and 2 assists in 3 games" / "2 assists in 3 games" / "no points in 4 games"."""
+    sp = f"{GP} game{'' if GP == 1 else 's'}"
+    if not P:
+        return f"no points in {sp}"
+    dal = ([f"{G} goal{'' if G == 1 else 's'}"] if G else []) + ([f"{A} assist{'' if A == 1 else 's'}"] if A else [])
+    return f"{' and '.join(dal) or f'{P} point' + ('' if P == 1 else 's')} in {sp}"
 
 
 POZ_GARA = {"L": "LW", "R": "RW", "C": "C", "D": "D", "LW": "LW", "RW": "RW"}
@@ -3046,6 +3076,8 @@ ATSKATS_REZ_BALSS = {
     "puse": ["Half right.", "A split week.", "Right down the middle.", "Half hits, half misses.", "An even split."],
     "slikti": ["Not our best week.", "A tough week for us.", "We missed more than we hit.", "Not good enough.",
                "No hiding this one."],
+    "kluss": ["But most calls were too close to count.", "A quiet week: mostly pushes.", "Not much separation this week.",
+              "More even than anything.", "A low-key week for the list."],
 }
 ATSKATS_REZ_JOSLA = {
     "perfekti": ["...A PERFECT WEEK", "...EVERY CALL LANDED", "...CLEAN SWEEP"],
@@ -3053,10 +3085,11 @@ ATSKATS_REZ_JOSLA = {
     "vairak": ["...MORE HITS THAN MISSES", "...MORE RIGHT THAN WRONG", "...POSITIVE, NOT PERFECT"],
     "puse": ["...HALF RIGHT", "...A SPLIT WEEK", "...RIGHT DOWN THE MIDDLE"],
     "slikti": ["...NOT OUR BEST WEEK", "...A TOUGH WEEK", "...NO HIDING THIS ONE"],
+    "kluss": ["...MOSTLY EVEN", "...A QUIET WEEK", "...NOT MUCH SEPARATION"],
 }
 
 
-def atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j):
+def atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j, vien=0):
     """Fantasy atskats jaunajā izskatā: katrai kartītei "viz" (punkti/metieni pa spēlēm, nedēļas kalendārs,
     TYPICAL, ESPN rostered kopš mūsu ieteikuma) un pirmais ekrāns – nedēļas rezultāts ("1/4" + ✓/✗ + balss teksts)."""
     pe = os.path.join(BASE, "sezonas", "fantasy_espn.csv")
@@ -3075,8 +3108,11 @@ def atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j):
         if not a_:
             continue
         ned = [{"o": "", "p": None} for _ in range(7)]
+        for wd, (kur, opp) in a_.get("kom_sp") or []:                  # komandas spēles, kurās viņš nespēlēja – DNP
+            ned[wd] = {"o": f"{'' if kur == 'vs' else '@'}{opp}", "p": None, "dnp": True}
         for wd, (kur, opp), p_, _s in a_["spel"]:
             ned[wd] = {"o": f"{'' if kur == 'vs' else '@'}{opp}", "p": p_}
+        n_kom = sum(1 for x_ in ned if x_["o"])
         rost, rv = None, []
         if e_now is not None and a_["pid"] in e_now.index:
             x = e_now.loc[a_["pid"]]
@@ -3093,7 +3129,8 @@ def atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j):
         c["viz"] = {"atskats": True, "grupa": a_["grupa"], "pts": a_["P"], "ga": f"{a_['G']}G {a_['A']}A", "sog": a_["SOG"],
                     "ppp": a_["PPP"], "gp": a_["GP"], "med": a_["med"], "verd": a_["verd"],
                     "p_sp": [x_[2] for x_ in a_["spel"]], "s_sp": [x_[3] for x_ in a_["spel"]],
-                    "ned": ned, "ned_lab": f"WEEK OF {dat(no).upper()} – {dat(lidz).upper()}  ·  {a_['GP']} GP",
+                    "ned": ned, "ned_lab": f"WEEK OF {dat(no).upper()} – {dat(lidz).upper()}  ·  "
+                                          + (f"{a_['GP']} OF {n_kom} GP" if n_kom > a_["GP"] else f"{a_['GP']} GP"),
                     "rost0": a_["rost0"], "rost": rost if rost is not None else (rv[-1][1] if rv else None),
                     "rost_vest": rv if len(rv) >= 2 else [], "poz": POZ_GARA.get(str(a_["poz"]), str(a_["poz"]))}
     # kuras 2 kartītes (tāpat kā THE FINAL VERDICT): labākais + lielākā kļūda / tuvākais
@@ -3112,6 +3149,8 @@ def atskats_jauna_dati(kartes, hit_, miss_, trap, kopa, no, lidz, j):
     sec = [c for c in kartes if c["akc"] in (ZALS, SARKANS)]
     dala = trap / kopa
     gad = ("perfekti" if dala >= 1 else "labi" if dala >= 0.75 else "vairak" if dala > 0.5 else "puse" if dala == 0.5 else "slikti")
+    if vien > kopa and dala >= 0.5:                                   # piem. 1/1 + 4 nesaskaitīti – nav "every call landed"
+        gad = "kluss"
     teik = reta_frase(ATSKATS_REZ_BALSS[gad], veids="atskats_fantasy", n=4)          # balss – ≥ 5 varianti
     josla = reta_frase(ATSKATS_REZ_JOSLA[gad], veids="atskats_fantasy", n=4)         # josla ekrānā – 3 varianti
     aki = {"liels": f"{trap}/{kopa}", "apli": ["✓" if x["akc"] == ZALS else "✗" for x in sec][:6],
