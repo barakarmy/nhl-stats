@@ -4023,12 +4023,13 @@ def _nv_flizes_atskats(dc, N, u, c, v, prim, ta, gk, t_at, flize, stabini, X0, X
     # 2) SOG + metieni katrā spēlē
     x0, y0, x1, y1 = X0 + CW + GAP, 685, X1, 865; a = ta(y0)
     if a > 0:
-        flize(x0, y0, x1, y1, "SOG", str(v["sog"]), a, f"{v['sog'] / gp:.1f} per game")
+        flize(x0, y0, x1, y1, "SOG", str(v["sog"]), a, f"{v['sog'] / gp:.1f} per game" if v.get("gp") else "didn't play")
         stabini(x1, y1, v.get("s_sp") or [], a, t_at(y0 + 110) + 0.1, "BY GAME")
     # 3) spēles + PP punkti
     x0, y0, x1, y1 = X0, 880, X0 + CW, 1060; a = ta(y0)
     if a > 0:
-        flize(x0, y0, x1, y1, "GAMES", str(v.get("gp", 0)), a, f"{v['pts'] / gp:.2f} pts per game")
+        flize(x0, y0, x1, y1, "GAMES", str(v.get("gp", 0)), a,
+              f"{v['pts'] / gp:.2f} pts per game" if v.get("gp") else "didn't play that week")
     x0, y0, x1, y1 = X0 + CW + GAP, 880, X1, 1060; a = ta(y0)
     if a > 0:
         flize(x0, y0, x1, y1, "PP PTS", str(v.get("ppp", 0)), a, "on the power play")
@@ -4054,9 +4055,11 @@ def _nv_flizes_atskats(dc, N, u, c, v, prim, ta, gk, t_at, flize, stabini, X0, X
         kc = (u - T1 - 0.65) / 0.3
         if abs(dlt) >= 0.5 and kc > 0:
             labi = (dlt < 0) if drop else (dlt > 0)
+            neskaita = v.get("verd") in ("NO GAMES", "1 GAME ONLY")  # DROP, kas gandrīz nespēlēja – pelēks, nav "labi"
             ch = Image.new("RGBA", (150, 50), (0, 0, 0, 0)); dch = ImageDraw.Draw(ch)
-            dch.rounded_rectangle([0, 0, 149, 49], radius=25, fill=G if labi else S.SARKANS)
-            dch.text((75, 25), ("+" if dlt > 0 else "−") + f"{abs(dlt):.0f}", font=F("black", 34), fill=S.MELNS if labi else WH, anchor="mm")
+            dch.rounded_rectangle([0, 0, 149, 49], radius=25, fill=SL if neskaita else (G if labi else S.SARKANS))
+            dch.text((75, 25), ("+" if dlt > 0 else "−") + f"{abs(dlt):.0f}", font=F("black", 34),
+                     fill=WH if neskaita else (S.MELNS if labi else WH), anchor="mm")
             _nv_put(N, ch, x1 - 95, y0 + 30, 1 + 0.6 * (1 - ease_back(min(1, kc))), min(1, kc * 3))
     # 5) NEDĒĻA – pretinieki un punkti katrā spēlē (zaļš – punkti, pelēks – 0)
     x0, y0, x1, y1 = X0, 1250, X1, 1425; a = ta(y0); T1 = t_at(y0 + 90)
@@ -4070,15 +4073,18 @@ def _nv_flizes_atskats(dc, N, u, c, v, prim, ta, gk, t_at, flize, stabini, X0, X
                 continue
             xx = x0 + 22 + i * (bw + gap); hh = 104 * kk; yb = y1 - 16
             spel = dd.get("o")
-            fill = ((G if dd.get("p") else _NV_SL) + (230,)) if spel else (255, 255, 255, 12)
+            dnp = bool(dd.get("dnp"))                                 # komanda spēlēja, viņš – nē (kopš 01.12.2026)
+            fill = ((255, 255, 255, 22) if dnp else ((G if dd.get("p") else _NV_SL) + (230,))) if spel else (255, 255, 255, 12)
             dc.rounded_rectangle([xx, yb - hh, xx + bw, yb], radius=16, fill=fill)
+            if dnp:
+                dc.rounded_rectangle([xx, yb - hh, xx + bw, yb], radius=16, outline=_NV_SL + (255,), width=2)
             if kk > 0.7:
-                tk_ = WH if spel else LAB
+                tk_ = WH if spel and not dnp else LAB
                 dc.text((xx + bw / 2, yb - hh + 20), ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"][i], font=F("black", 22), fill=tk_, anchor="mm")
                 if spel:
                     dc.text((xx + bw / 2, yb - hh + 50), spel, font=S.ietilpinat(dc, spel, "semi", 24, bw - 10), fill=tk_, anchor="mm")
-                    pt = f"{dd.get('p') or 0}P"
-                    dc.text((xx + bw / 2, yb - 22), pt, font=F("black", 30), fill=WH, anchor="mm")
+                    pt = "DNP" if dnp else f"{dd.get('p') or 0}P"
+                    dc.text((xx + bw / 2, yb - 22), pt, font=F("black", 26 if dnp else 30), fill=LAB if dnp else WH, anchor="mm")
     # 6) ESPN ROSTERED – kopš mūsu ieteikuma
     x0, y0, x1, y1 = X0, 1440, X1, 1600; a = ta(y0); T1 = t_at(y0 + 80)
     rv = v.get("rost_vest") or []
@@ -8362,7 +8368,8 @@ def aina_fantasy_kalendars(t, c):
 
 
 # ---------------------------------------------------------------- fantasy atskats: 2. aina – rezultātu saraksts (kopš 10.11.2026)
-FA_S2_IKONA = {"HIT": "v", "GOOD CALL": "v", "MISS": "x", "BAD CALL": "x", "DIDN'T PLAY": "x", "EVEN": "="}
+FA_S2_IKONA = {"HIT": "v", "GOOD CALL": "v", "MISS": "x", "BAD CALL": "x", "DIDN'T PLAY": "x", "EVEN": "=",
+               "NO GAMES": "=", "1 GAME ONLY": "="}                   # DROP, kas gandrīz nespēlēja – netiek skaitīts
 
 
 def _fa_s2_aina(k2, kar, s):
