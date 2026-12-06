@@ -1858,11 +1858,17 @@ def _mmss(v):
 
 
 def nakama_nedela(a, lidz):
-    """Nākamās fantasy nedēļas pirmdiena (pēc šodienas; ar --nedela var norādīt pašam)."""
+    """Fantasy nedēļas pirmdiena: nākamā pirmdiena; pirmdien – šodiena (NHL pirmdienas spēles sākas ASV vakarā, t.i.,
+    Latvijā naktī uz otrdienu – video, kas taisīts svētdienas vakarā pēc pusnakts, joprojām ir par šo nedēļu).
+    Ar --nedela var norādīt pašam."""
     if a.nedela:
         return pd.Timestamp(a.nedela).normalize()
     sod = pd.Timestamp(a.lidz) + timedelta(days=1) if a.lidz else pd.Timestamp.now().normalize()
-    return sod + timedelta(days=(7 - sod.weekday()) % 7 or 7)
+    if sod.weekday() == 0:
+        print(f"NEDĒĻA: šodien pirmdiena – video par šo nedēļu ({dat(sod)} – {dat(sod + timedelta(days=6))}); "
+              f"nākamajai: --nedela {(sod + timedelta(days=7)):%Y-%m-%d}")
+        return sod
+    return sod + timedelta(days=(7 - sod.weekday()) % 7)
 
 
 def espn_dati():
@@ -2162,7 +2168,8 @@ def fantasy_drop_kandidati(nometami, cfg, aizs):
 
 
 FANTASY_IETEIKUMI = "fantasy_ieteikumi.json"   # video\: kurus spēlētājus fantasy / streameru video ieteica (ADD / STREAM)
-FANTASY_NEATKARTOT_DIENAS = 7                  # pēdējās N dienās ieteiktos neiesaka vēlreiz (--atkartot – atļaut)
+FANTASY_NEATKARTOT_DIENAS = 8                  # pēdējās N dienās ieteiktos neiesaka vēlreiz (--atkartot – atļaut); 8 –
+                                               # lai arī pirmdien taisīts video redz iepriekšējās svētdienas ieteikumus
 
 
 def _fantasy_ieteikumu_ieraksti(mape):
@@ -2315,7 +2322,7 @@ def veids_fantasy(m, a):
     else:
         top = sp.groupby("playerId")["points"].sum().sort_values(ascending=False).index[:60]
         brivi, nometami = g[~g.index.isin(top) & (g["trauma"] != "IZSLEGTS")].copy(), g.iloc[0:0].copy()
-    # neatkārtot: pickups no fantasy / streameru video pēdējās 7 dienās (svētdienas ADD nav jāiesaka vēlreiz trešdienas streameros)
+    # neatkārtot: pickups no fantasy / streameru video pēdējās 8 dienās (svētdienas ADD nav jāiesaka vēlreiz trešdienas streameros)
     atsauce = pd.Timestamp(a.lidz) + timedelta(days=1) if a.lidz else pd.Timestamp.now().normalize()   # "šodiena" (ar --lidz – nākamā diena)
     if not getattr(a, "atkartot", False):
         jau = fantasy_nesen_ieteikti(a.mape, atsauce, a.veids, [start.strftime("%Y-%m-%d"), beigas.strftime("%Y-%m-%d")])
@@ -5583,6 +5590,40 @@ def cta_komentars(kontakts="", izv=None):
     return "Want the full fantasy hockey sheet (Google Sheets, updated daily)? Comment \"SHEET\" and we'll reply!"
 
 
+def neizmantots_video(mape, cels):
+    """Video netika publicēts: izņem to no faktu vēstures (fakti_vesture.json), fantasy / streameru ieteikumiem
+    (fantasy_ieteikumi.json – šie spēlētāji atkal var tikt ieteikti) un atskatu gaidīšanas (.json → .json.neizmantots,
+    INFO.txt atzīme – --gaida to vairs nerāda)."""
+    nos = os.path.basename(os.path.normpath(cels))
+    dirs = os.path.join(mape, nos)
+    darits = []
+    for fv, ko in ((FAKTU_VESTURE, "faktu vēstures"), (FANTASY_IETEIKUMI, "fantasy / streameru ieteikumiem")):
+        p_ = os.path.join(mape, fv)
+        try:
+            vest = json.load(open(p_, encoding="utf-8")) if os.path.exists(p_) else []
+        except (OSError, ValueError):
+            vest = []
+        palika = [v for v in vest if v.get("mape") != nos]
+        if len(palika) != len(vest):
+            with open(p_, "w", encoding="utf-8") as f:
+                json.dump(palika, f, ensure_ascii=False, indent=1)
+            darits.append(f"izņemts no {ko} ({fv})")
+    if os.path.isdir(dirs):
+        for fn in sorted(os.listdir(dirs)):
+            if fn.endswith(".json") and fn != "video_info.json":
+                os.replace(os.path.join(dirs, fn), os.path.join(dirs, fn + ".neizmantots"))
+                darits.append(f"{fn} → {fn}.neizmantots (atskats un neatkārtošana to vairs neņem vērā)")
+    if not darits:
+        print(f"{nos}: nekas nav atrasts (mape {dirs} nav vai jau izņemts).")
+        return 1
+    oi = os.path.join(dirs, "INFO.txt")
+    if os.path.exists(oi):
+        with open(oi, "a", encoding="utf-8") as f:
+            f.write(f"\nNEIZMANTOTS: {pd.Timestamp.now():%Y-%m-%d %H:%M} – video nav publicēts; izņemts no vēsturēm, atskats nav vajadzīgs\n")
+    print(f"NEIZMANTOTS {nos}:\n  " + "\n  ".join(darits) + "\n  Mapi var izdzēst (vai atstāt – tā vairs netiek skaitīta).")
+    return 0
+
+
 def gaidosie_atskati(mape):
     """Saraksts ar video mapēm, kurām INFO.txt prasa atskatu, bet tas vēl nav izveidots."""
     sod = pd.Timestamp.now().normalize()
@@ -5592,7 +5633,7 @@ def gaidosie_atskati(mape):
         if not os.path.exists(p):
             continue
         t = open(p, encoding="utf-8").read()
-        if "ATSKATS:      vajadzīgs" not in t or "ATSKATS IZVEIDOTS" in t:
+        if "ATSKATS:      vajadzīgs" not in t or "ATSKATS IZVEIDOTS" in t or "NEIZMANTOTS:" in t:
             continue
         ieteic = next((r.split(":", 1)[1].strip()[:10] for r in t.splitlines() if r.strip().startswith("ieteicamais")), "")
         agr = next((r.split(":", 1)[1].strip()[:10] for r in t.splitlines() if r.strip().startswith("agrākais")), "")
@@ -5618,7 +5659,7 @@ def main():
     ap.add_argument("--max-rostered", type=float, default=40, help="fantasy: maks. %% rostered ESPN (noklusējums 40)")
     ap.add_argument("--izslegt", default="", help='fantasy: spēlētāji, kurus neiekļaut (piem. "Olofsson, Eklund") – savainoti u.c.')
     ap.add_argument("--atkartot", action="store_true", help="fantasy / streameri: atļaut ieteikt spēlētājus, kas jau ieteikti "
-                                                            "fantasy / streameru video pēdējās 7 dienās")
+                                                            "fantasy / streameru video pēdējās 8 dienās")
     ap.add_argument("--drop", type=int, default=2, help="fantasy: cik 'drop' spēlētājus rādīt (0 = nerādīt)")
     ap.add_argument("--drop-min-rostered", type=float, default=50, help="fantasy drop: min. %% rostered (noklusējums 50)")
     ap.add_argument("--drop-max-rostered", type=float, default=90, help="fantasy drop: maks. %% rostered – zvaigznes neiesakām mest ārā (90)")
@@ -5637,7 +5678,8 @@ def main():
     ap.add_argument("--bez-cta", action="store_true", help="bez piedāvājuma par Google Sheets tabulu")
     ap.add_argument("--gaida", action="store_true", help="parādīt video, kuriem vēl jāizveido atskats (un kad)")
     ap.add_argument("--fakti", action="store_true", help="piektdiena: parādīt nedēļas faktu kandidātus (bez video)")
-    ap.add_argument("--neizmantots", default=None, help="fakta video mape, kas netika publicēts – izņem to no fakti_vesture.json")
+    ap.add_argument("--neizmantots", default=None, help="video mape, kas netika publicēta (fakts, fantasy, streameri, xG) – izņem "
+                                                         "to no vēsturēm un atskatu gaidīšanas")
     ap.add_argument("--fakts", default=None, help="piektdiena: kandidāta numurs no --fakti saraksta vai 'auto' (= #1)")
     ap.add_argument("--menesis", default=None, help="tiesnesi: mēnesis YYYY-MM (noklusējums: šis mēnesis, ja dati ir līdz 20. datumam vai vēlāk, citādi iepriekšējais)")
     ap.add_argument("--ref-ainas", default=None, help="tiesnesi: kuras 3 papildu ainas rādīt, piem. 'majas,komanda,pp' "
@@ -5645,22 +5687,8 @@ def main():
     a = ap.parse_args()
     if a.gaida:
         return gaidosie_atskati(a.mape)
-    if a.neizmantots:
-        nos = os.path.basename(os.path.normpath(a.neizmantots))
-        p_ = os.path.join(a.mape, FAKTU_VESTURE)
-        vest = json.load(open(p_, encoding="utf-8")) if os.path.exists(p_) else []
-        palika = [v for v in vest if v.get("mape") != nos]
-        if len(palika) == len(vest):
-            print(f"{nos} nav atrodams {FAKTU_VESTURE} (varbūt jau izņemts).")
-            return 1
-        with open(p_, "w", encoding="utf-8") as f:
-            json.dump(palika, f, ensure_ascii=False, indent=1)
-        oi = os.path.join(a.mape, nos, "INFO.txt")
-        if os.path.exists(oi):
-            with open(oi, "a", encoding="utf-8") as f:
-                f.write(f"\nNEIZMANTOTS: {pd.Timestamp.now():%Y-%m-%d %H:%M} – izņemts no faktu vēstures (var piedāvāt atkal)\n")
-        print(f"Izņemts no faktu vēstures: {nos}. Šis fakts atkal tiks piedāvāts ar pilnu vērtējumu.")
-        return 0
+    if a.neizmantots:                                                 # video netika publicēts (fakts, fantasy, streameri, xG …)
+        return neizmantots_video(a.mape, a.neizmantots)
     if a.fakti:
         D = fakti_dati(a.lidz)
         _no = (pd.Timestamp(D['lidz']) - pd.Timedelta(days=6)).strftime('%Y-%m-%d')
