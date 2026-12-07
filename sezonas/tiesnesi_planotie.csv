@@ -1,12 +1,4 @@
 ﻿game_id,sakums_utc,home_team,away_team,loma,vards,atjaunots_utc,avots
-2026020464,2026-12-05T18:00:00Z,BOS,DET,referee,Kelly Sutherland,2026-12-05 16:01,ScoutingTheRefs
-2026020464,2026-12-05T18:00:00Z,BOS,DET,referee,Liam Maaskant,2026-12-05 16:01,ScoutingTheRefs
-2026020464,2026-12-05T18:00:00Z,BOS,DET,linesman,Libor Suchanek,2026-12-05 16:01,ScoutingTheRefs
-2026020464,2026-12-05T18:00:00Z,BOS,DET,linesman,Jeremy Faucher,2026-12-05 16:01,ScoutingTheRefs
-2026020465,2026-12-05T18:00:00Z,MTL,FLA,referee,Brandon Schrader,2026-12-05 15:01,ScoutingTheRefs
-2026020465,2026-12-05T18:00:00Z,MTL,FLA,referee,Jon McIsaac,2026-12-05 15:01,ScoutingTheRefs
-2026020465,2026-12-05T18:00:00Z,MTL,FLA,linesman,Kiel Murchison,2026-12-05 15:01,ScoutingTheRefs
-2026020465,2026-12-05T18:00:00Z,MTL,FLA,linesman,James Tobias,2026-12-05 15:01,ScoutingTheRefs
 2026020466,2026-12-05T19:00:00Z,NSH,CBJ,referee,Trevor Hanson,2026-12-05 16:01,ScoutingTheRefs
 2026020466,2026-12-05T19:00:00Z,NSH,CBJ,referee,Justin Kea,2026-12-05 16:01,ScoutingTheRefs
 2026020466,2026-12-05T19:00:00Z,NSH,CBJ,linesman,Tommy Hughes,2026-12-05 16:01,ScoutingTheRefs
@@ -75,6 +67,14 @@
 2026020482,2026-12-07T18:00:00Z,NYI,COL,referee,Eric Furlatt,2026-12-07 12:30,ScoutingTheRefs
 2026020482,2026-12-07T18:00:00Z,NYI,COL,linesman,Scott Cherrey,2026-12-07 12:30,ScoutingTheRefs
 2026020482,2026-12-07T18:00:00Z,NYI,COL,linesman,Jeremy Faucher,2026-12-07 12:30,ScoutingTheRefs
+2026020483,2026-12-08T00:00:00Z,TBL,CBJ,referee,Justin Kea,2026-12-07 18:01,ScoutingTheRefs
+2026020483,2026-12-08T00:00:00Z,TBL,CBJ,referee,Francois St-Laurent,2026-12-07 18:01,ScoutingTheRefs
+2026020483,2026-12-08T00:00:00Z,TBL,CBJ,linesman,Libor Suchanek,2026-12-07 18:01,ScoutingTheRefs
+2026020483,2026-12-08T00:00:00Z,TBL,CBJ,linesman,Anthony Lapointe,2026-12-07 18:01,ScoutingTheRefs
+2026020484,2026-12-08T00:00:00Z,NYR,NJD,referee,Brandon Schrader,2026-12-07 18:01,ScoutingTheRefs
+2026020484,2026-12-08T00:00:00Z,NYR,NJD,referee,Chris Rooney,2026-12-07 18:01,ScoutingTheRefs
+2026020484,2026-12-08T00:00:00Z,NYR,NJD,linesman,David Brisebois,2026-12-07 18:01,ScoutingTheRefs
+2026020484,2026-12-08T00:00:00Z,NYR,NJD,linesman,CJ Murray,2026-12-07 18:01,ScoutingTheRefs
 2026020485,2026-12-08T02:00:00Z,VAN,WSH,referee,Chris Schlenker,2026-12-07 12:30,ScoutingTheRefs
 2026020485,2026-12-08T02:00:00Z,VAN,WSH,referee,Cody Beach,2026-12-07 12:30,ScoutingTheRefs
 2026020485,2026-12-08T02:00:00Z,VAN,WSH,linesman,Caleb Apperson,2026-12-07 12:30,ScoutingTheRefs
