@@ -396,6 +396,15 @@ XG_ATS_BEIGAS = [("The call went {r}.", "No hiding misses. Follow for weekly NHL
                  ("{r} this time.", "Every call, no edits. Follow, and we'll check the next list too."),
                  ("That's {r}.", "Hits and misses, all on the record. Follow for the next check-back."),
                  ("Final count: {r}.", "We always check our work. Follow for the next one.")]
+# Stingrais vērtējums (kopš nedēļas 30.11.–6.12.2026): ieteikums ir pareizs TIKAI tad, ja tas pārspēja tipisko spēlētāju;
+# tieši tipisks = NO EDGE = neizdevies (skaitās kā kļūda). Agrākās nedēļas – kā līdz šim (EVEN netika skaitīts).
+FANTASY_ATS_STINGRI_NO = "2026-11-30"
+FA_NO_EDGE = {"add": ["Only typical. No edge, so that one counts as a miss.",
+                      "Same as a typical pickup. No edge counts against us.",
+                      "Matched a typical waiver add. That's a miss in our book."],
+              "drop": ["Right at typical. No edge, so that one goes against us.",
+                       "Exactly typical for his group. We count that as a miss.",
+                       "No worse than a typical rostered player. That one's on us."]}
 FAN_ATS_IEVADS = ["Here's how our fantasy picks did, week of {no} to {lidz}.",     # bez jautājuma: jaunajā izskatā pirms tā
                   "Time to check last week's fantasy calls. {no} to {lidz}.",     # jau ir rezultāts ("3 for 3 last week")
                   "Last week's pickups, {no} to {lidz}."]
@@ -2925,17 +2934,25 @@ def atskats_fantasy(j, m, a):
             x = t.loc[pid] if pid in t.index else None
             GP, G, A, P, SOG, PPP = (0, 0, 0, 0, 0, 0) if x is None else (int(x["GP"]), int(x["G"]), int(x["A"]), int(x["P"]), int(x["SOG"]), int(x["PPP"]))
             med = med_add if grupa == "add" else med_drop
+            stingri = str(no) >= FANTASY_ATS_STINGRI_NO              # tieši tipisks = NO EDGE (kļūda), nevis EVEN
             if grupa == "add":
                 nr_add += 1
                 nr = nr_add
-                ok = None if (GP > 0 and P == med) else (P > med)
-                verd = "EVEN" if ok is None else ("HIT" if ok else ("MISS" if GP else "DIDN'T PLAY"))
+                if stingri:
+                    ok = P > med
+                    verd = "HIT" if ok else ("DIDN'T PLAY" if not GP else ("NO EDGE" if P == med else "MISS"))
+                else:
+                    ok = None if (GP > 0 and P == med) else (P > med)
+                    verd = "EVEN" if ok is None else ("HIT" if ok else ("MISS" if GP else "DIDN'T PLAY"))
                 augsa = f"WE SAID: {r['veids']}" + (f"  ·  {r['rostered']:.0f}% ROSTERED" if r.get("rostered") is not None else "")
             else:
                 nr_drop += 1
                 nr = nr_drop
                 if GP < 2:                                            # gandrīz nespēlēja (trauma / sēdēja) – nopelns nav mūsu
                     ok, verd = None, ("NO GAMES" if GP == 0 else "1 GAME ONLY")
+                elif stingri:
+                    ok = P < med
+                    verd = "GOOD CALL" if ok else ("NO EDGE" if P == med else "BAD CALL")
                 else:
                     ok = None if P == med else (P < med)
                     verd = "EVEN" if ok is None else ("GOOD CALL" if ok else "BAD CALL")
@@ -2963,12 +2980,14 @@ def atskats_fantasy(j, m, a):
                            else f"{P} pt{'' if P == 1 else 's'} vs {med:.0f} for a typical rostered player"),
             })
             fg_ = {"HIT": "fa_hit", "MISS": "fa_miss", "GOOD CALL": "fa_good", "BAD CALL": "fa_bad"}.get(verd)
-            frase = F(fg_) if fg_ else {"DIDN'T PLAY": "That one counts as a miss.",
+            frase = F(fg_) if fg_ else {"NO EDGE": reta_frase(FA_NO_EDGE[grupa], veids="atskats_fantasy", n=1),
+                                        "DIDN'T PLAY": "That one counts as a miss.",
                                         "EVEN": ("Even with a typical pickup." if grupa == "add" else "Even with a typical rostered player."),
                                         "NO GAMES": "That one doesn't count.", "1 GAME ONLY": "That one doesn't count."}[verd]
             # (līdz 10.11.2026 te tika izsauktas visas 4 grupas katrai kartītei – vēsturē nonāca visas frāzes)
-            kartes[-1]["_frase"] = frase if verd not in ("DIDN'T PLAY", "NO GAMES", "1 GAME ONLY") else \
-                {"DIDN'T PLAY": "He didn't play.", "NO GAMES": "He didn't play.", "1 GAME ONLY": "He played just one game."}[verd]
+            kartes[-1]["_frase"] = frase if verd not in ("DIDN'T PLAY", "NO GAMES", "1 GAME ONLY", "NO EDGE") else \
+                {"DIDN'T PLAY": "He didn't play.", "NO GAMES": "He didn't play.", "1 GAME ONLY": "He played just one game.",
+                 "NO EDGE": "No edge – counts as a miss."}[verd]                # īss – THE FINAL VERDICT birkai
             kartes[-1]["_pts"], kartes[-1]["_med"] = P, med
             kartes[-1]["_pirms"] = {"veids": r.get("veids"), "poz": r.get("poz", ""), "rost": r.get("rostered"),
                                     "P": int(pre14.loc[pid, "P"]) if pre14 is not None and pid in pre14.index else None,
@@ -3040,7 +3059,8 @@ def atskats_fantasy(j, m, a):
                   "legenda": [("GOOD CALL  →  we got it right", ZALS, MELNS), ("BAD CALL  →  we missed", SARKANS, BALTS)]},
         "kartes": kartes,
         "outro": {"rindas": [(f"LAST WEEK: {trap}/{kopa}", BALTS), (f"SEASON: {H}/{T} ({H / max(T, 1) * 100:.0f}%)", DZELTENS)],
-                  "info": ([f"{trap} right · {kopa - trap} wrong · {vien} not counted (even / barely played)"] if vien
+                  "info": ([f"{trap} right · {kopa - trap} wrong · {vien} not counted "
+                            + ("(barely played)" if str(no) >= FANTASY_ATS_STINGRI_NO else "(even / barely played)")] if vien
                            else [f"{trap} right · {kopa - trap} wrong"])
                           + ["Typical = median points in the same rostered % range"],
                   "komentars": jautajums("atskats"), "komentars2": "Tell us in the comments", "verdikts": verdikts},
@@ -3052,8 +3072,10 @@ def atskats_fantasy(j, m, a):
                                f"typical rostered player: {med_drop:.0f} pt{'' if round(med_drop) == 1 else 's'}",
                                 f"Season record: {H}/{T}"],
         "apraksts": f"Fantasy hockey recap for the week of {dat(no)} – {dat(lidz, True)}: how our pickups and drops performed.",
-        "piezime": "Typical = median points of players in the same ESPN rostered % range that week (2+ games). "
-                   "Even calls and drops who played fewer than 2 games are not counted.",
+        "piezime": ("Typical = median points of players in the same ESPN rostered % range that week (2+ games). "
+                    + ("A call counts as right only if it beat the typical player; exactly typical (no edge) counts as a miss. "
+                       "Drops who played fewer than 2 games are not counted." if str(no) >= FANTASY_ATS_STINGRI_NO
+                       else "Even calls and drops who played fewer than 2 games are not counted.")),
         "tagi": "#NHL #hockey #fantasyhockey #NHLstats #Shorts",
         "nosaukums": f"xg_atskats_fantasy_{no}",
         "thumb": {"tag": "NHL  ·  FANTASY RECAP", "hook": ["HOW DID", "WE DO?"], "vards": "FANTASY PICKS", "badge": "",
