@@ -8369,7 +8369,8 @@ def aina_fantasy_kalendars(t, c):
 
 # ---------------------------------------------------------------- fantasy atskats: 2. aina – rezultātu saraksts (kopš 10.11.2026)
 FA_S2_IKONA = {"HIT": "v", "GOOD CALL": "v", "MISS": "x", "BAD CALL": "x", "DIDN'T PLAY": "x", "EVEN": "=",
-               "NO GAMES": "=", "1 GAME ONLY": "="}                   # DROP, kas gandrīz nespēlēja – netiek skaitīts
+               "NO GAMES": "=", "1 GAME ONLY": "=",                    # DROP, kas gandrīz nespēlēja – netiek skaitīts
+               "NO EDGE": "x"}                                        # tieši tipisks – kopš 30.11.2026 skaitās kā kļūda
 
 
 def _fa_s2_aina(k2, kar, s):
