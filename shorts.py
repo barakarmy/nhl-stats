@@ -6,8 +6,11 @@ tāpēc abiem jābūt vienā mapē. Abi faili glabājas TIKAI datorā nhl-stats 
 No repozitorija vajag: xg.py, sezonas/ (dati, xG modelis, vēsture kopš 2023/24), sezonas/fantasy_espn*.csv.
 Pilna pamācība: SHORTS_KOMANDAS.txt.
 
-VIDEO VEIDI (python ShortsB.py ...):
-  --veids speletaji | vartsargi | komandas  xG Luck Report (pirmdienās pa kārtai, ar --dienas 21):
+VIDEO VEIDI (python ShortsB.py ...; grafiks kopš 12.12.2026 – SHORTS_KOMANDAS.txt 2. sadaļa):
+  --veids pirkt_pardot     pirmdienā: 2 SELL HIGH + 2 BUY LOW pēc sezonas vārtiem pret xG (≥ 40 % ESPN) – pirkt_pardot_dati.
+  --veids vartsargu_streameri   sestdienā: 3 vārtsargi ≤ 50 % ESPN nākamajai nedēļai (paredzamie starti, pretinieku
+        uzbrukums) + SIT THESE – vartsargu_streameri_dati. Abu video izskats – ShortsB.py.
+  --veids speletaji | vartsargi | komandas  xG Luck Report (līdz 11.12.2026 pirmdienās; tagad pēc izvēles, bez atskata):
         spēlētāji – vārti pret xG; vārtsargi – GSAx; komandas – PDO, GD pret xGD. 3 "laimīgie" + 3 "nelaimīgie".
         Blakus MP4 – .json ar sarakstu atskatam.
   --atskats video/<mape>   ceturtdienā ~3,5 nedēļas vēlāk (pirmā ceturtdiena pēc ATSKATS_DIENAS = 21 dienas):
@@ -2722,6 +2725,253 @@ def veids_fantasy(m, a):
 
 VEIDI["fantasy"] = veids_fantasy
 VEIDI["streameri"] = veids_fantasy          # nedēļas vidū: atlikušās šīs nedēļas dienas
+
+
+# ================================================================ VĀRTSARGU STREAMERI (kopš 09.12.2026) – dati
+# Nākamās nedēļas vārtsargi straumēšanai: paredzamie starti (startu daļa komandas pēdējās spēlēs, back-to-back otrajā spēlē –
+# biežāk rezerves vārtsargs, savainotie – 0), pretinieku uzbrukums (xGF spēlē), vārtsarga GSAx. Video – ShortsB.py.
+VS_MAX_ROSTERED = 50          # STREAM – vārtsargi, kas ESPN līgās paņemti ≤ 50 %
+VS_SIT_MIN_ROSTERED = 60      # SIT – populāri vārtsargi (≥ 60 %) ar maz startiem / grūtiem pretiniekiem
+VS_LOGS = 10                  # startu daļa – komandas pēdējās 10 spēlēs
+VS_PRET_DIENAS = 30           # pretinieku uzbrukums – pēdējās 30 dienas
+VS_TOP = 3
+
+
+def _vs_bool(x):
+    return str(x).strip().lower() in ("true", "1", "yes")
+
+
+def vartsargu_streameri_dati(m, a):
+    """→ dict ar STREAM (līdz VS_TOP) un SIT sarakstiem, nedēļas grafiku un rādītājiem katram vārtsargam; vai None."""
+    p = os.path.join(BASE, "sezonas", "vartsargi.csv")
+    if not os.path.exists(p):
+        print("Nav sezonas/vartsargi.csv")
+        return None
+    vg = pd.read_csv(p, encoding="utf-8-sig", low_memory=False)
+    vg["playerId"] = pd.to_numeric(vg["playerId"], errors="coerce")
+    vg = vg[vg["playerId"].notna()].copy()
+    vg["playerId"] = vg["playerId"].astype(int)
+    vg["st"] = vg["starter"].map(_vs_bool)
+    if a.lidz:
+        vg = vg[vg["datums"] <= a.lidz]
+        m = m[m["datums"] <= a.lidz]
+    lidz = str(vg["datums"].max())
+    start = nakama_nedela(a, lidz)
+    beigas = start + timedelta(days=6)
+    s0, s1 = start.strftime("%Y-%m-%d"), beigas.strftime("%Y-%m-%d")
+    kal = pd.read_csv(os.path.join(BASE, "sezonas", "nhl_kalendars.csv"), encoding="utf-8-sig")
+    kal = kal[(kal["datums"] >= s0) & (kal["datums"] <= s1)]
+    sg_vis = pd.read_csv(os.path.join(BASE, "sezonas", "speles.csv"), encoding="utf-8-sig", low_memory=False)
+    sg_ = sg_vis[(sg_vis["datums"] >= s0) & (sg_vis["datums"] <= s1) & (~sg_vis["game_id"].isin(kal["game_id"]))]
+    kal = pd.concat([kal, sg_.rename(columns={"home_team": "majas_komanda", "away_team": "viesu_komanda"})[
+        ["game_id", "datums", "majas_komanda", "viesu_komanda"]]], ignore_index=True)
+    if kal.empty:
+        print(f"Kalendārā nav spēļu nedēļai {s0} – {s1}.")
+        return None
+    grafiks = fantasy_grafiks(kal)
+    visas_d = {(k_, d_) for d_, h_, v_ in zip(sg_vis["datums"], sg_vis["home_team"], sg_vis["away_team"]) for k_ in (h_, v_)} | \
+              {(k_, d_) for d_, h_, v_ in zip(kal["datums"], kal["majas_komanda"], kal["viesu_komanda"]) for k_ in (h_, v_)}
+    # startu daļa: komandas pēdējās VS_LOGS spēlēs (kurš vārtsargs sāka)
+    st = vg[vg["st"]].sort_values("datums")
+    dalas, starti, komanda_vg = {}, {}, {}
+    for k, gr in st.groupby("team"):
+        pedejas = gr.drop_duplicates("game_id", keep="last").tail(VS_LOGS)
+        c = pedejas["playerId"].value_counts()
+        dalas[k] = (c / c.sum()).to_dict()
+        starti[k] = (c.to_dict(), len(pedejas))
+    for pid_, gr in vg.sort_values("datums").groupby("playerId"):
+        komanda_vg[pid_] = (str(gr["team"].iloc[-1]), str(gr["vards"].iloc[-1]), gr["numurs"].iloc[-1])
+    e, e_dat = espn_dati()
+    if e is None:
+        print("BRĪDINĀJUMS: nav sezonas/fantasy_espn.csv – vārtsargu streameriem vajag ESPN % rostered.")
+        return None
+    savainoti = {int(p_) for p_, r_ in e.iterrows() if str(r_.get("trauma", "")) in ("OUT", "INJURY_RESERVE", "DAY_TO_DAY")}
+    for k, d in dalas.items():                                        # savainotais – 0, pārējiem daļas pārrēķina
+        d2 = {p_: (0.0 if p_ in savainoti else v_) for p_, v_ in d.items() if komanda_vg.get(p_, ("",))[0] == k}
+        s_ = sum(d2.values())
+        dalas[k] = {p_: v_ / s_ for p_, v_ in d2.items()} if s_ > 0 else {}
+    # pretinieku uzbrukums (xGF spēlē) pēdējās VS_PRET_DIENAS dienās; vājākie 10 – zaļi, stiprākie 10 – sarkani
+    kt = komandu_tabula(logs(m, VS_PRET_DIENAS))
+    xgf = (kt["xGF"] / kt["GP"].where(kt["GP"] > 0)).dropna()
+    z_off = _fz(xgf)
+    vajie = set(xgf.sort_values().index[:10])
+    stipri = set(xgf.sort_values().index[-10:])
+    xga_kom = (kt["xGA"] / kt["GP"].where(kt["GP"] > 0))
+    xga_rank = xga_kom.dropna().rank(method="min").astype(int).to_dict()   # 1 – komanda, kas ļauj vismazāk xG
+    lg_xgf = float(xgf.mean()) if len(xgf) else 0.0
+    vt = vartsargu_tabula(m)                                          # sezona: GSAx, SV%
+    lg_sv = float((1 - vt["GA"].sum() / max(1, vt["SA"].sum())) * 100) if len(vt) else 90.0
+    pirmdiena = start - timedelta(days=start.weekday())
+    rindas = []
+    for pid_, (kom, vards, num) in komanda_vg.items():
+        d = dalas.get(kom, {})
+        if pid_ not in d or kom not in grafiks:
+            continue
+        sh = d.get(pid_, 0.0)
+        top2 = [p_ for _, p_ in sorted(((v_, p_) for p_, v_ in d.items()), reverse=True)[:2]]
+        sh_b2b = d.get(next((p_ for p_ in top2 if p_ != pid_), None), 0.0) if pid_ in top2 and len(top2) == 2 else sh
+        dienas, exp_, matchup = [], 0.0, []
+        for d_, dn_, o, kur in grafiks[kom]:
+            b2b2 = (kom, (pd.Timestamp(d_) - timedelta(days=1)).strftime("%Y-%m-%d")) in visas_d
+            pr = sh_b2b if b2b2 else sh                               # b2b otrajā spēlē – parasti otrs vārtsargs
+            pr = float(min(1.0, max(0.0, pr)))
+            exp_ += pr
+            matchup.append((pr, float(z_off.get(o, 0.0))))
+            dienas.append({"datums": d_, "dn": dn_, "o": o, "kur": kur, "p": pr, "b2b2": b2b2,
+                           "kr": "vajs" if o in vajie else ("stiprs" if o in stipri else "vid")})
+        er = e.loc[pid_] if pid_ in e.index else None
+        ros = float(er["rostered"]) if er is not None and pd.notna(er["rostered"]) else np.nan
+        tr = str(er.get("trauma", "")) if er is not None else ""
+        gsx = vt.loc[pid_] if pid_ in vt.index else None
+        sw = sum(p_ for p_, _ in matchup)
+        rindas.append({"pid": int(pid_), "vards": vards, "team": kom, "numurs": num, "dala": sh, "exp": exp_,
+                       "n_kom": len(grafiks[kom]), "dienas": dienas,
+                       "match": (sum(p_ * z_ for p_, z_ in matchup) / sw) if sw > 0 else 0.0,
+                       "n_vaji": sum(1 for x in dienas if x["p"] >= 0.5 and x["kr"] == "vajs"),
+                       "n_stipri": sum(1 for x in dienas if x["p"] >= 0.5 and x["kr"] == "stiprs"),
+                       "opp_xgf": (sum(p_ * float(xgf.get(x["o"], lg_xgf)) for p_, x in zip([q for q, _ in matchup], dienas)) / sw)
+                       if sw > 0 else lg_xgf,
+                       "rost": ros, "trauma": tr, "GP": int(gsx["GP"]) if gsx is not None else 0,
+                       "GSAx": float(gsx["GSAx"]) if gsx is not None else 0.0, "GSAx_sp": float(gsx["GSAx_sp"]) if gsx is not None else 0.0,
+                       "sv": float(gsx["sv"]) if gsx is not None and pd.notna(gsx["sv"]) else np.nan,
+                       "kom_xga": float(xga_kom.get(kom, np.nan)), "xga_rank": xga_rank.get(kom),
+                       "starti": starti.get(kom, ({}, 0)), "komanda_vg": komanda_vg})
+    t = pd.DataFrame(rindas)
+    if t.empty:
+        return None
+    t = t.set_index("pid")
+    t["z_gsax"] = _fz(t["GSAx_sp"].where(t["GP"] >= 3)).fillna(0)
+    t["z_xga"] = _fz(t["kom_xga"]).fillna(0)
+    t["score"] = t["exp"] + 0.5 * (-t["match"]) + 0.35 * t["z_gsax"] - 0.25 * t["z_xga"]
+    vesels = t["trauma"].isin(["", "ACTIVE"])
+    atsauce = pd.Timestamp(a.lidz) + timedelta(days=1) if a.lidz else pd.Timestamp.now().normalize()
+    brivi = t[vesels & t["rost"].notna() & (t["rost"] <= VS_MAX_ROSTERED) & (t["exp"] >= 1.5) & (t["GP"] >= 3)].copy()
+    izslegti = [f"{r_['vards']} ({r_['team']}) – ESPN: {r_['trauma']}" for _, r_ in t[~vesels & (t["rost"] >= 20)].iterrows()]
+    for v_ in [x.strip().lower() for x in (getattr(a, "izslegt", "") or "").split(",") if x.strip()]:   # --izslegt "Saros"
+        tr_ = [p_ for p_ in t.index if v_ in str(t.loc[p_, "vards"]).lower()]
+        if not tr_:
+            print(f"  --izslegt: '{v_}' neatbilst nevienam vārtsargam (pārbaudi rakstību)")
+        for p_ in tr_:
+            izslegti.append(f"{t.loc[p_, 'vards']} ({t.loc[p_, 'team']}) – izslēgts ar --izslegt")
+        brivi = brivi.drop([p_ for p_ in tr_ if p_ in brivi.index])
+        t = t.drop(tr_)
+        vesels = vesels.drop([p_ for p_ in tr_ if p_ in vesels.index])
+    if not getattr(a, "atkartot", False):
+        jau = fantasy_nesen_ieteikti(a.mape, atsauce, "vartsargu_streameri", [s0, s1])
+        for p_ in [x for x in brivi.index if x in jau]:
+            print(f"  NEATKĀRTOJAM: {brivi.loc[p_, 'vards']} ({brivi.loc[p_, 'team']}) – jau ieteikts ({jau[p_]}); atļaut: --atkartot")
+        brivi = brivi.drop([x for x in brivi.index if x in jau])
+    izv, kom_ = [], set()
+    for p_, r_ in brivi.sort_values("score", ascending=False).iterrows():
+        if r_["team"] in kom_:
+            continue
+        izv.append(p_)
+        kom_.add(r_["team"])
+        if len(izv) >= VS_TOP:
+            break
+    if len(izv) < 2:
+        print(f"Vārtsargu streameri: par maz kandidātu (≤ {VS_MAX_ROSTERED}% rostered, ≥ 1,5 paredzami starti) – {len(izv)}.")
+        return None
+    sit = t[vesels & t["rost"].notna() & (t["rost"] >= VS_SIT_MIN_ROSTERED) & ((t["exp"] <= 1.6) | (t["match"] >= 0.6))].copy()
+    sit["s_sit"] = (2.5 - sit["exp"]) + 0.6 * sit["match"] - 0.3 * sit["z_gsax"]
+    sit = sit.sort_values("s_sit", ascending=False).head(4)
+    if len(sit) < 2:
+        sit = sit.iloc[0:0]
+    return {"t": t, "izv": izv, "sit": list(sit.index), "start": start, "beigas": beigas, "pirmdiena": pirmdiena, "lidz": lidz,
+            "atsauce": atsauce, "vajie": vajie, "stipri": stipri, "lg_xgf": lg_xgf, "lg_sv": lg_sv, "e_dat": e_dat,
+            "xgf": xgf.to_dict(), "kal_n": len(kal), "izslegti": izslegti, "n_lig": len(xga_rank),
+            "no": (pd.Timestamp(lidz) - timedelta(days=VS_PRET_DIENAS - 1)).strftime("%Y-%m-%d")}
+
+
+# ================================================================ PIRKT LĒTI / PĀRDOT DĀRGI (--veids pirkt_pardot, kopš 09.12.2026)
+# Pirmdienas fantasy video: populāri spēlētāji (ESPN ≥ 40 % rostered), kuru vārti stipri atšķiras no xG visā sezonā.
+# SELL HIGH – vārti krietni virs xG ar neilgtspējīgu metienu % (≤ 95 % rostered – zvaigznes netirgo); BUY LOW – daudz
+# iespēju (xG spēlē), bet maz vārtu. Video – ShortsB.py (xG kartītes, zīmogi SELL HIGH / BUY LOW).
+PP_MIN_ROSTERED = 40          # abām grupām – spēlētājs ir kādā komandā (tirgošanai)
+PP_SELL_MAX_ROSTERED = 95     # zvaigznes (> 95 %) "sell high" neder
+PP_MIN_SOG = 25
+PP_TOP = 2
+PP_NEATKARTOT_DIENAS = 13     # pēdējās 2 nedēļās ieteiktos neatkārto (--atkartot – atļaut)
+
+
+def pp_nesen_ieteikti(mape, atsauce, nedela, dienas=PP_NEATKARTOT_DIENAS):
+    """{playerId: '2026-11-30'} – spēlētāji no iepriekšējiem pirkt_pardot video (tā paša video atkārtota ģenerēšana neskaitās)."""
+    no = (atsauce - timedelta(days=dienas)).strftime("%Y-%m-%d")
+    lidz_ = atsauce.strftime("%Y-%m-%d")
+    out = {}
+    for x in _fantasy_ieteikumu_ieraksti(mape):
+        if x.get("veids") != "pirkt_pardot" or not (no <= str(x.get("datums", ""))[:10] <= lidz_):
+            continue
+        if list(x.get("nedela") or [None])[-1:] == list(nedela)[-1:]:
+            continue
+        for pid in (x.get("pp") or {}):
+            try:
+                out[int(float(pid))] = str(x.get("datums", ""))[:10]
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def pirkt_pardot_dati(m, a):
+    """→ {"mm", "g", "sell", "buy", "lg_sh", ...} vai None. Sezonas dati (vai --dienas), ESPN rostered."""
+    if a.lidz:
+        m = m[m["datums"] <= a.lidz]
+    mm = logs(m, a.dienas)
+    if mm.empty:
+        return None
+    g = speletaju_tabula(mm, a.min_metieni).join(speletaju_vardi())
+    g = g[g["vards"].notna() & (g["pozicija"].astype(str) != "G")].copy()
+    e, e_dat = espn_dati()
+    if e is None:
+        print("BRĪDINĀJUMS: nav sezonas/fantasy_espn.csv – pirkt/pārdot video vajag ESPN % rostered.")
+        return None
+    g["rost"] = pd.to_numeric(e["rostered"].reindex(g.index), errors="coerce")
+    g["trauma"] = e["trauma"].reindex(g.index).fillna("").astype(str)
+    lg_sh = mm["varti"].sum() / max(1, mm["uz_v"].sum()) * 100
+    g["sh"] = g["G"] / g["sog"].where(g["sog"] > 0) * 100
+    g["xg_gp"] = g["xG"] / g["sp"].where(g["sp"] > 0)
+    lidz = str(mm["datums"].max())
+    atsauce = pd.Timestamp(a.lidz) + timedelta(days=1) if a.lidz else pd.Timestamp.now().normalize()
+    start = atsauce - timedelta(days=atsauce.weekday())                # šīs nedēļas pirmdiena (video – pirmdienās)
+    nedela = [start.strftime("%Y-%m-%d"), (start + timedelta(days=6)).strftime("%Y-%m-%d")]
+    izslegti = []
+    der = g[g["rost"].notna() & (g["rost"] >= PP_MIN_ROSTERED) & (g["sog"] >= PP_MIN_SOG)].copy()
+    sl_ = der[~der["trauma"].isin(["", "ACTIVE", "DAY_TO_DAY"])]   # DTD tirgošanai der (tikai OUT / IR – ne)
+    izslegti += [f"{r_['vards']} ({r_['team']}) – ESPN: {r_['trauma']}" for _, r_ in sl_.iterrows()]
+    der = der.drop(sl_.index)
+    for v_ in [x.strip().lower() for x in (getattr(a, "izslegt", "") or "").split(",") if x.strip()]:
+        tr_ = [p_ for p_ in der.index if v_ in str(der.loc[p_, "vards"]).lower()]
+        if not tr_:
+            print(f"  --izslegt: '{v_}' neatbilst nevienam kandidātam (pārbaudi rakstību)")
+        izslegti += [f"{der.loc[p_, 'vards']} ({der.loc[p_, 'team']}) – izslēgts ar --izslegt" for p_ in tr_]
+        der = der.drop(tr_)
+    if not getattr(a, "atkartot", False):
+        jau = pp_nesen_ieteikti(a.mape, atsauce, nedela)
+        for p_ in [x for x in der.index if x in jau]:
+            print(f"  NEATKĀRTOJAM: {der.loc[p_, 'vards']} ({der.loc[p_, 'team']}) – jau bija {jau[p_]}; atļaut: --atkartot")
+        der = der.drop([x for x in der.index if x in jau])
+    sell = der[(der["rost"] <= PP_SELL_MAX_ROSTERED) & (der["d"] >= 2.0) & (der["sh"] >= lg_sh * 1.3)].copy()
+    sell["score"] = sell["d"] + 0.05 * (sell["sh"] - lg_sh)
+    buy = der[(der["d"] <= -2.0) & (der["xg_gp"] >= 0.2)].copy()
+    buy["score"] = -buy["d"] + 2.0 * buy["xg_gp"]
+
+    def top(df):
+        out, kom_ = [], set()
+        for p_, r_ in df.sort_values("score", ascending=False).iterrows():
+            if r_["team"] in kom_:
+                continue
+            out.append(p_)
+            kom_.add(r_["team"])
+            if len(out) >= PP_TOP:
+                break
+        return out
+    s_, b_ = top(sell), top(buy)
+    if not s_ or not b_:
+        print(f"Pirkt/pārdot: par maz kandidātu (sell {len(s_)}, buy {len(b_)}; ≥ {PP_MIN_ROSTERED}% rostered, ≥ {PP_MIN_SOG} SOG).")
+        return None
+    return {"mm": mm, "g": g, "sell": s_, "buy": b_, "lg_sh": lg_sh, "no": str(mm["datums"].min()), "lidz": lidz,
+            "atsauce": atsauce, "nedela": nedela, "e_dat": e_dat, "izslegti": izslegti,
+            "kand": pd.concat([sell.assign(grupa="sell"), buy.assign(grupa="buy")])}
 
 
 def aina_grafiks(t, c):
@@ -5682,16 +5932,24 @@ def neizmantots_video(mape, cels):
     return 0
 
 
+XG_ATSKATI = False             # kopš 09.12.2026 xG video (speletaji / vartsargi / komandas) atskatus vairs netaisām
+XG_VEIDI_ATSK = ("speletaji", "vartsargi", "komandas")
+
+
 def gaidosie_atskati(mape):
     """Saraksts ar video mapēm, kurām INFO.txt prasa atskatu, bet tas vēl nav izveidots."""
     sod = pd.Timestamp.now().normalize()
-    rindas = []
+    rindas, xg_izl = [], 0
     for d in sorted(os.listdir(mape)) if os.path.isdir(mape) else []:
         p = os.path.join(mape, d, "INFO.txt")
         if not os.path.exists(p):
             continue
         t = open(p, encoding="utf-8").read()
         if "ATSKATS:      vajadzīgs" not in t or "ATSKATS IZVEIDOTS" in t or "NEIZMANTOTS:" in t:
+            continue
+        vd_ = next((r.split(":", 1)[1].strip() for r in t.splitlines() if r.startswith("VEIDS:")), "")
+        if not XG_ATSKATI and vd_ in XG_VEIDI_ATSK:
+            xg_izl += 1
             continue
         ieteic = next((r.split(":", 1)[1].strip()[:10] for r in t.splitlines() if r.strip().startswith("ieteicamais")), "")
         agr = next((r.split(":", 1)[1].strip()[:10] for r in t.splitlines() if r.strip().startswith("agrākais")), "")
@@ -5704,6 +5962,8 @@ def gaidosie_atskati(mape):
         rindas.append(f"  {d:<34} {stav}\n      python {skripts()} --atskats {os.path.relpath(os.path.join(mape, d), BASE)}")
     print("Gaidošie atskati:" if rindas else "Gaidošu atskatu nav.")
     print("\n".join(rindas))
+    if xg_izl:
+        print(f"  (xG atskati vairs netiek taisīti – izlaisti {xg_izl}; atkal ieslēgt: XG_ATSKATI = True shorts.py)")
     return 0
 
 
@@ -5802,7 +6062,8 @@ def main():
         print("Nepietiek datu (samazini --min-metieni, palielini --dienas vai pagaidi vēl dažas spēles).")
         return 1
     kontakts = a.kontakts
-    ar_cta = not a.bez_cta and (a.veids in ("fantasy", "streameri") and not a.atskats or a.cta)
+    ar_cta = not a.bez_cta and (a.veids in ("fantasy", "streameri", "vartsargu_streameri", "pirkt_pardot") and not a.atskats
+                                or a.cta)
     if ar_cta:
         em_ = cta_epasts(kontakts)
         s["outro"]["cta"] = ("WANT THE FULL FANTASY SHEET?", "Google Sheets · updated daily",
@@ -5852,6 +6113,9 @@ def main():
                 + "===== RUNAS TEKSTS – tikai tev, nekopē =====\n"
                 + "\n".join(f"{i}. {t}" for i, t in enumerate(s["runa"])) + "\n"))   # bez emocijzīmēm (kopš 04.11.)
     json_fails = None
+    if "momentuzn" in s and not a.atskats and a.veids in XG_VEIDI_ATSK and not XG_ATSKATI:
+        s.pop("momentuzn")                                            # xG atskati izslēgti (kopš 09.12.2026)
+        print("ATSKATS: xG atskati vairs netiek taisīti – .json netiek saglabāts")
     if "momentuzn" in s:
         json_fails = izv[:-4] + ".json"
         with open(json_fails, "w", encoding="utf-8") as f:
