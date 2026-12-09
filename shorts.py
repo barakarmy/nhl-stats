@@ -414,22 +414,39 @@ FAN_ATS_IEVADS = ["Here's how our fantasy picks did, week of {no} to {lidz}.",  
 FAN_ATS_BEIGAS = ["We went {t} for {k} last week{vien}, and {H} for {T} this season. Follow for weekly fantasy hockey tips.",
                   "{t} for {k} last week{vien}, {H} for {T} on the season. New picks every Sunday. Follow so you don't miss them.",
                   "Last week: {t} for {k}{vien}. Season: {H} for {T}. Follow for Sunday's pickups."]
+# YouTube virsrakstu saraksti (kopš 09.12.2026 – vairāk variantu; izvēlas virsraksts_galigais: neatkārtojas, visilgāk nelietotais)
 VIRSR_XG_ATS = ["We called these NHL {X} lucky. Were we right? ({rez}) 🏒",
                 "Did xG get it right? Our calls on NHL {X}, checked ({rez})",
                 "Hit or miss? We checked our xG calls on NHL {X} ({rez})",
-                "{rez} on our xG calls – all the NHL {X} we flagged, checked"]
+                "{rez} on our xG calls – all the NHL {X} we flagged, checked",
+                "xG follow-up: how our NHL {X} calls aged ({rez})",
+                "Three weeks later: were the numbers right about these NHL {X}? ({rez})",
+                "Lucky or not? Checking our NHL {X} calls – {rez}"]
 VIRSR_FAN_ATS = ["Our fantasy hockey picks went {rez} last week – full results 🏒",
                  "Did our fantasy pickups pay off? {rez} last week",
                  "{rez}: every fantasy hockey pick from last week, checked",
-                 "Fantasy waiver recap: we went {rez} – no edits"]
+                 "Fantasy waiver recap: we went {rez} – no edits",
+                 "Fantasy hockey report card, week of {wk}: {rez}",
+                 "We went {rez} on last week's fantasy hockey picks – here's every call",
+                 "How did last week's fantasy pickups do? {rez}, no excuses",
+                 "Grading our fantasy hockey picks for {wk}: {rez}",
+                 "Did you add our picks? Here's how they did ({rez})",
+                 "Last week's fantasy hockey adds and drops: {rez} – the receipts",
+                 "Fantasy hockey hits and misses, {wk}: we went {rez}",
+                 "{rez} last week – our fantasy hockey waiver calls, graded"]
 # kad nesaskaitīto (EVEN / gandrīz nespēlēja) vairāk nekā skaitīto – virsrakstā nav "1/1" (tas maldinātu)
 VIRSR_FAN_ATS_KLUSS = ["Every fantasy hockey pick from last week, checked 🏒",
                        "Fantasy waiver recap: how last week's picks really did",
-                       "Our fantasy hockey picks from last week – the full results, no edits"]
+                       "Our fantasy hockey picks from last week – the full results, no edits",
+                       "Fantasy hockey report card: our picks for {wk}, graded",
+                       "Last week's fantasy hockey picks – hits, misses and too close to call",
+                       "How did our fantasy pickups really do? Week of {wk}, every call"]
 VIRSR_TIESNESI = ["NHL referee report: {Men} {gads} – Who called the most penalties? 🦓",
                   "Which NHL ref called the most penalties in {Men}?",
                   "The strictest NHL referee of {Men} – the numbers",
-                  "{Men} {gads} referee report: who blew the whistle the most?"]
+                  "{Men} {gads} referee report: who blew the whistle the most?",
+                  "NHL refs in {Men} {gads}: the strictest, the most lenient, the wildest game",
+                  "Who calls the most penalties? NHL referee report for {Men} {gads}"]
 PIN_KOMENTARS_EPASTS = [
     "Want the full fantasy hockey sheet (Google Sheets, updated daily)? Our email is in the description. "
     "Send us a message with the subject \"SHEET\" and we'll get back to you with all the info!",
@@ -1678,6 +1695,7 @@ def atskats(fails, m, a):
                   "badge": "", "skaitlis": f"{rez}", "kr": ZALS if vert_skaits and ok_skaits / vert_skaits >= 0.5 else SARKANS,
                   "apaksa": f"flagged {dat(lidz0)} · results to {dat(lidz2)}", "datums": lidz2},
         "virsraksts": reta_frase(VIRSR_XG_ATS, veids=f"atskats_{veids}", n=3).format(X=temats, rez=rez),
+        "virsr_kandidati": virsr_kandidati(VIRSR_XG_ATS, {"X": temats, "rez": rez}),
         "saraksts": saraksts, "apraksts": f"Follow-up on our xG luck list from {dat(lidz0, True)}: what happened next.",
         "nosaukums": f"xg_atskats_{veids}_{lidz0}_{lidz2}",
     }
@@ -3316,8 +3334,10 @@ def atskats_fantasy(j, m, a):
                   "komentars": jautajums("atskats"), "komentars2": "Tell us in the comments", "verdikts": verdikts},
         "zimogs": f"WEEK OF {dat(no).upper()} – {dat(lidz).upper()}  ·  RESULTS", "runa": runa, "lidz": lidz,
         "periods": f"week of {dat(no)} – {dat(lidz, True)}",
-        "virsraksts": reta_frase(VIRSR_FAN_ATS_KLUSS if vien > kopa else VIRSR_FAN_ATS, veids="atskats_fantasy", n=3)
+        "virsraksts": reta_frase((VIRSR_FAN_ATS_KLUSS if vien > kopa else VIRSR_FAN_ATS)[:4], veids="atskats_fantasy", n=3)
                       .format(rez=f"{trap}/{kopa}"),
+        "virsr_kandidati": virsr_kandidati(VIRSR_FAN_ATS_KLUSS if vien > kopa else VIRSR_FAN_ATS,
+                                           {"rez": f"{trap}/{kopa}", "wk": f"{dat(no)} – {dat(lidz)}"}),
         "saraksts": saraksts + [f"Typical waiver player: {med_add:.0f} pt{'' if round(med_add) == 1 else 's'}; "
                                f"typical rostered player: {med_drop:.0f} pt{'' if round(med_drop) == 1 else 's'}",
                                 f"Season record: {H}/{T}"],
@@ -3849,6 +3869,10 @@ def f_serijas(D):
                          (f"Next up: {DIENAS_PILNAS.get(nak[0].split(',')[0], nak[0].split(',')[0].title())}, {nak[1].title().replace('Vs ', 'against the ').replace('@ ', 'at the ')}. "
                           f"Can he make it {n + 1}?") if nak else ""],
                 "yt": f"{vards} has a {nos.lower()} in {n} straight games 🔥",
+                "yt_var": [f"{vards} has a {nos.lower()} in {n} straight games",
+                           f"{n} games in a row with a {nos.lower()} – {vards} is on fire",
+                           f"{vards} just made it {n} straight games with a {nos.lower()}",
+                           f"{vards} keeps going: a {nos.lower()} in {n} straight"],
             })
             _ip_pielikt(out[-1], *_ip_serija(D, pid, n, g, kol, out[-1]["atsl"]))
     return out
@@ -3928,6 +3952,10 @@ def f_komandu_serijas(D):
                      (f"Next up: {DIENAS_PILNAS.get(nak[0].split(',')[0], nak[0].split(',')[0].title())}, {nak[1].title().replace('Vs ', 'against the ').replace('@ ', 'at the ')}. "
                       + (f"Can they make it {n + 1}?" if val else "Will it end?")) if nak else ""],
             "yt": f"The {nos} have {'won' if val else 'gone winless in'} {n} straight 🏒",
+            "yt_var": ([f"The {nos} have won {n} straight", f"{n} wins in a row – the {nos} are rolling",
+                        f"The {nos} can't stop winning: {n} straight"] if val else
+                       [f"The {nos} have gone winless in {n} straight", f"{n} games without a win – the {nos} are in trouble",
+                        f"The {nos} can't buy a win: {n} straight"]),
         })
         out[-1]["hook"] = [x for x in out[-1]["hook"] if x]
         _ip_pielikt(out[-1], *_ip_kom_serija(D, kom, val, g, out[-1]["atsl"]))
@@ -3992,6 +4020,10 @@ def f_lielas_speles(D):
                      f"The {kom_nos(kom)} still lost {i.get('gf', '')} to {i.get('ga', '')}.",
                      f"That's the {_kartas(max(sez_k, 1))} {nos.lower()} of the season" + _vina_reize(sez_k, own_k) + ".", ""],
             "yt": f"{vards} goes off: {G} goals, {A} assists 🔥" if G >= 3 else f"{vards} drops {P} points in one game 🔥",
+            "yt_var": ([f"{vards} goes off: {G} goals, {A} assists", f"{G} goals in one night – {vards} was unstoppable",
+                        f"{vards} scores {G} in one game"] if G >= 3 else
+                       [f"{vards} drops {P} points in one game", f"{P} points in one night – {vards} did it all",
+                        f"{vards} had a {P}-point night"]),
             "_d": {"pid": int(r["playerId"]), "gid": r["game_id"], "G": G, "A": A, "P": P, "vards": vards, "kom": kom, "nos": nos,
                    "sez_k": sez_k, "i": i},
         })
@@ -4138,6 +4170,10 @@ def f_vartsargi(D):
                      (f"That's the {_kartas(max(sez_k, 1))} shutout of the season" + _vina_reize(sez_k, own_s) + ".") if sausa
                      else f"That's more saves than {pct * 100:.1f} percent of starts this season.", ""],
             "yt": f"{vards} stops all {sv_} shots 🥅" if sausa else f"{vards} makes {sv_} saves 🥅",
+            "yt_var": ([f"{vards} stops all {sv_} shots", f"{sv_} saves, zero goals – {vards} was perfect",
+                        f"{vards} turned away all {sv_} shots"] if sausa else
+                       [f"{vards} makes {sv_} saves", f"{sv_} saves in one night – {vards} stood on his head",
+                        f"{vards} faced a barrage and made {sv_} saves"]),
         })
         try:
             _ip_pielikt(out[-1], *_ip_vartsargs(D, r, sausa, i, out[-1]["atsl"]))
@@ -4612,6 +4648,10 @@ def f_speles(D):
                                              kom_nos(uzv)), ""],
                 "atkartojums": atk_,
                 "yt": f"Down {d_} goals… the {kom_nos(uzv)} came back and won 🤯",
+                "yt_var": [f"Down {d_} goals… the {kom_nos(uzv)} came back and won",
+                           f"The {kom_nos(uzv)} trailed by {d_} goals – and still won",
+                           f"A {d_}-goal comeback: the {kom_nos(uzv)} refused to lose",
+                           f"From {d_} goals down, the {kom_nos(uzv)} won it"],
                 "izcelt_rindas": cb_v["rindas"] if cb_v else None, "izcelt_txt": cb_txt,
             })
             try:                                                      # vēla atspēlēšanās (izlīdzināja 3. perioda beigās) – bonuss
@@ -4660,6 +4700,9 @@ def f_speles(D):
                                                      kom_nos(kom)), ""],
                         "atkartojums": atk_,
                         "yt": f"{g_} goals in ONE period – the {kom_nos(kom)} exploded 🔥",
+                        "yt_var": [f"{g_} goals in ONE period – the {kom_nos(kom)} exploded",
+                                   f"The {kom_nos(kom)} scored {g_} goals in a single period",
+                                   f"One period, {g_} goals: the {kom_nos(kom)} went off"],
                         "izcelt_txt": per_txt,
                     })
                     try:
@@ -4699,6 +4742,9 @@ def f_speles(D):
                                              kom_nos(kom)), ""],
                 "atkartojums": atk_,
                 "yt": f"2 goals in {sek} seconds 😳 {kom_nos(kom)}",
+                "yt_var": [f"The {kom_nos(kom)} scored twice in {sek} seconds",
+                           f"{sek} seconds, 2 goals – the {kom_nos(kom)} struck fast",
+                           f"2 goals in {sek} seconds: the {kom_nos(kom)} didn't wait"],
             })
             try:
                 _ip_pielikt(out[-1], *_ip_atri(D, va, divi, kom, r.home_team, io, sek, out[-1]["atsl"]))
@@ -4742,6 +4788,8 @@ def f_speles(D):
                                              kom_nos(uzv)), ""],
                 "atkartojums": atk_,
                 "yt": f"Outshot {z_met}–{u_met}… and WON 🤯",
+                "yt_var": [f"Outshot {z_met}–{u_met}… and WON", f"Outshot {z_met}–{u_met} and still won – how?",
+                           f"The {kom_nos(uzv)} got outshot {z_met}–{u_met}… and won anyway"],
             })
             try:
                 _ip_pielikt(out[-1], *_ip_metieni(D, r.game_id, uzv, out[-1]["atsl"]))
@@ -4786,6 +4834,7 @@ def f_tiesnesi(D):
                  f"{g['pg'].iloc[0]:.1f} penalties per game. League average: {vid:.1f}.",
                  f"That's {(g['pg'].iloc[0] / vid - 1) * 100:.0f} percent more than average.", ""],
         "yt": f"The strictest referee in the NHL this season 🦓",
+        "yt_var": ["The strictest referee in the NHL this season", "Which NHL ref calls the most penalties this season?"],
     }]
 
 
@@ -5410,7 +5459,8 @@ def veids_tiesnesi(m, a):
                   "follow": "FOLLOW FOR MONTHLY REF REPORTS", "komentars": kom1, "komentars2": kom2, "verdikts": verdikts},
         "zimogs": zim, "runa": runa, "lidz": beigas.strftime("%Y-%m-%d"),
         "periods": per_txt + f", {len(g)} games",
-        "virsraksts": reta_frase(VIRSR_TIESNESI, veids="tiesnesi", n=3).format(Men=MEN.capitalize(), gads=men.year),
+        "virsraksts": reta_frase(VIRSR_TIESNESI[:4], veids="tiesnesi", n=3).format(Men=MEN.capitalize(), gads=men.year),
+        "virsr_kandidati": virsr_kandidati(VIRSR_TIESNESI, {"Men": MEN.capitalize(), "gads": men.year}),
         "saraksts": ["Strictest (penalties per game):"] + [f"{a_}  {b_}  {c_}" for a_, b_, c_ in rind(strict)]
                     + ["Most lenient:"] + [f"{a_}  {b_}  {c_}" for a_, b_, c_ in rind(lenient)]
                     + [f"League average: {vid:.1f} penalties per game",
@@ -5864,6 +5914,230 @@ def yt_virsraksts(v):
     return v + "…"
 
 
+# ================================================================ VIRSRAKSTI – NEKAD NEATKĀRTOJAS, DAŽĀDI (kopš 09.12.2026)
+# Katrs video veids iedod virsrakstu kandidātus s["virsr_kandidati"] = [(šablons, teksts)] (+ s["virsraksts"]).
+# virsraksts_galigais() izvēlas: (1) nekad tieši tāds pats kā kāds agrāk (normalizēts – bez reģistra, emocijzīmēm, #tagiem,
+# pieturzīmēm); (2) ne tas pats "skelets" (cipari → #, piem. "Down 3 goals…" = "Down 4 goals…") pēdējās VIRSR_SKELETS_DIENAS;
+# (3) šablons, kas kanālā nav lietots visilgāk (atpazīst arī vecos virsrakstus, kas nav vēsturē); (4) cits sākums nekā
+# pēdējiem VIRSR_SAKUMS_N kanāla video ("Guess who…" pēc "Guess which…" – nē). Ja der nekas – pievieno datumu.
+# Vēsture: video\virsrakstu_vesture.json + visu video mapju .txt + jau publicētie (PUBLICETIE_VIRSRAKSTI).
+VIRSR_VESTURE = "virsrakstu_vesture.json"
+VIRSR_SKELETS_DIENAS = 60
+VIRSR_SAKUMS_N = 3
+PUBLICETIE_VIRSRAKSTI = [   # YouTube Studio eksports 09.12.2026 (līdz tam publicētie)
+    ("2026-10-26", "Leon Draisaitl is running HOT… but xG says it won't last"),
+    ("2026-10-28", "3 fantasy hockey streamers for the rest of the week – Joel Farabee has 3 games left"),
+    ("2026-10-30", "Connor McDavid has a point in 13 straight games + 4 more stats of the week"),
+    ("2026-10-31", "3 fantasy hockey pickups & 2 drops for next week – Matvei Gridin is a must-add"),
+    ("2026-11-01", "NHL referee report: October 2026 - Who called the most penalties?"),
+    ("2026-11-02", "Jacob Fowler is STEALING games – the numbers"),
+    ("2026-11-04", "3 fantasy hockey streamers for the rest of the week – guess who has 3 games left"),
+    ("2026-11-06", "Down 4 goals… guess which team came back and won + 4 more NHL stats that stood out this week"),
+    ("2026-11-07", "3 fantasy hockey pickups & 2 drops for next week – guess who's a must-add"),
+    ("2026-11-09", "Guess which team is winning on LUCK – here's the proof"),
+    ("2026-11-10", "Did our fantasy pickups pay off? 2/3 last week"),
+    ("2026-11-11", "Tristan Luneau is just 30% rostered with 3 games left – fantasy hockey streamers"),
+    ("2026-11-13", "Down 3 goals… guess which team came back and won + 4 more stats of the week"),
+    ("2026-11-14", "Guess who has the longest active point streak in the NHL"),
+    ("2026-11-15", "Guess who's still on waivers – 3 fantasy pickups for next week"),
+    ("2026-11-16", "Guess who's the luckiest scorer in the NHL right now"),
+    ("2026-11-17", "2/4: every fantasy hockey pick from last week, checked"),
+    ("2026-11-19", "Need games before Sunday? 3 fantasy hockey streamers, led by Sam Rinzel"),
+    ("2026-11-19", "5/6 on our xG calls – all the NHL players we flagged, checked"),
+    ("2026-11-20", "Down 4 goals… guess which team came back and won + 4 more NHL stats that stood out this week"),
+    ("2026-11-22", "Guess who's rostered in just 25% of leagues – next week's fantasy pickups"),
+    ("2026-11-23", "Brick wall or luck? Guess which goalie the numbers love"),
+    ("2026-11-24", "Fantasy waiver recap: we went 2/4 – no edits"),
+    ("2026-11-25", "3 fantasy hockey streamers for the rest of the week – Logan Mailloux has 3 games left"),
+    ("2026-11-26", "Hit or miss? We checked our xG calls on NHL goalies (6/6)"),
+    ("2026-11-29", "Next week's fantasy hockey moves: 3 adds, 2 drops – guess who"),
+    ("2026-11-30", "Guess which team is winning on LUCK – here's the proof"),
+    ("2026-12-01", "Every fantasy hockey pick from last week, checked"),
+    ("2026-12-02", "Stream Sam Rinzel? 3 fantasy hockey streamers before Sunday"),
+    ("2026-12-04", "Down 3 goals… guess which team came back and won + 4 more stats of the week"),
+    ("2026-12-04", "4/6 on our xG calls – all the NHL teams we flagged, checked"),
+    ("2026-12-05", "Streak watch: who's still rolling? Guess the leader"),
+    ("2026-12-06", "Fantasy hockey waiver wire: 3 adds, 2 drops – guess the steal of the week"),
+    ("2026-12-07", "0 goals on 3.5 expected – guess who's due"),
+    ("2026-12-08", "Did our fantasy pickups pay off? 2/5 last week"),
+]
+# faktu video ietvars ap galveno faktu ({k} – fakts, {n} – vēl cik, {N} – kopā)
+FAKTI_VIRSR_IETVARI = ["{k} + {n} more NHL stats that stood out this week",
+                       "{k} + {n} more stats of the week",
+                       "{k} (+{n} more from this NHL week)",
+                       "This week in the NHL: {k}",
+                       "The NHL week in numbers: {k}",
+                       "{k} – plus {n} more numbers you missed this week",
+                       "{N} NHL stats from this week, starting with: {k}",
+                       "NHL stats of the week: {k}"]
+FAKTI_VIRSR_VIENS = ["{k}", "This week in the NHL: {k}", "NHL stat of the week: {k}", "{k} – the numbers"]
+
+
+def _v_norm(t):
+    t = bez_emoji(str(t or "")).lower()
+    t = re.sub(r"#\w+", " ", t)
+    t = re.sub(r"[^\w%/]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _v_skelets(t):
+    return re.sub(r"\d+(?:[.,/]\d+)*", "#", _v_norm(t))
+
+
+def _v_sakums(t):
+    return " ".join(_v_skelets(t).split()[:2])
+
+
+def _v_sablona_re(tmpl):
+    """Šablons → regulārā izteiksme normalizētam virsrakstam (lauki – jebkas), lai atpazītu arī vecos virsrakstus."""
+    t = re.sub(r"\{[^{}]*\}", " qqlaukqq ", str(tmpl))
+    t = _v_norm(t)
+    if not t.replace("qqlaukqq", "").strip():
+        return None
+    parts = [re.escape(x) if x != "qqlaukqq" else "(?:.*?)" for x in t.split(" ")]
+    return re.compile(r"^\s*" + r"\s*".join(parts) + r"\s*$")
+
+
+def virsr_kandidati(saraksts, lauki):
+    """[(šablons, teksts)] – visi šabloni, kuriem ir visi lauki (tukšie lauki neder)."""
+    lauki = {k: v for k, v in (lauki or {}).items() if v not in (None, "")}
+    out = []
+    for x in saraksts:
+        try:
+            out.append((x, re.sub(r"\s+", " ", x.format(**lauki)).strip()))
+        except (KeyError, IndexError, ValueError):
+            pass
+    return out
+
+
+def _txt_virsraksts(p):
+    """Virsraksts no video .txt (rinda pēc "===== VIRSRAKSTS")."""
+    try:
+        with open(p, encoding="utf-8") as f:
+            rr = f.read().splitlines()
+        for i, r in enumerate(rr):
+            if r.startswith("===== VIRSRAKSTS"):
+                return next((x.strip() for x in rr[i + 1:i + 4] if x.strip()), None)
+    except OSError:
+        pass
+    return None
+
+
+def virsrakstu_vesture(mape):
+    """[{datums, veids, virsraksts, sablons, mape}] – json + video mapju .txt (arī vecie) + PUBLICETIE_VIRSRAKSTI.
+    Testa mapē (video_test) – arī īstā video\\ vēsture (tikai lasīšanai)."""
+    out, mapes = [], [mape]
+    galv = os.path.join(BASE, "video")
+    if os.path.abspath(galv) != os.path.abspath(mape):
+        mapes.append(galv)
+    redz = set()
+    for mp in mapes:
+        p = os.path.join(mp, VIRSR_VESTURE)
+        try:
+            for x in (json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []):
+                out.append(x)
+                redz.add((mp, x.get("mape")))
+        except (OSError, ValueError):
+            pass
+        for d in sorted(os.listdir(mp)) if os.path.isdir(mp) else []:
+            dd = os.path.join(mp, d)
+            if (mp, d) in redz or not os.path.isdir(dd) or not re.match(r"\d{4}-\d{2}-\d{2}_", d):
+                continue
+            info = os.path.join(dd, "INFO.txt")
+            try:
+                if os.path.exists(info) and "NEIZMANTOTS:" in open(info, encoding="utf-8").read():
+                    continue
+            except OSError:
+                pass
+            for fn in os.listdir(dd):
+                if fn.endswith(".txt") and fn != "INFO.txt":
+                    v = _txt_virsraksts(os.path.join(dd, fn))
+                    if v:
+                        out.append({"datums": d[:10], "veids": re.sub(r"_\d+$", "", d[11:]), "virsraksts": v, "mape": d})
+    out += [{"datums": d_, "veids": None, "virsraksts": v_, "mape": None} for d_, v_ in PUBLICETIE_VIRSRAKSTI]
+    return sorted(out, key=lambda x: str(x.get("datums", "")))
+
+
+def virsraksts_galigais(s, veids, mape, sodien=None):
+    """Izvēlas galīgo YouTube virsrakstu (sk. sadaļas aprakstu) → s["virsraksts"], s["_virsr_sablons"]."""
+    import random
+    sodien = pd.Timestamp(sodien or pd.Timestamp.now()).normalize()
+    if s.get("_virsr_fakti"):                                         # faktu video – ietvari ap galveno faktu
+        vf = s["_virsr_fakti"]
+        n = int(vf.get("n") or 1)
+        kand = []
+        for k_ in vf.get("kodoli") or []:
+            k_ = re.sub(r"\s+", " ", bez_emoji(k_)).strip().rstrip(" –-")
+            for t_ in (FAKTI_VIRSR_IETVARI if n > 1 else FAKTI_VIRSR_VIENS):
+                if ":" in k_ and ": {k}" in t_:                       # bez divām kolām vienā virsrakstā
+                    continue
+                kand.append((t_, t_.format(k=k_, n=n - 1, N=n), k_))
+        s["virsr_kandidati"] = kand + list(s.get("virsr_kandidati") or [])
+    kand = [(str(x[0]), re.sub(r"\s+", " ", bez_emoji(x[1])).strip(), x[2] if len(x) > 2 else None)
+            for x in (s.get("virsr_kandidati") or []) if x[1]]
+    orig = re.sub(r"\s+", " ", bez_emoji(s.get("virsraksts") or "")).strip()
+    if orig and all(_v_norm(x[1]) != _v_norm(orig) for x in kand):
+        kand.append(("orig:" + str(veids), orig, None))
+    if not kand:
+        return s
+    vest = virsrakstu_vesture(mape)
+    normi = {_v_norm(x["virsraksts"]) for x in vest}
+    robeza = (sodien - timedelta(days=VIRSR_SKELETS_DIENAS)).strftime("%Y-%m-%d")
+    skeleti = {_v_skelets(x["virsraksts"]) for x in vest if str(x.get("datums", "")) >= robeza}
+    pedejie = [x for x in vest if x.get("virsraksts")][-VIRSR_SAKUMS_N:]
+    sakumi = {_v_sakums(x["virsraksts"]) for x in pedejie}
+    vn = [(str(x.get("datums", "")), _v_norm(x["virsraksts"]), x.get("sablons")) for x in vest]
+    rnd = random.Random()
+
+    def pedeja_reize(tmpl):
+        r_ = _v_sablona_re(tmpl) if not str(tmpl).startswith("orig:") else None
+        d_ = ""
+        for dat_, nrm, sab in vn:
+            if sab == tmpl or (r_ is not None and r_.match(nrm)):
+                d_ = max(d_, dat_)
+        return d_
+
+    def garums(t):
+        return len(bez_emoji(t).strip()) + len(" #NHL #Shorts") > YT_MAX
+
+    vsk = [(str(x.get("datums", "")), _v_skelets(x["virsraksts"])) for x in vest]
+
+    def kodola_reize(k_):                                             # faktu video: galvenā fakta formulējums – kad pēdējo reizi
+        if not k_:
+            return ""
+        ks = _v_skelets(k_)
+        return max((d_ for d_, x in vsk if ks in x), default="")
+
+    der = [x for x in kand if _v_norm(x[1]) not in normi and _v_skelets(x[1]) not in skeleti]
+    if der:
+        izv = min(der, key=lambda x: (max(pedeja_reize(x[0]), kodola_reize(x[2])), _v_sakums(x[1]) in sakumi, garums(x[1]),
+                                      rnd.random()))
+    else:                                                             # viss jau bijis – datums padara unikālu
+        x = min(kand, key=lambda x: (pedeja_reize(x[0]), garums(x[1]), rnd.random()))
+        izv = (x[0], f"{x[1]} ({sodien:%b} {sodien.day})")
+        print("VIRSRAKSTS: visi varianti jau bijuši – pievienots datums")
+    if _v_norm(izv[1]) != _v_norm(orig):
+        print(f"VIRSRAKSTS: \"{izv[1]}\"" + (f"   (bija: \"{orig}\")" if orig else ""))
+    s["virsraksts"], s["_virsr_sablons"] = izv[1], izv[0]
+    return s
+
+
+def virsrakstu_pierakstit(mape, s, veids, mapes_nos, sodien=None):
+    p = os.path.join(mape, VIRSR_VESTURE)
+    try:
+        vest = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else []
+    except (OSError, ValueError):
+        vest = []
+    vest.append({"datums": f"{pd.Timestamp(sodien or pd.Timestamp.now()):%Y-%m-%d}", "veids": veids,
+                 "virsraksts": bez_emoji(s.get("virsraksts") or "").strip(), "sablons": s.get("_virsr_sablons"),
+                 "mape": mapes_nos})
+    try:
+        with open(p, "w", encoding="utf-8") as f:
+            json.dump(vest[-1500:], f, ensure_ascii=False, indent=1)
+    except OSError:
+        pass
+
+
 def cta_epasts(kontakts=""):
     """E-pasts Google Sheets piedāvājumam: --kontakts (ja tas ir e-pasts), citādi KONTAKTS_EPASTS ("" – nav)."""
     k = str(kontakts or "").strip()
@@ -5905,7 +6179,8 @@ def neizmantots_video(mape, cels):
     nos = os.path.basename(os.path.normpath(cels))
     dirs = os.path.join(mape, nos)
     darits = []
-    for fv, ko in ((FAKTU_VESTURE, "faktu vēstures"), (FANTASY_IETEIKUMI, "fantasy / streameru ieteikumiem")):
+    for fv, ko in ((FAKTU_VESTURE, "faktu vēstures"), (FANTASY_IETEIKUMI, "fantasy / streameru ieteikumiem"),
+                   (VIRSR_VESTURE, "virsrakstu vēstures – virsrakstu var izmantot vēlreiz")):
         p_ = os.path.join(mape, fv)
         try:
             vest = json.load(open(p_, encoding="utf-8")) if os.path.exists(p_) else []
@@ -6075,6 +6350,11 @@ def main():
         if em_ and not SHEET_SAITE:
             s["_pin_komentars"] = reta_frase(PIN_KOMENTARS_EPASTS, veids=a.veids, n=2)
 
+    try:                                                              # virsraksts: nekad neatkārtojas, dažādi šabloni
+        virsraksts_galigais(s, veids_txt, a.mape)
+    except Exception as ex:                                           # noqa: BLE001
+        print(f"  (virsraksta izvēle: {type(ex).__name__}: {ex} – paliek sākotnējais)")
+
     # katrai ģenerācijai sava mape: video/<šodienas datums>_<veids>/ (ja jau ir – _2, _3 ...)
     tagad = pd.Timestamp.now()
     mape = os.path.join(a.mape, f"{tagad:%Y-%m-%d}_{veids_txt}")
@@ -6112,6 +6392,7 @@ def main():
                    f"{cta_komentars(kontakts, s.get('_pin_komentars'))}\n\n" if ar_cta else "")
                 + "===== RUNAS TEKSTS – tikai tev, nekopē =====\n"
                 + "\n".join(f"{i}. {t}" for i, t in enumerate(s["runa"])) + "\n"))   # bez emocijzīmēm (kopš 04.11.)
+    virsrakstu_pierakstit(a.mape, s, veids_txt, os.path.basename(mape), tagad)
     json_fails = None
     if "momentuzn" in s and not a.atskats and a.veids in XG_VEIDI_ATSK and not XG_ATSKATI:
         s.pop("momentuzn")                                            # xG atskati izslēgti (kopš 09.12.2026)
