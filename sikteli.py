@@ -47,9 +47,12 @@ SERIJAS = {                                                           # veids: (
     "fakti": ((251, 146, 60), "fakti"),
     "serijas": ((45, 212, 191), "streak watch"),
     "tiesnesi": ((250, 204, 21), "tiesneši"),                         # kopš 09.12.2026 (tiesneša krekls ar "?")
+    "pirkt_pardot": ((56, 189, 248), "pirkt lēti / pārdot dārgi"),     # kopš 09.12.2026 (xG video vietā)
+    "vartsargu_streameri": ((129, 140, 248), "vārtsargu streameri"),  # kopš 09.12.2026
 }
 SECIBA = {"xg_sp": "BDEA", "xg_va": "BEDA", "xg_kom": "EA", "fantasy": "BFA", "streameri": "BFA",
-          "fakti": "FDBA", "xg_atsk": "KEA", "fan_atsk": "KEA", "serijas": "BA", "tiesnesi": "BFEA"}
+          "fakti": "FDBA", "xg_atsk": "KEA", "fan_atsk": "KEA", "serijas": "BA", "tiesnesi": "BFEA",
+          "pirkt_pardot": "BDEA", "vartsargu_streameri": "BFA"}
 NOSAUKUMI = {"0": "vecais", "A": "serijas_krasa", "B": "komandas_krekls", "D": "laukums", "E": "divas_puses",
              "F": "grafiks", "J": "teksts", "K": "ceks"}
 J_PEC = 6                                                             # J – ne biežāk kā reizi 6 video (kanālā kopā)
@@ -66,7 +69,8 @@ _KESA = {}
 # ---------------------------------------------------------------- palīgi
 def _veids(tag):
     t = str(tag).upper()
-    for atsl, v in (("FOLLOW-UP", "xg_atsk"), ("GOALIE", "xg_va"), ("TEAM LUCK", "xg_kom"), ("LUCK REPORT", "xg_sp"),
+    for atsl, v in (("GOALIE STREAM", "vartsargu_streameri"), ("TRADE TARGET", "pirkt_pardot"),
+                    ("FOLLOW-UP", "xg_atsk"), ("GOALIE", "xg_va"), ("TEAM LUCK", "xg_kom"), ("LUCK REPORT", "xg_sp"),
                     ("RECAP", "fan_atsk"), ("STREAMER", "streameri"), ("WAIVER", "fantasy"), ("FANTASY", "fantasy"),
                     ("WEEK IN NUMBERS", "fakti"), ("STREAK WATCH", "serijas"), ("REFEREE", "tiesnesi")):
         if atsl in t:
@@ -632,6 +636,9 @@ def _d_dati(c):
     p = [(float(x), float(y), 2 if g else 0) for (x, y, g) in sp["punkti"]]
     txt = [str(t) for t in sp.get("txt") or []]
     ng = sum(1 for q in p if q[2])
+    mg = next((re.match(r"\s*(\d+)\s*goals?", t, re.I) for t in txt if re.match(r"\s*\d+\s*goals?", t, re.I)), None)
+    if mg:                                                            # ripā – izlase (≤ 80 metieni), skaits – no kartītes
+        ng = int(mg.group(1))
     sh = next((t for t in txt if "shot" in t.lower()), f"{len(p)} shots")
     gl = "GOALS AGAINST" if "AGAINST" in str(sp.get("lab", "")).upper() else "GOALS"
     return p, [((239, 68, 68), f"{ng} {gl}"), ((100, 116, 139), sh.upper())], "xg"
@@ -801,6 +808,14 @@ def _f_dati(c):
             st = [(math.log10(1 + n), str(lab), i == hh.get("hero")) for i, (lab, n) in enumerate(hh["bins"])]
             return {"stabi": st, "liels": liels, "vien": vien, "apr": str(hh.get("z1") or apr).upper(), "vertibas": False}
         return None
+    if c["veids"] == "vartsargu_streameri":                           # #1 nedēļa: pretinieki krāsās, paredzamie starti
+        viz = (c["varonis"] or {}).get("viz") or {}
+        ned, st_ = viz.get("ned") or [], _spec(c["varonis"], "skaitlis")
+        if len(ned) != 7 or not st_:
+            return None
+        rost = viz.get("rost")
+        return {"dienas": ned, "liels": str(st_.get("val", "")), "vien": "PROJECTED STARTS",
+                "apr": "NEXT WEEK" + (f"  ·  {rost:.0f}% ROSTERED" if isinstance(rost, (int, float)) else "")}
     a = s.get("aki_f") or {}
     ap = a.get("apli") or []
     liels_ = str(a.get("liels") or "")
