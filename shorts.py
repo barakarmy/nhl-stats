@@ -4873,12 +4873,14 @@ def veids_tiesnesi(m, a):
     runa = [f"{MEN.capitalize()} referee report. Who called the most penalties in the NHL this month?",
             f"The strictest: {top}, {top_pg:.1f} penalties per game. League average: {vid:.1f}.",
             f"The most lenient: {low}, only {low_pg:.1f} per game. {maigs[1]}"]
+    ri = {"stingr": 1, "maigs": 2}                                    # runa indeksi jaunajam izskatam (ShortsB, kopš 09.12.2026)
 
     # ---- 1) stingrākais pret vidējo
     pct = (top_pg / vid - 1) * 100
     kartes.append({"tips": "fakts_konteksts", "ilgums": 4.0, **kopa, "pill_k": "STRICTEST VS AVERAGE", "k_skaitlis": f"+{pct:.0f}%",
                    "konteksts": [f"MORE PENALTIES WITH {top.upper()} ON THE ICE", f"{top_pg:.1f} per game vs league average {vid:.1f}"]})
     runa.append(f"With {top} on the ice, teams took {pct:.0f} percent more penalties than average.")
+    ri["pct"] = len(runa) - 1
 
     # ---- 2) stingrākā tiesneša mēnesis pa spēlēm
     rt = rows[rows["vards"] == top].sort_values("datums")
@@ -4895,6 +4897,7 @@ def veids_tiesnesi(m, a):
                    if str(mx["game_id"]) == str(g.sort_values("pen_total", ascending=False).iloc[0]["game_id"]) else
                    f"His busiest night: {int(mx['pen_total'])} penalties, {kom_nos(mx['away_team'])} at {kom_nos(mx['home_team'])}.")
         runa.append(reta_frase(REF_GAME_BY_GAME, veids="tiesnesi", n=2).format(n=virs, m=len(rt)) + " " + vel_txt)
+        ri["gbg"] = len(runa) - 1
 
     # ---- 3) trakākā spēle + padziļināti (periodi, vairākums, rezultāts)
     w = g.sort_values("pen_total", ascending=False).iloc[0]
@@ -4914,13 +4917,15 @@ def veids_tiesnesi(m, a):
                                  f"Referees: {w['tiesnesi'].replace(' & ', ' · ')}"]})
     runa.append(f"The wildest game of the month: {int(w['pen_total'])} penalties, {kom_nos(A_)} at {kom_nos(H_)}. "
                 f"Referees: {w['tiesnesi'].replace(' & ', ' and ')}.")
+    ri["wild"] = len(runa) - 1
     if ws is not None:
-        per_r = []
+        per_r, per_ah = [], []
         for i, nos in enumerate(("1ST PERIOD", "2ND PERIOD", "3RD PERIOD", "OVERTIME")):
             sfx = f"p{i + 1}" if i < 3 else "ot"
             a_, h_ = _n(ws.get(f"away_pen_{sfx}")), _n(ws.get(f"home_pen_{sfx}"))
             if i < 3 or a_ + h_:
                 per_r.append((nos, f"{A_} {a_}  ·  {H_} {h_}", f"{a_ + h_}"))
+                per_ah.append((["1ST", "2ND", "3RD", "OT"][i], a_, h_))
         pim_a, pim_h = _n(ws.get("away_pim_total")), _n(ws.get("home_pim_total"))
         ip_ = int(np.argmax([_n(x[2]) for x in per_r]))
         kartes.append({"tips": "fakts_saraksts", "ilgums": 3.8, **kopa, "saraksts_virs": "THE WILDEST GAME · PERIOD BY PERIOD",
@@ -4929,6 +4934,7 @@ def veids_tiesnesi(m, a):
         runa.append(reta_frase(REF_PERIODI, veids="tiesnesi", n=2).format(
             per=["first", "second", "third", "overtime"][ip_] + ("" if ip_ == 3 else " period"), k=per_r[ip_][2])
             + f" {pim_a + pim_h} penalty minutes in total.")
+        ri["per"] = len(runa) - 1
         ppg_a, ppo_a, ppg_h, ppo_h = (_n(ws.get(k)) for k in ("away_ppg", "away_pp_opp", "home_ppg", "home_pp_opp"))
         kont = ["POWER-PLAY GOALS", f"Power play: {A_} {ppg_a}/{ppo_a} · {H_} {ppg_h}/{ppo_h}"]
         if rez_txt:
@@ -4957,6 +4963,7 @@ def veids_tiesnesi(m, a):
             vr = vr.rstrip(".") + rez_runa.replace(f"The {kom_nos(uzv)} won", " and won")
             rez_runa = ""
         runa.append(vr + (" " + rez_runa if rez_runa else ""))
+        ri["pp"] = len(runa) - 1
 
     # ---- 4) periodi visā līgā
     per = (g[["pen_p1", "pen_p2", "pen_p3"]].sum() / max(1, g["pen_total"].sum())).values
@@ -4967,6 +4974,7 @@ def veids_tiesnesi(m, a):
                    "rindas": [(f"{p} PERIOD", f"{int(n_)} calls", f"{v * 100:.0f}%") for p, n_, v in zip(("1ST", "2ND", "3RD"), per_n, per)],
                    "kopsavilkums": f"TOTAL: {int(per_n.sum())} CALLS IN {len(g)} GAMES"})
     runa.append(reta_frase(REF_LIGA, veids="tiesnesi", n=2).format(per=["first", "second", "third"][ip], pct=f"{per[ip] * 100:.0f}"))
+    ri["liga"] = len(runa) - 1
 
     # ---- papildainu kandidāti: (atslēga, interesantums, ainas dati, runa, teksts INFO)
     kand = []
@@ -4988,12 +4996,14 @@ def veids_tiesnesi(m, a):
         kand.append(("komanda", (kg["mean"].iloc[0] / k_vid - 1) / 0.35, {
             "tips2": "saraksts", "saraksts_virs": "MOST PENALIZED TEAMS", "pill_kr": SARKANS, "vards_w": 330, "vards_kr": BALTS,
             "rindas": [(knos(k), f"{int(x['count'])} GP", f"{x['mean']:.1f}") for k, x in kg.head(REF_SARAKSTS - 2).iterrows()],
+            "kodi": [str(k) for k in kg.head(REF_SARAKSTS - 2).index],
             "kopsavilkums": f"TEAM AVERAGE: {k_vid:.1f} PER GAME"},
             f"The most penalized team this month: the {kom_nos(kt)}, {kg['mean'].iloc[0]:.1f} penalties per game.",
             f"komanda: {kt} {kg['mean'].iloc[0]:.1f}"))
         kand.append(("tirakie", (1 - kg["mean"].iloc[-1] / k_vid) / 0.35, {
             "tips2": "saraksts", "saraksts_virs": "MOST DISCIPLINED TEAMS", "pill_kr": ZALS, "vards_w": 330, "vards_kr": BALTS,
             "rindas": [(knos(k), f"{int(x['count'])} GP", f"{x['mean']:.1f}") for k, x in kg.tail(REF_SARAKSTS - 2).iloc[::-1].iterrows()],
+            "kodi": [str(k) for k in kg.tail(REF_SARAKSTS - 2).iloc[::-1].index],
             "kopsavilkums": f"TEAM AVERAGE: {k_vid:.1f} PER GAME"},
             f"The most disciplined team: the {kom_nos(kc)}, only {kg['mean'].iloc[-1]:.1f} penalties per game.",
             f"tirakie: {kc} {kg['mean'].iloc[-1]:.1f}"))
@@ -5011,6 +5021,7 @@ def veids_tiesnesi(m, a):
             kand.append(("pp", (pk["pct"].iloc[0] / max(0.01, lg) - 1) / 0.6, {
                 "tips2": "saraksts", "saraksts_virs": "WHO MADE THEM PAY? · POWER PLAY", "pill_kr": DZELTENS, "vards_w": 330, "vards_kr": BALTS,
                 "rindas": [(knos(k), f"{int(x['g'])}/{int(x['o'])}", f"{x['pct'] * 100:.0f}%") for k, x in pk.head(REF_SARAKSTS - 2).iterrows()],
+                "kodi": [str(k) for k in pk.head(REF_SARAKSTS - 2).index],
                 "kopsavilkums": f"LEAGUE POWER PLAY: {lg * 100:.0f}%"},
                 f"Who made them pay? The {kom_nos(kt)} scored on {pk['pct'].iloc[0] * 100:.0f} percent of their power plays.",
                 f"pp: {kt} {pk['pct'].iloc[0] * 100:.0f}%"))
@@ -5028,6 +5039,7 @@ def veids_tiesnesi(m, a):
                 kand.append(("pk", (lgk - pkk["pct"].iloc[0]) / 0.08, {
                     "tips2": "saraksts", "saraksts_virs": "WHO COULDN'T KILL IT? · PENALTY KILL", "pill_kr": SARKANS, "vards_w": 330, "vards_kr": BALTS,
                     "rindas": [(knos(k), f"{int(x['o'] - x['g'])}/{int(x['o'])}", f"{x['pct'] * 100:.0f}%") for k, x in pkk.head(REF_SARAKSTS - 2).iterrows()],
+                    "kodi": [str(k) for k in pkk.head(REF_SARAKSTS - 2).index],
                     "kopsavilkums": f"LEAGUE PENALTY KILL: {lgk * 100:.0f}%"},
                     f"And the worst penalty kill: the {kom_nos(kw)}, only {pkk['pct'].iloc[0] * 100:.0f} percent.",
                     f"pk: {kw} {pkk['pct'].iloc[0] * 100:.0f}%"))
@@ -5042,6 +5054,7 @@ def veids_tiesnesi(m, a):
             kand.append(("speletajs", 0.6 + 0.15 * (p0["n"] - ps["n"].iloc[2]), {
                 "tips2": "saraksts", "saraksts_virs": "MOST PENALIZED PLAYERS", "pill_kr": SARKANS, "vards_w": 470, "vards_kr": BALTS,
                 "rindas": [(str(x["vards"]), f"{x['kom']} · {int(x['gp'])} GP", f"{int(x['n'])}") for _, x in ps.head(REF_SARAKSTS - 2).iterrows()],
+                "kodi": [str(x["kom"]) for _, x in ps.head(REF_SARAKSTS - 2).iterrows()],
                 "kopsavilkums": f"MINOR PENALTIES TAKEN IN {MEN}"},
                 f"The most penalized player: {p0['vards']}, {int(p0['n'])} minor penalties in {int(p0['gp'])} games.",
                 f"speletajs: {p0['vards']} {int(p0['n'])}"))
@@ -5117,6 +5130,29 @@ def veids_tiesnesi(m, a):
 
     per_txt = f"{MEN.capitalize()} {men.year}" + ("" if pilns else f" (through {dat(beigas, True)})")
     zim = f"{MEN} {men.year}" + ("" if pilns else f" · THROUGH {dat(beigas).upper()}")
+    # strukturēti dati ShortsB jaunajam izskatam (kopš 09.12.2026): saraksti, trakākā spēle, papildainu kandidāti, runa
+    ref_r = lambda df: [{"vards": str(k), "sp": int(x["sp"]), "pen": int(x["pen"]), "pg": float(x["pg"])}   # noqa: E731
+                        for k, x in df.iterrows()]
+    _ref = {"men": str(men), "MEN": MEN, "gads": men.year, "NEXT": NEXT, "vid": float(vid), "top": top, "low": low,
+            "top_pg": float(top_pg), "low_pg": float(low_pg), "pct": float(pct), "min_sp": min_sp, "n_speles": len(g),
+            "pilns": bool(pilns), "beigas": beigas.strftime("%Y-%m-%d"), "strict": ref_r(strict), "lenient": ref_r(lenient),
+            "maigs": list(maigs), "runa": list(runa), "ri": dict(ri), "kand": [{"k": k, "vert": float(vert[k]), "dati": d_, "runa": r_}
+                                                                      for k, _, d_, r_, _ in kand],
+            "pag": sorted(pag), "izv_k": list(izv_k), "outro": {"id": outro_id, "runa": runa_o, "komentars": kom1, "komentars2": kom2},
+            "liga_per": {"pct": [float(x) for x in per], "n": [int(x) for x in per_n], "spele": len(g)}}
+    if len(rt) >= 3:
+        _ref["gbg"] = {"rindas": [{"datums": str(x["datums"]), "away": str(x["away_team"]), "home": str(x["home_team"]),
+                                   "pen": int(x["pen_total"])} for _, x in rt.tail(REF_SARAKSTS).iterrows()],
+                       "virs": int((rt["pen_total"] > vid).sum()), "m": len(rt), "max_gid": str(rt.loc[rt["pen_total"].idxmax(), "game_id"])}
+    _ref["wild"] = {"A": A_, "H": H_, "datums": str(w["datums"]), "pen": int(w["pen_total"]), "gid": str(w["game_id"]),
+                    "refs": [x.strip() for x in str(w["tiesnesi"]).split("&")]}
+    if ws is not None:
+        _ref["wild"].update({"per": per_ah,
+                             "pim": [int(pim_a), int(pim_h)], "pp": [int(ppg_a), int(ppo_a), int(ppg_h), int(ppo_h)],
+                             "rezultats": [_n(ws["away_total"]), _n(ws["home_total"])], "beidzas": str(ws.get("spele_beidzas", "") or ""),
+                             "uzv": uzv, "konteksts": list(kont), "birka": birka_w if "birka_w" in locals() else ""})
+    if nak:
+        _ref["nak"] = {"ref": ref, "away": na, "home": nh, "laiks": nt.isoformat(), "pg": float(pg_)}
     return {
         "intro": None, "kartes": kartes,
         "outro": {"rindas": rindas_o,
@@ -5135,7 +5171,7 @@ def veids_tiesnesi(m, a):
         "nosaukums": f"tiesnesi_{men}",
         "thumb": {"tag": "NHL  ·  REFEREE REPORT", "hook": [MEN, "STRICTEST REF"], "vards": top, "badge": "",
                   "skaitlis": f"{top_pg:.1f}", "kr": DZELTENS, "apaksa": "penalties per game", "nedela": f"{MEN} {men.year}"},
-        "ref_vesture": {"menesis": str(men), "ainas": izv_k, "stingrakais": top, "outro": outro_id},
+        "ref_vesture": {"menesis": str(men), "ainas": izv_k, "stingrakais": top, "outro": outro_id}, "_ref": _ref,
         "ref_kandidati": [f"{k} {vert[k]:.2f}" + (" ✓" if k in izv_k else "") for k in sorted(vert, key=lambda k: -vert[k])],
     }
 
@@ -5704,8 +5740,9 @@ def main():
                                                          "to no vēsturēm un atskatu gaidīšanas")
     ap.add_argument("--fakts", default=None, help="piektdiena: kandidāta numurs no --fakti saraksta vai 'auto' (= #1)")
     ap.add_argument("--menesis", default=None, help="tiesnesi: mēnesis YYYY-MM (noklusējums: šis mēnesis, ja dati ir līdz 20. datumam vai vēlāk, citādi iepriekšējais)")
-    ap.add_argument("--ref-ainas", default=None, help="tiesnesi: kuras 3 papildu ainas rādīt, piem. 'majas,komanda,pp' "
-                                                      "(varianti: majas, komanda, tirakie, pp, speletajs, tendence; noklusējums – automātiski)")
+    ap.add_argument("--ref-ainas", default=None, help="tiesnesi: kuras papildu ainas rādīt, piem. 'majas,komanda,pp' (īsajā versijā – "
+                                                      "tikai pirmā; varianti: majas, komanda, tirakie, pp, pk, speletajs, tendence, "
+                                                      "periodi – tikai īsajai; noklusējums – automātiski)")
     a = ap.parse_args()
     if a.gaida:
         return gaidosie_atskati(a.mape)
