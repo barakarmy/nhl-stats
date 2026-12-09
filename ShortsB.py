@@ -196,6 +196,8 @@ def verdikts(d, t, t0, teksts, kr, apaksa, y, x0, x1):
 
 def kom_krasas(kom):
     """(primārā, sekundārā) – abas gaišas pietiekami, un savā starpā atšķirīgas."""
+    if str(kom) == "REF":                                             # tiesnesis (kopš 09.12.2026): balts + oranžs (aproces)
+        return (235, 238, 245), (255, 106, 0)
     p = spilgta(S.kkrasa(kom))
     s_ = spilgta(SEKUNDARAS.get(str(kom), (230, 230, 235)))
     if sum(abs(a - b) for a, b in zip(p, s_)) < 90:
@@ -597,6 +599,11 @@ def sfx_notikumi(ainas):
                 ev.append((t0 + 1.75, "boom", 0.7))
         elif tips == "fakts_nak_j":
             ev.append((t0 + 1.3, "boom", 0.6))
+        elif tips == "ref_spele":                                     # trakākā spēle: komandas, skaitlis, stabiņi, zīmogs
+            ev += [(t0 + 0.75, "tick", 0.6), (t0 + 1.0, "tick", 0.6)]
+            ev += [(t0 + 1.35 + i * 0.15, "tick", 0.45) for i in range(len(c.get("per") or []))]
+            if c.get("birka"):
+                ev.append((t0 + 2.25, "boom", 0.7))
         elif tips == "xg_karte":                                     # līgas karte: tick katram izceltajam
             ev += [(t0 + 1.95 + 0.22 * j, "tick", 0.7) for j in range(len(c.get("izcelti", [])))]
         elif tips == "xg_kops":                                       # xG beigu kopsavilkums: rindas ieslīd, nosauktās – tick
@@ -1112,7 +1119,7 @@ def pievienot_aki(s, veids):
         try:
             top = float(stingr["rindas"][0][2])
             vid = float(str(stingr["kopsavilkums"]).split(":")[1].split()[0])
-            pct = round((top / vid - 1) * 100)
+            pct = round((s.get("_ref") or {}).get("pct", (top / vid - 1) * 100))   # tas pats skaitlis, kas kartītē (+28 %)
         except Exception:                                             # noqa: BLE001
             pct = None
         if pct:
@@ -2587,7 +2594,7 @@ def renderet(s, izvade, kanals="", balss=None):
               "fakts_reti": aina_fakts_reti, "fakts_serijas": aina_fakts_serijas, "fakts_ga_serijas": aina_fakts_ga_serijas, "fakts_hc": aina_fakts_hc,
               "fakts_nak_j": aina_fakts_nak_j, "fantasy_divi": aina_fantasy_divi,
               "fantasy_saraksts": aina_fantasy_saraksts, "fantasy_kalendars": aina_fantasy_kalendars,
-              "fantasy_ats_saraksts": aina_fantasy_ats_saraksts, "xg_kops": aina_xg_kops}
+              "fantasy_ats_saraksts": aina_fantasy_ats_saraksts, "xg_kops": aina_xg_kops, "ref_spele": aina_ref_spele}
     _DAL["fons"] = bool(JAUNS_FANTASY and s.get("_bez_zimoga"))       # jaunais izskats: burbuļi fonā (ne āķī)
     # cilpai: āķa (1. ainas) sākuma kadrs – beigās video pāriet atpakaļ uz to
     v0, c0, _ = ainas[0]
@@ -2837,9 +2844,13 @@ def ieslegt():
     S.zimet_thumbnail = zimet_thumbnail_b
     S.pill = pill_slips                                               # augšējās zīmītes – slīpas joslas
     S.renderet = renderet
-    for v_ in ("speletaji", "komandas", "vartsargi", "tiesnesi"):
+    for v_ in ("speletaji", "komandas", "vartsargi"):
         orig_v = S.VEIDI[v_]
         S.VEIDI[v_] = (lambda f_, vv: (lambda m, a: xg_jauns(pievienot_aki(f_(m, a), vv), vv)))(orig_v, v_)
+    if "tiesnesi" in S.VEIDI and not getattr(S.VEIDI["tiesnesi"], "_jauns", False):   # tiesneši – jaunais izskats (09.12.2026)
+        _orig_t = S.VEIDI["tiesnesi"]
+        S.VEIDI["tiesnesi"] = lambda m, a: veids_tiesnesi_b(_orig_t, m, a)
+        S.VEIDI["tiesnesi"]._jauns = True
     orig_ats = S.atskats
 
     def atskats_ar_aki(fails, m, a):
@@ -5383,7 +5394,7 @@ def aina_fakts_reti(t, c):
     N = Image.new("RGBA", (S.W, S.H), (0, 0, 0, 0))
     _nv_dalinas(L, t)
     _fj_tablo(L, N, t, c)
-    _fj_virsr(L, t, [("HOW", S.BALTS), ("RARE", S.BALTS), ("IS IT?", S.DZELTENS)], 390, 120)
+    _fj_virsr(L, t, c.get("reti_virsr") or [("HOW", S.BALTS), ("RARE", S.BALTS), ("IS IT?", S.DZELTENS)], 390, 120)
     kont = [str(x) for x in (c.get("konteksts") or []) if str(x).strip()]
     kp = S.ease(min(1.0, max(0.0, (t - 0.35) / 0.4)))
     if kp > 0:
@@ -5468,7 +5479,12 @@ def aina_fakts_serijas(t, c):
                 d.rounded_rectangle([80, y, 1000, y + RH], radius=30, fill=(255, 255, 255, int(28 * g_)))
                 dn.rounded_rectangle([76, y - 4, 1004, y + RH + 4], radius=32, outline=S.DZELTENS + (int(255 * g_),), width=7)
         sk_ = RH / 132
-        _fj_ripa(d, 160, y + RH / 2, int(42 * sk_), r.get("team"), int(255 * k))
+        lab_ = r.get("kreisi") or (f"#{r['nr']}" if r.get("nr") else None)      # tiesneši / periodi – numurs komandas vietā
+        if lab_:
+            d.text((160, y + RH / 2), lab_, font=S.ietilpinat(d, lab_, "black", int(44 * sk_), 120),
+                   fill=(S.DZELTENS if r.get("izcelt") else _NV_LAB) + (int(255 * k),), anchor="mm")
+        else:
+            _fj_ripa(d, 160, y + RH / 2, int(42 * sk_), r.get("team"), int(255 * k))
         nm = str(r["vards"]).upper()
         d.text((230, y + 42 * sk_), nm, font=S.ietilpinat(d, nm, "black", int(46 * sk_), 470), fill=S.BALTS + (int(255 * k),), anchor="lm")
         pw_ = _ser_pill(d, 230, y + 94 * sk_, r.get("kur"), int(20 * sk_), int(255 * k))   # HOME / ROAD zīmīte
@@ -6775,7 +6791,11 @@ KREKLI = {    # mājas krekli: ķermenis, svītras [(krāsa, platums)…], apkak
                 num=_KR_WH, o1=(35, 97, 146), o2=None, name=_KR_WH, name_o=None),
     "VAN": dict(body=(0, 32, 91), stripes=[(_KR_WH, 10), ((0, 132, 61), 40), (_KR_WH, 10)], collar=(0, 132, 61),
                 num=_KR_WH, o1=(0, 132, 61), o2=None, name=_KR_WH, name_o=None),
+    # tiesneša krekls (kopš 09.12.2026): melni baltas vertikālas svītras (arī piedurknēs – gar roku), oranžas aproces
+    "REF": dict(body=_KR_WH, stripes=[], collar=_KR_BK, num=(255, 106, 0), o1=_KR_BK, o2=_KR_WH, name=_KR_BK, name_o=_KR_WH,
+                vsvitras=(_KR_BK, 52, 104), aproce=((255, 106, 0), 0.20, 0.31)),
 }
+REF_KOM = "REF"                                                       # tiesnešu video "komanda" (krekls, sīktēli)
 
 
 def _kr_dizains(kom):
@@ -6903,6 +6923,21 @@ def krekls_reals(kom, vards, numurs, izm=820, vards_izpl=0.0):
         A[:] = A * (1 - m[..., None]) + np.array(kr, np.float32) * m[..., None]
 
     (ax_a, ax_b) = _KR_ASS
+    if K.get("vsvitras"):                                             # tiesnesis: vertikālas svītras (ķermenis) + gar piedurknēm
+        kr_v, w_v, per_v = K["vsvitras"]
+        krasot(_kr_blur((((X / sc - 500 + w_v / 2) % per_v) < w_v).astype(np.float32), 0.7 * ss) * M * (1 - SL), kr_v)
+        for side in (0, 1):
+            a_ = ax_a if side == 0 else (1000 - ax_a[0], ax_a[1])
+            b_ = ax_b if side == 0 else (1000 - ax_b[0], ax_b[1])
+            dx, dy = b_[0] - a_[0], b_[1] - a_[1]
+            Ln = math.hypot(dx, dy)
+            q_ = (X / sc - a_[0]) * (-dy) / Ln + (Y / sc - a_[1]) * dx / Ln       # attālums no piedurknes ass
+            smask = SL * ((X < Wd / 2) if side == 0 else (X >= Wd / 2))
+            krasot(_kr_blur((((q_ + w_v / 2) % per_v) < w_v).astype(np.float32), 0.7 * ss) * smask, kr_v)
+            if K.get("aproce"):
+                kr_a, p0_, p1_ = K["aproce"]
+                s_a = (X / sc - a_[0]) * dx / Ln + (Y / sc - a_[1]) * dy / Ln
+                krasot(_kr_blur(((s_a >= Ln * p0_) & (s_a < Ln * p1_)).astype(np.float32), 0.7 * ss) * smask, kr_a)
     for side in (0, 1):
         a_ = ax_a if side == 0 else (1000 - ax_a[0], ax_a[1])
         b_ = ax_b if side == 0 else (1000 - ax_b[0], ax_b[1])
@@ -6914,7 +6949,8 @@ def krekls_reals(kom, vards, numurs, izm=820, vards_izpl=0.0):
         for kr, w in K["stripes"]:
             krasot(_kr_blur(((s_ >= pos) & (s_ < pos + w)).astype(np.float32), 0.7 * ss) * smask, kr)
             pos += w + 6
-        krasot(_kr_blur((s_ >= Ln * 0.94).astype(np.float32), 0.7 * ss) * smask, K["stripes"][len(K["stripes"]) // 2][0])
+        if K["stripes"]:
+            krasot(_kr_blur((s_ >= Ln * 0.94).astype(np.float32), 0.7 * ss) * smask, K["stripes"][len(K["stripes"]) // 2][0])
     y = 845
     for kr, w in K["stripes"]:
         krasot(_kr_blur(((Y / sc >= y) & (Y / sc < y + w)).astype(np.float32), 0.7 * ss) * M * (1 - SL), kr)
@@ -7714,7 +7750,7 @@ def _ns_fakti(rez, hero):
 # still free?") un video pāriet atpakaļ uz āķi. Bez THE FINAL VERDICT un bez SHEET piedāvājuma balsī (aprakstā – paliek).
 # Fantasy ~45 s, streameri ~35 s, xG ~40 s, fakti ~30 s, atskati ~30 s.  Palaišana:  python ShortsB.py --veids fantasy --iss
 ISS = {"on": False}
-ISS_NOKLUSETS = ("speletaji", "vartsargi", "komandas", "fantasy", "streameri", "fakts")   # īsā pēc noklusējuma (--long – garā)
+ISS_NOKLUSETS = ("speletaji", "vartsargi", "komandas", "fantasy", "streameri", "fakts", "tiesnesi")   # īsā pēc noklusējuma (--long – garā)
 ISS_CILPA_ILG = 1.6              # beigu ainas minimums (ar balsi – cilpas teikuma garums + 0,45 s)
 ISS_CILPA_Q = ["So… {q}", "Your call: {q}", "{Q}", "One more time: {q}"]          # jautājums 2 – jautājums
 ISS_CILPA_APG = ["{Q}", "Like we said: {q}"]                                        # jautājums 2 – apgalvojums
@@ -9114,6 +9150,310 @@ def veids_serijas_b(m, a):
     _iss_outro(s)
     s["_iss"] = True
     return s
+
+
+# ================================================================ TIESNEŠU MĒNEŠA PĀRSKATS – jaunais izskats (kopš 09.12.2026)
+# Āķis – tiesneša krekls (melni balts, oranžas aproces) ar "?"; īsā versija (noklusējums, ~40 s): stingrākie → viņa mēnesis
+# pa spēlēm → trakākā spēle → maigākie → 1 papildaina (interesantākā, ne pagājušā mēneša) → NEXT UP (ja zināms) → cilpa.
+# Garā (--long): + stingrākais pret vidējo, vairākuma vārti, periodi līgā, visas papildainas, THE FINAL VERDICT.
+REF_Q1 = [(("WHO'S UNDER", "THIS JERSEY?"), "Who's under this jersey?"), (("GUESS", "THE REF"), "Guess the ref."),
+          (("KNOW", "THIS REF?"), "Do you know this ref?"), (("NAME", "THIS REF"), "Name this ref."),
+          (("ANY", "GUESSES?"), "Any guesses?")]
+REF_Q2 = [(("THIS REF CALLS", "+{p}% MORE", "PENALTIES"), "This ref calls {p} percent more penalties than average."),
+          (("THE STRICTEST", "REF OF", "{MEN}?"), "The strictest ref of {Men}?"),
+          (("WHO BLEW", "THE WHISTLE", "THE MOST?"), "Who blew the whistle the most in {Men}?"),
+          (("{pg} PENALTIES", "A GAME", "WITH HIM"), "{pg} penalties a game with him on the ice."),
+          (("KEEP YOUR", "STICK", "DOWN"), "Keep your stick down when he's on the ice.")]
+REF_ATKL = ["Mystery solved.", "Time for the reveal.", "Here's the man in stripes.", "Did you guess right?"]
+REF_BEIGAS = ["Follow for the monthly referee report.", "New referee report every month. Follow so you don't miss it.",
+              "Follow, and we'll see who tops the list next month."]
+REF_NAK_BEIGAS = ["Comment below, and follow for next month's referee report.",
+                  "Drop your pick below, and follow for the next referee report.",
+                  "Make your call below, and follow for next month's report."]
+VIRSR_REF_NOSL = ["This NHL ref called {p}% more penalties than average in {Men} – guess who 🦓",
+                  "Guess the strictest NHL referee of {Men} {gads} 🦓",
+                  "{pg} penalties a game: the strictest NHL ref of {Men} – guess who",
+                  "Which NHL ref blew the whistle the most in {Men}? Guess before the reveal"]
+REF_PAPILD = {    # papildainas: virsraksts, mazais uzraksts pie skaitļa, apakšteksts no "12 GP" / "12/36"
+    "komanda": ([("MOST PENALIZED", S.BALTS), ("TEAMS", S.DZELTENS)], "PER GAME", "{a} games"),
+    "tirakie": ([("MOST DISCIPLINED", S.BALTS), ("TEAMS", S.ZALS)], "PER GAME", "{a} games"),
+    "pp": ([("POWER", S.BALTS), ("PLAY", S.DZELTENS)], "PP GOALS", "{a} of {b} power plays"),
+    "pk": ([("PENALTY", S.BALTS), ("KILL", S.SARKANS)], "KILLED", "{c} of {b} kills"),
+    "speletajs": ([("MOST PENALIZED", S.BALTS), ("PLAYERS", S.DZELTENS)], "MINORS", "{a} games"),
+}
+
+
+def _ref_tabula(virsr, apaksa, rindas, tv, idx, izc=(), ilg=4.8):
+    return {"tips": "fakts_serijas", "ilgums": ilg, "virsr": virsr, "apaksa": apaksa, "rindas": rindas, "_tv": tv,
+            "_tv_idx": idx, "izc": list(izc)}
+
+
+def _ref_tiesn_rindas(xs, zals=False):
+    return [{"vards": x["vards"], "nr": i + 1, "apaksa": f"{x['sp']} games  ·  {x['pen']} penalties", "liels": f"{x['pg']:.1f}",
+             "maz": "PER GAME", "izcelt": i == 0, **({"liels_kr": S.ZALS} if (zals and i == 0) else {})} for i, x in enumerate(xs)]
+
+
+def _ref_papild_karte(R, k, dati, tv, idx):
+    """Papildaina jaunajā izskatā: saraksts → tabula ar komandu apzīmējumiem; skaitlis → fakts_reti."""
+    if k == "periodi":
+        lp = R["liga_per"]
+        ip = max(range(3), key=lambda i: lp["pct"][i])
+        rr = [{"kreisi": f"P{i + 1}", "vards": f"{['1ST', '2ND', '3RD'][i]} PERIOD", "apaksa": f"{lp['n'][i]} calls",
+               "liels": f"{lp['pct'][i] * 100:.0f}%", "maz": "OF ALL CALLS", "izcelt": i == ip} for i in range(3)]
+        return _ref_tabula([("WHEN DO THE", S.BALTS), ("WHISTLES COME?", S.DZELTENS)],
+                           f"{sum(lp['n'])} CALLS IN {lp['spele']} GAMES", rr, tv, idx,
+                           [(ip, ["first", "second", "third"][ip] + " period")], 4.2)
+    if dati.get("tips2") == "saraksts":
+        virsr, maz, apa = REF_PAPILD.get(k, ([(str(dati.get("saraksts_virs", "")), S.BALTS)], "", "{a}"))
+        kodi = dati.get("kodi") or []
+        rr = []
+        for i, (a_, b_, c_) in enumerate(dati["rindas"]):
+            m_ = re.match(r"^\s*(?:(\w+)\s*·\s*)?(\d+)(?:\s*GP|/(\d+))?\s*$", str(b_))
+            if m_ and m_.group(3):
+                g_, o_ = int(m_.group(2)), int(m_.group(3))
+                apt = apa.format(a=g_, b=o_, c=g_)
+            elif m_:
+                apt = apa.format(a=m_.group(2), b="", c="")
+            else:
+                apt = str(b_)
+            rr.append({"vards": str(a_), "team": kodi[i] if i < len(kodi) else None, "apaksa": apt, "liels": str(c_),
+                       "maz": maz, "izcelt": i == 0})
+        return _ref_tabula(virsr, str(dati.get("kopsavilkums", "")), rr, tv, idx, [(0, str(dati["rindas"][0][0]))] if rr else [],
+                           4.4)
+    pill = str(dati.get("pill_k", "")).split()
+    puse = max(1, len(pill) // 2)
+    return {"tips": "fakts_reti", "ilgums": 4.2, "reti_virsr": [(" ".join(pill[:puse]), S.BALTS), (" ".join(pill[puse:]), S.DZELTENS)],
+            "k_skaitlis": dati.get("k_skaitlis", ""), "konteksts": list(dati.get("konteksts") or [])[:2], "_tv": tv, "_tv_idx": idx}
+
+
+def _ref_spele_karte(R, tv, idx):
+    w = R["wild"]
+    v1 = lambda x: str(x).split()[-1].upper()                         # noqa: E731
+    c = {"tips": "ref_spele", "ilgums": 5.2, "A": w["A"], "H": w["H"], "An": S.kom_nos(w["A"]).upper(), "Hn": S.kom_nos(w["H"]).upper(),
+         "pen": w["pen"], "apaksa": f"{S.dat(w['datums']).upper()}  ·  REFS: " + " & ".join(v1(x) for x in w["refs"]),
+         "_tv": tv, "_tv_idx": idx}
+    if w.get("per"):
+        ra, rh = w["rezultats"]
+        c.update(per=[(lab, a_ + h_) for lab, a_, h_ in w["per"]], birka=str(w.get("birka") or "").upper(),
+                 fin=f"FINAL   {w['A']} {ra} – {rh} {w['H']}" + (f"  ({w['beidzas']})" if w["beidzas"] in ("OT", "SO") else ""),
+                 pp=f"POWER PLAY   {w['A']} {w['pp'][0]}/{w['pp'][1]}   ·   {w['H']} {w['pp'][2]}/{w['pp'][3]}")
+    return c
+
+
+def _ref_izvele_papild(R, a, n):
+    """Īsajai versijai: n interesantākās papildainas (pagājušā mēneša – −0,5; --ref-ainas – ar roku). → [atslēga]"""
+    vert = {x["k"]: x["vert"] for x in R["kand"]}
+    lp = R["liga_per"]["pct"]
+    vert["periodi"] = (max(lp) - 1 / 3) / 0.03 - (0.5 if "periodi" in R["pag"] else 0)
+    if getattr(a, "ref_ainas", None):
+        rokas = [x.strip() for x in a.ref_ainas.split(",") if x.strip() in vert]
+        if rokas:
+            return rokas[:n], vert
+    return sorted(vert, key=lambda k: -vert[k])[:n], vert
+
+
+def veids_tiesnesi_b(orig, m, a):
+    s0 = orig(m, a)
+    if not s0 or not s0.get("_ref") or not JAUNS_FANTASY:
+        return xg_jauns(pievienot_aki(s0, "tiesnesi"), "tiesnesi") if s0 else s0
+    try:
+        return _tiesnesi_jauns(s0, a)
+    except Exception as ex:                                           # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        print(f"TIESNEŠI: jaunais izskats neizdevās ({type(ex).__name__}: {ex}) – vecais")
+        return xg_jauns(pievienot_aki(s0, "tiesnesi"), "tiesnesi")
+
+
+def _tiesnesi_jauns(s0, a):
+    R = s0["_ref"]
+    iss = ISS["on"]
+    MEN, Men, gads = R["MEN"], R["MEN"].capitalize(), R["gads"]
+    top, low = R["top"], R["low"]
+    sur = top.split()[-1].upper()
+    p_i = int(round(R["pct"]))
+    pg_t, vid_t = f"{R['top_pg']:.1f}", f"{R['vid']:.1f}"
+    rr0 = R["runa"]
+    ri = R["ri"]
+    tv = {"lab": "NHL · REFEREE", "liels": "REPORT", "kr": [], "labaja": f"{MEN} {gads}" + ("" if R["pilns"] else
+                                                                                           f" · THRU {S.dat(R['beigas']).upper()}")}
+    kartes, runa = [], []
+
+    def pievienot(k_, r_):
+        k_["_tv_idx"] = len(kartes)
+        kartes.append(k_)
+        runa.append(r_)
+
+    # āķis: jautājums 2 – izvēlas šeit (veidne → frāžu vēsture), tad aizpilda ar šī mēneša skaitļiem
+    fmt = {"p": p_i, "MEN": MEN, "Men": Men, "pg": pg_t}
+    q2v = S.reta_frase(REF_Q2, veids="tiesnesi", n=2)
+    q2 = (tuple(x.format(**fmt) for x in q2v[0]), q2v[1].format(**fmt))
+    ar_pct, ar_pg = "{p}" in q2v[1], "{pg}" in q2v[1]                 # āķis jau pateica skaitli – balsī to neatkārto
+    atkl = S.reta_frase(REF_ATKL, veids="tiesnesi", n=2)
+    # 1) stingrākie
+    if ar_pct:
+        st_runa = f"{atkl} {top}: {pg_t} penalties per game in {Men}. League average: {vid_t}."
+    elif ar_pg:
+        st_runa = f"{atkl} {top}: {p_i} percent above the league average of {vid_t} in {Men}."
+    else:
+        st_runa = f"{atkl} {top}: {pg_t} penalties per game in {Men}, {p_i} percent above the league average of {vid_t}."
+    pievienot(_ref_tabula([("STRICTEST", S.BALTS), ("REFS", S.DZELTENS)],
+                          f"{MEN}  ·  PENALTIES PER GAME  ·  LEAGUE AVG {vid_t}",
+                          _ref_tiesn_rindas(R["strict"][:6 if iss else 8]), tv, 0, [(0, top)]), st_runa)
+    if not iss:                                                       # garā: maigākie uzreiz pēc stingrākajiem (kā līdz šim)
+        pievienot(_ref_tabula([("MOST", S.BALTS), ("LENIENT", S.ZALS)], f"{R['maigs'][0]}  ·  LEAGUE AVG {vid_t}",
+                              _ref_tiesn_rindas(R["lenient"][:6], True), tv, 0, [(0, low)]), rr0[ri["maigs"]])
+        pievienot({"tips": "fakts_reti", "ilgums": 4.0, "reti_virsr": [("STRICTEST", S.BALTS), ("VS AVERAGE", S.DZELTENS)],
+                   "k_skaitlis": f"+{p_i}%", "konteksts": [f"MORE PENALTIES WITH {top.upper()} ON THE ICE",
+                                                           f"{pg_t} PER GAME VS LEAGUE AVERAGE {vid_t}"], "_tv": tv},
+                  f"With {top} on the ice, teams took {p_i} percent more penalties than average.")
+    # 2) viņa mēnesis pa spēlēm
+    if R.get("gbg") and "gbg" in ri:
+        gb = R["gbg"]
+        rr = [{"vards": f"{x['away']} @ {x['home']}", "kreisi": S.dat(x["datums"]).upper(),
+               "apaksa": f"{S.kom_nos(x['away'])} at {S.kom_nos(x['home'])}", "liels": str(x["pen"]), "maz": "PENALTIES",
+               "izcelt": x["pen"] > R["vid"]} for x in gb["rindas"]]
+        imx = max(range(len(rr)), key=lambda i: gb["rindas"][i]["pen"])
+        x_ = gb["rindas"][imx]
+        pievienot(_ref_tabula([(sur, S.BALTS), ("GAME BY GAME", S.DZELTENS)],
+                              f"{gb['virs']} OF {gb['m']} GAMES ABOVE AVERAGE ({vid_t})  ·  ABOVE IN YELLOW", rr, tv, 0,
+                              [(imx, f"{S.kom_nos(x_['away'])} at {S.kom_nos(x_['home'])}")], 4.6), rr0[ri["gbg"]])
+    # 3) trakākā spēle
+    w = R["wild"]
+    w_runa = f"The wildest game of the month: {w['pen']} penalties, {S.kom_nos(w['A'])} at {S.kom_nos(w['H'])}."
+    if top in w["refs"]:
+        w_runa += f" And yes, {top} was one of the referees."
+    if iss:
+        pievienot(_ref_spele_karte(R, tv, 0), (w_runa + (" " + rr0[ri["pp"]] if "pp" in ri else "")).strip())
+    else:
+        pievienot(_ref_spele_karte(R, tv, 0), (rr0[ri["wild"]] + (" " + rr0[ri["per"]] if "per" in ri else "")).strip())
+        if "pp" in ri and w.get("pp"):
+            pp_ = w["pp"]
+            pievienot({"tips": "fakts_reti", "ilgums": 4.2, "reti_virsr": [("DID THE WHISTLES", S.BALTS), ("DECIDE IT?", S.DZELTENS)],
+                       "k_skaitlis": str(pp_[0] + pp_[2]),
+                       "konteksts": ["POWER-PLAY GOALS", f"{w['A']} {pp_[0]}/{pp_[1]}  ·  {w['H']} {pp_[2]}/{pp_[3]}"], "_tv": tv},
+                      rr0[ri["pp"]])
+    # 4) maigākie (īsajā – pēc trakākās spēles)
+    if iss:
+        pievienot(_ref_tabula([("MOST", S.BALTS), ("LENIENT", S.ZALS)], f"{R['maigs'][0]}  ·  LEAGUE AVG {vid_t}",
+                              _ref_tiesn_rindas(R["lenient"][:5], True), tv, 0, [(0, low)], 4.2), rr0[ri["maigs"]])
+    # 5) papildainas
+    kand = {x["k"]: x for x in R["kand"]}
+    if iss:
+        izv, vert = _ref_izvele_papild(R, a, 1)
+    else:
+        izv, vert = ["periodi"] + list(R["izv_k"]), {x["k"]: x["vert"] for x in R["kand"]}
+    for k in izv:
+        if k == "periodi":
+            pievienot(_ref_papild_karte(R, k, None, tv, 0), rr0[ri["liga"]])
+        elif k in kand:                                               # īsajā – viena papildaina: bez "And …" sākumā
+            r_ = kand[k]["runa"]
+            pievienot(_ref_papild_karte(R, k, kand[k]["dati"], tv, 0), (r_[4].upper() + r_[5:]) if (iss and r_.startswith("And ")) else r_)
+    # 6) beigas
+    nak = R.get("nak")
+    s = dict(s0)
+    if iss:
+        if nak:
+            nt = S.pd.Timestamp(nak["laiks"])
+            n_sur = nak["ref"].split()[-1].upper()
+            pievienot({"tips": "fakts_nak_j", "ilgums": 3.8, "badge": nak["home"],
+                       "nakamais": [f"{nak['away']} @ {nak['home']}", f"{nt:%a}".upper() + f"  ·  {S.dat(nt).upper()}",
+                                    f"OVER OR UNDER {nak['pg']:.1f}?"],
+                       "serija": f"NEXT FOR {n_sur}  ·  {nak['pg']:.1f} PER GAME", "_tv": tv},
+                      f"{nak['ref']} is back on {nt:%A}: {S.kom_nos(nak['away'])} at {S.kom_nos(nak['home'])}. "
+                      f"Over or under {nak['pg']:.1f} penalties?")
+            runa.append(S.reta_frase(REF_NAK_BEIGAS, veids="tiesnesi", n=2))
+        else:
+            runa.append((R["outro"]["runa"] + " " + S.reta_frase(REF_BEIGAS, veids="tiesnesi", n=2)).strip())
+        _iss_outro(s)
+        s["_iss"] = True
+    else:                                                             # garā: THE FINAL VERDICT kā līdz šim (shorts.py)
+        runa.append(rr0[-1].rstrip() + f" Remember the name: {top}.")
+    tv["kr"] = [S.DZELTENS] + [S.ZILS] * (len(kartes) - 1)
+    runa.insert(0, "")
+    s.update({"intro": {"aki": True, "tag": "NHL  ·  REFEREE REPORT", "ilgums": 2.6, "_tv": tv}, "kartes": kartes, "runa": runa,
+              "_bez_zimoga": True})
+    s["thumb"] = dict(s0.get("thumb") or {}, tag="NHL  ·  REFEREE REPORT")
+    s["apraksts"] = " ".join(r_ for r_ in runa[1:-1] if r_)
+    # papildainas vēsturei / INFO.txt (īsajā – tikai rādītā)
+    s["ref_vesture"] = dict(s0.get("ref_vesture") or {}, ainas=[k for k in izv if k != "periodi" or iss])
+    s["ref_kandidati"] = [f"{k} {vert[k]:.2f}" + (" ✓" if k in izv else "") for k in sorted(vert, key=lambda k: -vert[k])]
+    noslepuma_aki(s, [(REF_KOM, sur)], REF_Q1, [q2], "tiesnesi")
+    nsl = (s.get("intro") or {}).get("noslepums")
+    if nsl:
+        if NOSL_VIRSRAKSTS:
+            s["virsraksts"] = _virsr_izvele(VIRSR_REF_NOSL, "tiesnesi", {"p": p_i, "Men": Men, "gads": gads, "pg": pg_t}) \
+                or s["virsraksts"]
+        s["thumb"]["hook"] = list(nsl["q2"][0])
+    else:                                                             # bez noslēpuma (--bez-noslepuma) – sākas ar sarakstu
+        s["intro"] = None
+        s["runa"] = s["runa"][1:]
+        s["runa"][0] = f"{Men} referee report. " + s["runa"][0].replace(f"{atkl} ", "", 1).replace(f" in {Men}", "", 1)
+    print(f"TIESNEŠI: {'īsā' if iss else 'garā'} versija – {len(kartes)} ainas" + (f"; papildaina: {', '.join(izv)}" if iss else ""))
+    return s
+
+
+def aina_ref_spele(t, c):
+    """THE WILDEST GAME: abas komandas, liels sodu skaits (skaitās), sodi pa periodiem (stabiņi), vairākums, rezultāts,
+    dzeltens zīmogs (verdikta birka)."""
+    L = Image.new("RGBA", (S.W, S.H), (0, 0, 0, 0)); d = ImageDraw.Draw(L)
+    N = Image.new("RGBA", (S.W, S.H), (0, 0, 0, 0)); dn = ImageDraw.Draw(N)
+    _nv_dalinas(L, t)
+    _fj_tablo(L, N, t, c)
+    _fj_virsr(L, t, [("THE WILDEST", S.BALTS), ("GAME", S.DZELTENS)], 390, 112)
+    a0 = S.ease(min(1.0, max(0.0, (t - 0.35) / 0.3)))
+    S.teksts_c(d, 478, c["apaksa"], S.ietilpinat(d, c["apaksa"], "semi", 34, 900), _NV_LAB + (int(255 * a0),))
+    Y0, Y1 = 545, (1360 if c.get("per") else 1080)
+    kp = S.ease(min(1.0, max(0.0, (t - 0.35) / 0.4)))
+    if kp > 0:
+        yb = Y0 + (Y1 - Y0) * kp
+        d.rounded_rectangle([80, Y0, 1000, yb], radius=36, fill=(10, 14, 32, 235))
+        dn.rounded_rectangle([80, Y0, 1000, yb], radius=36, outline=S.ZILS + (220,), width=4)
+        if kp < 1:
+            _skeneris(N, 80, 1000, yb)
+    if kp >= 1:
+        k1 = min(1.0, max(0.0, (t - 0.75) / 0.3))
+        if k1 > 0:
+            al = int(255 * k1)
+            _fj_ripa(d, 250, 628, int(64 * ease_back(k1)), c["A"], al)
+            _fj_ripa(d, 830, 628, int(64 * ease_back(k1)), c["H"], al)
+            d.text((540, 628), "@", font=S.fonts("black", 64), fill=_NV_LAB + (al,), anchor="mm")
+            for x_, nm in ((250, c["An"]), (830, c["Hn"])):
+                d.text((x_, 718), nm, font=S.ietilpinat(d, nm, "semi", 34, 330), fill=S.BALTS + (al,), anchor="mm")
+            if c.get("fin"):
+                d.text((540, 772), c["fin"], font=S.ietilpinat(d, c["fin"], "semi", 32, 820), fill=_NV_LAB + (al,), anchor="mm")
+        k2 = min(1.0, max(0.0, (t - 1.0) / 0.25))
+        if k2 > 0:
+            sk = skaitit(str(c["pen"]), S.ease(min(1.0, (t - 1.0) / 0.8)))
+            _nv_put(N, _nv_timg(sk, S.fonts("black", 190), S.DZELTENS), 540, 880, 1 + 0.3 * (1 - ease_back(k2)), min(1.0, k2 * 2))
+            d.text((540, 992), "PENALTIES IN ONE GAME", font=S.fonts("black", 48), fill=S.BALTS + (int(255 * k2),), anchor="mm")
+        per = c.get("per") or []
+        if per:
+            mx = max(1, max(n_ for _, n_ in per))
+            im_ = max(range(len(per)), key=lambda i: per[i][1])
+            cw = 740 / len(per)
+            for i, (lab, n_) in enumerate(per):
+                kb = S.ease(min(1.0, max(0.0, (t - 1.35 - i * 0.15) / 0.35)))
+                if kb <= 0:
+                    continue
+                cx = 170 + cw * (i + 0.5)
+                h = max(10, 128 * n_ / mx) * kb
+                kr_ = S.DZELTENS if i == im_ else _NV_SL
+                d.rounded_rectangle([cx - 56, 1205 - h, cx + 56, 1205], radius=12, fill=kr_ + (255,))
+                d.text((cx, 1205 - h - 10), str(n_), font=S.fonts("black", 40), fill=S.BALTS + (int(255 * kb),), anchor="md")
+                d.text((cx, 1226), lab, font=S.fonts("semi", 28), fill=_NV_LAB + (int(255 * kb),), anchor="ma")
+            kq = min(1.0, max(0.0, (t - 1.9) / 0.3))
+            if kq > 0 and c.get("pp"):
+                d.text((540, 1306), c["pp"], font=S.ietilpinat(d, c["pp"], "semi", 34, 840), fill=S.BALTS + (int(255 * kq),), anchor="mm")
+    kb = (t - 2.2) / 0.35
+    if kb > 0 and c.get("birka"):
+        z = c["birka"]
+        ch = Image.new("RGBA", (880, 130), (0, 0, 0, 0)); dc = ImageDraw.Draw(ch)
+        dc.rounded_rectangle([0, 0, 879, 129], radius=40, fill=S.DZELTENS)
+        dc.text((440, 65), z, font=S.ietilpinat(dc, z, "black", 46, 820), fill=S.MELNS, anchor="mm")
+        _nv_put(L, ch, 540, 1470, 1 + 0.4 * (1 - ease_back(min(1.0, kb))), min(1.0, kb * 2), -3)
+    L.alpha_composite(_nv_glow(N, 14, 1.3))
+    return L
 
 
 if __name__ == "__main__":
