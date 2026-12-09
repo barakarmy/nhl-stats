@@ -13,11 +13,24 @@ Izvēle: katram video veidam sava secība (SECIBA); ņem to izkārtojumu, kas š
 un nekad to pašu, kas bija iepriekšējam video (ja var – arī ne kā aizpriekšējam; kanāla tīklā tie stāv blakus). Vēsture – video\\video_info.json
 (lauki "sikts" un "sikts_veids"). Ar roku:  --sikts D   (0 = vecais dzeltenais noslēpuma sīktēls).
 Tiesnešu video – bez izmaiņām (vecais sīktēls).
+
+Stili (kopš 08.12.2026) – virs izkārtojuma, lai arī viens un tas pats izkārtojums katru reizi izskatās citādi:
+  fons    konuss (līdzšinējais) | diagonale | ledus | punkti | atrums | milzu (milzīgs komandas saīsinājums)
+  virsr   kaste (līdzšinējā) | markieris | kontura | milzu (pēdējā rinda milzīga)
+  kompoz  apaksa (līdzšinējā) | augsa (teksts augšā) | sanis (liels slīps krekls labajā pusē, teksts pa kreisi) – tikai A/B
+  akc     serija (sērijas krāsa) | komanda (galvenā spēlētāja komandas krāsa)
+A/B – visas 4 asis; D/F/K – fons, virsr, akc; E – virsr, akc; J – bez stila. Komandu noslēpumam (krekls bez vārda) –
+bez komandas krāsām un saīsinājuma (atklātu atbildi); vairākiem krekliem – bez "sanis".
+Izvēle: katrai asij – vērtība, kas kanālā nav lietota visilgāk (video_info.json lauks "sikts_stils").
+Ar roku:  --sikts-stils fons=ledus,virsr=milzu   (pārējās asis – pats; 0 = līdzšinējais izskats visām asīm).
 """
+import colorsys
 import json
 import math
 import os
+import random
 import re
+import zlib
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -116,15 +129,15 @@ def _fons(kr, inten=1.0, konuss=True):
     return _KESA[k].copy()
 
 
-def _tag(im, txt, kr, y=118, tumss=False):
-    """Sērijas zīmīte augšā: krāsaina ar tumšu tekstu (J – tumša ar krāsainu tekstu)."""
+def _tag(im, txt, kr, y=118, tumss=False, x0=None):
+    """Sērijas zīmīte augšā: krāsaina ar tumšu tekstu (J – tumša ar krāsainu tekstu). x0 – kreisā mala (citādi centrā)."""
     d = ImageDraw.Draw(im)
     f = _fonts_lidz(txt, "black", 34, 900)
     tw = d.textlength(txt, font=f)
     w, h = tw + 56, 66
-    x0 = S.W / 2 - w / 2
+    x0 = S.W / 2 - w / 2 if x0 is None else x0
     d.rounded_rectangle([x0, y - h / 2, x0 + w, y + h / 2], radius=14, fill=(TUMSS if tumss else tuple(kr)) + (255,))
-    d.text((S.W / 2, y + 1), txt, font=f, fill=(tuple(kr) if tumss else TUMSS) + (255,), anchor="mm")
+    d.text((x0 + w / 2, y + 1), txt, font=f, fill=(tuple(kr) if tumss else TUMSS) + (255,), anchor="mm")
 
 
 def _jautajums(im, rindas, kr, yc):
@@ -258,43 +271,340 @@ def _apaksas_teksts(c):
     return (sk + sep + ap).strip(" ·").upper()
 
 
-# ---------------------------------------------------------------- A · sērijas krāsa
+# ---------------------------------------------------------------- stili (kopš 08.12.2026): fons × virsraksts × kompozīcija × akcents
+STILI = {"fons": ("konuss", "diagonale", "ledus", "punkti", "atrums", "milzu"),
+         "virsr": ("kaste", "markieris", "kontura", "milzu"),
+         "kompoz": ("apaksa", "augsa", "sanis"),
+         "akc": ("serija", "komanda")}
+VECAIS_STILS = {"fons": "konuss", "virsr": "kaste", "kompoz": "apaksa", "akc": "serija"}   # --sikts-stils 0
+STILA_ASIS = {"A": ("fons", "virsr", "kompoz", "akc"), "B": ("fons", "virsr", "kompoz", "akc"),
+              "D": ("fons", "virsr", "akc"), "F": ("fons", "virsr", "akc"), "K": ("fons", "virsr", "akc"),
+              "E": ("virsr", "akc"), "J": ()}                         # E – savs divu pušu fons; J – tikai teksts
+PEDEJAIS_STILS = None                                                 # izveidot() → izvēlētā izkārtojuma stils (video_info.json)
+
+
+def _slepta_komanda(c):
+    """Atbilde ir komanda (krekls bez vārda) – komandas krāsas / saīsinājums to atklātu."""
+    return any(not v for _, v in c["krekli"])
+
+
+def _viena_komanda(c):
+    return len({k for k, _ in c["krekli"]}) == 1 and not _slepta_komanda(c)
+
+
+def komandas_akcents(kom):
+    """Komandas krāsa akcentam: krekla pamatkrāsa (ja krāsaina), citādi krāsainākā no apkakles / numura / svītrām,
+    pacelta līdz spilgtai (lai uz tās lasās tumšs teksts). None – komandai nav krāsainas krāsas (LAK)."""
+    k = ("akc", kom)
+    if k not in _KESA:
+        K = B._kr_dizains(kom)
+        hls = lambda x: colorsys.rgb_to_hls(*[y / 255 for y in x])   # noqa: E731
+        h, l, s = hls(K["body"])
+        r = None
+        if s < 0.3 or l < 0.06 or l > 0.9:
+            kand = [K["collar"], K["num"]] + [x for x, _ in K["stripes"]]
+            kand = [x for x in kand if 0.08 <= hls(x)[1] <= 0.9 and hls(x)[2] >= 0.3]
+            if kand:
+                h, l, s = hls(max(kand, key=lambda x: hls(x)[2]))
+                r = True
+        else:
+            r = True
+        _KESA[k] = tuple(int(x * 255) for x in colorsys.hls_to_rgb(h, min(max(l, 0.52), 0.68), max(s, 0.65))) if r else None
+    return _KESA[k]
+
+
+def stila_varianti(c):
+    """Kuras vērtības der šim video: komandu noslēpumam – bez komandas krāsām un burtiem; vairākiem krekliem – bez sāniem."""
+    viena = _viena_komanda(c)
+    return {"fons": [f for f in STILI["fons"] if f != "milzu" or viena],
+            "virsr": list(STILI["virsr"]),
+            "kompoz": [k for k in STILI["kompoz"] if k != "sanis" or len(c["krekli"]) == 1],
+            "akc": ["serija", "komanda"] if (viena and komandas_akcents(c["krekli"][0][0])) else ["serija"]}
+
+
+def izveleties_stilu(c, vesture, piespiests=None):
+    """Katrai asij – derīgā vērtība, kas kanālā nav lietota visilgāk (video_info.json "sikts_stils"); vienādas – nejauši."""
+    var = stila_varianti(c)
+    ar = [x["sikts_stils"] for x in vesture if isinstance(x.get("sikts_stils"), dict)]
+    rnd = random.Random()
+    st = {}
+    for ass, vert in var.items():
+        p = (piespiests or {}).get(ass)
+        if p and p in vert:
+            st[ass] = p
+            continue
+        if p:
+            print(f"SĪKTĒLS: {ass}={p} šim video neder (der: {', '.join(vert)}) – izvēlos pats")
+        ped = {v: max((i for i, z in enumerate(ar) if z.get(ass) == v), default=-1) for v in vert}
+        st[ass] = min(vert, key=lambda v: (ped[v], rnd.random()))
+    return st
+
+
+def _stils_izk(c, kods):
+    """Konteksts konkrētajam izkārtojumam: asis, kas tam neder – vecais izskats; + akcenta krāsa."""
+    st = {a: ((c.get("stils") or {}).get(a, VECAIS_STILS[a]) if a in STILA_ASIS.get(kods, ()) else VECAIS_STILS[a])
+          for a in VECAIS_STILS}
+    c2 = dict(c, stils=st)
+    c2["ak"] = _akcents(c2)
+    return c2
+
+
+def _akcents(c):
+    st = c.get("stils") or VECAIS_STILS
+    k = komandas_akcents(c["krekli"][0][0]) if (st.get("akc") == "komanda" and c.get("krekli")) else None
+    k = tuple(k or c["kr"])
+    while 0.299 * k[0] + 0.587 * k[1] + 0.114 * k[2] < 120:
+        k = _gaisaks(k, 0.25)
+    return tuple(int(x) for x in k)
+
+
+def _ak(c):
+    return tuple(c.get("ak") or c["kr"])
+
+
+def _stils(c):
+    return c.get("stils") or VECAIS_STILS
+
+
+def _gradients(k_aug, k_apa):
+    np = S.np
+    a = np.linspace(0, 1, S.H)[:, None]
+    img = (np.array(k_aug) * (1 - a) + np.array(k_apa) * a)[:, None, :].repeat(S.W, 1).reshape(S.H, S.W, 3)
+    return Image.fromarray(img.astype(np.uint8), "RGB").convert("RGBA")
+
+
+def _troksnis(im, a=10, seed=1):
+    np = S.np
+    n = np.random.default_rng(seed).normal(0, a, (S.H // 2, S.W // 2)).clip(-40, 40) + 128
+    L = Image.fromarray(n.astype(np.uint8), "L").resize((S.W, S.H), Image.BILINEAR)
+    sl = Image.new("RGBA", (S.W, S.H), (255, 255, 255, 0))
+    sl.putalpha(L.point(lambda v: max(0, v - 128) * 2))
+    im.alpha_composite(sl)
+
+
+def _st_fons(c, inten=1.0, konuss=True):
+    """Fons pēc stila. konuss – tagadējais (sērijas / akcenta krāsas konuss un gaisma)."""
+    st, ak = _stils(c), _ak(c)
+    v = st.get("fons", "konuss")
+    if v == "konuss":
+        return _fons(ak, inten, konuss)
+    W_, H_ = S.W, S.H
+    kom = c["krekli"][0][0]
+    prim = tuple(B.kom_krasas(kom)[0]) if _viena_komanda(c) else _tumsaks(ak, 0.35)
+    rnd = random.Random(zlib.crc32(f"{kom}|{v}".encode()))
+    augsa = st.get("kompoz") == "augsa"
+    if v == "diagonale":                                              # komandas krāsa augšā-kreisi + akcenta svītra
+        im = _gradients((10, 12, 24), (4, 6, 12))
+        L = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        tm = 0.72 if c.get("_krasains") else 0.45                     # krāsains krekls nesaplūst ar fonu
+        ImageDraw.Draw(L).polygon([(0, 0), (W_, 0), (W_, 520), (0, 1240)], fill=_tumsaks(prim, tm) + (255,))
+        im.alpha_composite(L.filter(ImageFilter.GaussianBlur(2)))
+        sv = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        ImageDraw.Draw(sv).line([(0, 1262), (W_, 542)], fill=ak + (255,), width=26)
+        im.alpha_composite(sv.filter(ImageFilter.GaussianBlur(14)))
+        im.alpha_composite(sv)
+        _troksnis(im, 8)
+        return im
+    if v == "ledus":                                                  # tumšs ledus: slidu švīkas + zilā / sarkanā līnija
+        im = _gradients((22, 38, 58), (6, 10, 20))
+        L = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        d = ImageDraw.Draw(L)
+        yz = 230 if augsa else 1560                                   # līnijas – ne virsraksta vietā
+        d.rectangle([0, yz, W_, yz + 56], fill=(37, 99, 235, 70))
+        d.rectangle([0, yz + 150, W_, yz + 166], fill=(220, 38, 38, 60))
+        for _ in range(46):
+            cx, cy, r = rnd.uniform(-300, W_ + 300), rnd.uniform(-200, H_), rnd.uniform(300, 1400)
+            a0 = rnd.uniform(0, 360)
+            d.arc([cx - r, cy - r * 0.45, cx + r, cy + r * 0.45], a0, a0 + rnd.uniform(15, 70),
+                  fill=(225, 240, 255, rnd.randint(18, 60)), width=rnd.choice([1, 2, 2, 3]))
+        im.alpha_composite(L.filter(ImageFilter.GaussianBlur(0.6)))
+        gl = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        ImageDraw.Draw(gl).ellipse([90, 160, 990, 1040], fill=ak + (int(70 * inten),))
+        im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(120)))
+        _troksnis(im, 10, 3)
+        return im
+    if v == "punkti":                                                 # rastra punkti – lielāki augšējā labajā stūrī
+        im = _gradients((10, 12, 26), (4, 6, 12))
+        L = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        d = ImageDraw.Draw(L)
+        so = 34
+        for yy in range(0, H_ + so, so):
+            for xx in range((yy // so) % 2 * so // 2, W_ + so, so):
+                r = max(0.0, 12 * (1 - math.hypot(xx - W_ * 0.85, yy - 120) / 1500))
+                if r > 1:
+                    d.ellipse([xx - r, yy - r, xx + r, yy + r], fill=ak + (95,))
+        im.alpha_composite(L)
+        return im
+    if v == "atrums":                                                 # ātruma švīkas pa diagonāli
+        im = _gradients((8, 10, 22), (4, 6, 12))
+        L = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        d = ImageDraw.Draw(L)
+        for _ in range(70):
+            x, y = rnd.uniform(-400, W_), rnd.uniform(-200, H_)
+            ln = rnd.uniform(250, 900)
+            kr_ = ak if rnd.random() < 0.6 else (230, 235, 245)
+            d.line([(x, y), (x + ln, y - ln * 0.36)], fill=kr_ + (rnd.randint(25, 110),), width=rnd.choice([2, 3, 4, 6, 10]))
+        im.alpha_composite(L.filter(ImageFilter.GaussianBlur(1.2)))
+        gl = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+        ImageDraw.Draw(gl).ellipse([140, 240, 940, 1000], fill=(0, 0, 0, 150))
+        im.alpha_composite(gl.filter(ImageFilter.GaussianBlur(90)))
+        return im
+    if v == "milzu":                                                  # milzīgs komandas saīsinājums – brīvajā zonā
+        im = _gradients((10, 12, 26), (4, 6, 12))
+        f = S.fonts("black", 640)
+        bb = f.getbbox(str(kom))
+        T = Image.new("RGBA", (bb[2] - bb[0] + 80, bb[3] - bb[1] + 80), (0, 0, 0, 0))
+        ImageDraw.Draw(T).text((40 - bb[0], 40 - bb[1]), str(kom), font=f, fill=_tumsaks(prim, 0.1) + (70,),
+                               stroke_width=6, stroke_fill=ak + (120,))
+        T = T.rotate(90, expand=True, resample=Image.BICUBIC)
+        y0, y1 = (760, 1720) if augsa else (130, 1040)
+        if T.height > y1 - y0:
+            T = T.resize((max(1, int(T.width * (y1 - y0) / T.height)), y1 - y0), Image.LANCZOS)
+        x0 = -90 if st.get("kompoz") == "sanis" else W_ - T.width + 90   # sānis – krekls labajā pusē, burti kreisajā
+        im.alpha_composite(T, (int(x0), int(y0)))
+        return im
+    return _fons(ak, inten, konuss)
+
+
+def _st_t(txt, izm, fill, stroke=0, sk=None, max_w=980):
+    """Teksta attēls (RGBA) ar kontūru; fonts samazinās, ja neietilpst max_w."""
+    f = _fonts_lidz(txt, "black", izm, max_w, 50)
+    bb = f.getbbox(txt)
+    pad = 40 + stroke
+    im = Image.new("RGBA", (bb[2] - bb[0] + 2 * pad, bb[3] - bb[1] + 2 * pad), (0, 0, 0, 0))
+    ImageDraw.Draw(im).text((pad - bb[0], pad - bb[1]), txt, font=f, fill=fill, stroke_width=stroke,
+                            stroke_fill=sk if sk else fill)
+    return im
+
+
+def _st_likt(im, t, x, y, kreisi=False):
+    """x – centrs (vai kreisā mala, ja kreisi); y – centrs; ar mīkstu ēnu."""
+    x0 = x - 40 if kreisi else x - t.width / 2
+    y0 = y - t.height / 2
+    e = Image.new("RGBA", t.size, (0, 0, 0, 0))
+    e.putalpha(t.getchannel("A").point(lambda v: int(v * 0.8)))
+    im.alpha_composite(e.filter(ImageFilter.GaussianBlur(10)), (int(x0 + 6), int(y0 + 10)))
+    im.alpha_composite(t, (int(x0), int(y0)))
+
+
+def _st_jautajums(c, im, yc, kreisi=False):
+    """Āķa jautājums pēc virsraksta stila. kaste centrā – tagadējais (_jautajums)."""
+    v = _stils(c).get("virsr", "kaste")
+    ak = _ak(c)
+    if v == "kaste" and not kreisi:
+        return _jautajums(im, c["rindas"], ak, yc)
+    rindas = [str(r) for r in c["rindas"] if str(r).strip()][:3]
+    if not rindas:
+        return
+    n = len(rindas)
+    x = 70 if kreisi else S.W / 2
+    max_w = 900 if kreisi else 980
+    balts, mel = (255, 255, 255, 255), (0, 0, 0, 255)
+    if v == "markieris":                                              # katra rinda uz savas svītras (baltas, pēdējā – akcents)
+        dy, sz = (168, 150) if n <= 2 else (150, 132)
+        y0 = yc - (n - 1) * dy / 2
+        L = Image.new("RGBA", (S.W, S.H), (0, 0, 0, 0))
+        for i, r in enumerate(rindas):
+            t = _st_t(r, sz, TUMSS + (255,), max_w=max_w - 60)
+            bar = Image.new("RGBA", (t.width + 10, int(t.height * 0.78)), (ak + (255,)) if i == n - 1 else (246, 247, 250, 255))
+            bl = Image.new("RGBA", (bar.width + 40, t.height), (0, 0, 0, 0))
+            bl.alpha_composite(bar, (20, (t.height - bar.height) // 2 + 6))
+            bl.alpha_composite(t, ((bl.width - t.width) // 2, 0))
+            _st_likt(L, bl, x, y0 + i * dy, kreisi)
+        im.alpha_composite(L.rotate(4, resample=Image.BICUBIC, center=(x, yc)))
+    elif v == "kontura":                                              # tumši burti ar baltu kontūru + pēdējā rinda akcentā
+        dy, sz = (175, 175) if n <= 2 else (150, 140)
+        y0 = yc - (n - 1) * dy / 2
+        for i, r in enumerate(rindas):
+            if i == n - 1:
+                _st_likt(im, _st_t(r, int(sz * 1.12), ak + (255,), 8, TUMSS + (255,), max_w=max_w), x, y0 + i * dy + 10, kreisi)
+            else:
+                _st_likt(im, _st_t(r, sz, TUMSS + (235,), 7, balts, max_w=max_w), x, y0 + i * dy, kreisi)
+    elif v == "milzu":                                                # pēdējā rinda milzīga, pārējās mazas virs tās
+        t2 = _st_t(rindas[-1], 330, ak + (255,), 10, TUMSS + (255,), max_w=max_w)
+        if n > 1:
+            _st_likt(im, _st_t(" ".join(rindas[:-1]), 96, balts, 4, mel, max_w=max_w), x, yc - t2.height / 2 + 10, kreisi)
+        _st_likt(im, t2, x, yc + 70, kreisi)
+    else:                                                             # kaste, līdzināta pa kreisi (sānis)
+        izm, dy = ((170, 200), 170) if n <= 2 else ((128, 148, 172), 142)
+        y0 = yc - (n - 1) * dy / 2
+        for i, r in enumerate(rindas):
+            sz = izm[min(i, len(izm) - 1)]
+            if i < n - 1:
+                _st_likt(im, _st_t(r, sz, balts, 4, mel, max_w=max_w), x, y0 + i * dy, kreisi)
+                continue
+            t = _st_t(r, sz, TUMSS + (255,), max_w=max_w - 80)
+            box = Image.new("RGBA", (t.width + 30, max(1, t.height - 30)), ak + (255,))
+            k_ = -0.2
+            box = box.transform((box.width + int(abs(k_) * box.height), box.height), Image.AFFINE,
+                                (1, k_, k_ * box.height, 0, 1, 0), Image.BICUBIC)
+            bx = Image.new("RGBA", (max(box.width, t.width) + 20, max(box.height, t.height)), (0, 0, 0, 0))
+            bx.alpha_composite(box, ((bx.width - box.width) // 2, (bx.height - box.height) // 2 + 4))
+            bx.alpha_composite(t, ((bx.width - t.width) // 2, (bx.height - t.height) // 2))
+            _st_likt(im, bx, x, y0 + i * dy + 14, kreisi)
+
+
+def _st_tag(c, im):
+    _tag(im, c["tag"], _ak(c), x0=70 if _stils(c).get("kompoz") == "sanis" else None)
+
+
+def _st_krekli(im, c, krasains):
+    """Krekli pēc kompozīcijas: apakša (teksts apakšā), augša (krekli apakšā), sānis (viens liels, slīps, labajā pusē)."""
+    kompoz = _stils(c).get("kompoz", "apaksa")
+    n = len(c["krekli"])
+    if kompoz == "augsa":
+        viet = _izk(n, 800, 1560, 700)
+    elif kompoz == "sanis" and n == 1:
+        viet = [(730, 150, 940)]
+    else:
+        viet = _izk(n, 215, 925, 660)
+    ak = _ak(c)
+    rot = -8 if (kompoz == "sanis" and n == 1) else 0
+    for (kom, v), (cx, top, izm) in zip(c["krekli"], viet):
+        mist = _mist(kom, v, izm)
+        cy = top + mist.height / 2
+        if krasains:                                                  # krekls komandas krāsās + komandas krāsas aura
+            if rot:
+                mist = mist.rotate(rot, expand=True, resample=Image.BICUBIC)
+            aura = Image.new("RGBA", mist.size, tuple(B._ns_mala(kom)) + (0,))
+            aura.putalpha(mist.getchannel("A").point(lambda x: int(x * 0.55)))
+            aura = aura.filter(ImageFilter.GaussianBlur(28 * izm / 660))
+            B._ns_put(im, aura, cx, cy, 1.06)
+            _likt_ar_enu(im, mist, cx - mist.width / 2, cy - mist.height / 2, 22, 0.8)
+        else:                                                         # siluets ar "?" akcenta krāsā
+            B._ns_put(im, B._ns_siluets(mist, _gaisaks(ak, 0.15)), cx, cy, 1, 1, rot)
+            q = B._ns_txt("?", int(420 * izm / 820), ak)
+            B._ns_put(im, q.filter(ImageFilter.GaussianBlur(18 * izm / 820)), cx, cy + 20 * izm / 820, 1, 0.95, rot)
+            B._ns_put(im, q, cx, cy + 20 * izm / 820, 1, 1, rot)
+
+
+def _sikts_krekli(c, krasains):
+    """A / B: krekli + āķa jautājums pēc stila (fons, virsraksts, kompozīcija, akcents)."""
+    c = dict(c, _krasains=krasains)
+    kompoz = _stils(c).get("kompoz", "apaksa")
+    if kompoz == "sanis" and len(c["krekli"]) != 1:
+        kompoz = "apaksa"
+    im = _st_fons(c, 1.0 if krasains else 0.95)
+    _st_krekli(im, c, krasains)
+    im.alpha_composite(B._ns_vinjete())
+    if kompoz == "augsa":
+        yc = 470 if len(c["krekli"]) > 3 else 560
+    elif kompoz == "sanis":
+        yc = 1330                                                     # apakšējo ~20 % Shorts plauktā aizsedz nosaukums
+    else:
+        yc = 1185 if len(c["rindas"]) > 2 else 1150
+    _st_jautajums(c, im, yc, kreisi=kompoz == "sanis")
+    _st_tag(c, im)
+    return im.convert("RGB")
+
+
+# ---------------------------------------------------------------- A · sērijas krāsa (siluets) / B · komandas krekls
 def sikts_A(c):
-    kr = c["kr"]
-    im = _fons(kr, 0.95)
-    rim = _gaisaks(kr, 0.15)
-    for (kom, v), (cx, top, izm) in zip(c["krekli"], _izk(len(c["krekli"]), 215, 925, 660)):
-        mist = _mist(kom, v, izm)
-        sil = B._ns_siluets(mist, rim)
-        cy = top + mist.height / 2
-        B._ns_put(im, sil, cx, cy)
-        q = B._ns_txt("?", int(420 * izm / 820), tuple(kr))
-        B._ns_put(im, q.filter(ImageFilter.GaussianBlur(18 * izm / 820)), cx, cy + 20 * izm / 820, 1, 0.95)
-        B._ns_put(im, q, cx, cy + 20 * izm / 820)
-    _jautajums(im, c["rindas"], kr, 1185 if len(c["rindas"]) > 2 else 1150)
-    im.alpha_composite(B._ns_vinjete())
-    _tag(im, c["tag"], kr)
-    return im.convert("RGB")
+    return _sikts_krekli(c, False)
 
 
-# ---------------------------------------------------------------- B · komandas krāsas
 def sikts_B(c):
-    kr = c["kr"]
-    kom0 = c["krekli"][0][0]
-    gl = B._ns_mala(kom0)
-    im = _fons(gl, 1.0)
-    for (kom, v), (cx, top, izm) in zip(c["krekli"], _izk(len(c["krekli"]), 215, 925, 660)):
-        mist = _mist(kom, v, izm)
-        aura = Image.new("RGBA", mist.size, tuple(B._ns_mala(kom)) + (0,))
-        aura.putalpha(mist.getchannel("A").point(lambda x: int(x * 0.55)))
-        aura = aura.filter(ImageFilter.GaussianBlur(28 * izm / 660))
-        cy = top + mist.height / 2
-        B._ns_put(im, aura, cx, cy, 1.06)
-        _likt_ar_enu(im, mist, cx - mist.width / 2, top, 22, 0.8)
-    _jautajums(im, c["rindas"], kr, 1185 if len(c["rindas"]) > 2 else 1150)
-    im.alpha_composite(B._ns_vinjete())
-    _tag(im, c["tag"], kr)
-    return im.convert("RGB")
+    return _sikts_krekli(c, True)
 
 
 # ---------------------------------------------------------------- D · laukuma metienu karte
@@ -367,9 +677,9 @@ def _laukums(punkti, w=760, RS=2):
 
 
 def sikts_D(c):
-    kr = c["kr"]
+    kr = _ak(c)
     punkti, leg, _ = c["_D"]
-    im = _fons(kr, 0.8, konuss=False)
+    im = _st_fons(c, 0.8, konuss=False)
     lauk, pad = _laukums(punkti, 760)
     x0, y0 = 540 - lauk.width / 2, 200
     _likt_ar_enu(im, lauk, x0, y0, 26, 0.85)
@@ -387,9 +697,9 @@ def sikts_D(c):
         d.ellipse([x, y - 14, x + 28, y + 14], fill=tuple(k_) + (255,), outline=(255, 255, 255, 255), width=3)
         d.text((x + 42, y), t_, font=f, fill=(226, 232, 240, 255), anchor="lm")
         x += 28 + 14 + w_ + 44
-    _jautajums(im, c["rindas"], kr, 1225 if len(c["rindas"]) > 2 else 1200)
+    _st_jautajums(c, im, 1225 if len(c["rindas"]) > 2 else 1200)
     im.alpha_composite(B._ns_vinjete())
-    _tag(im, c["tag"], kr)
+    _st_tag(c, im)
     return im.convert("RGB")
 
 
@@ -412,7 +722,7 @@ def _e_dati(c):
 
 
 def sikts_E(c):
-    kr = c["kr"]
+    kr = _ak(c)
     l1, v1, l2, v2, laba = c["_E"]
     np = S.np
     k1, k2 = (ZALS_T, SARK_T) if laba else (SARK_T, ZALS_T)
@@ -448,8 +758,8 @@ def sikts_E(c):
         ImageDraw.Draw(sh).text((543, yc + 259), apa, font=fa, fill=(0, 0, 0, 200), anchor="mm")
         im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(5)))
         d.text((540, yc + 255), apa, font=fa, fill=(255, 255, 255, 255), anchor="mm")
-    _jautajums(im, c["rindas"], kr, 1205 if len(c["rindas"]) > 2 else 1170)
-    _tag(im, c["tag"], kr)
+    _st_jautajums(c, im, 1205 if len(c["rindas"]) > 2 else 1170)
+    _st_tag(c, im)
     return im.convert("RGB")
 
 
@@ -550,9 +860,9 @@ def _f_dienas(im, ned, kr, x0, x1, ybot, h):
 
 
 def sikts_F(c):
-    kr = c["kr"]
+    kr = _ak(c)
     D_ = c["_F"]
-    im = _fons(kr, 0.75, konuss=False)
+    im = _st_fons(c, 0.75, konuss=False)
     if "dienas" in D_:
         _f_dienas(im, D_["dienas"], kr, 110, 970, 690, 430)
     else:
@@ -576,9 +886,9 @@ def sikts_F(c):
     if D_.get("apr"):
         fa = _fonts_lidz(D_["apr"], "bold", 34, mw, 22)
         d.text((x2, yc + 20), D_["apr"], font=fa, fill=(203, 213, 225, 255), anchor="lt")
-    _jautajums(im, c["rindas"], kr, 1245 if len(c["rindas"]) > 2 else 1215)
+    _st_jautajums(c, im, 1245 if len(c["rindas"]) > 2 else 1215)
     im.alpha_composite(B._ns_vinjete())
-    _tag(im, c["tag"], kr)
+    _st_tag(c, im)
     return im.convert("RGB")
 
 
@@ -609,9 +919,9 @@ def _k_dati(c):
 
 
 def sikts_K(c):
-    kr = c["kr"]
+    kr = _ak(c)
     D_ = c["_K"]
-    im = _fons(kr, 0.85)
+    im = _st_fons(c, 0.85)
     n = len(D_["rind"])
     pw = 820
     rh = min(74, int(480 / max(1, n)))
@@ -671,9 +981,9 @@ def sikts_K(c):
     if sc < 1:
         P = P.resize((int(P.width * sc), int(P.height * sc)), Image.LANCZOS)
     _likt_ar_enu(im, P, 540 - P.width / 2, 205 + (790 - P.height) / 2, 26, 0.9)
-    _jautajums(im, c["rindas"], kr, 1225 if len(c["rindas"]) > 2 else 1190)
+    _st_jautajums(c, im, 1225 if len(c["rindas"]) > 2 else 1190)
     im.alpha_composite(B._ns_vinjete())
-    _tag(im, c["tag"], kr)
+    _st_tag(c, im)
     return im.convert("RGB")
 
 
@@ -802,29 +1112,35 @@ def izveleties(veids, pieej, vesture, piespiests=None):
     return next((k for k in kand if k not in ped2), None) or next((k for k in kand if k != ped), kand[0])
 
 
-def izveidot(modulis, s, vestures_cels=None, piespiests=None, visi=True):
-    """→ (kods, attēls, {kods: attēls}, veids) vai None (tad paliek vecais sīktēls).
-    modulis – ShortsB (palīgfunkcijas, krekli); visi=True – uzzīmē arī pārējos variantus (sikteli\\ mapei)."""
-    global B, S
+def izveidot(modulis, s, vestures_cels=None, piespiests=None, visi=True, stils=None):
+    """→ (kods, attēls, {kods: attēls}, veids) vai None (tad paliek vecais sīktēls); PEDEJAIS_STILS – izvēlētā stils.
+    modulis – ShortsB (palīgfunkcijas, krekli); visi=True – uzzīmē arī pārējos variantus (sikteli\\ mapei);
+    stils – {"fons": …, "virsr": …} ar roku (--sikts-stils) vai "0" (vecais izskats visām asīm)."""
+    global B, S, PEDEJAIS_STILS
     B, S = modulis, modulis.S
+    PEDEJAIS_STILS = None
     c = konteksts(s)
     if not c:
         return None
     pieej = pieejami(c)
     if piespiests and piespiests not in pieej:
         print(f"SĪKTĒLS: --sikts {piespiests} šim video nav pieejams (ir: {', '.join(pieej)}) – izvēlos pats")
-    kods = izveleties(c["veids"], pieej, ielasit_vesturi(vestures_cels), piespiests)
+    vest = ielasit_vesturi(vestures_cels)
+    kods = izveleties(c["veids"], pieej, vest, piespiests)
     if not kods:
         return None
+    c["stils"] = dict(VECAIS_STILS) if stils == "0" else izveleties_stilu(c, vest, stils if isinstance(stils, dict) else None)
     alt = {}
     for k in ([kods] + [x for x in pieej if x != kods]) if visi else [kods]:
         try:
-            alt[k] = ZIMETAJI[k](c)
+            alt[k] = ZIMETAJI[k](_stils_izk(c, k))
         except Exception as ex:                                       # noqa: BLE001
             print(f"  (sīktēls {k}: {type(ex).__name__}: {ex})")
     if kods not in alt:
         kods = next(iter(alt), None)
         if not kods:
             return None
-    print(f"SĪKTĒLS: {kods} ({NOSAUKUMI.get(kods, kods)}) – {SERIJAS[c['veids']][1]}; varianti: {', '.join(alt)}")
+    PEDEJAIS_STILS = {a: c["stils"][a] for a in STILA_ASIS.get(kods, ())}
+    st_txt = " · ".join(PEDEJAIS_STILS.values()) or "–"
+    print(f"SĪKTĒLS: {kods} ({NOSAUKUMI.get(kods, kods)}) – {SERIJAS[c['veids']][1]}; stils: {st_txt}; varianti: {', '.join(alt)}")
     return kods, alt[kods], alt, c["veids"]
