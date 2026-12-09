@@ -1488,6 +1488,7 @@ def veids_fakti_b(m, a):
                                                        f" + {n - 1} more stats of the week", f" + {n - 1} more")
                                                       if n > 1 else ("",))
                                          if len(hero["yt"] + x) <= S.YT_MAX - 13), ""),
+        "_virsr_fakti": {"kodoli": list(hero.get("yt_var") or [hero["yt"]]), "n": n},   # virsraksta ietvari (shorts.py)
         "saraksts": [f"#{i + 1}  " + re.sub(r"[^\w)!?.'’%]+$", "", c["yt"]) for i, c in enumerate(izv)],   # angliski (teksts – LV)
         "apraksts": " ".join(x for x in hero["runa"] if x),
         "piezime": f"Comparisons: season {S.sezonas_txt(D['sezona'])} only.",
@@ -7509,9 +7510,13 @@ def _ns_beigas(teik, veids_v, atcere):
         return teik
 
 
-def _virsr_izvele(saraksts, veids, lauki):
-    """YouTube virsraksts no saraksta: tikai tie, kuriem ir visi dati; šī veida pēdējos 4 video neatkārtojas."""
+def _virsr_izvele(saraksts, veids, lauki, s=None):
+    """YouTube virsraksts no saraksta: tikai tie, kuriem ir visi dati; šī veida pēdējos 4 video neatkārtojas.
+    Ar s – visi derīgie varianti arī s["virsr_kandidati"] (galīgo izvēlas shorts.virsraksts_galigais: nekad neatkārtojas,
+    visilgāk nelietotais šablons, cits sākums nekā pēdējiem video)."""
     lauki = {k: v for k, v in lauki.items() if v not in (None, "")}
+    if s is not None:
+        s["virsr_kandidati"] = S.virsr_kandidati(saraksts, lauki)
     der = []
     for x in saraksts:
         try:
@@ -7527,15 +7532,16 @@ def _virsr_izvele(saraksts, veids, lauki):
 
 
 def _ns_virsraksts(s, vards, komanda=False):
-    """YouTube virsrakstā spēlētāja / komandas vārda vietā "guess who's …" / "guess which team is …"; vārds – aprakstā."""
+    """YouTube virsrakstā spēlētāja / komandas vārda vietā "guess who's …" / "guess which team is …"; vārds – aprakstā.
+    Tas pats – visiem virsraksta kandidātiem (s["virsr_kandidati"], faktu kodoliem): kandidāts, kurā vārds paliktu, – izmests."""
     if not (NOSL_VIRSRAKSTS and s and vards and (s.get("intro") or {}).get("noslepums")):
         return
-    try:
-        v = str(s.get("virsraksts") or "")
-        pat = (r"(?:The\s+)?" if komanda else r"(?:[A-ZÀ-Ž][\w'’.\-]*\s+)?") + re.escape(str(vards)) + r"(\s+(?:is|are|has|have)\b)?"
+    pat = (r"(?:The\s+)?" if komanda else r"(?:[A-ZÀ-Ž][\w'’.\-]*\s+)?") + re.escape(str(vards)) + r"(\s+(?:is|are|has|have)\b)?"
+
+    def aizstat(v):
         m = re.search(pat, v, flags=re.I)
         if not m:
-            return
+            return None, None
         verb = (m.group(1) or "").strip().lower()
         if komanda:
             rep = "guess which team" + {"is": " is", "are": " is", "has": " has", "have": " has"}.get(verb, "")
@@ -7543,10 +7549,26 @@ def _ns_virsraksts(s, vards, komanda=False):
             rep = "guess who" + {"is": "'s", "are": "'s", "has": " has", "have": " has"}.get(verb, "")
         nos = v[m.start():m.end() - len(m.group(1) or "")].strip()
         jauns = v[:m.start()] + rep + v[m.end():]
-        if m.start() == 0:
-            jauns = jauns[0].upper() + jauns[1:]
+        if m.start() == 0 or re.search(r"[:.?!]\s*$", v[:m.start()]):
+            jauns = jauns[:m.start()] + jauns[m.start()].upper() + jauns[m.start() + 1:]
+        return jauns, nos
+
+    def drosi(v):
+        j_, _ = aizstat(v)
+        if j_ is not None:
+            return j_
+        return None if str(vards).lower() in str(v).lower() else v
+    try:
+        jauns, nos = aizstat(str(s.get("virsraksts") or ""))
+        if jauns is None:
+            return
         s["virsraksts"] = jauns
-        _ns_vards_apraksta(s, re.sub(r"^The ", "", nos))
+        if s.get("virsr_kandidati"):
+            s["virsr_kandidati"] = [(a_, b_) for a_, b_ in ((a_, drosi(b_)) for a_, b_ in s["virsr_kandidati"]) if b_]
+        vf = s.get("_virsr_fakti")
+        if vf and vf.get("kodoli"):
+            vf["kodoli"] = [x for x in (drosi(k_) for k_ in vf["kodoli"]) if x] or [jauns]
+        _ns_vards_apraksta(s, re.sub(r"^the ", "", nos, flags=re.I))
     except Exception:                                                 # noqa: BLE001
         pass
 
@@ -7572,30 +7594,36 @@ NOSL_XG_VIRSR = {
                           "{G} on {xG} expected – guess who's living on luck",
                           "Guess who's the luckiest scorer in the NHL right now",
                           "Hot streak or pure luck? Guess who xG is worried about",
-                          "Guess who's finishing everything – xG says it's luck"],
+                          "Guess who's finishing everything – xG says it's luck",
+                          "Scoring way more than his chances – can it last?"],
     ("speletaji", False): ["Guess who's due for goals – xG says they're coming 🏒",
                            "{G} on {xG} expected – guess who's due",
                            "Guess who's the unluckiest scorer in the NHL right now",
                            "Guess who xG says is about to break out",
                            "Bad luck, not bad play – guess who's due for goals",
-                           "Guess who's a buy-low – the numbers behind the slump"],
+                           "Guess who's a buy-low – the numbers behind the slump",
+                           "All chances, no goals: the NHL slump that won't last"],
     ("vartsargi", True): ["Guess who's STEALING games – the numbers 🥅",
                           "Guess which goalie is saving {gs} goals above expected",
                           "Guess the hottest goalie in the NHL – by the numbers",
                           "Brick wall or luck? Guess which goalie the numbers love",
-                          "Guess which goalie is carrying his team right now"],
+                          "Guess which goalie is carrying his team right now",
+                          "{gs} goals saved above expected – the NHL's hottest goalie?"],
     ("vartsargi", False): ["Guess which goalie is COSTING games – the numbers 🥅",
                            "Guess which goalie is {gs} goals worse than expected",
                            "Bad luck or bad goalie? Guess who the numbers say",
-                           "Guess which goalie needs a turnaround – fast"],
+                           "Guess which goalie needs a turnaround – fast",
+                           "{gs} goals worse than expected: the NHL goalie in trouble"],
     ("komandas", True): ["Guess which team is winning on LUCK – here's the proof 🏒",
                          "Guess which team's record is too good to be true",
                          "PDO {pdo}: guess which team is riding the bounces",
-                         "Good or lucky? Guess which team the numbers doubt"],
+                         "Good or lucky? Guess which team the numbers doubt",
+                         "This NHL team's record is built on luck – PDO {pdo}"],
     ("komandas", False): ["Guess which team is better than its record – here's the proof 🏒",
                           "Guess which team the bounces keep beating",
                           "PDO {pdo}: guess which team is due for a turnaround",
-                          "Guess the unluckiest team in the NHL right now"],
+                          "Guess the unluckiest team in the NHL right now",
+                          "Better than the standings say: the NHL's unluckiest team"],
 }
 
 
@@ -7622,7 +7650,7 @@ def _ns_xg_virsraksts(s, veids, laim, vards, hero=None):
         return
     v_ = veids if veids in ("vartsargi", "komandas") else "speletaji"
     sar = NOSL_XG_VIRSR[(v_, bool(laim))]
-    s["virsraksts"] = _virsr_izvele(sar, v_, _xg_lauki(hero or {})) or sar[0]
+    s["virsraksts"] = _virsr_izvele(sar, v_, _xg_lauki(hero or {}), s) or sar[0]
     _ns_vards_apraksta(s, vards)
 
 
@@ -7653,9 +7681,13 @@ def _ns_fantasy(s):
                      "D_amp": f" & {d_} drop{'' if d_ == 1 else 's'} " if d_ else " ",
                      "D_comma": f", {d_} drop{'' if d_ == 1 else 's'} " if d_ else " ",
                      "r": (f"{rost:.0f}" if rost >= 1 else "under 1") if isinstance(rost, (int, float)) else None,
-                     "g": g_}
+                     "g": g_, "n1": (n_ - 1) if n_ and n_ > 1 else None,
+                     "drop_txt": " and who to drop" if d_ else " ",
+                     "wk": (lambda m2: m2.group(1) if m2 else None)(re.search(r"week of ([A-Z][a-z]{2} \d{1,2})", str(s.get("periods", "")))),
+                     "poz_w": {"C": "center", "L": "winger", "R": "winger", "LW": "winger", "RW": "winger", "W": "winger",
+                               "D": "defenseman"}.get(str(viz.get("poz", "")).upper())}
             jauns = _virsr_izvele(NOSL_FANTASY_VIRSR["streameri" if stream else "fantasy"],
-                                  "streameri" if stream else "fantasy", lauki)
+                                  "streameri" if stream else "fantasy", lauki, s)
             if jauns:
                 s["virsraksts"] = re.sub(r"\s+", " ", jauns).strip()
         except Exception:                                             # noqa: BLE001
@@ -7668,7 +7700,14 @@ VIRSR_STREAM = ["{n} fantasy hockey streamers for the rest of the week – {vard
                 "Stream {vards}? {n} fantasy hockey streamers before Sunday",
                 "{vards} is just {r}% rostered with {gs} left – fantasy hockey streamers",
                 "Need games before Sunday? {n} fantasy hockey streamers, led by {vards}",
-                "{gs} left: why {vards} is our top fantasy hockey streamer"]   # {gs} – "4 games" / "1 game"
+                "{gs} left: why {vards} is our top fantasy hockey streamer",
+                "Fantasy hockey streamers: {vards} and {n1} more quick adds before Sunday",
+                "Who to stream this week? {vards} tops our fantasy hockey list",
+                "Midweek fantasy hockey pickups – start with {vards}",
+                "Squeeze extra games out of your week: stream {vards} ({r}% rostered)",
+                "Fantasy hockey streaming targets for the rest of the week, led by {vards}",
+                "Quick fantasy hockey adds for the weekend: {vards} + {n1} more",
+                "{vards} has {gs} left and is barely rostered – fantasy hockey streams"]   # {gs} – "4 games" / "1 game"
 
 
 def _ns_stream_virsraksts(s, c1):
@@ -7682,9 +7721,10 @@ def _ns_stream_virsraksts(s, c1):
         rost = viz.get("rost")
         g = viz.get("sp_nak") if viz.get("sp_nak") is not None else (int(mg.group(2)) if mg else None)
         gs = f"{int(g)} game{'' if int(g) == 1 else 's'}" if g is not None else None
-        lauki = {"n": int(m_.group(1)) if m_ else None, "vards": vards, "gs": gs,
+        n_ = int(m_.group(1)) if m_ else None
+        lauki = {"n": n_, "vards": vards, "gs": gs, "n1": (n_ - 1) if n_ and n_ > 1 else None,
                  "r": (f"{rost:.0f}" if rost >= 1 else "under 1") if isinstance(rost, (int, float)) else None}
-        jauns = _virsr_izvele(VIRSR_STREAM, "streameri", lauki)
+        jauns = _virsr_izvele(VIRSR_STREAM, "streameri", lauki, s)
         if jauns:
             s["virsraksts"] = re.sub(r"\s+", " ", jauns).strip()
     except Exception:                                                 # noqa: BLE001
@@ -7697,7 +7737,21 @@ NOSL_FANTASY_VIRSR = {   # {D_amp} " & 2 drops" / " ", {D_comma} ", 2 drops" / "
                 "Fantasy hockey waiver wire: {n} {adds}{D_comma}– guess the steal of the week",
                 "Guess who's rostered in just {r}% of leagues – next week's fantasy pickups",
                 "{n} fantasy hockey {adds} before your league wakes up – guess who's #1",
-                "Next week's fantasy hockey moves: {n} {adds}{D_comma}– guess who"],
+                "Next week's fantasy hockey moves: {n} {adds}{D_comma}– guess who",
+                "Fantasy hockey: who to add{drop_txt} for next week",
+                "Before you set your lineup: {n} fantasy hockey {pickups} for next week",
+                "The fantasy hockey pickup most leagues are missing – plus {n1} more",
+                "Only {r}% rostered and about to heat up? Next week's fantasy hockey adds",
+                "Don't waste your waiver claim – {n} fantasy hockey {adds} for next week",
+                "Your fantasy hockey waiver plan for next week: {n} {adds}{D_comma}and one sleeper",
+                "{n} waiver wire moves to win your fantasy hockey week",
+                "Who's worth a waiver claim next week? Fantasy hockey pickups, ranked",
+                "Fantasy hockey pickups for the week of {wk} – guess who's #1",
+                "Week of {wk}: {n} fantasy hockey {adds}{D_comma}– guess the sleeper",
+                "The {poz_w} your league is sleeping on – {n} fantasy hockey pickups for next week",
+                "Guess the {r}% rostered {poz_w} we'd add first – fantasy hockey, week of {wk}",
+                "Fantasy hockey waiver wire for {wk}: guess who tops our list",
+                "Next week ({wk}) in fantasy hockey: {n} {adds}{D_comma}and a mystery #1"],
     "streameri": ["{n} fantasy hockey streamers for the rest of the week – guess who has {g} games left 🏒",
                   "Guess the best stream before Sunday – {n} fantasy hockey streamers",
                   "{n} quick fantasy hockey adds for the rest of the week – guess who's #1",
@@ -9089,9 +9143,15 @@ NOSL_Q2["serijas_va"] = [(("WHO", "SHUT THE", "DOOR?"), "Who shut the door?"),
 VIRSR_SERIJAS = ["NHL streak watch: guess who has a point in {n} straight games",
                  "Guess who has the longest active point streak in the NHL",
                  "Streak watch: who's still rolling? Guess the leader",
-                 "The longest NHL point streaks right now – guess who's #1"]
+                 "The longest NHL point streaks right now – guess who's #1",
+                 "{n} straight games with a point – who is it? NHL streak watch",
+                 "Who can't stop scoring? The NHL's longest active streaks",
+                 "NHL hot streaks this week: the leader is at {n} games",
+                 "Still rolling: every NHL point streak that's alive right now"]
 VIRSR_SERIJAS_VA = ["NHL streak watch: guess the hottest goalie of the week",
-                    "Goalies of the week – guess who shut the door"]
+                    "Goalies of the week – guess who shut the door",
+                    "Who shut the door this week? NHL goalies of the week",
+                    "The NHL's hottest goalies right now – guess #1"]
 
 
 def veids_serijas_b(m, a):
@@ -9158,7 +9218,7 @@ def veids_serijas_b(m, a):
     nsl = (s.get("intro") or {}).get("noslepums")
     if nsl:
         if NOSL_VIRSRAKSTS:
-            s["virsraksts"] = _virsr_izvele(VIRSR_SERIJAS if ps else VIRSR_SERIJAS_VA, "serijas", {"n": n_}) or s["virsraksts"]
+            s["virsraksts"] = _virsr_izvele(VIRSR_SERIJAS if ps else VIRSR_SERIJAS_VA, "serijas", {"n": n_}, s) or s["virsraksts"]
             _ns_vards_apraksta(s, vards)
         s["thumb"]["hook"] = list(nsl["q2"][0])
     else:                                                             # bez noslēpuma (--bez-noslepuma) – sākas ar sarakstu
@@ -9194,7 +9254,10 @@ REF_NAK_BEIGAS = ["Comment below, and follow for next month's referee report.",
 VIRSR_REF_NOSL = ["This NHL ref called {p}% more penalties than average in {Men} – guess who 🦓",
                   "Guess the strictest NHL referee of {Men} {gads} 🦓",
                   "{pg} penalties a game: the strictest NHL ref of {Men} – guess who",
-                  "Which NHL ref blew the whistle the most in {Men}? Guess before the reveal"]
+                  "Which NHL ref blew the whistle the most in {Men}? Guess before the reveal",
+                  "Keep your stick down around this NHL ref – {Men} {gads} referee report",
+                  "{p}% more penalties than average – the NHL's strictest ref in {Men}",
+                  "NHL referee report, {Men} {gads}: who called it tight, who let them play"]
 REF_PAPILD = {    # papildainas: virsraksts, mazais uzraksts pie skaitļa, apakšteksts no "12 GP" / "12/36"
     "komanda": ([("MOST PENALIZED", S.BALTS), ("TEAMS", S.DZELTENS)], "PER GAME", "{a} games"),
     "tirakie": ([("MOST DISCIPLINED", S.BALTS), ("TEAMS", S.ZALS)], "PER GAME", "{a} games"),
@@ -9403,7 +9466,7 @@ def _tiesnesi_jauns(s0, a):
     nsl = (s.get("intro") or {}).get("noslepums")
     if nsl:
         if NOSL_VIRSRAKSTS:
-            s["virsraksts"] = _virsr_izvele(VIRSR_REF_NOSL, "tiesnesi", {"p": p_i, "Men": Men, "gads": gads, "pg": pg_t}) \
+            s["virsraksts"] = _virsr_izvele(VIRSR_REF_NOSL, "tiesnesi", {"p": p_i, "Men": Men, "gads": gads, "pg": pg_t}, s) \
                 or s["virsraksts"]
         s["thumb"]["hook"] = list(nsl["q2"][0])
     else:                                                             # bez noslēpuma (--bez-noslepuma) – sākas ar sarakstu
@@ -9509,7 +9572,14 @@ VIRSR_VS = ["{n} fantasy hockey goalie streamers for next week – {vards} is ju
             "Stream {vards}? {n} fantasy goalie streamers for next week",
             "Need a goalie? {vards} projects for {gs} next week – fantasy hockey",
             "{n} goalie streamers for next week, led by {vards} – fantasy hockey",
-            "Fantasy hockey goalie streams for next week: {vards} and {n1} more"]
+            "Fantasy hockey goalie streams for next week: {vards} and {n1} more",
+            "Goalie streams for next week: {vards} tops our fantasy hockey list",
+            "Who to start in net next week? {vards} and {n1} more fantasy goalie streams",
+            "Free wins on waivers? {vards} is our top fantasy goalie stream",
+            "{vards} ({r}% rostered) projects for {gs} – next week's fantasy goalie streamers",
+            "Next week's fantasy hockey goalie plan: stream {vards}, sit {sit1}",
+            "Streaming goalies next week? Start with {vards}",
+            "Fantasy hockey goalies to stream – and the popular one to sit next week"]
 
 
 def _vs_skaits(x):
@@ -9738,7 +9808,7 @@ def veids_vartsargu_streameri_b(m, a):
         if NOSL_VIRSRAKSTS:
             s["virsraksts"] = _virsr_izvele(VIRSR_VS, "vartsargu_streameri",
                                             {"n": n, "vards": hr["vards"], "r": f"{rh_:.0f}" if rh_ >= 1 else "under 1", "gs": gs,
-                                             "n1": n - 1}) or s["virsraksts"]
+                                             "n1": n - 1, "sit1": sit_r[0][0] if sit_r else None}, s) or s["virsraksts"]
         s["thumb"]["hook"] = list(nsl["q2"][0])
     else:                                                             # bez noslēpuma (--bez-noslepuma) – sākas ar kalendāru
         s["intro"] = None
@@ -9772,7 +9842,14 @@ VIRSR_PP = ["Fantasy hockey buy low, sell high: {buy} is due, {sell} is running 
             "Sell high on {sell}? Buy low on {buy}? Fantasy hockey trade targets",
             "{buy} has {g} on {xg} expected – fantasy hockey buy-low target",
             "Fantasy hockey trade targets this week: buy {buy}, sell {sell}",
-            "Buy low on {buy} before your league notices – fantasy hockey"]
+            "Buy low on {buy} before your league notices – fantasy hockey",
+            "Fantasy hockey trade targets: sell {sell} before the cooldown",
+            "Is {sell} a sell-high? Fantasy hockey trade targets this week",
+            "{buy} is due for goals – fantasy hockey buy-low targets",
+            "Buy low, sell high: this week's fantasy hockey trade targets",
+            "Trade for {buy}, trade away {sell}? The xG case – fantasy hockey",
+            "{sell} is shooting {sh}% – fantasy hockey says sell high",
+            "Monday fantasy hockey trade targets: buy {buy}, sell {sell}"]
 
 
 def veids_pirkt_pardot_b(m, a):
@@ -9865,7 +9942,7 @@ def veids_pirkt_pardot_b(m, a):
             G_ = int(hr["G"])
             s["virsraksts"] = _virsr_izvele(VIRSR_PP, "pirkt_pardot",
                                             {"buy": hr["vards"], "sell": sr["vards"], "g": f"{G_} goal{'' if G_ == 1 else 's'}",
-                                             "xg": f"{float(hr['xG']):.1f}"}) or s["virsraksts"]
+                                             "xg": f"{float(hr['xG']):.1f}", "sh": f"{float(sr['sh']):.0f}"}, s) or s["virsraksts"]
         s["thumb"]["hook"] = list(nsl["q2"][0])
     else:
         s["intro"] = None
