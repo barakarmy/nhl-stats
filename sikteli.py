@@ -12,7 +12,7 @@ Izkārtojumi (burti – kā paraugu attēlos):
 Izvēle: katram video veidam sava secība (SECIBA); ņem to izkārtojumu, kas šim veidam izmantots visilgāk atpakaļ,
 un nekad to pašu, kas bija iepriekšējam video (ja var – arī ne kā aizpriekšējam; kanāla tīklā tie stāv blakus). Vēsture – video\\video_info.json
 (lauki "sikts" un "sikts_veids"). Ar roku:  --sikts D   (0 = vecais dzeltenais noslēpuma sīktēls).
-Tiesnešu video – bez izmaiņām (vecais sīktēls).
+Tiesnešu video (kopš 09.12.2026) – tiesneša krekls ar "?" (B), siluets (A), stingrākā spēles (F), STRICTEST pret AVERAGE (E).
 
 Stili (kopš 08.12.2026) – virs izkārtojuma, lai arī viens un tas pats izkārtojums katru reizi izskatās citādi:
   fons    konuss (līdzšinējais) | diagonale | ledus | punkti | atrums | milzu (milzīgs komandas saīsinājums)
@@ -46,9 +46,10 @@ SERIJAS = {                                                           # veids: (
     "fan_atsk": ((244, 114, 182), "fantasy atskats"),
     "fakti": ((251, 146, 60), "fakti"),
     "serijas": ((45, 212, 191), "streak watch"),
+    "tiesnesi": ((250, 204, 21), "tiesneši"),                         # kopš 09.12.2026 (tiesneša krekls ar "?")
 }
 SECIBA = {"xg_sp": "BDEA", "xg_va": "BEDA", "xg_kom": "EA", "fantasy": "BFA", "streameri": "BFA",
-          "fakti": "FDBA", "xg_atsk": "KEA", "fan_atsk": "KEA", "serijas": "BA"}
+          "fakti": "FDBA", "xg_atsk": "KEA", "fan_atsk": "KEA", "serijas": "BA", "tiesnesi": "BFEA"}
 NOSAUKUMI = {"0": "vecais", "A": "serijas_krasa", "B": "komandas_krekls", "D": "laukums", "E": "divas_puses",
              "F": "grafiks", "J": "teksts", "K": "ceks"}
 J_PEC = 6                                                             # J – ne biežāk kā reizi 6 video (kanālā kopā)
@@ -67,7 +68,7 @@ def _veids(tag):
     t = str(tag).upper()
     for atsl, v in (("FOLLOW-UP", "xg_atsk"), ("GOALIE", "xg_va"), ("TEAM LUCK", "xg_kom"), ("LUCK REPORT", "xg_sp"),
                     ("RECAP", "fan_atsk"), ("STREAMER", "streameri"), ("WAIVER", "fantasy"), ("FANTASY", "fantasy"),
-                    ("WEEK IN NUMBERS", "fakti"), ("STREAK WATCH", "serijas")):
+                    ("WEEK IN NUMBERS", "fakti"), ("STREAK WATCH", "serijas"), ("REFEREE", "tiesnesi")):
         if atsl in t:
             return v
     return None                                                       # tiesneši u.c. – vecais sīktēls
@@ -706,6 +707,9 @@ def sikts_D(c):
 # ---------------------------------------------------------------- E · divas puses
 def _e_dati(c):
     """(kreisā etiķete, skaitlis, labā etiķete, skaitlis, kreisā ir "laba")."""
+    if c["veids"] == "tiesnesi":                                      # stingrākais pret līgas vidējo (sodi spēlē)
+        R = c["s"].get("_ref") or {}
+        return ("STRICTEST", f"{R['top_pg']:.1f}", "AVERAGE", f"{R['vid']:.1f}", False) if R.get("top_pg") else None
     if c["veids"] in ("xg_atsk", "fan_atsk"):
         kar = _atskata_kartes(c["s"])
         z = [_akc_zime(k.get("akc"))[0] for k in kar]
@@ -767,6 +771,13 @@ def sikts_E(c):
 def _f_dati(c):
     """{"stabi": [(vērtība, etiķete, izcelts)], "liels", "vien", "apr"} vai {"dienas": [...]}."""
     s, th = c["s"], c["th"]
+    if c["veids"] == "tiesnesi":                                      # stingrākā tiesneša spēles (sodi), virs vidējā – izcelti
+        R = s.get("_ref") or {}
+        gb = (R.get("gbg") or {}).get("rindas") or []
+        if len(gb) < 4:
+            return None
+        return {"stabi": [(x["pen"], "", x["pen"] > R["vid"]) for x in gb], "liels": f"{R['top_pg']:.1f}", "vien": "PENALTIES / GAME",
+                "apr": f"{R['MEN']}  ·  LEAGUE AVERAGE {R['vid']:.1f}", "vertibas": True}
     if c["veids"] == "fakti":
         k = _kartes_tips(s, "fakts_ripa")
         sk = str(th.get("skaitlis") or "")
