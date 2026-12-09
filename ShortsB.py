@@ -373,7 +373,8 @@ VEIDI_PREFIKSI = ("speletaji", "komandas", "vartsargi", "fantasy", "streameri", 
 MEDIJU_VESTURE = "shorts_mediji.json"
 MEDIJI_JSON = "video_info.json"   # video\ mapē – visu ģenerēto video saraksts: datums, nosaukums, fons, mūzika (Content ID claim gadījumam)
 _IZMANTOTS = {"muzika": None}
-SIKTS = {"kods": None}            # --sikts A/B/D/E/F/J/K (0 = vecais) – sīktēla izkārtojums ar roku; citādi sikteli.py izvēlas pats
+SIKTS = {"kods": None,            # --sikts A/B/D/E/F/J/K (0 = vecais) – sīktēla izkārtojums ar roku; citādi sikteli.py izvēlas pats
+         "stils": None}           # --sikts-stils fons=ledus,virsr=milzu (0 = līdzšinējais izskats) – stils ar roku
 XG_VEIDI = ("speletaji", "komandas", "vartsargi")      # xG video – izmanto speletaji_ failus (ja nav savu komandas_ / vartsargi_)
 
 
@@ -2694,15 +2695,16 @@ def renderet(s, izvade, kanals="", balss=None):
     except Exception as ex:                                           # noqa: BLE001
         print(f"SĪKTĒLS: neizdevās no āķa ({type(ex).__name__}: {ex}) – vecais variants")
         _THUMB["im"] = None
-    _THUMB.update(alt={}, kods=None, veids=None)
+    _THUMB.update(alt={}, kods=None, veids=None, stils=None)
     if _THUMB["im"] is not None and SIKTS["kods"] != "0":            # sīktēlu dažādošana (sikteli.py) – A/B/D/E/F/J/K pēc kārtas
         try:
             import sikteli
             vp_ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(izvade))), MEDIJI_JSON)
-            r_ = sikteli.izveidot(sys.modules[__name__], s, vp_, SIKTS["kods"])
+            r_ = sikteli.izveidot(sys.modules[__name__], s, vp_, SIKTS["kods"], stils=SIKTS["stils"])
             if r_:
                 kods_, im_, alt_, veids_ = r_
-                _THUMB.update(alt=dict(alt_, **{"0": _THUMB["im"]}), im=im_, kods=kods_, veids=veids_)
+                _THUMB.update(alt=dict(alt_, **{"0": _THUMB["im"]}), im=im_, kods=kods_, veids=veids_,
+                              stils=getattr(sikteli, "PEDEJAIS_STILS", None))
         except Exception as ex:                                       # noqa: BLE001
             print(f"SĪKTĒLS: sikteli.py kļūda ({type(ex).__name__}: {ex}) – vecais variants")
     _IZMANTOTS["muzika"] = None
@@ -2717,6 +2719,7 @@ def renderet(s, izvade, kanals="", balss=None):
                 "muzika": os.path.basename(_IZMANTOTS["muzika"]) if _IZMANTOTS["muzika"] else None,
                 "muzikas_cels": _IZMANTOTS["muzika"], "balss": balss if audio else None, "garums_s": round(kopa, 1),
                 "sikts": _THUMB.get("kods") or "0", "sikts_veids": _THUMB.get("veids"),   # sīktēla izkārtojums (rotācijai)
+                "sikts_stils": _THUMB.get("stils"),                   # sīktēla stils: fons / virsr / kompoz / akc (rotācijai)
                 "iss": bool(s.get("_iss"))}
         mape_v = os.path.dirname(os.path.abspath(izvade))
         info["mape"] = os.path.basename(mape_v)
@@ -2798,6 +2801,21 @@ def ieslegt():
             del sys.argv[i_:i_ + 2]
         else:
             print("SĪKTĒLS: --sikts vajag burtu A/B/D/E/F/J/K vai 0 – izvēlos pats")
+            del sys.argv[i_]
+    if "--sikts-stils" in sys.argv:                                   # sīktēla stils ar roku: --sikts-stils fons=ledus,virsr=milzu
+        i_ = sys.argv.index("--sikts-stils")
+        v_ = sys.argv[i_ + 1] if i_ + 1 < len(sys.argv) else ""
+        if v_.strip() == "0":
+            SIKTS["stils"] = "0"
+            print("SĪKTĒLS: stils – līdzšinējais (konuss, kaste, apakša, sērijas krāsa)")
+            del sys.argv[i_:i_ + 2]
+        elif "=" in v_:
+            SIKTS["stils"] = {k.strip().lower(): x.strip().lower() for k, x in
+                              (p_.split("=", 1) for p_ in v_.split(",") if "=" in p_)}
+            print(f"SĪKTĒLS: stils ar roku – {SIKTS['stils']} (pārējās asis – pats)")
+            del sys.argv[i_:i_ + 2]
+        else:
+            print("SĪKTĒLS: --sikts-stils vajag ass=vērtība (piem. fons=ledus,virsr=milzu) vai 0 – izvēlos pats")
             del sys.argv[i_]
     if "--anim" in sys.argv:                                          # faktu TOP N animācija testam: --anim B (A–E)
         i_ = sys.argv.index("--anim")
