@@ -3464,8 +3464,20 @@ def fantasy_atskats_jauns(s):
         s["runa"] = [s["aki_runa"]] + ([r_ for _, r_ in s2] if s2 else [s["runa"][0]]) + runa_k + [s["runa"][-1]]
         s["kartes"] = jaunas
         s["_bez_zimoga"] = True
-        noslepuma_aki(s, [(c.get("badge"), c.get("v2")) for c in kar], NOSL_Q1["atskats_f"], NOSL_Q2["atskats_f"],
-                      "atskats_fantasy", runa_pec=s["aki_runa"])      # noslēpuma āķis: visi ieteiktie – silueti rindā
+        q1_l, q2_l, r_pec = NOSL_Q1["atskats_f"], NOSL_Q2["atskats_f"], s["aki_runa"]
+        trap_, kopa_ = s.get("atskats_rek") or (None, None)
+        if kopa_ and int(s.get("atskats_vien") or 0) <= kopa_:        # kopš 09.12.2026: rezultāts jau āķī (ne tikai 2. ainā)
+            hit_a = [c for c in kar if tuple(c.get("akc") or ()) == tuple(S.ZALS) and (c.get("viz") or {}).get("grupa") == "add"]
+            best = max(hit_a, key=lambda c: c["viz"].get("pts") or 0, default=None)
+            Pb = int(best["viz"].get("pts") or 0) if best else 0
+            q1_l = _q_sk(Q1_FAN_ATS_REZ, {"t": trap_, "k": kopa_}) or q1_l
+            q2_l = ((_q_sk(Q2_FAN_ATS_HIT, {"P": Pb}) if Pb >= 4 else []) + (Q2_FAN_ATS_MISS if trap_ < kopa_ else [])
+                    + Q2_FAN_ATS_VISI)
+            if ISS["on"]:                                             # īsajā – tikai 2. jautājums: tad tajā – rezultāts
+                q2_l = q1_l
+            r_pec = re.sub(r"^\s*\d+ for \d+ last week\.\s*", "", str(s["aki_runa"]))   # 2. ainā – tikai vērtējums
+        noslepuma_aki(s, [(c.get("badge"), c.get("v2")) for c in kar], q1_l, q2_l,
+                      "atskats_fantasy", runa_pec=r_pec)              # noslēpuma āķis: visi ieteiktie – silueti rindā
     except Exception as ex:                                           # noqa: BLE001
         print(f"  (atskata jaunais izskats: {type(ex).__name__} – vecais)")
     return s
@@ -7264,7 +7276,7 @@ def _ns_laiki(nsl, vardi=None, ilg=None):
     mazi = [t1[-1] + 0.13]
     if lg[0] - t1[-1] > 0.6:
         mazi.append((t1[-1] + lg[0]) / 2 + 0.05)
-    beigas = max(float(ilg or 0), b2 + 1.25)
+    beigas = max(float(ilg or 0), b2 + (1.0 if nsl.get("atrs") else 1.25))
     mazi.append(min(b2 + 0.45, beigas - 0.7))
     return {"q1": t1, "q2": t2, "q2_beigas": b2, "glitch": mazi, "glitch_liels": lg, "sirds": b2 + 0.25,
             "izeja": beigas - 0.45, "beigas": beigas}
@@ -7435,6 +7447,60 @@ def _sfx_klik():
 
 
 # ---------------------------------------------------------------- dati katram video veidam
+# ---------------------------------------------------------------- āķi ar skaitļiem (kopš 09.12.2026)
+# YouTube Studio (līdz 09.12.): ar konkrētu skaitli āķī (vecais "7 POINTS…") fantasy / streameriem palika skatīties 80–83 %,
+# ar vispārīgu jautājumu ("YOUR NEXT STREAMER?") – vidēji 53 %. Tāpēc fantasy veidu 2. jautājums – ar šī video skaitļiem
+# (punkti, spēles, rostered %, starti, xG); vispārīgie – tikai, ja skaitļu nav. Pēc jautājuma – ~1 s, ne ~2 s (NOSL_ATRIE).
+NOSL_ATRIE = {"fantasy", "streameri", "vartsargu_streameri", "pirkt_pardot", "atskats_fantasy"}
+NOSL_ATRI_ILG = 2.0              # āķa minimālais garums šiem veidiem (pārējiem 3,3 s); ar balsi – jautājums + ~1 s
+Q2_FANTASY_SK = [(("{P} POINTS", "IN {N} GAMES", "STILL FREE?"), "{P} points in {N} games, and he's still free?"),
+                 (("ONLY {R}%", "ROSTERED", "{P} PTS IN {N} GP"), "Only {Rb} percent rostered, with {P} points in {N} games."),
+                 (("{G} GAMES", "NEXT WEEK", "{R}% ROSTERED"), "{G} games next week, and only {Rb} percent rostered."),
+                 (("{S} SHOTS", "IN {N} GAMES", "STILL FREE?"), "{S} shots in {N} games, and he's still on waivers?"),
+                 (("ONLY {R}%", "ROSTERED.", "WHY?"), "Only {Rb} percent rostered. Why?")]
+Q2_STREAM_SK = [(("{G} GAMES", "LEFT THIS WEEK", "{R}% ROSTERED"), "{G} games left this week, and only {Rb} percent rostered."),
+                (("{P} POINTS", "IN {N} GAMES", "STILL FREE"), "{P} points in his last {N} games, and still free."),
+                (("{G} GAMES", "BEFORE SUNDAY", "STREAM HIM?"), "{G} games before Sunday. Stream him?"),
+                (("ONLY {R}%", "ROSTERED", "{G} GAMES LEFT"), "Only {Rb} percent rostered, with {G} games left."),
+                (("{S} SHOTS", "IN {N} GAMES", "{G} GAMES LEFT"), "{S} shots in {N} games, and {G} games left.")]
+Q2_VS_SK = [(("{ST} STARTS", "NEXT WEEK", "{R}% ROSTERED"), "{STb} next week, and only {Rb} percent rostered."),
+            (("{VJ} SOFT", "MATCHUPS", "{R}% ROSTERED"), "{VJb} soft matchups, and only {Rb} percent rostered."),
+            (("{SV} SAVE %", "ONLY {R}%", "ROSTERED"), "{SVb} save percentage, and only {Rb} percent rostered."),
+            (("+{GX} GOALS", "SAVED ABOVE", "EXPECTED"), "{GXb} goals saved above expected, and he's on waivers.")]
+Q2_PP_SK = [(("{Gt}", "ON {XG} xG", "BUY LOW?"), "{Gv} on {XGv} expected. Time to buy low?"),
+            (("{D} GOALS", "BELOW", "EXPECTED"), "{D} goals below expected. Buy him now?"),
+            (("{SOG} SHOTS", "ONLY {Gt}", "BUY LOW?"), "{SOG} shots, and only {Gv}. Buy low?"),
+            (("{SH}% SHOOTING", "LEAGUE: {LG}%", "BUY LOW?"), "{SH} percent shooting. The league: {LG}. Buy low?")]
+# fantasy atskats: āķis sākas ar rezultātu (1. jautājums), tad – kas notika (2.)
+Q1_FAN_ATS_REZ = [(("{t} FOR {k}", "LAST WEEK"), "{t} for {k} last week."),     # skaitlis – pirmajā rindā (jau 1. kadrā)
+                  (("{t} OF {k}", "CALLS HIT"), "{t} of our {k} calls hit last week."),
+                  (("{t} FOR {k}", "ON OUR CALLS"), "We went {t} for {k} on our calls.")]
+Q2_FAN_ATS_HIT = [(("ONE PICKUP", "SCORED", "{P} POINTS"), "One pickup scored {P} points."),
+                  (("THE BEST:", "{P} POINTS", "OFF WAIVERS"), "The best one: {P} points off waivers.")]
+Q2_FAN_ATS_MISS = [(("AND THE", "MISSES?"), "And the misses?"), (("WHO", "LET US", "DOWN?"), "Who let us down?")]
+Q2_FAN_ATS_VISI = [(("WHO", "DELIVERED?"), "Who delivered?"), (("EVERY CALL", "NO EDITS"), "Every call, no edits."),
+                   (("SEE", "EVERY", "PICK"), "Here's every pick.")]
+
+
+def _q_sk(saraksts, lauki):
+    """Jautājumu veidnes → [((rindas), balss)] tikai tām, kurām ir visi skaitļi (tukšie / None – neder)."""
+    lauki = {k: v for k, v in (lauki or {}).items() if v not in (None, "")}
+    out = []
+    for rindas, balss in saraksts:
+        try:
+            out.append((tuple(str(r).format(**lauki) for r in rindas), str(balss).format(**lauki)))
+        except (KeyError, IndexError, ValueError):
+            pass
+    return out
+
+
+def _rost_lauki(r):
+    """Rostered % āķim: ekrānā "12" / "<1", balsī "12" / "under 1"."""
+    if not isinstance(r, (int, float)) or r != r:
+        return {}
+    return {"R": f"{r:.0f}", "Rb": f"{r:.0f}"} if r >= 1 else {"R": "<1", "Rb": "under 1"}
+
+
 def noslepuma_aki(s, krekli, q1, q2, veids_v, x_vards=None, runa_pec=None, atcere=None, atkl=None, bez_q1=False):
     """Ieliek āķī noslēpumu: krekli [(komanda, uzvārds)], jautājums 1 / 2 (neatkārtojas pēdējos video), balss.
     runa_pec – vecā āķa teikums (atskatiem – rezultāts) → 2. ainas balss sākumā."""
@@ -7462,8 +7528,9 @@ def noslepuma_aki(s, krekli, q1, q2, veids_v, x_vards=None, runa_pec=None, atcer
             runa[-1] = re.sub(r"and remember:\s*[^.?!]*\d[^.?!]*[.?!]?\s*$", f"and remember {atcere}.", runa[-1])
             runa[-1] = _ns_beigas(runa[-1], veids_v, atcere)            # beigu teikuma varianti (NOSL_BEIGAS)
         s["runa"][:] = runa
+        nsl["atrs"] = veids_v in NOSL_ATRIE                           # fantasy veidi: pēc jautājuma ~1 s, ne ~2 s
         s["intro"]["noslepums"] = nsl
-        s["intro"]["ilgums"] = 3.3
+        s["intro"]["ilgums"] = NOSL_ATRI_ILG if nsl["atrs"] else 3.3
         print(f"ĀĶIS: noslēpums – \"{' '.join(a[0])}\" → \"{' '.join(b[0])}\"")
     except Exception as ex:                                           # noqa: BLE001
         print(f"  (noslēpuma āķis: {type(ex).__name__}: {ex} – parastais āķis)")
@@ -7660,12 +7727,22 @@ def _ns_fantasy(s):
     kk = s.get("kartes") or []                                        # #1 kartīte (streameriem – pēdējā, secība #3 → #1)
     k1 = next((j for j, c in enumerate(kk) if c.get("tips") == "fantasy" and c.get("nr") == 1 and c.get("liels") in ("ADD", "STREAM")),
               next((j for j, c in enumerate(kk) if c.get("tips") == "fantasy"), None))
+    hv = ((kk[k1].get("viz") or {}) if k1 is not None else {})       # āķis ar skaitļiem (kopš 09.12.2026)
+    p5, s5 = list(hv.get("p5") or []), list(hv.get("s5") or [])
+    P_, S_ = sum(p5), sum(s5)
+    try:
+        G_ = int(hv.get("sp_nak")) if hv.get("sp_nak") is not None else None
+    except (TypeError, ValueError):
+        G_ = None
+    lk = dict(_rost_lauki(hv.get("rost")), N=len(p5) if p5 else None, P=P_ if (p5 and P_ >= 3) else None,
+              S=S_ if (s5 and S_ >= 12) else None, G=G_ if (G_ and G_ >= (3 if stream else 4)) else None)
+    q2_sk = _q_sk(Q2_STREAM_SK if stream else Q2_FANTASY_SK, lk)
     if stream:                                                        # streameri (kopš 11.11.2026): #1 netiek slēpts – āķī tikai
-        noslepuma_aki(s, [(af.get("kom"), af.get("vards"))], NOSL_Q1["speletajs"], NOSL_Q2["streameri"], "streameri",
+        noslepuma_aki(s, [(af.get("kom"), af.get("vards"))], NOSL_Q1["speletajs"], q2_sk or NOSL_Q2["streameri"], "streameri",
                       bez_q1=True)                                    # jautājums 2, bez "Mystery solved", vārds virsrakstā
         _ns_stream_virsraksts(s, kk[k1] if k1 is not None else {})
         return s
-    noslepuma_aki(s, [(af.get("kom"), af.get("vards"))], NOSL_Q1["speletajs"], NOSL_Q2["fantasy"],
+    noslepuma_aki(s, [(af.get("kom"), af.get("vards"))], NOSL_Q1["speletajs"], q2_sk or NOSL_Q2["fantasy"],
                   "fantasy", atkl=(k1 + 1, "speletajs") if k1 is not None else None)
     v0 = str(s.get("virsraksts") or "")
     _ns_virsraksts(s, af.get("vards"))
@@ -9802,7 +9879,13 @@ def veids_vartsargu_streameri_b(m, a):
                        + ([f"  Izlaisti: {len(D['izslegti'])}"] + [f"    {x}" for x in D["izslegti"][:10]] if D.get("izslegti") else []))}
     s["apraksts"] = s["apraksts"] + " " + " ".join(f"{x['v1']} {x['v2']}".strip() + f" ({x['badge']})." for x in
                                                    (karts[p_] for p_ in izv))
-    noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["vartsargs"], NOSL_Q2["vs_stream"], "vartsargu_streameri", bez_q1=True)
+    sv_h, gx_h, nv_h = float(hr["sv"]), float(hr["GSAx"]), int(hr["n_vaji"])
+    lk = dict(_rost_lauki(rh_), ST=f"{float(hr['exp']):.1f}", STb="Projected for " + _vs_skaits(float(hr["exp"])),
+              VJ=str(nv_h) if nv_h >= 2 else None, VJb=_VARDIEM.get(nv_h, str(nv_h)).capitalize() if nv_h >= 2 else None,
+              SV=_vs_svf(sv_h) if sv_h == sv_h and sv_h >= float(D["lg_sv"]) + 0.5 else None, SVb=f"A {sv_h:.1f}",
+              GX=f"{gx_h:.1f}" if gx_h >= 3 else None, GXb=str(int(round(gx_h))))
+    noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["vartsargs"], _q_sk(Q2_VS_SK, lk) or NOSL_Q2["vs_stream"],
+                  "vartsargu_streameri", bez_q1=True)
     nsl = (s.get("intro") or {}).get("noslepums")
     if nsl:
         if NOSL_VIRSRAKSTS:
@@ -9935,7 +10018,18 @@ def veids_pirkt_pardot_b(m, a):
                                       for c in kartes}},
          "parbaudei": ([f"  {'SELL' if c['_sell'] else 'BUY '}  {g.loc[c['_pid'], 'vards']} ({c['badge']})" for c in kartes]
                        + ([f"  Izlaisti: {len(D['izslegti'])}"] + [f"    {x}" for x in D["izslegti"][:10]] if D.get("izslegti") else []))}
-    noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["speletajs"], NOSL_Q2["pirkt_pardot"], "pirkt_pardot", bez_q1=True)
+    G_h, xg_h = int(hr["G"]), float(hr["xG"])
+    lk = {"Gt": f"{G_h} GOAL{'' if G_h == 1 else 'S'}", "Gv": f"{G_h} goal{'' if G_h == 1 else 's'}", "XG": f"{xg_h:.1f}",
+          "XGv": S.xgv(xg_h),
+          "D": f"{abs(G_h - xg_h):.1f}" if xg_h - G_h >= 2 else None, "SOG": int(hr["sog"]) if int(hr["sog"]) >= 40 else None,
+          "SH": f"{float(hr['sh']):.0f}" if float(hr["sh"]) <= lg_sh * 0.75 else None, "LG": f"{lg_sh:.0f}"}
+    noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["speletajs"], _q_sk(Q2_PP_SK, lk) or NOSL_Q2["pirkt_pardot"],
+                  "pirkt_pardot", bez_q1=True)
+    nsl_ = (s.get("intro") or {}).get("noslepums") or {}
+    if "expected" in str((nsl_.get("q2") or ((), ""))[1]):            # āķis jau pateica vārtus pret xG – #1 kartītē cits fakts
+        G_ = int(hr["G"])
+        s["runa"][-2] = s["runa"][-2].replace(f"{G_} goal{'' if G_ == 1 else 's'}, but {S.xgv(hr['xG'])} expected.",
+                                              f"{int(hr['sog'])} shots on goal, and only {G_} goal{'' if G_ == 1 else 's'}.", 1)
     nsl = (s.get("intro") or {}).get("noslepums")
     if nsl:
         if NOSL_VIRSRAKSTS:
