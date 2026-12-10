@@ -1750,8 +1750,11 @@ def modela_dati(versija):
         xmod = xgm.ielasit_modeli()
     raw_all = pd.concat(dalas, ignore_index=True)
     sez = int(raw_t["sezona"].max()) if raw_t is not None and not raw_t.empty else int(raw_all["sezona"].max())
+    sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
     g, mod, vr, vu, p = modelis.sagatavot(raw_all, pd.concat(vg_d, ignore_index=True) if vg_d else None, metieni, p,
-                                          pd.Timestamp.now(tz=da.LV_TZ).tz_localize(None).normalize(), sez, xmod)
+                                          pd.Timestamp.now(tz=da.LV_TZ).tz_localize(None).normalize(), sez, xmod,
+                                          speletaji=pd.concat(sp_d, ignore_index=True) if sp_d else None,   # sastāvs (kopš 10.12.2026)
+                                          traumas=da.ielasit_tabulu("fantasy_espn"))
     rindas = pd.concat([x for x in (df_db, df_t) if x is not None and not x.empty], ignore_index=True).sort_values(["datums", "game_id"])
     return g, mod, (p, meta), rindas, vr, vu
 
@@ -1795,6 +1798,13 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     fv_h, fv_a = f.get("vartsargi", (1.0, 1.0))
     if abs(fv_h - 1) >= 0.02 or abs(fv_a - 1) >= 0.02:
         cipi.append(f"vārtsargu ietekme: {home} vārti {fv_h - 1:+.0%}, {away} vārti {fv_a - 1:+.0%}")
+    sk_h, sk_a, sd_h, sd_a, inf_h, inf_a = f.get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
+    if abs(sk_h - 1) >= 0.02 or abs(sk_a - 1) >= 0.02:
+        cipi.append(f"sastāvs: {home} vārti {sk_h - 1:+.0%}, {away} vārti {sk_a - 1:+.0%}")
+    for kom, inf, sd in ((home, inf_h, sd_h), (away, inf_a, sd_a)):
+        if inf and inf["trukst"] and sd <= -5:                  # svarīgākie trūkstošie (pēc ierastā laika laukumā)
+            iss = {"INJURY_RESERVE": "IR", "SUSPENSION": "SUSP", "DAY_TO_DAY": "DTD"}          # ESPN statuss īsi
+            cipi.append(f"{kom} trūkst: " + ", ".join(v + (f" ({iss.get(st_, st_)})" if st_ else "") for v, _, st_ in inf["trukst"][:3]))
     if f["b2b_h"]: cipi.append(f"{home}: otrā spēle pēc kārtas")
     if f["b2b_a"]: cipi.append(f"{away}: otrā spēle pēc kārtas")
     if f["cels_h"]: cipi.append(f"{home}: garš ceļš")
@@ -2358,6 +2368,11 @@ def lapa_prognozes():
             "- **Visi tirgi** ir no vienas pamatlaika rezultātu matricas (ar neizšķirtu korekciju; gaidāmo vārtu kopsumma piesardzīgi pievilkta "
             "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures. "
             "Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma).")
+        if p.get("sastavs_savi") or p.get("sastavs_pret"):
+            st.markdown(
+                "- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR "
+                "(viņu vietā – aizvietotājs). Spēlētāja vērtība – viņa ierastais laiks laukumā (trenera vērtējums). Ja trūkst spēlētāju, kuri "
+                "parasti spēlē daudz, komandas gaidāmie vārti samazinās un pretinieka – nedaudz palielinās; stiprumu nosaka pārbaude pret vēsturi.")
         if meta:
             mt, bz = meta.get("parbaude", {}), meta.get("baze", {})
             st.markdown(
