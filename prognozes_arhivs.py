@@ -80,7 +80,10 @@ def main():
     raw_all = pd.concat([x for x in (raw_db, raw_t) if x is not None and not x.empty], ignore_index=True)
     sez = int(raw_t["sezona"].max()) if raw_t is not None and not raw_t.empty else int(raw_all["sezona"].max())
     sodiena = tagad.tz_convert(da.LV_TZ).tz_localize(None).normalize()
-    g, mod, vr, vu, p = modelis.sagatavot(raw_all, vg, metieni, p, sodiena, sez, xmod)
+    sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
+    speletaji = pd.concat(sp_d, ignore_index=True) if sp_d else None      # sastāva korekcijai (kopš 10.12.2026)
+    traumas = da.ielasit_tabulu("fantasy_espn")                          # ESPN OUT / IR statusi
+    g, mod, vr, vu, p = modelis.sagatavot(raw_all, vg, metieni, p, sodiena, sez, xmod, speletaji=speletaji, traumas=traumas)
     svs = da.ielasit_sakuma_vartsargus()
     kal = da.ielasit_kalendaru()
     kal["sakums_utc"] = pd.to_datetime(kal["sakuma_laiks_utc"], utc=True)
@@ -124,7 +127,8 @@ def main():
             "lab_under": _koef(x, None, "tot", "under", lin) if not np.isnan(lin) else np.nan,
             "ticamiba": pr["ticamiba"],
             "vartsargs_h": max(vs_h, key=lambda z: z[2])[1] if vs_h else "", "vartsargs_a": max(vs_a, key=lambda z: z[2])[1] if vs_a else "",
-            "vg_h": round(pr["vg_h"], 4), "vg_a": round(pr["vg_a"], 4), "vartsargs_h_statuss": st_h or "", "vartsargs_a_statuss": st_a or "",
+            "vg_h": round(pr["vg_h"], 4), "vg_a": round(pr["vg_a"], 4),
+            "sast_h": round(pr.get("sd_h", 0.0), 2), "sast_a": round(pr.get("sd_a", 0.0), 2), "vartsargs_h_statuss": st_h or "", "vartsargs_a_statuss": st_a or "",
         })
     jaunas = pd.DataFrame(rindas)
     if os.path.exists(FAILS):
