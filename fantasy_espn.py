@@ -10,6 +10,8 @@ Raksta:
   sezonas/fantasy_espn.csv          – pēdējais stāvoklis: espn_id, playerId (NHL), vards, komanda, poz, rostered,
                                       trauma (ACTIVE / DAY_TO_DAY / OUT / INJURY_RESERVE), datums
   sezonas/fantasy_espn_vesture.csv  – rostered % pa dienām (pēdējās 15 dienas) – izmaiņām "▲ +3% šonedēļ"
+  sezonas/traumas_vesture.csv       – (kopš 10.12.2026) visas sezonas ESPN statusi, kas nav ACTIVE, pa dienām: datums, espn_id,
+                                      playerId, vards, komanda, poz, trauma – vēlākai sastāva korekcijas pārbaudei ar traumu ziņām
 NHL playerId tiek atrasts pēc vārda (+ komandas, ja vārdi sakrīt) no sezonas/speletaji.csv.
 """
 import csv
@@ -23,6 +25,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 MAPE = os.path.join(BASE, "sezonas")
 FAILS = os.path.join(MAPE, "fantasy_espn.csv")
 VESTURE = os.path.join(MAPE, "fantasy_espn_vesture.csv")
+TRAUMU_VESTURE = os.path.join(MAPE, "traumas_vesture.csv")
 URL = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{}/segments/0/leaguedefaults/1?view=kona_player_info"
 URL_REZERVE = "https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{}/players?view=players_wl"   # bez traumu statusa
 VESTURES_DIENAS = 15
@@ -131,6 +134,17 @@ def saglabat(rindas, sodien):
         w = csv.DictWriter(f, fieldnames=["datums", "espn_id", "rostered"])
         w.writeheader()
         w.writerows(vecas + jaunas)
+    # traumu vēsture: visa sezona (šodienas rindas aizstāj iepriekšējās šodienas rindas)
+    tk = ["datums", "espn_id", "playerId", "vards", "komanda", "poz", "trauma"]
+    vecas_t = []
+    if os.path.exists(TRAUMU_VESTURE):
+        with open(TRAUMU_VESTURE, encoding="utf-8") as f:
+            vecas_t = [r for r in csv.DictReader(f) if r["datums"] != sodien]
+    jaunas_t = [{**{k: r.get(k, "") for k in tk}, "datums": sodien} for r in rindas if r.get("trauma") and r["trauma"] != "ACTIVE"]
+    with open(TRAUMU_VESTURE, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=tk)
+        w.writeheader()
+        w.writerows(vecas_t + jaunas_t)
 
 
 def main():
