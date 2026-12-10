@@ -10,6 +10,8 @@ PROCESS PIRMS PROGNOZES
    Šīs sezonas vārtu līmenis (sezonas_k > 0): šīs sezonas spēlēm atsevišķa līmeņa nobīde d (log λ += d), ko "pievelk" pie
    kopīgā līmeņa ar sezonas_k spēļu ekvivalentu – ja līga šosezon met vairāk/mazāk vārtu nekā vēsturē, totāli to ievēro
    (prognozē mu + d, līgas vārtu vidējais = 2·exp(mu + d)).
+   Sastāvs (sastavs_savi / sastavs_pret > 0): gaidāmā sastāva (iepriekšējās spēles sastāvs bez ESPN OUT/IR) ierastais laiks
+   laukumā pret komandas ierasto sastāvu → vārtu reizinātāji (traumas un prombūtnes, ko reitingi ievēro lēni).
 3) Korekcijas (aprēķinātas no datiem tajā pašā regresijā): otrā spēle pēc kārtas (back-to-back), garš ceļš (≥ 1500 km
    ≤ 2 dienu laikā), play-off. H2H: neliela, stipri "pievilkta" korekcija pēc savstarpējo spēļu atlikumiem (ar griestiem).
 4) Rezultātu matrica (neatkarīgi Puasoni) + neizšķirtu korekcija (hokejā pamatlaikā neizšķirtu ir vairāk) → 1X2 pamatlaikā,
@@ -60,6 +62,8 @@ NOKLUSETIE = {
     "neiz_c": 0.0,                    # neizšķirtu korekcijas atkarība no gaidāmo vārtu kopsummas (<0: mazāk vārtu → vairāk neizšķirtu)
     "sezonas_k": 0.0,                 # šīs sezonas vārtu līmenis (kopš 10.12.2026): 0 = kopīgs ar vēsturi; >0 = atsevišķs līmenis,
                                       # pievilkts pie kopīgā ar K spēļu ekvivalentu (lielāks K = mazāk tic šīs sezonas līmenim)
+    "sastavs_savi": 0.0,              # sastāva korekcija (kopš 10.12.2026): log λ_savi += k · Δ (Δ – gaidāmā sastāva ierastais TOI, min)
+    "sastavs_pret": 0.0,              # … log λ_pretinieks −= k · Δ (0 = bez sastāva korekcijas; nosaka kalibrēšana)
 }
 GARS_CELS_KM = 1500
 KOMANDU_PECTECI = {"ARI": "UTA"}      # Arizona Coyotes (līdz 2023/24) → Utah: sastāvs pārcēlās, modelim tā ir viena komanda
@@ -425,6 +429,190 @@ def uzskaite_lidz(vr, datums, k=VG_K, metode="sv", w=0.0):
 
 
 # ----------------------------------------------------------------------------
+# SASTĀVS (kopš 10.12.2026): kuri laukuma spēlētāji spēlēs pret komandas ierasto sastāvu
+# ----------------------------------------------------------------------------
+# Spēlētāja vērtība = ierastais laiks laukumā (TOI/spēlē) – trenera vērtējums; izgaišana ar pusperiodu, pievilkts pie aizvietotāja.
+# Sastāva stiprums = Σ ierastais TOI 18 laukuma spēlētājiem. Δ = gaidāmais sastāvs − komandas ierastais sastāvs (iepriekšējo spēļu
+# sastāvi ar TĀM PAŠĀM šodienas vērtībām, svari kā reitingiem). Gaidāmais sastāvs = komandas iepriekšējās spēles sastāvs (tikai šīs
+# sezonas), bez spēlētājiem, kurus ESPN atzīmējis OUT / IR / diskvalificēts (viņu vietā – aizvietotājs).
+# Korekcija: log λ_savi += sastavs_savi · Δ, log λ_pretinieks −= sastavs_pret · Δ (Δ minūtēs).
+# Vēsturē (2024/25 + 2025/26 → pārbaude 2026/27): 1X2 log loss 1.0175 → 1.0133, ML 0.6579 → 0.6554 (tirgus 1.0120 / 0.6499).
+SASTAVS_PUSPERIODS = 365.0                 # spēlētāja ierastā TOI izgaišana (dienas)
+SASTAVS_K = 2.0                            # pievilkšana pie aizvietotāja TOI (spēļu ekvivalents)
+SASTAVS_AIZV_TOI = {0: 10.0, 1: 14.2}      # aizvietotāja TOI/spēlē: uzbrucējs, aizsargs (zemākā daļa, 2023–2026)
+SASTAVS_NESPELES = ("OUT", "INJURY_RESERVE", "SUSPENSION")   # ESPN statusi, ar kuriem spēlētājs nespēlēs
+SASTAVS_MAX = 0.15                         # drošības robeža: sastāvs nemaina vārtus vairāk par ±15 %
+SASTAVS_REF_PUSPERIODS = 240.0             # komandas ierastais sastāvs: šīs sezonas spēles izgaist ar šo pusperiodu (kā reitingiem)
+SASTAVS_REF_VESTURE = (0.25, 0.1)          # … iepriekšējās sezonas – nemainīgs svars
+
+
+def speletaju_rindas(sp):
+    """speletaji.csv (DB + šī sezona) → laukuma spēlētāju rindas modelim: datums, game_id, sezona, team, playerId, vards, D, toi_m."""
+    if sp is None or len(sp) == 0:
+        return None
+    s = pd.DataFrame({"datums": pd.to_datetime(sp["datums"]), "game_id": pd.to_numeric(sp["game_id"], errors="coerce"),
+                      "team": sp["team"].replace(KOMANDU_PECTECI), "playerId": pd.to_numeric(sp["playerId"], errors="coerce"),
+                      "vards": sp.get("vards", ""), "D": (sp["pozicija"].astype(str) == "D").astype(int)})
+    t = sp["toi"].astype(str).str.split(":", expand=True)
+    s["toi_m"] = pd.to_numeric(t[0], errors="coerce") + pd.to_numeric(t[1], errors="coerce") / 60 if t.shape[1] > 1 else np.nan
+    s = s[(s["toi_m"] > 0) & s["playerId"].notna() & s["game_id"].notna()].copy()
+    s["game_id"], s["playerId"] = s["game_id"].astype("int64"), s["playerId"].astype("int64")
+    g_ = s["game_id"] // 1_000_000
+    s["sezona"] = g_ * 10000 + g_ + 1
+    return s.drop_duplicates(["game_id", "playerId"]).sort_values(["datums", "game_id"]).reset_index(drop=True)
+
+
+def _sastava_svari(datumi, sezonas, uz_datumu, sezona_tagad):
+    """Komandas iepriekšējo sastāvu svari – kā reitingiem (_svari): šī sezona izgaist, iepriekšējās – nemainīgs svars; tikai pirms datuma."""
+    vecums = np.asarray((pd.Timestamp(uz_datumu) - pd.DatetimeIndex(datumi)).days, dtype=float)
+    w = np.power(0.5, np.clip(vecums, 0, None) / SASTAVS_REF_PUSPERIODS)
+    vsv = list(SASTAVS_REF_VESTURE) + [0.0] * 5
+    for k in range(1, 6):
+        w = np.where(sezonas == sezona_tagad - k * 10001, vsv[k - 1], w)
+    w = np.where(np.asarray(sezonas) > sezona_tagad, 0.0, w)
+    return np.where(vecums > 0, w, 0.0)
+
+
+def sastava_stavoklis(sp, uz_datumu, sezona_tagad, traumas=None):
+    """
+    Sastāva stāvoklis prognozēm uz datumu (tikai spēles pirms uz_datumu): spēlētāju ierastais TOI, komandu ierastā sastāva stiprums,
+    iepriekšējās spēles sastāvs un regulārie spēlētāji. traumas – fantasy_espn.csv (playerId, trauma, datums) vai None.
+    """
+    if sp is None or sp.empty:
+        return None
+    uz = pd.Timestamp(uz_datumu)
+    r = sp[sp["datums"] < uz]
+    if r.empty:
+        return None
+    w = np.power(0.5, (uz - r["datums"]).dt.days.to_numpy(float) / SASTAVS_PUSPERIODS)
+    agg = pd.DataFrame({"pid": r["playerId"].to_numpy(), "w": w, "wt": w * r["toi_m"].to_numpy()}).groupby("pid").sum()
+    info = r.groupby("playerId").agg(vards=("vards", "last"), D=("D", "last"))
+    aizv = info["D"].map(SASTAVS_AIZV_TOI)
+    tpg = (agg["wt"] + SASTAVS_K * aizv.reindex(agg.index)) / (agg["w"] + SASTAVS_K)
+    lin = r.assign(tt=r["playerId"].map(tpg)).groupby(["game_id", "team"]).agg(S=("tt", "sum"), datums=("datums", "first"),
+                                                                              sezona=("sezona", "first")).reset_index()
+    lin["w"] = _sastava_svari(lin["datums"], lin["sezona"].to_numpy(), uz, sezona_tagad)
+    ref = {k: float(np.average(x["S"], weights=x["w"])) for k, x in lin[lin["w"] > 0].groupby("team") if (x["w"] > 0).sum() >= 5}
+    pedejais, regulari = {}, {}
+    for kom, x in lin[lin["sezona"] == sezona_tagad].sort_values("datums").groupby("team"):
+        gid = int(x["game_id"].iloc[-1])
+        pedejais[kom] = (gid, x["datums"].iloc[-1], r.loc[(r["game_id"] == gid) & (r["team"] == kom), "playerId"].tolist())
+        ped10 = r[r["game_id"].isin(x["game_id"].iloc[-10:]) & (r["team"] == kom)]
+        biezums = ped10["playerId"].value_counts()
+        regulari[kom] = [int(i) for i in biezums[biezums >= min(5, max(1, len(x.iloc[-10:]) // 2))].index]
+    tr = {}
+    if traumas is not None and len(traumas) and "trauma" in traumas.columns:
+        t = traumas[pd.to_numeric(traumas["playerId"], errors="coerce").notna()]
+        svaigs = pd.to_datetime(t["datums"], errors="coerce") >= uz - pd.Timedelta(days=3) if "datums" in t.columns else True
+        t = t[svaigs & t["trauma"].isin(SASTAVS_NESPELES)]
+        tr = {int(float(a)): b for a, b in zip(t["playerId"], t["trauma"])}
+    return {"tpg": tpg, "vards": info["vards"], "D": info["D"], "ref": ref, "pedejais": pedejais, "regulari": regulari,
+            "traumas": tr, "uz_datumu": uz, "sezona": sezona_tagad}
+
+
+def sastava_delta(st, team):
+    """Komandas gaidāmā sastāva Δ (minūtes, pret ierasto) un paskaidrojums: {'delta', 'trukst': [(vārds, TOI, ESPN statuss)], 'espn'}."""
+    if not st or team not in st["ref"] or team not in st["pedejais"]:
+        return {"delta": 0.0, "trukst": [], "espn": []}
+    tpg, tr = st["tpg"], st["traumas"]
+    _, _, sastavs = st["pedejais"][team]
+    espn = [i for i in sastavs if i in tr]
+    S = sum(float(tpg.get(i, SASTAVS_AIZV_TOI[int(st["D"].get(i, 0))])) for i in sastavs if i not in tr)
+    S += sum(SASTAVS_AIZV_TOI[int(st["D"].get(i, 0))] for i in espn)            # OUT/IR vietā – aizvietotājs
+    gaid = set(sastavs) - set(espn)
+    trukst = [(str(st["vards"].get(i, "")), float(tpg.get(i, 0.0)), tr.get(i, "")) for i in st["regulari"].get(team, []) if i not in gaid]
+    trukst.sort(key=lambda z: -z[1])
+    return {"delta": S - st["ref"][team], "trukst": trukst, "espn": [str(st["vards"].get(i, "")) for i in espn]}
+
+
+def sastava_koef(p, d_h, d_a):
+    """Vārtu reizinātāji (mājinieki, viesi) no sastāvu Δ (minūtes)."""
+    bs, bp = float(p.get("sastavs_savi", 0.0) or 0.0), float(p.get("sastavs_pret", 0.0) or 0.0)
+    if not (bs or bp):
+        return 1.0, 1.0
+    d_h, d_a = float(d_h or 0.0), float(d_a or 0.0)
+    lim = lambda v: min(1 + SASTAVS_MAX, max(1 - SASTAVS_MAX, math.exp(v)))   # noqa: E731
+    return lim(bs * d_h - bp * d_a), lim(bs * d_a - bp * d_h)
+
+
+def pievienot_sastavu(g, sp):
+    """
+    Vēsturei (kalibrēšana, Picks pārbaude): katrai spēlei sd_h / sd_a – iepriekšējās spēles sastāva Δ (tikai no datiem pirms
+    spēles dienas, kā prognozē; bez ESPN, jo traumu vēstures nav). Bez šīs sezonas iepriekšējās spēles – 0.
+    """
+    g = g.copy()
+    g["sd_h"], g["sd_a"] = 0.0, 0.0
+    if sp is None or sp.empty:
+        return g
+    pid = {v: i for i, v in enumerate(sp["playerId"].unique())}
+    PI = sp["playerId"].map(pid).to_numpy()
+    lin = sp[["game_id", "team"]].drop_duplicates().reset_index(drop=True)
+    lin_id = {(a, b): i for i, (a, b) in enumerate(zip(lin["game_id"], lin["team"]))}
+    LI = np.array([lin_id[(a, b)] for a, b in zip(sp["game_id"], sp["team"])])
+    l_dat = sp.groupby(LI)["datums"].first().reindex(range(len(lin))).to_numpy()
+    l_sez = sp.groupby(LI)["sezona"].first().reindex(range(len(lin))).to_numpy()
+    l_team = lin["team"].to_numpy()
+    isD = np.zeros(len(pid), int)
+    isD[PI] = sp["D"].to_numpy()
+    aizv = np.where(isD == 1, SASTAVS_AIZV_TOI[1], SASTAVS_AIZV_TOI[0])
+    Sw, St = np.zeros(len(pid)), np.zeros(len(pid))
+    pec_dienas = {d: x for d, x in sp.groupby("datums")}
+    gd = g[["game_id", "datums", "sezona", "home", "away"]].copy()
+    gd["datums"] = pd.to_datetime(gd["datums"])
+    pedeja = None
+    sd = {}
+    for d in sorted(set(gd["datums"]) | set(pec_dienas)):
+        d = pd.Timestamp(d)
+        if pedeja is not None:
+            f = 0.5 ** ((d - pedeja).days / SASTAVS_PUSPERIODS)
+            Sw *= f
+            St *= f
+            x = pec_dienas.get(pedeja)
+            if x is not None:
+                ii = x["playerId"].map(pid).to_numpy()
+                np.add.at(Sw, ii, f)
+                np.add.at(St, ii, x["toi_m"].to_numpy() * f)
+        pedeja = d
+        sod = gd[gd["datums"] == d]
+        if sod.empty:
+            continue
+        tpg = (St + SASTAVS_K * aizv) / (Sw + SASTAVS_K)
+        S = np.bincount(LI, tpg[PI], len(lin))
+        for sez, x in sod.groupby("sezona"):
+            w = _sastava_svari(l_dat, l_sez, d, int(sez))
+            for r in x.itertuples(index=False):
+                for puse, kom in (("h", r.home), ("a", r.away)):
+                    m = (l_team == kom) & (w > 0)
+                    if m.sum() < 5:
+                        continue
+                    idx = np.where(m & (l_sez == int(sez)))[0]
+                    if not len(idx):
+                        continue
+                    ped = idx[np.argmax(l_dat[idx])]
+                    sd[(r.game_id, puse)] = float(S[ped] - np.average(S[m], weights=w[m]))
+    g["sd_h"] = [sd.get((gid, "h"), 0.0) for gid in g["game_id"]]
+    g["sd_a"] = [sd.get((gid, "a"), 0.0) for gid in g["game_id"]]
+    return g
+
+
+def izveleties_sastavu(bt, l2=1.0):
+    """Sastāva koeficienti (savi, pret) – Puasona regresija uz pamatlaika vārtiem ar modeļa λ kā nobīdi (bez sastāva korekcijas)."""
+    if bt.empty or "sd_h" not in bt.columns or not (bt["sd_h"].abs() > 0).any():
+        return 0.0, 0.0
+    kh = bt["sk_h"].to_numpy() if "sk_h" in bt.columns else 1.0
+    ka = bt["sk_a"].to_numpy() if "sk_a" in bt.columns else 1.0
+    lh, la = bt["lh"].to_numpy() / kh, bt["la"].to_numpy() / ka
+    hg, ag = bt["hg"].to_numpy(float), bt["ag"].to_numpy(float)
+    dh, da_ = bt["sd_h"].to_numpy(float) / 10, bt["sd_a"].to_numpy(float) / 10      # 10 minūšu vienības (stabilākai optimizācijai)
+
+    def f(b):
+        eh, ea = lh * np.exp(b[0] * dh - b[1] * da_), la * np.exp(b[0] * da_ - b[1] * dh)
+        return float(np.sum(eh - hg * np.log(eh)) + np.sum(ea - ag * np.log(ea)) + l2 * np.sum(b ** 2))
+    b = minimize(f, np.zeros(2), method="L-BFGS-B").x
+    return float(b[0] / 10), float(b[1] / 10)
+
+
+# ----------------------------------------------------------------------------
 # REITINGI (svērta Puasona regresija)
 # ----------------------------------------------------------------------------
 def _svari(g, uz_datumu, sezona_tagad, p):
@@ -518,11 +706,13 @@ def vajag_metienus(p):
     return float(p.get("xg_svars", 0.0)) > 0 or p.get("vartsargu_metode", "sv") == "xg"
 
 
-def sagatavot(raw, vg, metieni, p, uz_datumu, sezona_tagad, xg_modelis=None):
+def sagatavot(raw, vg, metieni, p, uz_datumu, sezona_tagad, xg_modelis=None, speletaji=None, traumas=None, sastavs_vesturei=False):
     """
     Viss prognozēm vajadzīgais vienā vietā (lietotne un prognožu arhīvs):
     spēļu tabula (ar vārtsargiem un, ja parametri to prasa, xG), reitingi uz datumu, vārtsargu rotācijas rindas un uzskaite.
     Ja parametri prasa xG, bet metienu datu vai xG modeļa nav, tiek izmantoti vārti un glābšanas % (ar noklusējuma pievilkšanu).
+    speletaji (speletaji.csv: DB + šī sezona) un traumas (fantasy_espn.csv) – sastāva korekcijai (mod["sastavs"]), ja parametri to prasa;
+    sastavs_vesturei=True – arī spēļu tabulai vēsturiskās sastāva pazīmes sd_h / sd_a (Picks vēsturiskā pārbaude).
     """
     metode, w = p.get("vartsargu_metode", "sv"), float(p.get("xg_svars", 0.0))
     k = float(p.get("vartsargu_k", VG_K))
@@ -538,7 +728,12 @@ def sagatavot(raw, vg, metieni, p, uz_datumu, sezona_tagad, xg_modelis=None):
             vr_u, k_u, metode_u = vartsargu_rindas_xg(vr, vxg), k, "xg"
             g = pievienot_vartsargus(g, vr_u, k, "xg", w)
     p_eff = p if ir_xg or not vajag_metienus(p) else dict(p, xg_svars=0.0, vartsargu_metode="sv", vartsargu_k=VG_K)
+    sp = speletaju_rindas(speletaji) if speletaji is not None and (p.get("sastavs_savi") or p.get("sastavs_pret")) else None
+    if sp is not None and sastavs_vesturei:
+        g = pievienot_sastavu(g, sp)
     mod = aprekinat_reitingus(g, uz_datumu=uz_datumu, sezona_tagad=sezona_tagad, p=p_eff)
+    if mod is not None and sp is not None:
+        mod["sastavs"] = sastava_stavoklis(sp, uz_datumu, sezona_tagad, traumas)
     u = uzskaite_lidz(vr_u, uz_datumu, k_u, metode_u, w) if vr_u is not None and not vr_u.empty else None
     return g, mod, vr, u, p_eff
 
@@ -694,9 +889,10 @@ def ticamiba(mod, home, away):
     return ("Augsta" if n >= 15 else ("Vidēja" if n >= 5 else "Zema")), n
 
 
-def prognoze(mod, g, home, away, p, b2b_h=0, b2b_a=0, cels_h=0, cels_a=0, po=0, h2h=None, vg_h=1.0, vg_a=1.0, nz=None):
+def prognoze(mod, g, home, away, p, b2b_h=0, b2b_a=0, cels_h=0, cels_a=0, po=0, h2h=None, vg_h=1.0, vg_a=1.0, nz=None, sast=None):
     """Pilna prognoze spēlei (vārti, tirgi, ticamība, izmantotie faktori).
-    vg_h / vg_a – mājinieku / viesu sākuma vārtsarga attiecība pret komandas parasto (>1 = sliktāks): ietekmē pretinieka vārtus."""
+    vg_h / vg_a – mājinieku / viesu sākuma vārtsarga attiecība pret komandas parasto (>1 = sliktāks): ietekmē pretinieka vārtus.
+    sast – (Δ mājinieki, Δ viesi) sastāva minūtēs (vēsturei); None – no mod["sastavs"] (lietotne / arhīvs), ja tāds ir."""
     h2h = p.get("h2h_lietot", True) if h2h is None else h2h
     lh, la = lambdas(mod, home, away, b2b_h, b2b_a, cels_h, cels_a, po)
     kh = ka = 1.0
@@ -711,6 +907,13 @@ def prognoze(mod, g, home, away, p, b2b_h=0, b2b_a=0, cels_h=0, cels_a=0, po=0, 
     lh, la = lh * fv_h, la * fv_a
     lh0, la0 = lh, la
     lh, la = saspiest(lh, la, p, mod.get("liga_kopa"))
+    s_info = (None, None)
+    if sast is None and mod.get("sastavs"):
+        s_info = (sastava_delta(mod["sastavs"], home), sastava_delta(mod["sastavs"], away))
+        sast = (s_info[0]["delta"], s_info[1]["delta"])
+    sd_h, sd_a = (float(sast[0] or 0.0), float(sast[1] or 0.0)) if sast is not None else (0.0, 0.0)
+    sk_h, sk_a = sastava_koef(p, sd_h, sd_a)
+    lh, la = lh * sk_h, la * sk_a
     nz = nz if nz is not None else mod.get("nz")
     rho = rho_spelei(p, lh, la, nz)
     t = tirgi(lh, la, dict(p, neizskirts_rho=rho))
@@ -718,8 +921,9 @@ def prognoze(mod, g, home, away, p, b2b_h=0, b2b_a=0, cels_h=0, cels_a=0, po=0, 
     t["lh0"], t["la0"], t["liga_kopa"] = lh0, la0, mod.get("liga_kopa")
     t["ticamiba"], t["n_min"] = ticamiba(mod, home, away)
     t["faktori"] = {"b2b_h": b2b_h, "b2b_a": b2b_a, "cels_h": cels_h, "cels_a": cels_a, "po": po, "h2h": (kh, ka, n_h2h),
-                    "vartsargi": (fv_h, fv_a)}
+                    "vartsargi": (fv_h, fv_a), "sastavs": (sk_h, sk_a, sd_h, sd_a, s_info[0], s_info[1])}
     t["lh_bv"], t["la_bv"], t["vg_h"], t["vg_a"] = lh_bv, la_bv, vg_h, vg_a
+    t["sd_h"], t["sd_a"], t["sk_h"], t["sk_a"] = sd_h, sd_a, sk_h, sk_a
     return t
 
 
@@ -859,12 +1063,14 @@ def atpakal_parbaude(g, p, sezona, solis_dienas=3, h2h=False):
         for r in s[s["datums"] == d].itertuples(index=False):
             nz = (getattr(r, "nz_n", np.nan), getattr(r, "nz_k", np.nan), getattr(r, "nz_L", NEIZ_ILGTERMINA))
             t = prognoze(mod, g, r.home, r.away, p, r.b2b_h, r.b2b_a, r.cels_h, r.cels_a, r.po, h2h=h2h,
-                         vg_h=getattr(r, "vg_h", 1.0), vg_a=getattr(r, "vg_a", 1.0), nz=nz)
+                         vg_h=getattr(r, "vg_h", 1.0), vg_a=getattr(r, "vg_a", 1.0), nz=nz,
+                         sast=(getattr(r, "sd_h", 0.0), getattr(r, "sd_a", 0.0)))
             rindas.append({"game_id": r.game_id, "datums": d, "home": r.home, "away": r.away, "hg": r.hg, "ag": r.ag,
                            "beigas": r.beigas, "uzv_majas": r.uzv_majas, "lh": t["lh"], "la": t["la"],
                            "lh0": t["lh0"], "la0": t["la0"], "liga_kopa": t["liga_kopa"],
                            "lh_bv": t["lh_bv"], "la_bv": t["la_bv"], "vg_h": t["vg_h"], "vg_a": t["vg_a"],
                            "nz_n": nz[0], "nz_k": nz[1], "nz_L": nz[2],
+                           "sd_h": t["sd_h"], "sd_a": t["sd_a"], "sk_h": t["sk_h"], "sk_a": t["sk_a"],
                            "p1": t["1x2"]["1"], "pX": t["1x2"]["X"], "p2": t["1x2"]["2"], "ml1": t["ar_ot"]["1"],
                            "o45": t["totali"][4.5]["over"], "o55": t["totali"][5.5]["over"], "o65": t["totali"][6.5]["over"]})
     return pd.DataFrame(rindas)
@@ -936,8 +1142,11 @@ def parrekinat(bt, p):
     else:
         lh0s, la0s = bt["lh0"], bt["la0"]
     nzs = list(zip(bt["nz_n"], bt["nz_k"], bt["nz_L"])) if "nz_n" in bt.columns else [None] * len(bt)
-    for lh0, la0, L, nz in zip(lh0s, la0s, bt["liga_kopa"], nzs):
+    sds = list(zip(bt["sd_h"], bt["sd_a"])) if "sd_h" in bt.columns else [(0.0, 0.0)] * len(bt)
+    for lh0, la0, L, nz, sd in zip(lh0s, la0s, bt["liga_kopa"], nzs, sds):
         lh, la = saspiest(lh0, la0, p, L)
+        k1, k2 = sastava_koef(p, *sd)
+        lh, la = lh * k1, la * k2
         t = tirgi(lh, la, dict(p, neizskirts_rho=rho_spelei(p, lh, la, nz)))
         rind.append((t["1x2"]["1"], t["1x2"]["X"], t["1x2"]["2"], t["ar_ot"]["1"], t["totali"][4.5]["over"], t["totali"][5.5]["over"],
                      t["totali"][6.5]["over"], lh, la))
@@ -1085,6 +1294,9 @@ def kalibret(g, sezonas, izvade=PARAMETRU_FAILS, rezgis=None, vr=None, vr_xg=Non
         p["vartsargu_beta"] = p_v["vartsargu_beta"]
     tot = g[["g_p1", "g_p2", "g_p3"]].sum()
     p["periodu_dalas"] = [float(x) for x in (tot / tot.sum()).round(4)]
+    if "sd_h" in g.columns and (g["sd_h"].abs() > 0).any():   # sastāvs (kopš 10.12.2026): koeficienti no regulēšanas sezonas
+        p["sastavs_savi"], p["sastavs_pret"] = izveleties_sastavu(lab_bt)
+        print(f"  sastāvs: savi {p['sastavs_savi'] * 10:+.4f}, pretinieks {p['sastavs_pret'] * 10:+.4f} (log vārti uz 10 min ierastā TOI)")
     nzr = p.pop("_neiz_rezultati", None)
     if nzr:
         print("  neizšķirti (sezonas pielāgošana K, kopsummas atkarība c → log loss 1X2):")
@@ -1105,12 +1317,15 @@ def kalibret(g, sezonas, izvade=PARAMETRU_FAILS, rezgis=None, vr=None, vr_xg=Non
     p_gala["vartsargu_beta"], p_gala["vartsargu_k"] = p.get("vartsargu_beta", 0.0), p.get("vartsargu_k", VG_K)
     p_gala["vartsargu_metode"], p_gala["xg_svars"] = p.get("vartsargu_metode", "sv"), p.get("xg_svars", 0.0)
     p_gala.pop("_neiz_rezultati", None)
+    if "sd_h" in g.columns and (g["sd_h"].abs() > 0).any():   # sastāva koeficienti gala parametros – no abām sezonām
+        p_gala["sastavs_savi"], p_gala["sastavs_pret"] = izveleties_sastavu(pd.concat([lab_bt, gala], ignore_index=True))
     # neizšķirtu pielāgošana (K, c) gala parametros – no abām sezonām kopā, tāpat kā rho: tikai tā var ietvert sezonu, kurā neizšķirtu
     # līmenis būtiski mainījās (vienā izvēles sezonā tāda maiņa var nebūt, tad pielāgošanas vērtību godīgi pārbaudīt nevar)
     p_gala["h2h_lietot"] = p["h2h_lietot"]
     rez = {
         "parametri": p_gala, "parametri_parbaudei": p, "regulesanas_sezona": sez_reg, "parbaudes_sezona": sez_test,
         "parbaude": metrikas(gala), "parbaude_bez_h2h": met, "parbaude_ar_h2h": met_h, "baze": baze, "baze_zina_nakotni": baze_nak,
+        "parbaude_bez_sastava": metrikas(parrekinat(gala, dict(p, sastavs_savi=0.0, sastavs_pret=0.0))),
         "pa_sezonas_dalam": pa_sezonas_dalam(gala, ref),
         "kalibracija_1": kalibracija(gala, "p1", (gala["hg"] > gala["ag"]).astype(float)),
         "kalibracija_o55": kalibracija(gala, "o55", ((gala["hg"] + gala["ag"]) > 5.5).astype(float)),
@@ -1133,6 +1348,9 @@ def kalibret(g, sezonas, izvade=PARAMETRU_FAILS, rezgis=None, vr=None, vr_xg=Non
     print(f"Gala parametri (no abām sezonām): neizšķirti K={'nav' if not p_gala.get('neiz_k') else int(p_gala['neiz_k'])}, "
           f"c={p_gala.get('neiz_c', 0):+.2f}; neizšķirtu korekcija {p_gala['neizskirts_rho']:.2f}, kopsummas pievilkšana "
           f"{p_gala['totali_kappa']}, izkliede {'Puasons' if not p_gala['nb_r'] else p_gala['nb_r']}.\nSaglabāts: {izvade}")
+    if p.get("sastavs_savi") or p.get("sastavs_pret"):
+        print(f"Sastāva korekcija: pārbaudē 1X2 {rez['parbaude_bez_sastava']['logloss_1x2']:.4f} → {m['logloss_1x2']:.4f}; gala koeficienti "
+              f"savi {p_gala.get('sastavs_savi', 0) * 10:+.4f}, pretinieks {p_gala.get('sastavs_pret', 0) * 10:+.4f} uz 10 min.")
     return 0
 
 
@@ -1164,6 +1382,13 @@ if __name__ == "__main__":
                 print("xG: nav metienu datu vai xg_modelis.json – kalibrēšana bez xG")
         except Exception as ex:
             print(f"xG netiek izmantots ({type(ex).__name__}: {ex})")
+        try:                                           # sastāvs (speletaji.csv): iepriekšējās spēles sastāvs pret ierasto
+            sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
+            if sp_d:
+                g = pievienot_sastavu(g, speletaju_rindas(pd.concat(sp_d, ignore_index=True)))
+                print(f"Sastāvs: {(g['sd_h'] != 0).sum()} no {len(g)} spēlēm ar iepriekšējās spēles sastāvu")
+        except Exception as ex:
+            print(f"Sastāvs netiek izmantots ({type(ex).__name__}: {ex})")
         sezonas = sorted(int(s) for s in g["sezona"].unique() if (g["sezona"] == s).sum() > 500)
         sys.exit(kalibret(g, sezonas, vr=vr, vr_xg=vr_xg))
     print(__doc__)
