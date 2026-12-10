@@ -16,8 +16,11 @@ JAUNS TEKSTS LIETOTNĒ
   Pievieno rindu tulkojumi_en.py. Neiztulkotie teksti ir redzami, atverot lapu ar ?i18n=1 (saraksts lapas apakšā).
 
 VALODA
-  Noklusējums – angļu. Izvēle: slēdzis EN | LV augšējā joslā; tiek saglabāta sesijā, adresē (?lang=lv) un pārlūkā
-  (localStorage "nhl_valoda"), tāpēc nākamajā apmeklējumā atveras izvēlētā valoda. Ārpus Streamlit (skripti) T() neko nemaina.
+  Noklusējums – angļu. Izvēle: slēdzis EN | LV augšējā joslā. Noteicošā ir sesija (st.session_state["valoda"]); pārlūks to
+  atceras (localStorage "nhl_valoda") – jaunā sesijā augšējās joslas skripts vienreiz ieslēdz saglabāto valodu.
+  Saite ar ?lang=lv / ?lang=en ieslēdz valodu vienreiz, un parametrs tiek noņemts no adreses (kopš 11.12.2026 valoda adresē
+  netiek rakstīta: agrāk katra maiņa pievienoja vēstures ierakstu ar ?lang=, un poga "Atpakaļ" vai vecā adrese atjaunoja
+  iepriekšējo valodu, tāpēc slēdzis reizēm "nestrādāja"). Ārpus Streamlit (skripti) T() neko nemaina.
 """
 import datetime as _dt
 import functools
@@ -30,7 +33,9 @@ VALODAS = ("en", "lv")
 NOKLUSEJUMS = "en"
 SESIJAS_ATSLEGA = "valoda"
 
-_tl = threading.local()                  # katrai Streamlit sesijai (skripta pavedienam) sava valoda
+# katrai Streamlit sesijai (skripta pavedienam) sava valoda; pārlādējot moduli (app.py _parladet_mainitos_modulus), tas pats
+# objekts paliek – citādi citas sesijas, kuras tobrīd izpildās, līdz izpildes beigām redzētu latviešu valodu
+_tl = globals().get("_tl") or threading.local()
 
 
 def valoda():
@@ -474,35 +479,57 @@ def uzstadit():
     return galvenais
 
 
+IZVELETA_ATSLEGA = "_valoda_izveleta"   # True – šajā sesijā valoda izvēlēta (poga / saite / pārlūka atmiņa), nevis noklusējums
+URL_ATSLEGA = "_valoda_url"              # pēdējā pieņemtā ?lang= vērtība (vecs vēstures ieraksts ar to pašu vērtību netiek ņemts vērā)
+
+
 def sakt():
-    """Lietotnes sākumā: nosaka valodu (adrese ?lang= → sesija → noklusējums EN) un ieslēdz tulkošanu."""
+    """
+    Lietotnes sākumā (katrā izpildē): nosaka valodu un ieslēdz tulkošanu.
+    Noteicošā ir sesija; ?lang= adresē – tikai, ja tā ir jauna (cita nekā pēdējā pieņemtā), un tā tiek noņemta no adreses.
+    """
     import streamlit as st
     ieladet()
     uzstadit()
-    v = None
+    ss = st.session_state
+    v = ss.get(SESIJAS_ATSLEGA)
+    q = None
     try:
         q = st.query_params.get("lang")
-        if q in VALODAS:
-            v = q
     except Exception:
         pass
-    if v is None:
-        v = st.session_state.get(SESIJAS_ATSLEGA)
+    if q is not None:
+        if q in VALODAS and q != ss.get(URL_ATSLEGA):
+            v = q
+            ss[URL_ATSLEGA] = q
+            ss[IZVELETA_ATSLEGA] = True
+        try:
+            del st.query_params["lang"]                  # adresē valoda nepaliek (citādi "Atpakaļ" / vecā saite to atjaunotu)
+        except Exception:
+            pass
     if v not in VALODAS:
         v = NOKLUSEJUMS
-    st.session_state[SESIJAS_ATSLEGA] = v
+    ss[SESIJAS_ATSLEGA] = v
     iestatit(v)
     return v
 
 
 def mainit(v):
-    """Pogas EN / LV klikšķis: valoda sesijā un adresē (saiti var saglabāt)."""
+    """Pogas EN / LV klikšķis (arī pārlūka atmiņas automātiskais klikšķis): valoda sesijā; pārlūks to atceras (sk. skripta_dati)."""
     import streamlit as st
     if v not in VALODAS:
         return
     st.session_state[SESIJAS_ATSLEGA] = v
-    try:
-        st.query_params["lang"] = v
-    except Exception:
-        pass
+    st.session_state[IZVELETA_ATSLEGA] = True
     iestatit(v)
+
+
+def skripta_dati():
+    """Augšējās joslas skriptam: (sesijas id, "1"/"0" – vai šajā sesijā valoda izvēlēta). Pārlūks saglabā tikai izvēlētu valodu,
+    un saglabāto valodu automātiski ieslēdz tikai vienreiz katrā jaunā sesijā, kurā valoda vēl nav izvēlēta."""
+    import uuid
+    import streamlit as st
+    ss = st.session_state
+    if "_valoda_sesija" not in ss:
+        ss["_valoda_sesija"] = uuid.uuid4().hex[:12]
+    return ss["_valoda_sesija"], ("1" if ss.get(IZVELETA_ATSLEGA) else "0")
