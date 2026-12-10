@@ -568,7 +568,9 @@ def vesturiskas_prognozes(sezonas, solis_dienas=3, test_sezona=None):
                 info["xg_modelis"] = f"apmācīts uz metieniem pirms {test_sezona}"
     info["bez_nopludes"] = info["modela_parametri"].startswith("parametri_parbaudei") and info["xg_modelis"].startswith("apmācīts")
     pirma = pd.Timestamp(raw[raw["sezona"] == min(sezonas)]["datums"].min())
-    g, _, _, _, p_eff = modelis.sagatavot(raw, vg, metieni, p, pirma, min(sezonas), xmod)
+    sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
+    g, _, _, _, p_eff = modelis.sagatavot(raw, vg, metieni, p, pirma, min(sezonas), xmod,
+                                          speletaji=pd.concat(sp_d, ignore_index=True) if sp_d else None, sastavs_vesturei=True)
     out = {}
     for sezona in sezonas:
         s_ = g[g["sezona"] == sezona]
@@ -584,7 +586,8 @@ def vesturiskas_prognozes(sezonas, solis_dienas=3, test_sezona=None):
             for r in s_[s_["datums"] == d].itertuples(index=False):
                 nz = (getattr(r, "nz_n", np.nan), getattr(r, "nz_k", np.nan), getattr(r, "nz_L", modelis.NEIZ_ILGTERMINA))
                 t = modelis.prognoze(mod, g, r.home, r.away, p_eff, r.b2b_h, r.b2b_a, r.cels_h, r.cels_a, r.po,
-                                     vg_h=getattr(r, "vg_h", 1.0), vg_a=getattr(r, "vg_a", 1.0), nz=nz)
+                                     vg_h=getattr(r, "vg_h", 1.0), vg_a=getattr(r, "vg_a", 1.0), nz=nz,
+                                     sast=(getattr(r, "sd_h", 0.0), getattr(r, "sd_a", 0.0)))
                 out[int(r.game_id)] = {k: t[k] for k in ("lh", "la", "1x2", "ar_ot", "plus_minus", "totali", "neizskirts_pa_kopsummam", "ticamiba")}
             if (i + 1) % 30 == 0:
                 print(f"  {sezona}: {i + 1}/{len(datumi)} dienas")
