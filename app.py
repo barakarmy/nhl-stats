@@ -116,7 +116,7 @@ _parladet_mainitos_modulus()
 
 st.set_page_config(page_title="NHL stats", page_icon=":material/sports_hockey:", layout="wide",
                    initial_sidebar_state="collapsed")
-VALODA = i18n.sakt()          # "en" (noklusējums) vai "lv": no adreses ?lang=, sesijas vai pārlūka (slēdzis EN | LV augšējā joslā)
+VALODA = i18n.sakt()          # "en" (noklusējums) vai "lv": no sesijas (slēdzis EN | LV augšējā joslā), jaunas ?lang= saites vai pārlūka atmiņas
 T = i18n.T
 
 
@@ -5396,6 +5396,24 @@ IZVELNES_SKRIPTS = """
 <script>
 (function () {
   var w = window.parent, d = w.document;
+  // ---- valoda (pirmā un neatkarīga no pārējā skripta – kļūda tālāk to neaptur) ----
+  // Noteicošā ir sesija (serverī). Pārlūks (localStorage "nhl_valoda") atceras tikai IZVĒLĒTU valodu (poga / ?lang= saite); jaunā
+  // sesijā, kurā valoda vēl nav izvēlēta, saglabātā tiek ieslēgta vienreiz, nospiežot tās pogu (ja poga vēl nav lapā – mēģina vēlreiz).
+  (function () {
+    var akt = '__VALODA__', izv = '__VAL_IZV__', ses = '__VAL_SES__', sag = null;
+    try { d.documentElement.lang = akt; } catch (e) {}
+    try { sag = w.localStorage.getItem('nhl_valoda'); } catch (e) {}
+    if (izv === '1') { try { if (sag !== akt) w.localStorage.setItem('nhl_valoda', akt); } catch (e) {} return; }
+    if ((sag !== 'en' && sag !== 'lv') || sag === akt || w.__nhlValodaSes === ses) return;
+    var n = 0;
+    (function spiest() {
+      if (w.__nhlValodaSes === ses) return;
+      var poga = null;
+      try { poga = d.querySelector('.st-key-valoda_' + sag + ' button'); } catch (e) {}
+      if (poga) { w.__nhlValodaSes = ses; poga.click(); return; }
+      if (++n < 25) window.setTimeout(spiest, 200);
+    })();
+  })();
   function josla() { return d.querySelector('.st-key-topbar'); }
   // Streamlit var pārbūvēt šo kadru (piem., mainoties elementu secībai lapā). Iepriekšējā kadra klausītāji tiek noņemti, un katrs jauns kadrs
   // reģistrē savus; tāpēc izvēlnes nepaliek "iestrēgušas" (agrāk vecais kadrs bija likvidēts, bet tā iestatītais stāvoklis palika).
@@ -5523,22 +5541,6 @@ IZVELNES_SKRIPTS = """
     b.appendChild(sw); piemerot();
   }
   piemerot(); sledzis(true);
-  // ---- valoda: izvēle glabājas pārlūkā (localStorage "nhl_valoda"); jaunā apmeklējumā (adresē nav ?lang=) tiek ieslēgta saglabātā ----
-  (function () {
-    var akt = '__VALODA__';
-    d.documentElement.lang = akt;
-    try {
-      var sag = w.localStorage.getItem('nhl_valoda');
-      var adrese = /[?&]lang=/.test(w.location.search);
-      if (!w.__nhlValodaSinh && !adrese && (sag === 'en' || sag === 'lv') && sag !== akt) {
-        w.__nhlValodaSinh = true;
-        var poga = d.querySelector('.st-key-valoda_' + sag + ' button');
-        if (poga) { poga.click(); return; }
-      }
-      w.__nhlValodaSinh = true;
-      w.localStorage.setItem('nhl_valoda', akt);
-    } catch (e) {}
-  })();
   if (w.__nhlTemaMO) { try { w.__nhlTemaMO.disconnect(); } catch (e) {} }   // vecā kadra novērotāju aizstāj ar šī kadra
   var __nhlTemaT = null;
   w.__nhlTemaMO = new w.MutationObserver(function () {                 // apvienots: ne biežāk kā reizi 150 ms
@@ -5566,7 +5568,9 @@ if NAV_REZIMS == "pielagots":
     with st.container(key="nav_skripts"):       # stabila pozīcija: skripta kadrs netiek pārbūvēts, mainoties citiem elementiem
         try:
             import streamlit.components.v1 as components
-            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__T_GAISS__", T("Gaišais motīvs"))
+            _v_ses, _v_izv = i18n.skripta_dati()
+            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__VAL_SES__", _v_ses).replace("__VAL_IZV__", _v_izv)
+                            .replace("__T_GAISS__", T("Gaišais motīvs"))
                             .replace("__T_TUMSS__", T("Tumšais motīvs")).replace("__T_MOTIVS__", T("Gaišais / tumšais motīvs")), height=0)
         except Exception:       # skripts ir tikai uzlabojums: bez tā izvēlne aizveras, nospiežot jebkur citur
             pass
