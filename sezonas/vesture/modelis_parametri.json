@@ -40,7 +40,9 @@
     "xg_svars": 0.25,
     "neiz_k": 600.0,
     "neiz_c": 0.0,
-    "sezonas_k": 60.0
+    "sezonas_k": 60.0,
+    "sastavs_savi": 0.003727,
+    "sastavs_pret": 0.001868
   },
   "parametri_parbaudei": {
     "pusperiods_dienas": 240,
@@ -83,7 +85,9 @@
     "xg_svars": 0.25,
     "neiz_k": 0.0,
     "neiz_c": 0.0,
-    "sezonas_k": 60.0
+    "sezonas_k": 60.0,
+    "sastavs_savi": 0.004157,
+    "sastavs_pret": 0.002986
   },
   "regulesanas_sezona": 20242025,
   "parbaudes_sezona": 20252026,
@@ -268,6 +272,36 @@
       }
     ]
   },
-  "izveidots": "2026-12-10 20:46 UTC",
-  "piezime": "Kalibrēts 10.12.2026 sezonas vidū: šīs sezonas vārtu līmenis (sezonas_k), mazāks vēstures svars, regularizācija 2.0."
+  "izveidots": "2026-12-10 23:40 UTC",
+  "piezime": "Kalibrēts 10.12.2026 sezonas vidū: šīs sezonas vārtu līmenis (sezonas_k), mazāks vēstures svars, regularizācija 2.0. Sastāva korekcija pievienota 10.12.2026.",
+  "sastavs": {
+    "apraksts": "Sastāva korekcija (10.12.2026): gaidāmais sastāvs = iepriekšējās spēles sastāvs bez ESPN OUT/IR; vērtība = ierastais TOI; log λ_savi += sastavs_savi·Δ, log λ_pret −= sastavs_pret·Δ (Δ minūtēs). Gala koeficienti – no 2024/25 + 2025/26 + 2026/27, pārbaudei – no 2024/25.",
+    "parbaude_2026_27": {
+      "koeficienti_no": "2024/25 + 2025/26",
+      "sastavs_savi": 0.003621,
+      "sastavs_pret": 0.001712,
+      "bez_sastava": {
+        "ll_1x2": 1.0175097255053411,
+        "ll_ml": 0.6579255017145719,
+        "ll_o55": 0.675407160343675,
+        "n_t": 427,
+        "ll_1x2_m": 1.018018483212495,
+        "ll_1x2_t": 1.0111316391099616,
+        "ll_ml_m": 0.6581434966435953,
+        "ll_ml_t": 0.6499373735558671,
+        "fav_m_minus_t": -0.009501751982800417
+      },
+      "ar_sastavu": {
+        "ll_1x2": 1.0137585725691938,
+        "ll_ml": 0.6550643895029467,
+        "ll_o55": 0.6752641509387858,
+        "n_t": 427,
+        "ll_1x2_m": 1.0142752275197555,
+        "ll_1x2_t": 1.0111316391099616,
+        "ll_ml_m": 0.6530265211033027,
+        "ll_ml_t": 0.6499373735558671,
+        "fav_m_minus_t": -0.003552932444667169
+      }
+    }
+  }
 }
