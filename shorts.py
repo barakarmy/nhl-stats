@@ -3321,7 +3321,7 @@ def atskats_fantasy(j, m, a):
     for c_ in kartes:
         c_.pop("_a", None)
     return {
-        "aki_f": aki_f, "aki_runa": aki_runa, "atskats_izvele": izvele, "atskats_rek": (trap, kopa),
+        "aki_f": aki_f, "aki_runa": aki_runa, "atskats_izvele": izvele, "atskats_rek": (trap, kopa), "atskats_vien": vien,
         "intro": {"tag": "NHL  ·  FANTASY RECAP", "rindas": [("HOW DID", BALTS), ("WE DO?", DZELTENS)],
                   "apaksa": [f"Our picks for {dat(no)} – {dat(lidz, True)}", "vs a typical player in the same pool"],
                   "legenda": [("GOOD CALL  →  we got it right", ZALS, MELNS), ("BAD CALL  →  we missed", SARKANS, BALTS)]},
