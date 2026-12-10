@@ -344,6 +344,12 @@ EN = {
         'goalies: {}',
     'vārtsargu ietekme: {} vārti {}, {} vārti {}':
         'goalie impact: {} goals {}, {} goals {}',
+    'sastāvs: {} vārti {}, {} vārti {}':
+        'lineup: {} goals {}, {} goals {}',
+    '{} trūkst: {}':
+        '{} missing: {}',
+    '- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR (viņu vietā – aizvietotājs). Spēlētāja vērtība – viņa ierastais laiks laukumā (trenera vērtējums). Ja trūkst spēlētāju, kuri parasti spēlē daudz, komandas gaidāmie vārti samazinās un pretinieka – nedaudz palielinās; stiprumu nosaka pārbaude pret vēsturi.':
+        "- **Lineup:** the expected lineup is the team's lineup from its previous game, minus players ESPN lists as OUT / IR (replaced by a replacement-level player). A player's value is his usual ice time (the coach's assessment). If players who usually play a lot are missing, the team's expected goals go down and the opponent's go up slightly; the strength is set by the backtest against history.",
     '{}: otrā spēle pēc kārtas':
         '{}: second game in a row',
     '{}: garš ceļš':
