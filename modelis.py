@@ -7,13 +7,16 @@ PROCESS PIRMS PROGNOZES
    Svērta Puasona regresija:  log λ_mājinieki = mu + mājas + att[mājinieki] − def[viesi] + korekcijas,  viesiem līdzīgi.
    Svari: šīs sezonas spēles izgaist ar pusperiodu (dienās); iepriekšējās sezonas – ar mazāku, nemainīgu svaru (vēsture kā
    sākuma pieņēmums: sezonas sākumā tā dominē, vēlāk šīs sezonas spēles to aizstāj). L2 regularizācija tur reitingus pie 0.
+   Šīs sezonas vārtu līmenis (sezonas_k > 0): šīs sezonas spēlēm atsevišķa līmeņa nobīde d (log λ += d), ko "pievelk" pie
+   kopīgā līmeņa ar sezonas_k spēļu ekvivalentu – ja līga šosezon met vairāk/mazāk vārtu nekā vēsturē, totāli to ievēro
+   (prognozē mu + d, līgas vārtu vidējais = 2·exp(mu + d)).
 3) Korekcijas (aprēķinātas no datiem tajā pašā regresijā): otrā spēle pēc kārtas (back-to-back), garš ceļš (≥ 1500 km
    ≤ 2 dienu laikā), play-off. H2H: neliela, stipri "pievilkta" korekcija pēc savstarpējo spēļu atlikumiem (ar griestiem).
 4) Rezultātu matrica (neatkarīgi Puasoni) + neizšķirtu korekcija (hokejā pamatlaikā neizšķirtu ir vairāk) → 1X2 pamatlaikā,
    totāli, ±1.5, ticamākie rezultāti. Uzvarētājs ar OT: neizšķirta gadījumā mājinieku uzvaras iespēja papildlaikā/metienos
    (no vēstures) ar nelielu stipruma ietekmi. Periodi: λ × perioda daļa (no datiem). Noraidījumi: komandu minor sodu biežums
    × pretinieka izcīnītie × tiesnešu koeficients.
-5) Parametrus (pusperiods, vēstures svars, neizšķirtu korekcija, OT, vai lietot H2H) nosaka pārbaude pret vēsturi:
+5) Parametrus (pusperiods, vēstures svars, sezonas līmenis, neizšķirtu korekcija, OT, vai lietot H2H) nosaka pārbaude pret vēsturi:
        python modelis.py --kalibret
    → sezonas/vesture/modelis_parametri.json (lietotne to nolasa; bez faila izmanto noklusējumus).
 """
@@ -55,6 +58,8 @@ NOKLUSETIE = {
     "xg_svars": 0.0,                  # komandu stiprums: 0 = tikai vārti, 1 = tikai xG (nosaka kalibrēšana)
     "neiz_k": 0.0,                    # neizšķirtu līmeņa pielāgošana šai sezonai: 0 = nav; >0 = ilgtermiņa līmeņa svars spēlēs
     "neiz_c": 0.0,                    # neizšķirtu korekcijas atkarība no gaidāmo vārtu kopsummas (<0: mazāk vārtu → vairāk neizšķirtu)
+    "sezonas_k": 0.0,                 # šīs sezonas vārtu līmenis (kopš 10.12.2026): 0 = kopīgs ar vēsturi; >0 = atsevišķs līmenis,
+                                      # pievilkts pie kopīgā ar K spēļu ekvivalentu (lielāks K = mazāk tic šīs sezonas līmenim)
 }
 GARS_CELS_KM = 1500
 KOMANDU_PECTECI = {"ARI": "UTA"}      # Arizona Coyotes (līdz 2023/24) → Utah: sastāvs pārcēlās, modelim tā ir viena komanda
@@ -460,15 +465,22 @@ def aprekinat_reitingus(g, uz_datumu=None, sezona_tagad=None, p=None):
     ch, ca = g["cels_h"].to_numpy(float), g["cels_a"].to_numpy(float)
     po = g["po"].to_numpy(float)
     n, reg = len(komandas), float(p["regularizacija"])
+    sv = float(np.sum(w * (yh + ya)) / max(1e-9, 2 * np.sum(w)))
+    # šīs sezonas vārtu līmenis (kopš 10.12.2026): papildu nobīde d šīs sezonas spēlēm, pievilkta pie 0 ar K spēļu ekvivalentu
+    # (sods K·sv·d², tā izliekums = K spēļu informācija). Bez tā līgas līmenis nāk galvenokārt no vēstures, un sezonā ar vairāk
+    # vārtiem modelis tos sistemātiski novērtē par zemu (2026/27: prognoze 5.97, fakts 6.17 → over 47 % pret faktiskiem 53 %).
+    K_s = float(p.get("sezonas_k", 0.0) or 0.0)
+    cur = (g["sezona"].to_numpy() == sezona_tagad).astype(float) if K_s > 0 else np.zeros(len(g))
+    pen_s = K_s * sv
 
-    # x = [mu, majas, b2b_att, b2b_def, cels_att, cels_def, po, att(n), def(n)]
+    # x = [mu, majas, b2b_att, b2b_def, cels_att, cels_def, po, att(n), def(n), d]
     def nll(x):
-        att, de = x[7:7 + n], x[7 + n:]
-        eh = x[0] + x[1] + att[H] - de[A] + x[2] * bh + x[3] * ba + x[4] * ch + x[5] * ca + x[6] * po
-        ea = x[0] + att[A] - de[H] + x[2] * ba + x[3] * bh + x[4] * ca + x[5] * ch + x[6] * po
+        att, de, d_s = x[7:7 + n], x[7 + n:7 + 2 * n], x[7 + 2 * n]
+        eh = x[0] + x[1] + att[H] - de[A] + x[2] * bh + x[3] * ba + x[4] * ch + x[5] * ca + x[6] * po + d_s * cur
+        ea = x[0] + att[A] - de[H] + x[2] * ba + x[3] * bh + x[4] * ca + x[5] * ch + x[6] * po + d_s * cur
         lh, la = np.exp(eh), np.exp(ea)
         f = np.sum(w * (lh - yh * eh)) + np.sum(w * (la - ya * ea))
-        f += reg * (np.sum(att ** 2) + np.sum(de ** 2)) + 5.0 * np.sum(x[2:7] ** 2)
+        f += reg * (np.sum(att ** 2) + np.sum(de ** 2)) + 5.0 * np.sum(x[2:7] ** 2) + pen_s * d_s ** 2
         rh, ra = w * (lh - yh), w * (la - ya)
         gr = np.zeros_like(x)
         gr[0] = rh.sum() + ra.sum()
@@ -480,13 +492,15 @@ def aprekinat_reitingus(g, uz_datumu=None, sezona_tagad=None, p=None):
         gr[6] = (rh * po).sum() + (ra * po).sum()
         gr[2:7] += 10.0 * x[2:7]
         gr[7:7 + n] = np.bincount(H, rh, n) + np.bincount(A, ra, n) + 2 * reg * att
-        gr[7 + n:] = -np.bincount(A, rh, n) - np.bincount(H, ra, n) + 2 * reg * de
+        gr[7 + n:7 + 2 * n] = -np.bincount(A, rh, n) - np.bincount(H, ra, n) + 2 * reg * de
+        gr[7 + 2 * n] = ((rh + ra) * cur).sum() + 2 * pen_s * d_s
         return f, gr
 
-    sv = float(np.sum(w * (yh + ya)) / max(1e-9, 2 * np.sum(w)))
-    x0 = np.zeros(7 + 2 * n)
+    x0 = np.zeros(8 + 2 * n)
     x0[0] = math.log(max(0.5, sv))
-    x = minimize(nll, x0, jac=True, method="L-BFGS-B", options={"maxiter": 500}).x
+    bounds = [(None, None)] * (7 + 2 * n) + ([(None, None)] if K_s > 0 else [(0.0, 0.0)])
+    x = minimize(nll, x0, jac=True, method="L-BFGS-B", bounds=bounds, options={"maxiter": 500}).x
+    d_s = float(x[7 + 2 * n])
     sez_mask = (g["sezona"] == sezona_tagad).to_numpy()
     hs, as_ = g["home"].to_numpy()[sez_mask], g["away"].to_numpy()[sez_mask]
     n_sez = {k: int((hs == k).sum() + (as_ == k).sum()) for k in komandas}
@@ -494,8 +508,9 @@ def aprekinat_reitingus(g, uz_datumu=None, sezona_tagad=None, p=None):
     gp = g[g["sezona"] < sezona_tagad]
     L = float((gp["hg"] == gp["ag"]).mean()) if len(gp) >= 300 else NEIZ_ILGTERMINA
     nz_mod = (float(len(gs)), float((gs["hg"] == gs["ag"]).sum()), L)
-    return {"nz": nz_mod, "liga_kopa": 2 * sv, "mu": x[0], "majas": x[1], "b2b_att": x[2], "b2b_def": x[3], "cels_att": x[4], "cels_def": x[5], "po": x[6],
-            "att": dict(zip(komandas, x[7:7 + n])), "def": dict(zip(komandas, x[7 + n:])),
+    return {"nz": nz_mod, "liga_kopa": 2 * sv * math.exp(d_s), "mu": x[0] + d_s, "mu_kopigs": x[0], "sezonas_d": d_s,
+            "majas": x[1], "b2b_att": x[2], "b2b_def": x[3], "cels_att": x[4], "cels_def": x[5], "po": x[6],
+            "att": dict(zip(komandas, x[7:7 + n])), "def": dict(zip(komandas, x[7 + n:7 + 2 * n])),
             "n_sez": n_sez, "sezona": sezona_tagad, "uz_datumu": uz_datumu}
 
 
@@ -1013,6 +1028,9 @@ def izveleties_vartsargus(bt, p, vr, k_varianti=(250, 500, 1000, 1500, 2000, 300
     return dict(p, vartsargu_k=k, vartsargu_beta=b, vartsargu_metode=metode), sorted(rez)
 
 
+KAL_REG = 2.0                         # regularizācija kalibrēšanā (10.12.2026: 2.0 ≈ 1.0 < 3.0 pēc 2024–26 log loss)
+
+
 def kalibret(g, sezonas, izvade=PARAMETRU_FAILS, rezgis=None, vr=None, vr_xg=None):
     """
     1) Godīga pārbaude: parametri izvēlēti uz priekšpēdējās sezonas, pārbaudīti uz pēdējās (katra spēle – tikai no datiem pirms tās).
@@ -1029,13 +1047,15 @@ def kalibret(g, sezonas, izvade=PARAMETRU_FAILS, rezgis=None, vr=None, vr_xg=Non
         print(f"  Piezīme: pirms {sez_reg} DB nav vēstures, tāpēc vēstures svaru uz šīs sezonas nevar izvēlēties "
               f"(lejupielādē arī {sez_reg // 10000 - 1}{sez_reg // 10000}: python vesture.py {sez_reg // 10000 - 1}{sez_reg // 10000}).")
     vs_varianti = ([0.25, 0.1], [0.5, 0.25], [0.8, 0.4]) if ir_vesture_regulesanai else ([0.5, 0.25],)
-    rezgis = rezgis or [(pp, vs) for pp in (60, 120, 240) for vs in vs_varianti]
+    # kopš 10.12.2026: arī šīs sezonas vārtu līmenis (sezonas_k 0 = kopīgs ar vēsturi, 60 = atsevišķs) un regularizācija KAL_REG
+    rezgis = rezgis or [(pp, vs, ks) for pp in (120, 240) for vs in vs_varianti for ks in (0.0, 60.0)]
     labakais, lab_ll, lab_bt = None, 1e9, None
-    for pp, vs in rezgis:
-        p = dict(NOKLUSETIE, pusperiods_dienas=pp, vesture_svari=vs)
+    for x_ in rezgis:
+        pp, vs, ks = x_[0], x_[1], (x_[2] if len(x_) > 2 else 0.0)
+        p = dict(NOKLUSETIE, pusperiods_dienas=pp, vesture_svari=vs, sezonas_k=ks, regularizacija=KAL_REG)
         bt = atpakal_parbaude(g, p, sez_reg, solis_dienas=7)
         met = metrikas(bt)
-        print(f"  pusperiods {pp:3d} d, vēstures svari {vs}: log loss 1X2 {met.get('logloss_1x2', float('nan')):.4f}")
+        print(f"  pusperiods {pp:3d} d, vēstures svari {vs}, sezonas līmenis K={ks:g}: log loss 1X2 {met.get('logloss_1x2', float('nan')):.4f}")
         if met and met["logloss_1x2"] < lab_ll:
             labakais, lab_ll, lab_bt = p, met["logloss_1x2"], bt
     # komandu stiprums no vārtiem un xG: sajaukuma svars (ja ir metienu dati)
