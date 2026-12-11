@@ -10,6 +10,51 @@ Angļu tulkojumi NHL stats lietotnei: {"latviešu teksts": "English text"}. Izma
 
 EN = {
     # ===== app.py =====
+    # ----- navigācija (v1.1.57) -----
+    'Spēlētāji, tiesneši':
+        'Players & refs',
+    'Turnīra tabula un komandu rādītāji':
+        'Standings and team metrics',
+    'Divas komandas blakus':
+        'Two teams side by side',
+    'Vienas komandas detalizēti dati':
+        'One team in detail',
+    'Vārti un metieni pa periodiem':
+        'Goals and shots by period',
+    'Pēdējās 5 / 10 spēles, tendences':
+        'Last 5 / 10 games, trends',
+    'Gaidāmie vārti, metienu kvalitāte, GSAx':
+        'Expected goals, shot quality, GSAx',
+    'Kopējie vārti 4.5 · 5.5 · 6.5 pa komandām':
+        'Totals 4.5 · 5.5 · 6.5 by team',
+    'PP %, iespējas, vārti':
+        'PP %, chances, goals',
+    'PK %, vārti mazākumā':
+        'PK %, shorthanded goals against',
+    'Papildlaika un metienu sērijas rezultāti':
+        'Overtime and shootout records',
+    'Izprovocētie un saņemtie sodi':
+        'Minors drawn and taken',
+    'Atpūtas dienas un ceļošana':
+        'Rest days and travel',
+    'Spēlētāju statistika un līderi':
+        'Player stats and leaders',
+    'Tiesneši un viņu tendences':
+        'Referees and their tendencies',
+    'Izvēlne':
+        'Menu',
+    'Aizvērt':
+        'Close',
+    'Karstie':
+        'Hot',
+    'Citas':
+        'More',
+    'Atjaunots {}':
+        'Updated {}',
+    'Atjaunots {} · nākamā {}':
+        'Updated {} · next {}',
+    'Dati atjaunoti {} · nākamā atjaunošana {}':
+        'Data updated {} · next update {}',
     'Ievadīt paroli':                      # saite pieteikšanās lapā, ja pārlūks 4 s neatbild (labots 11.12.2026)
         'Enter password',
     'Parole nav iestatīta. Streamlit Cloud → App settings → Secrets pievieno rindu: APP_PASSWORD = "tava_parole" un spied Save changes (izmaiņas stājas spēkā aptuveni minūtes laikā).':
