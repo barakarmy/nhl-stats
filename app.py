@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.60"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.61"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1147,17 +1147,18 @@ html:not(.gaiss) .kf-b.aug, html:not(.gaiss) .pk-pl { color: #4ade80; } html:not
 # Lapas fons (kopš v1.1.57): ledus ar NHL logo abos motīvos (fons.py).
 #   Tumšais: zīmola zilā krāsu pāreja; ledus attēls apgriezts (invert) un "screen" režīmā – skrāpējumi un logo vāji mirdz cauri.
 #   Gaišais: oriģinālais ledus attēls. Virs tā – maiga vinjete un smalks režģis (.stApp::after).
+#   Kopš v1.1.61 fons ir maigāks (lietotāja izvēle "A"): mazāka redzamība un viegla izpludināšana (blur 1.5px), lai teksts labi lasāms.
 # Pielāgošana: FONA_REDZAMIBA_TUMSS / FONA_REDZAMIBA_GAISS (0 = nav redzams, 1 = pilna redzamība).
-FONA_REDZAMIBA_TUMSS = 0.50
-FONA_REDZAMIBA_GAISS = 0.50
+FONA_REDZAMIBA_TUMSS = 0.20
+FONA_REDZAMIBA_GAISS = 0.22
 _FONS_ATTELS = f'url("{FONS_DATA_URI}") center / cover no-repeat' if FONS_DATA_URI else "none"
 st.markdown(f"""<style>
 .stApp {{ isolation: isolate; background: linear-gradient(135deg, #000066 0%, #000039 52%, #000024 100%) !important; }}
 html.gaiss .stApp {{ background: #eef3fa !important; }}
 .stApp::before {{ content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: {_FONS_ATTELS};
-  filter: invert(1) hue-rotate(180deg) contrast(1.35) brightness(1.1); mix-blend-mode: screen; opacity: {FONA_REDZAMIBA_TUMSS}; }}
-html.gaiss .stApp::before {{ filter: contrast(1.15); mix-blend-mode: normal; opacity: {FONA_REDZAMIBA_GAISS}; }}
+  filter: invert(1) hue-rotate(180deg) contrast(1.1) brightness(1) blur(1.5px); mix-blend-mode: screen; opacity: {FONA_REDZAMIBA_TUMSS}; }}
+html.gaiss .stApp::before {{ filter: contrast(1) blur(1.5px); mix-blend-mode: normal; opacity: {FONA_REDZAMIBA_GAISS}; }}
 .stApp::after {{ content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse 70% 60% at 50% 45%, transparent 40%, rgba(0,0,30,.40) 100%),
     linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px) 0 0 / 44px 44px,
@@ -6153,6 +6154,24 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
   .st-key-datums_lauks { width: 7.4rem !important; }
   .st-key-datums_lauks::after { font-size: 13.5px; }
 }
+
+/* ----- kājene (kopš v1.1.61, B variants – centrēta): ripa ar nosaukumu, datu avoti, atruna, YouTube kanāls, versija ----- */
+.kj { max-width: 760px; margin: 3.5rem auto 0; padding-top: 22px; border-top: 1px solid var(--d-b); text-align: center;
+  color: var(--d-m); font-size: 12.5px; line-height: 1.5; }
+.kj-zim { display: flex; align-items: center; justify-content: center; gap: 9px; white-space: nowrap; margin-bottom: 10px; text-align: left; }
+.kj-ripa { width: 34px; height: 29px; flex: none; } .kj-ena { fill: rgba(0,0,20,.45); } html.gaiss .kj-ena { fill: rgba(11,31,74,.16); }
+.kj-zim .t1 { display: block; font-size: 8px; font-weight: 700; letter-spacing: .32em; color: var(--d-c); line-height: 1; margin-bottom: 3px; }
+.kj-zim .t2 { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.02em;
+  color: var(--d-t); line-height: 1; }
+.kj-zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
+.kj-l2 { margin-top: 6px; color: var(--d-d); font-size: 11.5px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 4px; }
+.kj-l2 > span { display: inline-flex; align-items: center; }
+.kj-l2 > span + span::before { content: "·"; margin: 0 8px; color: var(--d-d); }
+.kj a { color: var(--d-c2) !important; text-decoration: none !important; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.kj a:hover { text-decoration: underline !important; text-underline-offset: 3px; }
+.kj-yt { width: 16px; height: 16px; flex: none; color: #ff4e45; }
+.kj-v { font-size: 11px; letter-spacing: .04em; }
+@media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-l2 { flex-direction: column; } .kj-l2 > span + span::before { display: none; } }
 </style>"""
 
 
@@ -6785,34 +6804,26 @@ if PO_IR and _lapa_nos not in LAPAS_VISAS_SPELES:
 lapas.run()
 
 
+KANALA_SAITE = "https://www.youtube.com/@IceMathHockey"          # kājenē: Ice Math YouTube kanāls (atveras jaunā cilnē)
+YT_SVG = ('<svg class="kj-yt" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4'
+          'A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12'
+          'a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>')
+
+
 def kajene_html():
-    """Lapas apakšā: kā tiek rēķināts, kādi dati pieejami, no kurienes tie nāk un ka tie ir tikai informatīvi."""
-    try:
-        d_ = RAW["datums_lv"].dt.date
-        periods = T(f"šīs sezonas spēles no {d_.min():%d.%m.%Y} līdz {d_.max():%d.%m.%Y} ({len(RAW)} spēles)")
-    except Exception:
-        periods = "šīs sezonas aizvadītās spēles"
-    db_sez = da.vestures_sezonas()
-    if db_sez:
-        periods += T("; datubāzē arī iepriekšējās sezonas (" + ", ".join(f"{s[:4]}/{s[6:]}" for s in db_sez) +
-                    "), kas lapās netiek rādītas, bet tiek izmantotas tiesnešu statistikā")
-    return f'''<div class="kaj">
-<p><b>Kā tiek rēķināts.</b> Visi rādītāji (vārti, metieni, noraidījumi, vairākums, periodi) ir tikai par pamatlaiku – papildlaiks
-un pēcspēles metienu sērijas netiek ieskaitīti; tās ir apkopotas atsevišķi sadaļā OT / SO. Vidējie ir kopsumma, dalīta ar
-izvēlēto spēļu skaitu (visa sezona, pēdējās 5 vai pēdējās 10, visas vai tikai mājās / viesos). Noraidījumi ir minor sodi
-(dubultais minor = 2), bez lielajiem un disciplinārajiem sodiem. Bilance (win, loss, OT loss) un punkti ir oficiālie rezultāti.</p>
-<p><b>Pieejamie dati.</b> {periods}; nākamo spēļu kalendārs uz priekšu.</p>
-<p><b>Datu avoti.</b> NHL oficiālā statistika (rezultāti, spēlētāji, vārtsargi, notikumi, kalendārs, tiesneši pēc spēles)
-un Scouting The Refs (pirms spēlēm paziņotie tiesneši). Dati tiek atjaunināti automātiski katru dienu.</p>
-<p class="kaj-pied">Visa informācija ir tikai informatīva un balstīta uz matemātiskiem aprēķiniem no pieejamajiem datiem.
-Tā nav garantija un nav ieteikums.</p>
-</div>'''
+    """Lapas apakšā (kopš v1.1.61 – centrēta): kanāla ripa ar nosaukumu, datu avoti un atjaunošanas laiks, īsa atruna,
+    YouTube kanāls un versija. Aprēķinu skaidrojumi ir pašās lapās (paraksti zem tabulām)."""
+    e = _html.escape
+    h_, m_ = DATU_ATJAUNINASANA_LV[0]
+    ripa = RIPA_SVG.replace('class="ripa"', 'class="kj-ripa"').replace('class="ripa-ena"', 'class="kj-ena"')
+    return (f'<div class="kj"><div class="kj-zim">{ripa}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>'
+            f'<div class="kj-l1">{e(T("Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}", f"{h_:02d}:{m_:02d}"))}</div>'
+            f'<div class="kj-l2"><span>{e(T("Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums"))}</span>'
+            f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a></span>'
+            f'<span class="kj-v">{e(APP_VERSIJA)}</span></div></div>')
 
 
 st.markdown(kajene_html(), unsafe_allow_html=True)
-with st.container(key="kaj_logo"):                         # logo (tas pats, kas cilnē) virs versijas
-    st.markdown(":material/sports_hockey:")
-st.markdown(f'<div style="text-align:center;font-size:.7rem;opacity:.35;margin-top:.2rem">versija {APP_VERSIJA}</div>', unsafe_allow_html=True)
 if st.query_params.get("i18n") == "1" and i18n.en():       # tulkojumu pārbaude: teksti, kam vēl nav angļu tulkojuma
     _tr_tr = i18n.trukstosie()
     with st.expander(f"i18n: {len(_tr_tr)} untranslated", expanded=True):
