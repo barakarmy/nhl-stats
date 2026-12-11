@@ -2409,4 +2409,59 @@ EN = {
         'xG/gm',
     'Krāsa – vieta šajā tabulā: zaļa – labākā ceturtdaļa, zila – virs vidējā, dzeltena – zem vidējā, sarkana – sliktākā ceturtdaļa.':
         'Color – rank in this table: green – top quarter, blue – above the middle, yellow – below the middle, red – bottom quarter.',
+    # ----- jaunais dizains, 4. solis (v1.1.60): līgas tabula, rezultātu kartītes -----
+    'Līgas tabula':
+        'League standings',
+    'Pamatlaika statistika · W ietver OT un SO uzvaras · klikšķini uz komandas, lai atvērtu tās lapu':
+        'Regulation-time stats · W includes OT and SO wins · click a team for its page',
+    'Visas spēles':
+        'All games',
+    'Sezona':
+        'Season',
+    'Līga':
+        'League',
+    'Austrumi':
+        'Eastern',
+    'Rietumi':
+        'Western',
+    '{} regulārā sezona':
+        '{} regular season',
+    '{} komandas':
+        '{} teams',
+    'pēdējās {} spēles':
+        'last {} games',
+    'tikai mājas spēles':
+        'home games only',
+    'tikai izbraukuma spēles':
+        'away games only',
+    'kārtots pēc punktiem':
+        'sorted by points',
+    'Starp.':
+        'DIFF',
+    'Klikšķis uz komandas atver tās statistiku jaunā cilnē':
+        'Click a team to open its stats in a new tab',
+    'Punkti: 2 par uzvaru (arī OT un SO), 1 par OT vai SO zaudējumu':
+        'Points: 2 for a win (incl. OT and SO), 1 for an OT or SO loss',
+    'Punkti % – iegūtie punkti no iespējamajiem (2 punkti spēlē)':
+        'Points % – points earned out of possible (2 points per game)',
+    'Gūtie vārti spēlē (pamatlaikā)':
+        'Goals for per game (regulation)',
+    'Ielaistie vārti spēlē (pamatlaikā)':
+        'Goals against per game (regulation)',
+    'Vārtu starpība (pamatlaikā): gūtie mīnus ielaistie':
+        'Goal differential (regulation): goals for minus goals against',
+    'Vairākuma realizācija: vairākumā gūtie vārti / vairākuma iespējas':
+        'Power play: power-play goals / power-play opportunities',
+    'Mazākuma nosargāšana: nosargātās reizes / pretinieka vairākuma iespējas':
+        'Penalty kill: kills / opponent power-play opportunities',
+    'Pēdējās 5 spēles (vecākā → jaunākā): W – win, L – loss, O – OT vai SO loss. Uzvedot peli – datums, pretinieks un rezultāts':
+        'Last 5 games (oldest → newest): W – win, L – loss, O – OT or SO loss. Hover for date, opponent and score',
+    'W = win (arī OT win un SO win), L = loss, OTL = OT loss vai SO loss. Visi statistikas rādītāji (vārti, vairākums, mazākums) ir pamatlaika, bez papildlaika un pēcspēles metieniem. Win, loss un punkti ir oficiālie rezultāti. Metieni un noraidījumi – lapās Statistika → xG un Noraidījumi.':
+        'W = win (incl. OT win and SO win), L = loss, OTL = OT loss or SO loss. All stats (goals, power play, penalty kill) are regulation time, without overtime and shootouts. Wins, losses and points are official results. Shots and penalties – see Stats → xG and Penalties.',
+    'Papildlaiks tikai informācijai':
+        'Overtime, for information only',
+    'Beigusies':
+        'Final',
+    'Spēles zvaigznes':
+        'Three stars',
 }
