@@ -41,7 +41,8 @@ CITI SVARĪGI FAKTI
 - Navigācija (kopš v1.1.57): fiksēta josla augšā (NAV_CSS, augseja_josla); planšetē / telefonā ☰ izvēlne, telefonā arī apakšējā josla.
 - Jaunais dizains (kopš v1.1.58, DIZAINS_CSS): lapas galva (lapas_galva), KPI kartītes (kpi_kartite), kartītes (konteiners karte_*),
   segmentu pogas (visas izvele / sledzis grupas). Kopš v1.1.59 visas lapas: lapu galvas (LAPU_GALVAS, lapas_virsraksts),
-  tabulas kartītēs, Streamlit logrīki jaunajā stilā (DIZAINS3_CSS).
+  tabulas kartītēs, Streamlit logrīki jaunajā stilā (DIZAINS3_CSS). Kopš v1.1.60 (DIZAINS4_CSS): tabulas kā maketā – komandas šūna
+  (komandas_suna: logo + nosaukums), forma burtiem W/L/O, līgas tabula ar sezonas kartīti, Rezultātos spēļu kartītes ar statistikas joslām.
 - Noraidījumi = tikai minor sodi (dubultais minor = 2); bez major, 10 min disciplinārajiem un kautiņiem.
 - Regulārā sezona (RS) un play-off (PO) vienmēr tiek skaitīti atsevišķi (speles.csv: speles_tips 2 = RS, 3 = PO; sezona, piem., 20262027).
   Statistikas lapās pārslēdzējs "Regulārā sezona · Play-off" parādās tikai tad, kad datos ir PO spēles; Līgas pārskats vienmēr RS;
@@ -360,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.59"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.60"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1512,10 +1513,13 @@ ETIKETES = {"Izbraukumā": "Viesos",          # redzamie nosaukumi pogām (iekš
             **({k: v for k, v in picks.TIRGU_NOS.items()} if picks is not None else {})}    # Picks tirgu kodi (1x2, ml, tot, pm) → nosaukumi
 
 
+NEITRALAS_ETIK = {"Visa sezona": "Sezona", "Visi periodi": "Visi"}       # sledzis(): neitrālās pogas redzamais nosaukums
+
+
 def sledzis(label, opcijas, neitrala, default=None, key=None):
     """
     Pārslēdzēju pogas (kā komandu salīdzinājumā): klikšķis ieslēdz opciju, atkārtots klikšķis uz tās pašas to izslēdz.
-    Ja nekas nav ieslēgts, tiek rādīts neitrālais skats (neitrala, piem., "Visas" vai "Visa sezona"), un tam pogas nav.
+    Ja nekas nav ieslēgts, tiek rādīts neitrālais skats (neitrala, piem., "Visas" vai "Visa sezona"); kopš v1.1.60 tas ir pirmā poga.
     """
     opcijas = list(opcijas)
     key = key or "sl_" + "".join(ch if ch.isalnum() else "_" for ch in label)
@@ -1526,6 +1530,8 @@ def sledzis(label, opcijas, neitrala, default=None, key=None):
         if label:
             st.markdown(f'<div class="pg-lab">{_html.escape(label)}</div>', unsafe_allow_html=True)
         with st.container(key=f"pgr_{key}"):
+            st.button(NEITRALAS_ETIK.get(neitrala, neitrala), key=f"{key}__0", type="secondary" if cur in opcijas else "primary",
+                      on_click=_izv_set, args=(key, None))              # neitrālais skats (kopš v1.1.60 – arī kā poga)
             for o in opcijas:
                 st.button(ETIKETES.get(o, str(o)), key=f"{key}__{o}", type="primary" if o == cur else "secondary", on_click=_sl_tog, args=(key, o))
     return cur if cur in opcijas else neitrala
@@ -1714,22 +1720,20 @@ def tabula(res, kolonnas, sort_col, ascending=False, config=None, grafiks=False,
     asc = list(ascending) if isinstance(ascending, (list, tuple)) else [ascending] * len(sk)
     t = res.sort_index().sort_values(sk, ascending=asc, kind="stable").reset_index()
     bur = [burbuli.get(k) for k in t["komanda"]] if burbuli else None
-    saites = [iekseja_saite("team", kom=k) for k in t["komanda"]]           # logo atver komandas statistiku
     sek, sek_dati = None, None
     if vienadiem:
         sek = {kolonnas[k]: v for k, v in vienadiem.items() if k in kolonnas}
         kol_ = sorted({c for v in vienadiem.values() for c, _ in v if c in t.columns})
         sek_dati = t[kol_].reset_index(drop=True) if kol_ else None
-    t.insert(0, "Logo", t["komanda"].map(da.logo_url))
-    t.insert(1, "Komanda", t["komanda"].map(da.pilns_nosaukums))
+    t.insert(0, "Komanda", [komandas_suna(k) for k in t["komanda"]])           # logo + nosaukums; klikšķis atver komandas statistiku
     t.insert(0, "#", range(numurs_no, numurs_no + len(t)))
-    t = t[["#", "Logo", "Komanda"] + list(kolonnas)].rename(columns=kolonnas)
-    cfg = {"Logo": st.column_config.ImageColumn("", width="small"), "#": st.column_config.NumberColumn("#", width="small")}
+    t = t[["#", "Komanda"] + list(kolonnas)].rename(columns=kolonnas)
+    cfg = {"#": st.column_config.NumberColumn("#", width="small")}
     cfg.update(config or {})
     fm = {kolonnas[k]: v for k, v in (formati or {}).items() if k in kolonnas}
     pg = {kolonnas[k]: v for k, v in (prog or {}).items() if k in kolonnas}
-    df_html(t, config=cfg_ar_help(list(t.columns), cfg, paskaidr), formati=fm, prog=pg, burbuli=bur, bur_kol=kolonnas.get("GP"), logo_saites=saites,
-            numurs_no=numurs_no, vienadiem=sek, vienadiem_dati=sek_dati)
+    df_html(t, config=cfg_ar_help(list(t.columns), cfg, paskaidr), formati=fm, prog=pg, burbuli=bur, bur_kol=kolonnas.get("GP"),
+            numurs_no=numurs_no, vienadiem=sek, vienadiem_dati=sek_dati, pielip_kol=2)
 
 
 # ============================================================================
@@ -2612,33 +2616,90 @@ def lapa_prognozes():
 # ============================================================================
 # LAPA: LĪGAS PĀRSKATS
 # ============================================================================
+def _liga_pts_suna(v):
+    """Punkti % līgas tabulā (kopš v1.1.60, kā maketā): ciāna josla un skaitlis aiz tās."""
+    if v is None or pd.isna(v):
+        return HtmlSuna('<span class="fb lpb">–</span>')
+    return HtmlSuna(f'<span class="fb lpb"><span class="lpb-t"><i style="width:{max(0.0, min(100.0, float(v))):.0f}%"></i></span><b>{float(v):.0f}</b></span>')
+
+
+def _liga_dif_suna(v):
+    """Vārtu starpība ar zīmi: pozitīva – zaļa, negatīva – sarkana."""
+    if v is None or pd.isna(v):
+        return HtmlSuna('<span class="fb dif z">–</span>')
+    v = int(round(float(v)))
+    return HtmlSuna(f'<span class="fb dif {"p" if v > 0 else ("m" if v < 0 else "z")}">{v:+d}</span>' if v else '<span class="fb dif z">0</span>')
+
+
+LIGA_PASK = {
+    "Komanda": "Klikšķis uz komandas atver tās statistiku jaunā cilnē",
+    "PTS": "Punkti: 2 par uzvaru (arī OT un SO), 1 par OT vai SO zaudējumu",
+    "PTS %": "Punkti % – iegūtie punkti no iespējamajiem (2 punkti spēlē)",
+    "GF/GP": "Gūtie vārti spēlē (pamatlaikā)",
+    "GA/GP": "Ielaistie vārti spēlē (pamatlaikā)",
+    "Starp.": "Vārtu starpība (pamatlaikā): gūtie mīnus ielaistie",
+    "PP %": "Vairākuma realizācija: vairākumā gūtie vārti / vairākuma iespējas",
+    "PK %": "Mazākuma nosargāšana: nosargātās reizes / pretinieka vairākuma iespējas",
+    "Pēdējās 5": "Pēdējās 5 spēles (vecākā → jaunākā): W – win, L – loss, O – OT vai SO loss. Uzvedot peli – datums, pretinieks un rezultāts",
+}
+
+
 def lapa_parskats():
-    lapas_virsraksts("standings")
-    with st.container(key="frinda_pk"):                   # filtru grupas blakus pa kreisi
-        scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="pk_scope")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="pk_logs")
+    """Līgas tabula (kopš v1.1.60 – kā maketā): galvā spēļu un laika posma izvēle, kartītē sezona un konference."""
+    e = _html.escape
+    MAK, LOG, KONF = ["Visas", "Mājās", "Izbraukumā"], ["Visa sezona", "Pēdējās 5", "Pēdējās 10"], ["Līga", "Austrumu", "Rietumu"]
+    with st.container(key="galva_liga"):
+        lapas_virsraksts("standings")
+        with st.container(key="gdala_liga"):
+            scope = izvele("", MAK, key="pk_sc", etiketes={"Visas": "Visas spēles", "Izbraukumā": "Viesos"})
+            logs = izvele("", LOG, key="pk_lg", etiketes={"Visa sezona": "Sezona"})
+    konf = _izv_vertiba("pk_konf", KONF, "Līga")
     res = da.kopsavilkums(DF, scope, LOGI[logs])
-    res["Forma"] = forma_bumbas(DF, 5)
-    tabula(res, {
-        "GP": "Sp.", "W": "W", "L": "L", "OTL": "OTL", "PTS": "Punkti", "PTS_pct": "Punkti %",
-        "G_sp": "Vārti/sp", "Z_sp": "Ielaisti/sp", "Starpiba": "Starpība",
-        "SOG_sp": "Metieni/sp", "SOG_dala": "Metienu daļa %", "PP_pct": "PP %", "PK_pct": "PK %",
-        "PEN_sp": "Noraid./sp", "Forma": "Forma (5)"},
-        sort_col=["PTS", "GP", "W", "Starpiba", "G"], ascending=[False, True, False, False, False],   # punkti; vienādiem – mazāk spēļu, vairāk uzvaru, starpība
-        vienadiem={"PTS": [("GP", False), ("W", True), ("Starpiba", True)], "PTS_pct": [("PTS", True), ("W", True)], "W": [("PTS", True)],
-                   "L": [("PTS", False)], "GP": [("PTS", True)], "G_sp": [("Starpiba", True)], "Z_sp": [("Starpiba", False)],
-                   "Starpiba": [("G", True)], "PP_pct": [("PPG", True)], "PK_pct": [("PPG_pret", False)]},
-        config={"Punkti %": st.column_config.ProgressColumn("Punkti %", min_value=0, max_value=100, format="%.0f"),
-                "Vārti/sp": st.column_config.NumberColumn(format="%.2f"),
-                "Ielaisti/sp": st.column_config.NumberColumn(format="%.2f"),
-                "Metieni/sp": st.column_config.NumberColumn(format="%.1f"),
-                "Metienu daļa %": st.column_config.NumberColumn(format="%.1f"),
-                "PP %": st.column_config.NumberColumn(format="%.1f"),
-                "PK %": st.column_config.NumberColumn(format="%.1f"),
-                "Noraid./sp": st.column_config.NumberColumn(format="%.1f")})
+    if res is not None and not res.empty and konf != "Līga":
+        res = res[[KOMANDU_DIVIZIJAS.get(k, ("", ""))[0] == konf for k in res.index]]
+    sez = f"{SEZONA // 10000}/{str(SEZONA % 10000)[2:]}" if SEZONA else ""
+    dalas = [T("{} komandas", 0 if res is None else len(res))]
+    if LOGI[logs]:
+        dalas.append(T("pēdējās {} spēles", LOGI[logs]))
+    if scope != "Visas":
+        dalas.append(T("tikai mājas spēles") if scope == "Mājās" else T("tikai izbraukuma spēles"))
+    dalas.append(T("kārtots pēc punktiem"))
+    with st.container(key="karte_liga"):
+        with st.container(key="kgalva_liga"):
+            st.markdown(f'<div class="kg-v">{e(T("{} regulārā sezona", sez))}</div><div class="kg-a">{e(" · ".join(dalas))}</div>',
+                        unsafe_allow_html=True)
+            kf = st.container(key="kfiltri_liga")
+            with kf:
+                izvele("", KONF, key="pk_konf", etiketes={"Austrumu": "Austrumi", "Rietumu": "Rietumi"})
+        if res is None or res.empty:
+            st.info("Nav datu šim skatam.")
+            return
+        t = res.sort_index().sort_values(["PTS", "GP", "W", "Starpiba", "G"], ascending=[False, True, False, False, False], kind="stable")
+        forma = forma_bumbas(DF, 5)
+        kom = list(t.index)
+        n_ = lambda c: pd.to_numeric(t[c], errors="coerce").fillna(0).astype(int).values      # noqa: E731
+        vis = pd.DataFrame({
+            "#": range(1, len(t) + 1),
+            "Komanda": [komandas_suna(k) for k in kom],
+            "Sp.": n_("GP"), "W": n_("W"), "L": n_("L"), "OTL": n_("OTL"), "PTS": n_("PTS"),
+            "PTS %": [_liga_pts_suna(v) for v in t["PTS_pct"]],
+            "GF/GP": t["G_sp"].values, "GA/GP": t["Z_sp"].values,
+            "Starp.": [_liga_dif_suna(v) for v in t["Starpiba"]],
+            "PP %": t["PP_pct"].values, "PK %": t["PK_pct"].values,
+            "Pēdējās 5": [forma.get(k, HtmlSuna('<span class="fb f5r"></span>')) for k in kom],
+            "_pp": t["PTS_pct"].values, "_dif": t["Starpiba"].values,
+        })
+        vd = t[[c for c in ("GP", "W", "Starpiba", "PTS", "G", "PPG", "PPG_pret") if c in t.columns]].reset_index(drop=True)
+        vien = {"PTS": [("GP", False), ("W", True), ("Starpiba", True)], "_pp": [("PTS", True), ("W", True)], "W": [("PTS", True)],
+                "L": [("PTS", False)], "Sp.": [("PTS", True)], "GF/GP": [("Starpiba", True)], "GA/GP": [("Starpiba", False)],
+                "_dif": [("G", True)], "PP %": [("PPG", True)], "PK %": [("PPG_pret", False)]}
+        df_html(vis, config=cfg_ar_help(list(vis.columns), {"_pp": None, "_dif": None}, LIGA_PASK),
+                formati={"GF/GP": "{:.2f}", "GA/GP": "{:.2f}", "PP %": "{:.1f}", "PK %": "{:.1f}"},
+                kart_papildus={"_pp": "PTS %", "_dif": "Starp."}, kart_bez=("#",), pielip_kol=2,
+                vienadiem=vien, vienadiem_dati=vd, kart_vieta=kf)
     st.caption("W = win (arī OT win un SO win), L = loss, OTL = OT loss vai SO loss. "
-               "Visi statistikas rādītāji (vārti, metieni, noraidījumi, vairākums) ir pamatlaika, bez papildlaika un pēcspēles metieniem. "
-               "Win, loss un punkti ir oficiālie rezultāti. Tabulu var kārtot, klikšķinot uz kolonnas virsraksta.")
+               "Visi statistikas rādītāji (vārti, vairākums, mazākums) ir pamatlaika, bez papildlaika un pēcspēles metieniem. "
+               "Win, loss un punkti ir oficiālie rezultāti. Metieni un noraidījumi – lapās Statistika → xG un Noraidījumi.")
 
 
 # ============================================================================
@@ -3247,9 +3308,8 @@ def ir_html_suna(v):
 
 def forma_bumbas(df, n=5):
     """
-    Pēdējo n spēļu forma kā bumbiņas (vecākā → jaunākā): zaļa = win, sarkana = loss,
-    oranža daļa + zaļa = OT win / SO win, oranža daļa + sarkana = OT loss / SO loss.
-    Uzvedot (vai pieskaroties) bumbiņai: datums, pretinieks un rezultāts.
+    Pēdējo n spēļu forma (vecākā → jaunākā; kopš v1.1.60 – burti kā maketā): W zaļš = win (arī OT / SO), L sarkans = loss,
+    O dzeltens = OT loss / SO loss. Uzvedot (vai pieskaroties) burtam: datums, pretinieks, rezultāts un iznākums.
     """
     e = _html.escape
     sak = dict(zip(RAW["game_id"], RAW["sakums_lv"])) if "sakums_lv" in RAW.columns else {}
@@ -3258,14 +3318,14 @@ def forma_bumbas(df, n=5):
         bumbas = ""
         for r in g.tail(n).itertuples():
             ot = str(r.beigas).upper() in ("OT", "SO")
-            kl = ("uo" if ot else "u") if r.rez == "W" else ("zo" if r.rez == "OTL" or ot else "z")
+            kl = "w" if r.rez == "W" else ("o" if r.rez == "OTL" or ot else "l")
             bg = da.beigu_etikete(r.beigas)
             s_ = sak.get(r.game_id)
             dat = f"{s_:%d.%m}" if s_ is not None and pd.notna(s_) else f"{pd.Timestamp(r.datums):%d.%m}"
             iz = REZ_NOZIME.get(rez_kods(r.rez, r.beigas), "")
             tip = f"{dat} · {'vs' if r.majas == 1 else '@'} {da.pilns_nosaukums(r.pretinieks)} {int(r.g_tot)}:{int(r.z_tot)}{(' ' + bg) if bg else ''} · {iz}"
-            bumbas += f'<i class="{kl}" data-tip="{e(tip)}" title="{e(tip)}" tabindex="0"></i>'
-        out[kom] = HtmlSuna(f'<span class="fb">{bumbas}</span>')
+            bumbas += f'<b class="f5 {kl}" data-tip="{e(tip)}" tabindex="0">{kl.upper()}</b>'
+        out[kom] = HtmlSuna(f'<span class="fb f5r">{bumbas}</span>')
     return pd.Series(out)
 
 
@@ -3379,7 +3439,7 @@ def _kartosanas_izvele(key, opcijas, izv):
 
 def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=(), burbuli=None, bur_kol=None, platas=(), indekss=False, kartot=True,
             atgriezt=False, logo_saites=None, numurs_no=1, vienadiem=None, vienadiem_dati=None, kart_papildus=None, kart_bez=(),
-            pielip_kol=None):
+            pielip_kol=None, kart_vieta=None):
     """
     Visas lietotnes tabulas: DataFrame kā caurspīdīga HTML tabula ar paskaidrojumiem virsrakstos (uzvedot peli).
     config: Streamlit column_config (None = kolonna paslēpta; image = logotips; progress = josla; format = skaitļa formāts; width='large' = plata teksta kolonna);
@@ -3389,6 +3449,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
     kart_papildus: {kolonna: nosaukums} – papildu kārtošanas izvēles (kolonnai jābūt df, to var paslēpt ar config None), izvēlnē pirmās;
     kart_bez: kolonnas, kuras izvēlnē nerāda.
     pielip_kol: cik pirmās kolonnas pielīp, ritinot pa labi (noklusējums: "#" + logo = 2, citādi 1).
+    kart_vieta: konteiners, kurā likt pogu "Kārtot" (piem., kartītes galvā blakus filtriem); citādi – virs tabulas.
     """
     if df is None or df.empty:
         if atgriezt:
@@ -3427,14 +3488,25 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
     if kartot and len(df) >= 4:
         _TABULU_SKAITS[0] += 1
         key = f"tbk{_TABULU_SKAITS[0]}_{zlib.crc32('|'.join(map(str, df.columns)).encode()) % 100000}"
-        opcijas = {k_: str(l_) for k_, l_ in (kart_papildus or {}).items() if k_ in df.columns}
-        opcijas.update({c["k"]: str(c["label"]) for c in kol if not c["logo"] and str(c["label"]) not in ("#", "") and not c["wide"]
-                        and c["k"] not in kart_bez and not (len(df) and ir_html_suna(df[c["k"]].iloc[0]))})
+        kp = {k_: str(l_) for k_, l_ in (kart_papildus or {}).items() if k_ in df.columns}
+        kp_lbl = {l_: k_ for k_, l_ in kp.items()}
+        redz = {str(c["label"]) for c in kol}
+        opcijas = {k_: l_ for k_, l_ in kp.items() if l_ not in redz}         # bez atbilstošas redzamās kolonnas – izvēlnes sākumā
+        for c in kol:                                                          # pārējās – tabulas kolonnu secībā
+            lbl_ = str(c["label"])
+            if lbl_ in kp_lbl:
+                opcijas[kp_lbl[lbl_]] = lbl_
+            elif (not c["logo"] and lbl_ not in ("#", "") and not c["wide"] and c["k"] not in kart_bez
+                  and not (len(df) and ir_html_suna(df[c["k"]].iloc[0]))):
+                opcijas[c["k"]] = lbl_
         izv = st.session_state.get(key)
         if izv and izv[0] not in opcijas:
             izv = None
         if len(opcijas) >= 2:
-            if konteiners is not None:
+            if kart_vieta is not None:
+                with kart_vieta:
+                    _kartosanas_izvele(key, opcijas, izv)
+            elif konteiners is not None:
                 with konteiners:
                     _kartosanas_izvele(key, opcijas, izv)
             else:
@@ -3502,7 +3574,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
             elif isinstance(v, str):
                 rinda += f'<td class="{"w" if c["wide"] else "l"}">{e(v)}</td>'
             elif isinstance(v, (int, float, np.integer, np.floating)) or v is None:
-                rinda += f'<td>{_fmt_v(v, c["fmt"])}</td>'
+                rinda += (f'<td class="rk">' if str(c["label"]) == "#" else "<td>") + f'{_fmt_v(v, c["fmt"])}</td>'
             else:
                 rinda += f'<td class="l">{e(str(v))}</td>'
             if c["pl"]:                                       # pielīpošā kolonna: klase pirmajā <td>
@@ -5019,80 +5091,74 @@ def lapa_kalendars():
 # ============================================================================
 # LAPA: REZULTĀTI
 # ============================================================================
-def _rezultata_svg(at, ht, kl_a, kl_h, uid):
-    """
-    Rezultāts 'viesi : mājinieki' kā viens SVG (1 vienība = 1 em). Pamatlīnija ir y=0.84, cipara augša ~y=0.12, vidus ~y=0.48,
-    tāpēc krāsu pārejas "no apakšas līdz vidum" un "no augšas līdz vidum" nav atkarīgas no fonta metrikas.
-    kl: ("reg", "uzv"/"zaud") = krāsa pa visu ciparu; ("ot", "uzv"/"zaud"/"") = apakšā oranžs, augšā zaļš/sarkans.
-    """
-    KRASAS = {"uzv": (34, 197, 94), "zaud": (239, 68, 68), "oranzs": (245, 158, 11)}
-    PAMATLINIJA, AUGSA, VIDUS = 0.84, 0.12, 0.48
-    cipara_platums, kols, sprauga = 0.66, 0.3, 0.12
-    wa, wh = cipara_platums * len(str(at)), cipara_platums * len(str(ht))
-    W = wa + wh + kols + 2 * sprauga
-    xa, xk, xh = wa / 2, wa + sprauga + kols / 2, wa + 2 * sprauga + kols + wh / 2
-
-    def gradients(gid, krasa, rezims):
-        r, g, b = KRASAS[krasa]
-        c = f"rgb({r},{g},{b})"
-        if rezims == "pilns":           # no apakšas (nepārtraukts) uz augšu (38%)
-            return (f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="0" y1="{PAMATLINIJA + .02}" x2="0" y2="{AUGSA}">'
-                    f'<stop offset="0" stop-color="{c}" stop-opacity="1"/><stop offset="1" stop-color="{c}" stop-opacity=".38"/></linearGradient>')
-        gala = AUGSA if rezims == "augsa" else PAMATLINIJA + .02          # "augsa": no augšas līdz vidum; "apakssa": no apakšas līdz vidum
-        return (f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="0" y1="{gala}" x2="0" y2="{VIDUS}">'
-                f'<stop offset="0" stop-color="{c}" stop-opacity="1"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></linearGradient>')
-
-    defs, teksti = "", ""
-    for nos, x, vert, (tips, rez) in (("a", xa, at, kl_a), ("h", xh, ht, kl_h)):
-        teksti += f'<text x="{x:.3f}" y="{PAMATLINIJA}" text-anchor="middle" font-size="1" fill="currentColor">{vert}</text>'
-        if tips == "reg":
-            gid = f"{uid}{nos}f"
-            defs += gradients(gid, rez, "pilns")
-            teksti += f'<text x="{x:.3f}" y="{PAMATLINIJA}" text-anchor="middle" font-size="1" fill="url(#{gid})">{vert}</text>'
-        else:
-            gb = f"{uid}{nos}b"
-            defs += gradients(gb, "oranzs", "apakssa")
-            teksti += f'<text x="{x:.3f}" y="{PAMATLINIJA}" text-anchor="middle" font-size="1" fill="url(#{gb})">{vert}</text>'
-            if rez:
-                gt = f"{uid}{nos}t"
-                defs += gradients(gt, rez, "augsa")
-                teksti += f'<text x="{x:.3f}" y="{PAMATLINIJA}" text-anchor="middle" font-size="1" fill="url(#{gt})">{vert}</text>'
-    kolons = f'<text x="{xk:.3f}" y="{PAMATLINIJA}" text-anchor="middle" font-size="1" fill="currentColor" fill-opacity=".6">:</text>'
-    return (f'<svg viewBox="0 0 {W:.3f} 1" style="width:{W:.3f}em" role="img" aria-label="{at} : {ht}" xmlns="http://www.w3.org/2000/svg">'
-            f'<defs>{defs}</defs>{teksti}{kolons}</svg>')
+def _rz_josla(nos, a, h, fa=None, fh=None, vairak_labak=True):
+    """Viena spoguļjosla spēles kartītē: viesi (ciāns, pa kreisi) pret mājiniekiem (violets, pa labi); labākā vērtība izcelta."""
+    if a is None or h is None or pd.isna(a) or pd.isna(h):
+        return ""
+    a_, h_ = float(a), float(h)
+    kopa = a_ + h_
+    sa = 50.0 if kopa <= 0 else a_ / kopa * 100
+    wa, wh = (a_ > h_, h_ > a_) if vairak_labak else (a_ < h_, h_ < a_)
+    fa = f"{a_:.0f}" if fa is None else fa
+    fh = f"{h_:.0f}" if fh is None else fh
+    return (f'<div class="rzb-j"><span class="v{" w" if wa else ""}">{fa}</span><div class="rzb-m"><div class="rzb-l">{_html.escape(nos)}</div>'
+            f'<div class="rzb-b"><i class="a" style="width:{sa:.1f}%"></i><i class="h" style="width:{100 - sa:.1f}%"></i></div></div>'
+            f'<span class="v r{" w" if wh else ""}">{fh}</span></div>')
 
 
-def rez_kartite_html(away, home, at, ht, ra, rh, iznakums, linijas, uid="g", detalas_html=None, atverts=False, info=None):
+def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, info=None):
     """
-    Spēles kartītes augša: [viesu nosaukums][logo] [rezultāts + iznākums] [logo][mājinieku nosaukums] un centrētas statistikas rindas.
-    Ciparu krāsas: pamatlaikā izšķirta spēle - uzvarētājs zaļš, zaudētājs sarkans (pa visu ciparu);
-    spēle ar papildlaiku (pamatlaikā neizšķirts) - cipara apakšējā puse oranža, augšējā puse zaļa/sarkana (galīgais uzvarētājs/zaudētājs).
+    Spēles kartīte Rezultātos (kopš v1.1.60 – B variants): pa kreisi statuss, komandas, liels rezultāts un periodi; pa labi
+    spoguļjoslas (metieni, vairākums, noraidījumi, sitieni, iemetieni, bloķētie metieni – pamatlaikā, viesi–mājinieki);
+    apakšā spēles zvaigznes un poga "Detaļas" (vārti, labākie spēlētāji, vārtsargi, tiesneši atveras zem kartītes).
     """
-    if ra != rh:                                              # izšķirta pamatlaikā
-        kl_a, kl_h = (("reg", "uzv"), ("reg", "zaud")) if ra > rh else (("reg", "zaud"), ("reg", "uzv"))
-    elif at == ht:                                            # neizšķirts arī galarezultātā (nav gaidāms)
-        kl_a = kl_h = ("ot", "")
-    else:                                                     # papildlaiks / pēcspēles metieni
-        kl_a, kl_h = (("ot", "uzv"), ("ot", "zaud")) if at > ht else (("ot", "zaud"), ("ot", "uzv"))
     e = _html.escape
-    sakums = (f'<div class="mc-box"><input type="checkbox" class="mc-tg" id="det_{uid}"{" checked" if atverts else ""}>' if detalas_html is not None else "")
-    beigas = (f'<div class="mc-det">{detalas_html}</div></div>' if detalas_html is not None else "")
-    return (
-        sakums
-        + '<div class="mc">'
-        f'<div class="mc-team mc-away"><span class="mc-name{" uzv-nos" if at > ht else ""}">{e(da.pilns_nosaukums(away))}</span>'
-        f'<img class="mc-logo" src="{e(da.logo_url(away))}" alt="{e(away)}"></div>'
-        '<div class="mc-mid">'
-        f'<div class="mc-score">{_rezultata_svg(at, ht, kl_a, kl_h, "g" + str(uid))}</div>'
-        + (f'<label class="mc-outcome mc-btn" for="det_{uid}" data-tip="Detaļas">{e(iznakums)}</label></div>' if detalas_html is not None
-           else f'<div class="mc-outcome">{e(iznakums)}</div></div>')
-        + ''
-        f'<div class="mc-team mc-home"><img class="mc-logo" src="{e(da.logo_url(home))}" alt="{e(home)}">'
-        f'<span class="mc-name{" uzv-nos" if ht > at else ""}">{e(da.pilns_nosaukums(home))}</span></div>'
-        '</div>'
-        + (f'<div class="mc-info">{e(info)}</div>' if info else "")
-        + '<div class="mc-lines">' + "".join(f"<div>{e(x)}</div>" for x in linijas if x) + '</div>'
-        + beigas)
+    home, away = r["home_team"], r["away_team"]
+    ht, at = int(r["home_total"]), int(r["away_total"])
+    ka, kh = ("w" if at > ht else "l"), ("w" if ht > at else "l")
+
+    def sk(nos):
+        v = r.get(nos)
+        return None if v is None or pd.isna(v) else float(v)
+
+    per = "".join(f'<span class="rzb-pc"><small>{p}P</small>{int(r[f"away_p{p}"])}:{int(r[f"home_p{p}"])}</span>' for p in (1, 2, 3))
+    ot_rinda = ""
+    if et:
+        per += f'<span class="rzb-pc o"><small>{e(et)}</small>{int(r.get("away_ot", 0) or 0)}:{int(r.get("home_ot", 0) or 0)}</span>'
+        ot_d = [x for x in ((f"metieni {sk('away_sog_ot'):.0f}–{sk('home_sog_ot'):.0f}" if sk("away_sog_ot") is not None and sk("home_sog_ot") is not None else None),
+                            (f"noraidījumi {sk('away_pen_ot'):.0f}–{sk('home_pen_ot'):.0f}" if sk("away_pen_ot") is not None and sk("home_pen_ot") is not None else None)) if x]
+        if ot_d:
+            ot_rinda = f'<div class="rzb-ot">{e(T("Papildlaiks tikai informācijai"))}: {e(" · ".join(T(x) for x in ot_d))}</div>'
+    pen_a, pen_h = sk("away_pen_count"), sk("home_pen_count")
+    if pen_a is None or pen_h is None:
+        pen_a = None if sk("away_pim_total") is None else round(sk("away_pim_total") / 2)
+        pen_h = None if sk("home_pim_total") is None else round(sk("home_pim_total") / 2)
+    pp = lambda p: (f"{sk(p + '_ppg'):.0f}/{sk(p + '_pp_opp'):.0f}" if sk(p + "_pp_opp") is not None else None)      # noqa: E731
+    joslas = "".join((
+        _rz_josla(T("Metieni"), sk("away_sog_total"), sk("home_sog_total")),
+        _rz_josla(T("Vairākums"), sk("away_ppg"), sk("home_ppg"), pp("away"), pp("home")),
+        _rz_josla(T("Noraidījumi"), pen_a, pen_h, vairak_labak=False),
+        _rz_josla(T("Sitieni"), sk("away_hits"), sk("home_hits")),
+        _rz_josla(T("Iemetieni %"), sk("away_faceoff_pct"), sk("home_faceoff_pct")),
+        _rz_josla(T("Bloķētie metieni"), sk("away_blocked_shots"), sk("home_blocked_shots"))))
+    zv = [r.get(f"star{i}") for i in (1, 2, 3)]
+    zv = " · ".join(e(z) for z in zv if isinstance(z, str) and z)
+    zv_html = (f'<span class="rzb-zv" title="{e(T("Spēles zvaigznes"))}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+               f'<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>{zv}</span>') if zv else "<span></span>"
+
+    def komanda(kods, uzv, puse):
+        href = e(iekseja_saite("team", kom=kods))
+        return (f'<a class="rzb-tm {uzv}" href="{href}" target="_blank" rel="noopener" title="{e(T("Atvērt komandas statistiku"))}">'
+                f'<img class="rzb-logo" src="{e(da.logo_url(kods))}" alt="{e(kods)}"><b>{e(da.pilns_nosaukums(kods))}</b><small>{e(T(puse))}</small></a>')
+    statuss = T("Beigusies") + (f" · {et}" if et else "")
+    return (f'<div class="rzb{" fok" if fokuss else ""}" id="spele_{uid}"><input type="checkbox" class="rzb-tg" id="det_{uid}"{" checked" if atverts else ""}>'
+            f'<div class="rzb-g"><div class="rzb-k"><div class="rzb-aug"><span class="rzb-st{" ot" if et else ""}">{e(statuss)}</span>'
+            f'<span class="rzb-info">{e(info or "")}</span></div>'
+            f'<div class="rzb-c"><div class="rzb-mt">{komanda(away, ka, "Viesi")}<div class="rzb-sc"><span class="{ka}">{at}</span><em>:</em><span class="{kh}">{ht}</span></div>'
+            f'{komanda(home, kh, "Mājas")}</div><div class="rzb-p">{per}</div>{ot_rinda}</div></div>'
+            f'<div class="rzb-s">{joslas}<div class="rzb-ap">{zv_html}<label class="rzb-dp" for="det_{uid}">{e(T("Detaļas"))}'
+            f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+            f'</label></div></div></div><div class="rzb-det">{detalas_html}</div></div>')
 
 
 # Ikdienas datu atjaunināšana (NHL Daily Update): cron-job.org 08:40 pēc Rīgas laika un GitHub rezerve 08:15 UTC (11:15 Rīgā vasaras laikā)
@@ -5110,11 +5176,7 @@ def rezultatu_statuss():
 
 
 def lapa_rezultati():
-    lapas_virsraksts("results")
-    try:
-        st.caption(rezultatu_statuss())
-    except Exception:
-        pass
+    e = _html.escape
     datumi = RAW["datums_lv"].dt.date
     mind, maxd = datumi.min(), max(datumi.max(), da.sodien_lv())
     if "rez_datums" not in st.session_state:
@@ -5136,18 +5198,27 @@ def lapa_rezultati():
         st.session_state["rez_datums"] = min(max(st.session_state["rez_datums"] + timedelta(days=dienas), mind), maxd)
         st.session_state.pop("rez_fokuss", None)
 
-    with st.container(key="datums_josla"):       # kompakta josla pa lapas vidu: tikai tik plata, cik vajag tekstam
-        st.button("❮ Iepriekšējā diena", on_click=nobide, args=(-1,))
-        # datums: redzamo izskatu zīmē CSS (::after), pats Streamlit lauks ir neredzams un aizpilda rāmīti, tāpēc kalendārs atveras uzreiz
-        with st.container(key="datums_lauks"):
-            st.date_input("Datums", min_value=mind, max_value=maxd, key="rez_datums", format="DD.MM.YYYY",
-                          label_visibility="collapsed")
-        st.button("Nākamā diena ❯", on_click=nobide, args=(1,))
+    with st.container(key="galva_rez"):                             # galva: pa kreisi virsraksts, pa labi dienu josla (kā maketā)
+        lapas_virsraksts("results")
+        with st.container(key="gdala_rez"):
+            with st.container(key="datums_josla"):
+                st.button("❮ Iepriekšējā diena", on_click=nobide, args=(-1,))
+                # datums: redzamo izskatu zīmē CSS (::after), pats Streamlit lauks ir neredzams un aizpilda rāmīti, tāpēc kalendārs atveras uzreiz
+                with st.container(key="datums_lauks"):
+                    st.date_input("Datums", min_value=mind, max_value=maxd, key="rez_datums", format="DD.MM.YYYY",
+                                  label_visibility="collapsed")
+                st.button("Nākamā diena ❯", on_click=nobide, args=(1,))
 
     dat = st.session_state["rez_datums"]
     st.markdown(f"<style>.st-key-datums_lauks::after {{ content: '{dat:%d.%m.%Y}'; }}</style>", unsafe_allow_html=True)
-    st.markdown(f"#### {da.DIENAS[dat.weekday()]}, {dat:%d.%m.%Y}")
     dienas_speles = RAW[datumi == dat].sort_values(["sakums_lv", "game_id"])
+    try:
+        statuss = rezultatu_statuss()
+    except Exception:
+        statuss = ""
+    dv = f"{T(da.DIENAS[dat.weekday()])}, {i18n.datums(pd.Timestamp(dat), '%d.%m.%Y')}"
+    st.markdown(f'<div class="rz-dj"><div class="rz-dv">{e(dv)}' + (f'<small>{e(T("{} spēles", len(dienas_speles)))}</small>' if len(dienas_speles) else "")
+                + f'</div><div class="rz-ds">{e(T(statuss))}</div></div>', unsafe_allow_html=True)
     if dienas_speles.empty:
         st.info("Šajā datumā nav noslēgušos spēļu.")
         return
@@ -5162,74 +5233,47 @@ def lapa_rezultati():
     vg = ielasit_papildu("vartsargi", VERSIJA)
     ties = ielasit_papildu("tiesnesi", VERSIJA)
 
+    kartites = []
     for _, r in dienas_speles.iterrows():
-        home, away = r["home_team"], r["away_team"]
-        ht, at = int(r["home_total"]), int(r["away_total"])
+        home = r["home_team"]
         et = da.beigu_etikete(r["spele_beidzas"])
-        ir_fokuss = fokuss is not None and r["game_id"] == fokuss
-        with (st.container(border=True, key="rez_fokuss_kartite") if ir_fokuss else st.container(border=True, key=f"rmb_rez_{r['game_id']}")):
-            periodi = " · ".join(f"{p}P {int(r[f'away_p{p}'])}:{int(r[f'home_p{p}'])}" for p in (1, 2, 3))
-            if (r.get("home_ot", 0) or 0) + (r.get("away_ot", 0) or 0) > 0:
-                periodi += f" · OT/SO {int(r['away_ot'])}:{int(r['home_ot'])}"
-
-            def pari(nos, formats="{:.0f}"):
-                a_, h_ = r.get(f"away_{nos}"), r.get(f"home_{nos}")
-                return None if pd.isna(a_) or pd.isna(h_) else f"{formats.format(a_)}–{formats.format(h_)}"
-
-            pen_a = r.get("away_pen_count")
-            pen_h = r.get("home_pen_count")
-            if pd.isna(pen_a) or pd.isna(pen_h):
-                pen_a, pen_h = round(r["away_pim_total"] / 2), round(r["home_pim_total"] / 2)
-            dalas = [f"Metieni {pari('sog_total')}", f"Noraidījumi {int(pen_a)}–{int(pen_h)}",
-                     f"PP vārti {pari('ppg')}", f"Hits {pari('hits')}" if pari("hits") else None,
-                     f"Iemetieni % {pari('faceoff_pct', '{:.0f}')}" if pari("faceoff_pct", "{:.0f}") else None]
-            linijas = [periodi, " · ".join(T(d) for d in dalas if d) + T("  (viesi–mājinieki)")]
-            if et:      # papildlaiks tiek rādīts tikai informācijai, statistikā netiek ieskaitīts
-                ot_d = [x for x in (f"metieni {pari('sog_ot')}" if pari("sog_ot") else None,
-                                    f"noraidījumi {pari('pen_ot')}" if pari("pen_ot") else None) if x]
-                if ot_d:
-                    linijas.append(T(f"Papildlaiks ({et}, tikai informācijai): ") + " · ".join(T(x) for x in ot_d) + T("  (viesi–mājinieki)"))
-            ra = int(sum(r[f"away_p{p}"] for p in (1, 2, 3)))
-            rh = int(sum(r[f"home_p{p}"] for p in (1, 2, 3)))
-            # detaļas: atveras, nospiežot iznākuma pogu (Pamatlaiks / OT / SO) zem rezultāta
-            gid = r["game_id"]
-            det = []
-            zv = [r.get(f"star{i}") for i in (1, 2, 3)]
-            if any(isinstance(z, str) and z for z in zv):
-                det.append("<p><b>Spēles zvaigznes:</b> " + " · ".join(f"{i}. {_html.escape(z)}" for i, z in enumerate(zv, 1) if isinstance(z, str) and z) + "</p>")
-            if ties is not None:
-                tv = ties[(ties["game_id"] == gid) & (ties["loma"] == "referee")]["vards"].tolist()
-                if tv:
-                    det.append("<p><b>Tiesneši:</b> " + _html.escape(", ".join(tv)) + "</p>")
-            if varti is not None:
-                v = varti[varti["game_id"] == gid]
-                if not v.empty:
-                    det.append('<p class="mc-dh">Vārti</p>' + rtabula_html(pd.DataFrame({
-                        "Per.": v["period"].astype(str) + v["period_type"].map(lambda x: "" if x == "REG" else f" {x}"),
-                        "Laiks": v["laiks"], "Komanda": v["komanda"], "Autors": v["scorer"],
-                        "Piespēles": (v["assist1"].fillna("") + ", " + v["assist2"].fillna("")).str.strip(", "),
-                        "Situācija": v["strength"].str.upper(),
-                        "Rez. pēc vārtiem": v["away_score"].astype("Int64").astype(str) + "–" + v["home_score"].astype("Int64").astype(str)})))
-            if sk is not None:
-                s = sk[sk["game_id"] == gid].sort_values(["points", "goals", "sog"], ascending=False).head(6)
-                if not s.empty:
-                    det.append('<p class="mc-dh">Labākie spēlētāji</p>' + rtabula_html(s[["vards", "team", "goals", "assists", "points", "sog", "toi"]].rename(columns={
-                        "vards": "Spēlētājs", "team": "Komanda", "goals": "G", "assists": "A",
-                        "points": "P", "sog": "Metieni", "toi": "TOI spēlē"})))
-            if vg is not None:
-                g = vg[(vg["game_id"] == gid) & (vg["shotsAgainst"].fillna(0) > 0)].copy()
-                if not g.empty:
-                    g["SV %"] = (g["saves"] / g["shotsAgainst"] * 100).round(1)
-                    det.append('<p class="mc-dh">Vārtsargi</p>' + rtabula_html(g[["vards", "team", "saves", "shotsAgainst", "SV %", "decision"]].rename(columns={
-                        "vards": "Vārtsargs", "team": "Komanda", "saves": "Atvairīti",
-                        "shotsAgainst": "Metieni pret", "decision": "Iznākums"})))
-            info = None
-            if pd.notna(r.get("sakums_lv")):
-                vieta = ", ".join(x for x in (r.get("arena") if isinstance(r.get("arena"), str) else "",
-                                               T(lokacijas.LOKACIJAS.get(home, {}).get("pilseta", "")) if lokacijas is not None else "") if x)
-                info = f"Sākums {r['sakums_lv']:%d.%m. %H:%M}" + (f" · {vieta}" if vieta else "")
-            st.markdown(rez_kartite_html(away, home, at, ht, ra, rh, et or "Pamatlaiks", linijas, uid=gid,
-                                         detalas_html="".join(det) or "<p>Detaļu vēl nav.</p>", atverts=ir_fokuss, info=info), unsafe_allow_html=True)
+        gid = r["game_id"]
+        ir_fokuss = fokuss is not None and gid == fokuss
+        # detaļas: atveras ar pogu "Detaļas" kartītes apakšā
+        det = []
+        if ties is not None:
+            tv = ties[(ties["game_id"] == gid) & (ties["loma"] == "referee")]["vards"].tolist()
+            if tv:
+                det.append("<p><b>Tiesneši:</b> " + _html.escape(", ".join(tv)) + "</p>")
+        if varti is not None:
+            v = varti[varti["game_id"] == gid]
+            if not v.empty:
+                det.append('<p class="mc-dh">Vārti</p>' + rtabula_html(pd.DataFrame({
+                    "Per.": v["period"].astype(str) + v["period_type"].map(lambda x: "" if x == "REG" else f" {x}"),
+                    "Laiks": v["laiks"], "Komanda": v["komanda"], "Autors": v["scorer"],
+                    "Piespēles": (v["assist1"].fillna("") + ", " + v["assist2"].fillna("")).str.strip(", "),
+                    "Situācija": v["strength"].str.upper(),
+                    "Rez. pēc vārtiem": v["away_score"].astype("Int64").astype(str) + "–" + v["home_score"].astype("Int64").astype(str)})))
+        if sk is not None:
+            s = sk[sk["game_id"] == gid].sort_values(["points", "goals", "sog"], ascending=False).head(6)
+            if not s.empty:
+                det.append('<p class="mc-dh">Labākie spēlētāji</p>' + rtabula_html(s[["vards", "team", "goals", "assists", "points", "sog", "toi"]].rename(columns={
+                    "vards": "Spēlētājs", "team": "Komanda", "goals": "G", "assists": "A",
+                    "points": "P", "sog": "Metieni", "toi": "TOI spēlē"})))
+        if vg is not None:
+            g = vg[(vg["game_id"] == gid) & (vg["shotsAgainst"].fillna(0) > 0)].copy()
+            if not g.empty:
+                g["SV %"] = (g["saves"] / g["shotsAgainst"] * 100).round(1)
+                det.append('<p class="mc-dh">Vārtsargi</p>' + rtabula_html(g[["vards", "team", "saves", "shotsAgainst", "SV %", "decision"]].rename(columns={
+                    "vards": "Vārtsargs", "team": "Komanda", "saves": "Atvairīti",
+                    "shotsAgainst": "Metieni pret", "decision": "Iznākums"})))
+        info = None
+        if pd.notna(r.get("sakums_lv")):
+            vieta = ", ".join(x for x in (r.get("arena") if isinstance(r.get("arena"), str) else "",
+                                           T(lokacijas.LOKACIJAS.get(home, {}).get("pilseta", "")) if lokacijas is not None else "") if x)
+            info = f"{r['sakums_lv']:%H:%M}" + (f" · {vieta}" if vieta else "")
+        kartites.append(rez_kartite_html(r, et, gid, "".join(det) or "<p>Detaļu vēl nav.</p>", atverts=ir_fokuss, fokuss=ir_fokuss, info=info))
+    st.markdown('<div class="rz-r">' + "".join(kartites) + "</div>", unsafe_allow_html=True)
 
 
 # ============================================================================
@@ -5823,7 +5867,7 @@ def _karsto_skaidrojums():
 # JAUNAIS DIZAINS, 3. SOLIS (kopš v1.1.59): lapu galvas visām lapām, tabulas kartītēs, Streamlit logrīki jaunajā stilā
 # ============================================================================
 LAPU_GALVAS = {        # url → (uzraksts virs, virsraksts, apraksts); None – no navigācijas (grupas nosaukums / NAV_APRAKSTI)
-    "standings": (None, "Līgas pārskats", None),
+    "standings": (None, "Līgas tabula", "Pamatlaika statistika · W ietver OT un SO uzvaras · klikšķini uz komandas, lai atvērtu tās lapu"),
     "compare": (None, "Salīdzināt komandas", None),
     "team": (None, "Komandas statistika", None),
     "periods": (None, "Periodi", None),
@@ -5944,6 +5988,171 @@ html:not(.gaiss) .stApp [data-testid="stAlertContainer"] { background-color: rgb
 
 /* ----- virsraksti lapās (h3, h5) ----- */
 .stApp h2, .stApp h3, .stApp h4, .stApp h5 { color: var(--d-t); }
+</style>"""
+
+
+# ============================================================================
+# JAUNAIS DIZAINS, 4. SOLIS (kopš v1.1.60): tabulas kā maketā (komandas šūna, rindas, līgas tabula), rezultātu kartītes (B variants)
+# ============================================================================
+def komandas_suna(kods, saite=True):
+    """Komandas šūna tabulās: logo + nosaukums (telefonā – saīsinājums); klikšķis atver komandas statistiku jaunā cilnē."""
+    e = _html.escape
+    sat = (f'<img class="tb-logo" width="32" height="32" src="{e(da.logo_url(kods))}" alt="">'
+           f'<span class="tkm-n">{e(da.pilns_nosaukums(kods))}</span><span class="tkm-a">{e(str(kods))}</span>')
+    if saite:
+        sat = (f'<a class="tkm-l" href="{e(iekseja_saite("team", kom=kods))}" target="_blank" rel="noopener" '
+               f'title="Atvērt komandas statistiku">{sat}</a>')
+    return HtmlSuna(f'<span class="fb tkm">{sat}</span>')
+
+
+DIZAINS4_CSS = """<style>
+/* ===== 4. solis (v1.1.60): visas tabulas kā maketā ===== */
+.tb { font-size: 14px; font-variant-numeric: tabular-nums; }
+.tb th, .tb td { padding-left: .72rem; padding-right: .72rem; }
+.tb td { padding-top: .66rem; padding-bottom: .66rem; }
+.tb th { font-size: 10.5px; letter-spacing: .14em; padding-top: .72rem; padding-bottom: .72rem; }
+.tb td.rk { color: var(--d-d) !important; font-weight: 700; }
+.tb td.c0:has(+ td.c1), .tb th.c0:has(+ th.c1) { width: 2.6rem; min-width: 2.6rem; max-width: 2.6rem; }
+.tb td.c1, .tb th.c1 { left: 2.6rem; }
+/* komandas šūna: logo + nosaukums (saite uz komandas lapu) */
+.fb.tkm { display: inline-flex; }
+.tkm a.tkm-l { display: inline-flex; align-items: center; gap: 12px; color: var(--d-t) !important; text-decoration: none !important; }
+.tb .tkm img.tb-logo { display: block; width: 38px !important; height: 30px !important; margin: 0 !important; flex: none; transition: transform .15s ease; }
+.tb td .fb { vertical-align: middle; }
+.tkm a.tkm-l:hover img.tb-logo { transform: scale(1.1); }
+.tkm-n { font-weight: 600; font-size: 14.5px; letter-spacing: -.005em; }
+.tkm a.tkm-l:hover .tkm-n { color: var(--d-c2); }
+.tkm-a { display: none; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+@media (max-width: 640px) {
+  .tkm-n { display: none; } .tkm-a { display: inline; } .tkm a.tkm-l { gap: 8px; }
+  .tb .tkm img.tb-logo { width: 32px !important; height: 26px !important; }
+}
+/* skaitlis + josla: skaitlis nekad nesaraujas un neuzkāpj uz joslas */
+.tb .pb2 { white-space: nowrap; } .tb .pb2 b { flex: none; } .tb .pb2 .tr { flex: none; }
+.tb .fb.kh { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.tb .fb.kh b { flex: none; min-width: 2.4rem; text-align: left; } .kh-j { flex: none; }
+/* pēdējās 5 spēles: burti W / L / O (kā maketā) */
+.fb.f5r { gap: 5px; }
+.f5 { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 800;
+  font-style: normal; cursor: help; outline: none; line-height: 1; }
+.f5.w { color: #6ee7b7; background: rgba(52,211,153,.14); box-shadow: inset 0 0 0 1px rgba(52,211,153,.24); }
+.f5.l { color: #fca5a5; background: rgba(248,113,113,.14); box-shadow: inset 0 0 0 1px rgba(248,113,113,.24); }
+.f5.o { color: #fcd34d; background: rgba(251,191,36,.14); box-shadow: inset 0 0 0 1px rgba(251,191,36,.28); }
+html.gaiss .f5.w { color: #047857; background: #d1fae5; box-shadow: none; } html.gaiss .f5.l { color: #b91c1c; background: #fee2e2; box-shadow: none; }
+html.gaiss .f5.o { color: #b45309; background: #fef3c7; box-shadow: none; }
+.f5:hover::after, .f5:focus::after { content: attr(data-tip); position: absolute; right: 50%; bottom: calc(100% + 7px); transform: translateX(50%);
+  padding: .3rem .6rem; border-radius: .5rem; background: var(--d-galva); color: var(--d-t); border: 1px solid var(--d-b); font-size: .75rem; font-weight: 600;
+  white-space: nowrap; z-index: 40; box-shadow: 0 8px 22px rgba(0,0,20,.3); pointer-events: none; }
+.f5:last-child:hover::after, .f5:last-child:focus::after { right: 0; transform: none; }
+/* tabula, kas ietilpst platumā (skripts pievieno klasi "der"): bez iekšējā lodziņa, virsraksta rinda pielīp lapas augšā zem joslas */
+.tb-wrap.der, [class*="st-key-karte_"] .tb-wrap.der { overflow: visible !important; max-height: none !important; }
+.tb-wrap.der .tb thead th { top: var(--tb-top, 0px) !important; }
+.tb-wrap.der .tb td:is(.c0, .c1) { position: static; }
+.tb-wrap.der .tb :is(td, th):is(.c0, .c1) { box-shadow: none !important; }
+/* navigācija: visas neaktīvās saites vienā krāsā (kā maketā) */
+html .stApp .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"] :is(div, span, p) { color: inherit !important; -webkit-text-fill-color: currentColor !important; }
+/* tabulu virsraksta rinda un pielīpošās kolonnas – tieši kartītes krāsā (bez atšķirīgas joslas) */
+html .stApp .tb thead th, html .stApp .tb :is(td, th):is(.c0, .c1) { background: var(--d-galva) !important; }
+html .stApp .tb tbody tr:hover > td { background: var(--d-galva-h) !important; }
+/* poga "Kārtot" datorā – filtru rindas labajā malā (nevis atsevišķā rindā virs tabulas) */
+@media (min-width: 1000px) {
+  [data-testid="stLayoutWrapper"]:has(> [class*="st-key-frinda_"]) + [data-testid="stLayoutWrapper"]:has(> [class*="st-key-tbs_"]) {
+    align-self: flex-end; width: auto !important; margin-top: calc(-1rem - 34px); position: relative; z-index: 3; }
+}
+/* 6 topu kartītes – 3 + 3 (nevis 4 + 2); cilnes ar lielāku atstarpi */
+@media (min-width: 1000px) { .kpi-grid:has(> .kpi:nth-child(6):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.stTabs :is([data-baseweb="tab-list"], [role="tablist"]) { gap: 1.2rem !important; }
+/* 5 topu kartītes vienā rindā (platā ekrānā), nevis 4 + 1 */
+@media (min-width: 1380px) {
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .ld-top { padding-right: 4.9rem; }
+  .kpi-grid:has(> .kpi:nth-child(5):last-child) .ld-foto { width: 4.5rem; height: 4.5rem; }
+}
+
+/* ----- līgas tabula ----- */
+.st-key-karte_liga .tb td:nth-child(7) { font-weight: 800; font-size: 15px; color: var(--d-t); }
+.st-key-karte_liga .tb :is(th, td):nth-child(11) { text-align: right; }
+.lpb { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }
+.lpb-t { display: block; flex: none; width: 92px; height: 7px; border-radius: 99px; background: var(--d-sliede); overflow: hidden; }
+.lpb-t i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0891b2, #22d3ee); }
+.lpb b { flex: none; font-weight: 500; color: var(--d-m); min-width: 1.4rem; text-align: right; }
+.fb.dif { font-weight: 600; } .fb.dif.p { color: var(--d-zals); } .fb.dif.m { color: var(--d-sark); } .fb.dif.z { color: var(--d-m); }
+@media (max-width: 640px) { .lpb-t { width: 56px; } }
+
+/* ----- Rezultāti: galva ar dienu joslu, dienas virsraksts, spēļu kartītes (B variants) ----- */
+.st-key-gdala_rez .st-key-datums_josla { margin: 0 !important; }
+.rz-dj { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 18px; margin: .1rem 0 .9rem; }
+.rz-dv { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 20px; font-weight: 750; letter-spacing: -.01em; color: var(--d-t); }
+.rz-dv small { font-size: 13px; font-weight: 500; color: var(--d-d); margin-left: 10px; letter-spacing: 0; }
+.rz-ds { font-size: 12.5px; color: var(--d-d); }
+.rz-r { display: flex; flex-direction: column; gap: 14px; }
+.rzb { position: relative; background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 20px; box-shadow: var(--d-kart-ena); }
+.rzb.fok { border-color: var(--d-seg-loks); box-shadow: 0 0 0 3px rgba(34,211,238,.14), var(--d-kart-ena); }
+.rzb-tg { position: absolute; opacity: 0; width: 0; height: 0; pointer-events: none; }
+.rzb-g { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); }
+.rzb-k { padding: 16px 22px; border-right: 1px solid var(--d-b2); min-width: 0; display: flex; flex-direction: column; }
+.rzb-c { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.rzb-aug { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rzb-st { flex: none; font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-c2); padding: 4px 9px; border-radius: 8px;
+  background: rgba(34,211,238,.10); border: 1px solid rgba(34,211,238,.24); white-space: nowrap; }
+.rzb-st.ot { color: var(--d-dzelt-t); background: rgba(251,191,36,.10); border-color: rgba(251,191,36,.30); }
+.rzb-info { font-size: 12px; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rzb-mt { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; margin: 12px 0 10px; }
+a.rzb-tm { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; min-width: 0; text-decoration: none !important; color: var(--d-t) !important; }
+.rzb-logo { width: 66px; height: 46px; object-fit: contain; transition: transform .15s ease; }
+a.rzb-tm:hover .rzb-logo { transform: scale(1.08); }
+a.rzb-tm b { font-size: 15px; font-weight: 700; line-height: 1.2; } a.rzb-tm.l b { font-weight: 500; color: var(--d-m); }
+a.rzb-tm small { font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--d-d); margin-top: -3px; }
+.rzb-sc { display: flex; align-items: center; gap: 10px; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 46px; font-weight: 800;
+  letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.rzb-sc em { font-style: normal; color: var(--d-d); font-weight: 300; font-size: 36px; margin-top: -4px; }
+.rzb-sc .w { color: var(--d-t); } .rzb-sc .l { color: var(--d-d); }
+.rzb-p { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.rzb-pc { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--d-t);
+  background: var(--d-seg); border: 1px solid var(--d-b); font-variant-numeric: tabular-nums; }
+.rzb-pc small { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--d-d); }
+.rzb-pc.o { color: var(--d-dzelt-t); border-color: rgba(251,191,36,.34); background: rgba(251,191,36,.08); }
+.rzb-ot { text-align: center; font-size: 11.5px; color: var(--d-d); margin-top: 8px; }
+.rzb-s { padding: 14px 22px 12px; display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
+.rzb-j { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; align-items: end; gap: 12px; }
+.rzb-j .v { font-size: 14px; font-weight: 600; color: var(--d-m); font-variant-numeric: tabular-nums; line-height: 1; }
+.rzb-j .v.r { text-align: right; } .rzb-j .v.w { color: var(--d-t); font-weight: 800; }
+.rzb-l { text-align: center; font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); margin-bottom: 4px; }
+.rzb-b { display: flex; gap: 3px; height: 6px; } .rzb-b i { display: block; height: 100%; border-radius: 99px; }
+.rzb-b .a { background: #22d3ee; } .rzb-b .h { background: #a78bfa; }
+html.gaiss .rzb-b .a { background: #06b6d4; } html.gaiss .rzb-b .h { background: #8b5cf6; }
+.rzb-ap { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--d-b2);
+  font-size: 12px; color: var(--d-d); }
+.rzb-zv { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rzb-zv svg { flex: none; width: 13px; height: 13px; color: var(--d-dzelt); }
+label.rzb-dp { flex: none; display: inline-flex; align-items: center; gap: 4px; color: var(--d-c2); font-weight: 700; cursor: pointer; user-select: none;
+  padding: 4px 8px; margin: -4px -8px; border-radius: 8px; }
+label.rzb-dp:hover { background: var(--d-seg-h); }
+label.rzb-dp svg { width: 14px; height: 14px; transition: transform .2s ease; }
+.rzb-tg:checked ~ .rzb-g label.rzb-dp svg { transform: rotate(180deg); }
+.rzb-det { display: none; padding: 4px 22px 16px; border-top: 1px solid var(--d-b2); }
+.rzb-tg:checked ~ .rzb-det { display: block; }
+.rzb-det p { color: var(--d-m); margin: .7rem 0 .35rem; } .rzb-det p b { color: var(--d-t); }
+.rzb-det p.mc-dh { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--d-c2); margin-top: 1rem; }
+.rzb-det .tb-wrap { background: transparent !important; border: 0 !important; box-shadow: none !important; padding: 0 !important; border-radius: 0 !important; }
+.rzb-det .tb :is(th, td) { position: static !important; box-shadow: none !important; }
+html .stApp .rzb-det .tb thead th, html .stApp .rzb-det .tb :is(td, th):is(.c0, .c1) { background: transparent !important; }
+html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 3px rgba(255,255,255,.18)); }
+@media (max-width: 760px) {
+  .rzb-g { grid-template-columns: minmax(0, 1fr); }
+  .rzb-k { border-right: 0; border-bottom: 1px solid var(--d-b2); padding: 14px 14px; }
+  .rzb-aug { flex-direction: column; gap: 6px; } .rzb-info { white-space: normal; text-align: center; }
+  .rzb-s { padding: 12px 14px 10px; } .rzb-sc { font-size: 38px; } .rzb-sc em { font-size: 30px; } a.rzb-tm b { font-size: 13px; }
+  .rzb-logo { width: 56px; height: 40px; } .rzb-det { padding: 2px 12px 12px; }
+  .rz-dv { font-size: 17px; }
+}
+@media (max-width: 640px) {
+  .st-key-datums_josla { flex-wrap: nowrap !important; gap: 6px !important; justify-content: flex-start !important; }
+  .st-key-datums_josla button { padding-left: .65rem !important; padding-right: .65rem !important; }
+  .st-key-datums_josla button p { font-size: 13px !important; white-space: nowrap; }
+  .st-key-datums_lauks { width: 7.4rem !important; }
+  .st-key-datums_lauks::after { font-size: 13.5px; }
+}
 </style>"""
 
 
@@ -6308,7 +6517,7 @@ def augseja_josla(aktiva):
     """Fiksēta josla augšā: zīmols, saites (grupām – izkrītošā izvēlne), čips "Atjaunots", motīva poga (to ievieto skripts), ☰;
     telefonā arī apakšējā josla. Visas saites ir st.page_link (pāreja starp lapām bez lapas pārlādes)."""
     pedejais = len(STRUKTURA) - 1
-    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(STRUKTURA) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS, unsafe_allow_html=True)
+    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(STRUKTURA) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
     with st.container(key="topbar"):
         with st.container(key="brand"):
@@ -6403,9 +6612,18 @@ IZVELNES_SKRIPTS = """
     if (b) { var r = b.getBoundingClientRect(), ps = w.getComputedStyle(b).position; if ((ps === 'sticky' || ps === 'fixed') && r.top >= -1 && r.top < 40 && r.bottom > 0) v = Math.round(r.bottom + 6); }
     d.documentElement.style.setProperty('--tb-top', v + 'px');
   }
-  function plan() { if (!raf) raf = w.requestAnimationFrame(tbTop); }
+  function tbDer() {                      // tabula ietilpst platumā (datorā) → klase "der": bez iekšējā lodziņa, virsraksts pielīp zem joslas
+    var der_ok = w.matchMedia('(hover: hover) and (min-width: 901px)').matches;
+    d.querySelectorAll('.tb-wrap').forEach(function (wr) {
+      var t = wr.querySelector('table'); if (!t) return;
+      var der = der_ok && t.scrollWidth <= wr.clientWidth + 2;
+      if (wr.classList.contains('der') !== der) wr.classList.toggle('der', der);
+    });
+  }
+  function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); }); }
   var reg = [['click', klik], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
+  w.addEventListener('resize', plan);
   plan();
   w.__nhlIzv = { reg: reg };
   var b0 = josla(); if (b0) { b0.classList.remove('nav-aizvert'); b0.classList.remove('izv-atv'); b0.removeAttribute('data-izv'); }          // jauns kadrs = tīrs sākums
@@ -6505,13 +6723,14 @@ IZVELNES_SKRIPTS = """
     __nhlTemaT = w.setTimeout(function () {
       __nhlTemaT = null;
       if (josla() && !d.querySelector('.tema-poga')) sledzis(false);
+      tbDer();
       if (tumss()) { iframes(true); tabuBultas(true); tumsieLauki(true); }
     }, 150);
   });
   if (w.__nhlTemaInt) { w.clearInterval(w.__nhlTemaInt); w.__nhlTemaInt = null; }    // automātiskā maiņa pēc laika vairs nav (kopš v1.1.57)
   w.__nhlTemaMO.observe(d.body, { childList: true, subtree: true });
   function tirit() {                       // kadrs tiek likvidēts: noņem savus klausītājus un iestrēgušo stāvokli
-    try { reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); if (w.__nhlIzv && w.__nhlIzv.reg === reg) w.__nhlIzv = null; var b = josla(); if (b) { b.classList.remove('nav-aizvert'); b.classList.remove('izv-atv'); b.removeAttribute('data-izv'); } } catch (e) {}
+    try { w.removeEventListener('resize', plan); reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); if (w.__nhlIzv && w.__nhlIzv.reg === reg) w.__nhlIzv = null; var b = josla(); if (b) { b.classList.remove('nav-aizvert'); b.classList.remove('izv-atv'); b.removeAttribute('data-izv'); } } catch (e) {}
   }
   window.addEventListener('pagehide', tirit);
   window.addEventListener('unload', tirit);
