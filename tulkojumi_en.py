@@ -2474,4 +2474,9 @@ EN = {
         'Last 5 games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent',
     'Pēdējās spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku':
         'Recent games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent',
+    # ----- kalendārs (v1.1.63) -----
+    'Spēles sākuma laiks pēc Rīgas laika. Uzspied uz laika (⇄), lai salīdzinātu abas komandas':
+        'Game start time in Riga time. Tap the time (⇄) to compare the two teams',
+    'Kritiski: {}':
+        'Critical: {}',
 }
