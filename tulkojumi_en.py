@@ -2469,4 +2469,9 @@ EN = {
         'Data: NHL & Scouting The Refs · updated every morning at {}',
     'Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums':
         'For information only – statistical models, not a guarantee or betting advice',
+    # ----- forma burtiem (v1.1.62) -----
+    'Pēdējās 5 spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku':
+        'Last 5 games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent',
+    'Pēdējās spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku':
+        'Recent games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent',
 }
