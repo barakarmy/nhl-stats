@@ -16,11 +16,10 @@ JAUNS TEKSTS LIETOTNĒ
   Pievieno rindu tulkojumi_en.py. Neiztulkotie teksti ir redzami, atverot lapu ar ?i18n=1 (saraksts lapas apakšā).
 
 VALODA
-  Noklusējums – angļu. Izvēle: slēdzis EN | LV augšējā joslā. Noteicošā ir sesija (st.session_state["valoda"]); pārlūks to
-  atceras (localStorage "nhl_valoda") – jaunā sesijā augšējās joslas skripts vienreiz ieslēdz saglabāto valodu.
-  Saite ar ?lang=lv / ?lang=en ieslēdz valodu vienreiz, un parametrs tiek noņemts no adreses (kopš 11.12.2026 valoda adresē
-  netiek rakstīta: agrāk katra maiņa pievienoja vēstures ierakstu ar ?lang=, un poga "Atpakaļ" vai vecā adrese atjaunoja
-  iepriekšējo valodu, tāpēc slēdzis reizēm "nestrādāja"). Ārpus Streamlit (skripti) T() neko nemaina.
+  Kopš 11.12.2026 lietotne ir TIKAI ANGLISKI: FIKSETA_VALODA = "en" – sakt() to ieslēdz visam lietotnes procesam (visām sesijām
+  un pavedieniem), bez slēdža, sesijas, adreses (?lang=) un pārlūka atmiņas (slēdzis EN | LV bija nestabils un tika noņemts).
+  Ārpus Streamlit (skripti, piem. ShortsB.py) sakt() netiek izsaukts – valoda() ir "lv" un T() neko nemaina.
+  Ja kādreiz vajag atpakaļ abas valodas: FIKSETA_VALODA = None (tad darbojas sesijas režīms ar mainit()).
 """
 import datetime as _dt
 import functools
@@ -36,11 +35,13 @@ SESIJAS_ATSLEGA = "valoda"
 # katrai Streamlit sesijai (skripta pavedienam) sava valoda; pārlādējot moduli (app.py _parladet_mainitos_modulus), tas pats
 # objekts paliek – citādi citas sesijas, kuras tobrīd izpildās, līdz izpildes beigām redzētu latviešu valodu
 _tl = globals().get("_tl") or threading.local()
+FIKSETA_VALODA = "en"                    # lietotnes valoda visiem (kopš 11.12.2026); None – EN | LV pēc sesijas (vecais režīms)
+_fiks = globals().get("_fiks")           # procesa valoda pēc sakt() (saglabājas, pārlādējot moduli)
 
 
 def valoda():
-    """Aktīvā valoda ("en" / "lv"). Ārpus lietotnes (skripti, testi) – "lv", lai nekas netiktu mainīts."""
-    return getattr(_tl, "v", "lv")
+    """Aktīvā valoda ("en" / "lv"). Lietotnē – fiksētā (FIKSETA_VALODA); ārpus lietotnes (skripti, testi) – "lv", lai nekas netiktu mainīts."""
+    return _fiks or getattr(_tl, "v", "lv")
 
 
 def iestatit(v):
@@ -488,9 +489,20 @@ def sakt():
     Lietotnes sākumā (katrā izpildē): nosaka valodu un ieslēdz tulkošanu.
     Noteicošā ir sesija; ?lang= adresē – tikai, ja tā ir jauna (cita nekā pēdējā pieņemtā), un tā tiek noņemta no adreses.
     """
+    global _fiks
     import streamlit as st
     ieladet()
     uzstadit()
+    if FIKSETA_VALODA in VALODAS:                    # viena valoda visiem: nekas netiek glabāts un nekas nevar to pārslēgt
+        _fiks = FIKSETA_VALODA
+        iestatit(FIKSETA_VALODA)
+        try:
+            st.session_state[SESIJAS_ATSLEGA] = FIKSETA_VALODA
+            if "lang" in st.query_params:            # vecās saites ar ?lang= – parametrs tiek noņemts
+                del st.query_params["lang"]
+        except Exception:
+            pass
+        return FIKSETA_VALODA
     ss = st.session_state
     v = ss.get(SESIJAS_ATSLEGA)
     q = None
