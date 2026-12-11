@@ -116,7 +116,7 @@ _parladet_mainitos_modulus()
 
 st.set_page_config(page_title="NHL stats", page_icon=":material/sports_hockey:", layout="wide",
                    initial_sidebar_state="collapsed")
-VALODA = i18n.sakt()          # "en" (noklusējums) vai "lv": no sesijas (slēdzis EN | LV augšējā joslā), jaunas ?lang= saites vai pārlūka atmiņas
+VALODA = i18n.sakt()          # vienmēr "en" (kopš 11.12.2026 lietotne tikai angliski; i18n.FIKSETA_VALODA)
 T = i18n.T
 
 
@@ -401,19 +401,7 @@ header[data-testid="stHeader"] { display: none; }
 /* ===== Augšējā josla ar hover izvēlnēm (melns fons, gaiši teksti) ===== */
 .st-key-topbar { position: sticky; top: .6rem; z-index: 1000; display: flex !important; flex-direction: row !important;
   flex-wrap: wrap; align-items: center; gap: .2rem !important; background: #0a0f1c; border: 1px solid rgba(255,255,255,.10);
-  border-radius: 16px; padding: .35rem .7rem; padding-right: 8.6rem !important; margin-bottom: 1.1rem; box-shadow: 0 10px 28px rgba(0,0,0,.35); }   /* labajā pusē vieta valodas un motīva slēdžiem */
-/* valodas slēdzis EN | LV: kapsula pa kreisi no saules / mēness slēdža, aktīvā valoda zilā */
-.st-key-valodas_sw { position: absolute !important; top: 50%; right: 4.25rem; transform: translateY(-50%); z-index: 20; width: auto !important;
-  display: flex !important; flex-direction: row !important; gap: 0 !important; padding: 2px; border-radius: 999px;
-  background: #1e293b; border: 1px solid rgba(255,255,255,.18); }
-.st-key-valodas_sw > div { width: auto !important; flex: 0 0 auto; }
-.st-key-valodas_sw button { min-height: 0 !important; height: 1.45rem; padding: 0 .55rem !important; border-radius: 999px !important;
-  border: 0 !important; background: transparent !important; box-shadow: none !important; }
-.st-key-valodas_sw button p { font-size: .72rem !important; font-weight: 700 !important; letter-spacing: .04em; color: #94a3b8 !important; }
-.st-key-valodas_sw button:hover p { color: #e2e8f0 !important; }
-.st-key-valodas_sw button[kind="primary"], .st-key-valodas_sw button[data-testid="stBaseButton-primary"] { background: #2563eb !important; }
-.st-key-valodas_sw button[kind="primary"] p, .st-key-valodas_sw button[data-testid="stBaseButton-primary"] p { color: #ffffff !important; }
-@media (max-width: 640px) { .st-key-valodas_sw { top: .5rem; transform: none; right: 3.95rem; } }
+  border-radius: 16px; padding: .35rem .7rem; padding-right: 4.4rem !important; margin-bottom: 1.1rem; box-shadow: 0 10px 28px rgba(0,0,0,.35); }   /* labajā pusē vieta motīva slēdzim */
 .st-key-topbar, .st-key-topbar * { overflow: visible !important; }
 .st-key-topbar > div, [class*="st-key-navg-"], [class*="st-key-navs-"], .st-key-brand { width: auto !important; }
 .st-key-topbar p, .st-key-topbar a, .st-key-topbar .nav-title { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important; }
@@ -5386,34 +5374,13 @@ def augseja_josla(aktiva):
                     for j, (rec, p) in enumerate(saraksts):
                         with st.container(key=f"navp-{i}-{j}" + ("-akt" if p.title == aktiva.title else "")):
                             st.page_link(p, label=rec[1], icon=f":material/{rec[3]}:")
-        with st.container(key="valodas_sw"):              # valodas slēdzis EN | LV (pa kreisi no saules / mēness slēdža)
-            for v_, nos_ in (("en", "EN"), ("lv", "LV")):
-                st.button(nos_, key=f"valoda_{v_}", type="primary" if i18n.valoda() == v_ else "secondary",
-                          on_click=i18n.mainit, args=(v_,), help="English" if v_ == "en" else "Latviešu")
 
 
 IZVELNES_SKRIPTS = """
 <script>
 (function () {
   var w = window.parent, d = w.document;
-  // ---- valoda (pirmā un neatkarīga no pārējā skripta – kļūda tālāk to neaptur) ----
-  // Noteicošā ir sesija (serverī). Pārlūks (localStorage "nhl_valoda") atceras tikai IZVĒLĒTU valodu (poga / ?lang= saite); jaunā
-  // sesijā, kurā valoda vēl nav izvēlēta, saglabātā tiek ieslēgta vienreiz, nospiežot tās pogu (ja poga vēl nav lapā – mēģina vēlreiz).
-  (function () {
-    var akt = '__VALODA__', izv = '__VAL_IZV__', ses = '__VAL_SES__', sag = null;
-    try { d.documentElement.lang = akt; } catch (e) {}
-    try { sag = w.localStorage.getItem('nhl_valoda'); } catch (e) {}
-    if (izv === '1') { try { if (sag !== akt) w.localStorage.setItem('nhl_valoda', akt); } catch (e) {} return; }
-    if ((sag !== 'en' && sag !== 'lv') || sag === akt || w.__nhlValodaSes === ses) return;
-    var n = 0;
-    (function spiest() {
-      if (w.__nhlValodaSes === ses) return;
-      var poga = null;
-      try { poga = d.querySelector('.st-key-valoda_' + sag + ' button'); } catch (e) {}
-      if (poga) { w.__nhlValodaSes = ses; poga.click(); return; }
-      if (++n < 25) window.setTimeout(spiest, 200);
-    })();
-  })();
+  try { d.documentElement.lang = '__VALODA__'; } catch (e) {}     // lietotne tikai angliski (kopš 11.12.2026)
   function josla() { return d.querySelector('.st-key-topbar'); }
   // Streamlit var pārbūvēt šo kadru (piem., mainoties elementu secībai lapā). Iepriekšējā kadra klausītāji tiek noņemti, un katrs jauns kadrs
   // reģistrē savus; tāpēc izvēlnes nepaliek "iestrēgušas" (agrāk vecais kadrs bija likvidēts, bet tā iestatītais stāvoklis palika).
@@ -5568,9 +5535,7 @@ if NAV_REZIMS == "pielagots":
     with st.container(key="nav_skripts"):       # stabila pozīcija: skripta kadrs netiek pārbūvēts, mainoties citiem elementiem
         try:
             import streamlit.components.v1 as components
-            _v_ses, _v_izv = i18n.skripta_dati()
-            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__VAL_SES__", _v_ses).replace("__VAL_IZV__", _v_izv)
-                            .replace("__T_GAISS__", T("Gaišais motīvs"))
+            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__T_GAISS__", T("Gaišais motīvs"))
                             .replace("__T_TUMSS__", T("Tumšais motīvs")).replace("__T_MOTIVS__", T("Gaišais / tumšais motīvs")), height=0)
         except Exception:       # skripts ir tikai uzlabojums: bez tā izvēlne aizveras, nospiežot jebkur citur
             pass
