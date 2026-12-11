@@ -196,42 +196,112 @@ def _auth_komponents():
     return components.declare_component(f"nhl_auth_{h}", path=mape)
 
 
+# Pieteikšanās ekrāns (kopš 11.12.2026 – dizains "C2 · viss centrā"): zīmola zils fons ar režģi, centra aplis un sarkanā centra līnija,
+# "ICE MATH / NHL stats" ar sadaļām, paroles lauks ar apakšlīniju (iedegas ciānā), acs poga (Streamlit iebūvētā "Show password",
+# agrāk paslēpta), xG līkne apakšā. Lauks un kļūda – Streamlit elementi ar position: fixed; dekors – LOGIN_DEKORS (neklikšķināms).
 LOGIN_CSS = """<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600&display=swap');
-/* Pieteikšanās ekrāns: fons ir #000066, #000039 un #000024 sajaukums; lauks ir tieši lapas centrā (fiksēts pozicionējums, neatkarīgs no Streamlit izkārtojuma);
-   lauks ir tumši pelēks, nedaudz caurspīdīgs; uzraksts "Password" pazūd, uzvedot peli virsū */
-.stApp { background: radial-gradient(circle at 50% 45%, rgba(255,255,255,.035), transparent 55%),
-                     linear-gradient(135deg, #000066 0%, #000039 50%, #000024 100%) !important; }
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer { display: none !important; }
 .stApp .stMainBlockContainer, .stApp [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: none !important; }
-
-/* lauks: vidū pa horizontāli un vertikāli */
-.stApp [data-testid="stTextInput"] { position: fixed !important; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(340px, 86vw) !important; z-index: 1000; margin: 0 !important;
-  background: rgba(56, 56, 62, .62); border: 1px solid rgba(255,255,255,.16); border-radius: 14px; overflow: hidden;
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 12px 34px rgba(0,0,20,.38);
-  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease, background .22s ease; }
-/* uz lauka uzvedot peli: lauks mazliet palielinās un kļūst tumšāks (bez gaismas apspīdējuma) */
-.stApp [data-testid="stTextInput"]:hover, .stApp [data-testid="stTextInput"]:focus-within {
-  transform: translate(-50%, -50%) scale(1.035); border-color: rgba(255,255,255,.22); background: rgba(44, 44, 50, .82);
-  box-shadow: 0 18px 42px rgba(0,0,14,.6); }
-/* visi iekšējie slāņi caurspīdīgi un bez apmalēm, lai redzams tikai mūsu tumši pelēkais lauks */
+.stApp [data-testid="stTextInput"] { position: fixed !important; z-index: 1000; margin: 0 !important; }
+.stApp [data-testid="stTextInput"] label, .stApp [data-testid="InputInstructions"],
+.stApp [data-testid="stTextInput"] button[aria-label="Clear entry"] { display: none !important; }
+/* iekšējie Streamlit slāņi caurspīdīgi – redzams tikai mūsu lauks */
 .stApp [data-testid="stTextInput"] div, .stApp [data-testid="stTextInput"] input {
   background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important; outline: none !important; }
-.stApp [data-testid="stTextInput"] input { height: 3.2rem; text-align: center; color: #ffffff !important; caret-color: #ffffff;
-  -webkit-text-fill-color: #ffffff; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 1.05rem; letter-spacing: .16em; }
-.stApp [data-testid="stTextInput"] input::placeholder { color: rgba(255,255,255,.85) !important; -webkit-text-fill-color: rgba(255,255,255,.85);
-  opacity: 1; letter-spacing: .1em; font-weight: 500; transition: color .15s ease, opacity .15s ease; }
-/* uz lauka uzvedot peli (vai ieklikšķinot) uzraksts pazūd */
-.stApp [data-testid="stTextInput"]:hover input::placeholder, .stApp [data-testid="stTextInput"]:focus-within input::placeholder {
-  color: transparent !important; -webkit-text-fill-color: transparent; opacity: 0; }
-.stApp [data-testid="stTextInput"] button, .stApp [data-testid="InputInstructions"] { display: none !important; }
-.st-key-auth_lasit, .st-key-auth_krat { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; }
-/* kamēr pārlūks vēl nav atbildējis par saglabāto pieteikšanos, paroles lauks parādās ar nelielu aizkavi (lai pēc refresh tas nemirgo) */
-@keyframes login-paradit { from { opacity: 0; } to { opacity: 1; } }
-.login-err { position: fixed; top: calc(50% + 2.9rem); left: 50%; transform: translateX(-50%); z-index: 1000; white-space: nowrap;
-  color: #ffb4b4; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: .85rem; letter-spacing: .04em; }
+.stApp [data-testid="stTextInput"] input { text-align: center; padding-left: 2.7rem !important; padding-right: .3rem !important; }
+/* acs: Streamlit poga "Show password" / "Hide password" */
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"], .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] {
+  display: flex !important; align-items: center; justify-content: center; width: 2.7rem; min-width: 2.7rem; height: 2.4rem; margin: 0 .2rem 0 0;
+  background: transparent !important; border: 0 !important; border-radius: 10px; cursor: pointer; padding: 0 !important;
+  transition: color .15s ease, background .15s ease, transform .15s ease; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"] *, .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] * { color: inherit !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"] [data-testid="stIconMaterial"],
+.stApp [data-testid="stTextInput"] button[aria-label="Hide password"] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Hide password"] { transform: scale(1.06); }
+.login-dekors, .login-dekors * { pointer-events: none; box-sizing: border-box; }
+.st-key-auth_lasit, .st-key-auth_krat { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; }   /* pārlūka atmiņas komponents – neredzams */
+.stApp:has(.login-err) .login-mez { visibility: hidden; }
+@keyframes login-iebid { from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+.stApp { background: radial-gradient(ellipse 60% 70% at 78% 50%, rgba(34,211,238,.10), transparent 65%),
+  linear-gradient(135deg, #000066 0%, #000039 52%, #000024 100%) !important; }
+.lc-rezgis { position: fixed; inset: 0; z-index: 1;
+  background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size: 44px 44px; -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 50%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 50%, #000 40%, transparent 100%); }
+.lc-likne { position: fixed; left: 0; right: 0; bottom: 0; height: 38vh; z-index: 2; opacity: .9; }
+.lc-likne svg { width: 100%; height: 100%; }
+.lc-zimols { position: fixed; top: 50%; left: 31%; transform: translate(-50%, -50%); z-index: 900; width: min(460px, 44vw);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #fff; animation: login-iebid .55s cubic-bezier(.2,.8,.2,1) both; }
+.lc-zimols .lc-mazs { font-size: .78rem; letter-spacing: .34em; color: #67e8f9; font-weight: 700; text-transform: uppercase; }
+.lc-zimols .lc-liels { font-size: clamp(3rem, 7.2vw, 5.6rem); line-height: .95; font-weight: 800; letter-spacing: -.035em; margin: .35rem 0 .7rem; }
+.lc-zimols .lc-liels span { font-weight: 300; color: rgba(255,255,255,.72); }
+.lc-zimols .lc-cipi { display: flex; flex-wrap: wrap; gap: .45rem; }
+.lc-zimols .lc-cipi span { font-size: .74rem; color: rgba(255,255,255,.78); border: 1px solid rgba(255,255,255,.18); border-radius: 999px;
+  padding: .28rem .7rem; background: rgba(255,255,255,.04); }
+.lc-forma { position: fixed; top: 50%; left: 72%; transform: translate(-50%, -50%); width: min(330px, 40vw); height: 190px; z-index: 900;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; animation: login-iebid .55s .06s cubic-bezier(.2,.8,.2,1) both; }
+.lc-forma .lc-lbl { position: absolute; top: 34px; left: 0; font-size: .72rem; letter-spacing: .3em; color: #67e8f9; font-weight: 700; }
+.lc-forma .lc-mez { position: absolute; bottom: 30px; left: 0; font-size: .76rem; color: rgba(255,255,255,.55); }
+.lc-forma .lc-mez b { color: #fff; font-weight: 600; }
+.stApp [data-testid="stTextInput"] { top: calc(50% + 2px); left: 72%; transform: translate(-50%, -50%); width: min(330px, 40vw) !important;
+  border-bottom: 2px solid rgba(255,255,255,.32); transition: border-color .2s ease; animation: login-iebid .55s .1s cubic-bezier(.2,.8,.2,1) both; }
+.stApp [data-testid="stTextInput"]::after { content: ""; position: absolute; left: 0; bottom: -2px; height: 2px; width: 0; background: #22d3ee;
+  box-shadow: 0 0 12px rgba(34,211,238,.8); transition: width .3s ease; }
+.stApp [data-testid="stTextInput"]:focus-within::after { width: 100%; }
+.stApp [data-testid="stTextInput"] input { height: 3.1rem; text-align: left; padding-left: .1rem !important; color: #fff !important; -webkit-text-fill-color: #fff;
+  caret-color: #22d3ee; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 1.25rem; font-weight: 600; letter-spacing: .18em; }
+.stApp [data-testid="stTextInput"] input::placeholder { color: rgba(255,255,255,.35) !important; -webkit-text-fill-color: rgba(255,255,255,.35);
+  letter-spacing: .06em; font-weight: 400; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"], .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] { color: rgba(255,255,255,.55) !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"]:hover, .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] {
+  color: #22d3ee !important; background: rgba(34,211,238,.10) !important; }
+.login-err { position: fixed; top: calc(50% + 46px); left: 72%; transform: translateX(-50%); width: min(330px, 40vw); z-index: 1000;
+  color: #fca5a5; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: .8rem; font-weight: 600; letter-spacing: .03em; }
+@media (max-width: 760px) {
+  .lc-zimols { top: 27%; left: 50%; width: 86vw; text-align: center; }
+  .lc-zimols .lc-cipi { justify-content: center; }
+  .lc-forma { top: 64%; left: 50%; width: 82vw; }
+  .stApp [data-testid="stTextInput"] { top: calc(64% + 2px); left: 50%; width: 82vw !important; }
+  .login-err { top: calc(64% + 46px); left: 50%; width: 82vw; }
+  .lc-likne { height: 20vh; opacity: .7; }
+}
+
+.lc2-aplis { position: fixed; top: 44%; left: 50%; width: min(560px, 92vw); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 3;
+  border-radius: 50%; border: 2px solid rgba(103,232,249,.10); box-shadow: inset 0 0 80px rgba(34,211,238,.05); }
+.lc2-aplis::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: rgba(103,232,249,.35); box-shadow: 0 0 18px rgba(103,232,249,.6); }
+.lc2-linija { position: fixed; left: 0; right: 0; top: 44%; height: 2px; z-index: 3;
+  background: linear-gradient(90deg, transparent, rgba(239,68,68,.16) 25%, rgba(239,68,68,.16) 75%, transparent); }
+.lc-zimols { top: 33%; left: 50%; width: min(620px, 90vw); text-align: center; }
+.lc-zimols .lc-liels { font-size: clamp(3.2rem, 8vw, 6.4rem); }
+.lc-zimols .lc-cipi { justify-content: center; }
+.lc-forma { top: 63%; left: 50%; width: min(360px, 82vw); height: 170px; text-align: center; }
+.lc-forma .lc-lbl { left: 0; right: 0; top: 26px; }
+.lc-forma .lc-mez { left: 0; right: 0; bottom: 24px; }
+.stApp [data-testid="stTextInput"] { top: calc(63% + 2px); left: 50%; width: min(360px, 82vw) !important; }
+.stApp [data-testid="stTextInput"]::after { left: 50%; transform: translateX(-50%); }
+.stApp [data-testid="stTextInput"] input { text-align: center; padding-left: 2.7rem !important; }
+.login-err { top: calc(63% + 46px); left: 50%; width: min(360px, 82vw); text-align: center; }
+@media (max-width: 760px) {
+  .lc-zimols { top: 30%; }
+  .lc-forma { top: 62%; left: 50%; width: 82vw; }
+  .stApp [data-testid="stTextInput"] { top: calc(62% + 2px); left: 50%; width: 82vw !important; }
+  .login-err { top: calc(62% + 46px); left: 50%; width: 82vw; }
+  .lc2-aplis, .lc2-linija { top: 30%; }
+}
 </style>"""
+LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div class="lc2-linija"></div><div class="lc2-aplis"></div><div class="lc-likne"><svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+<defs><linearGradient id="lcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+<path d="M0,230 C90,210 140,170 220,182 C300,194 340,120 430,128 C520,136 560,200 650,170 C740,140 780,70 880,86 C980,102 1030,40 1200,52 L1200,300 L0,300 Z" fill="url(#lcg)"/>
+<path d="M0,230 C90,210 140,170 220,182 C300,194 340,120 430,128 C520,136 560,200 650,170 C740,140 780,70 880,86 C980,102 1030,40 1200,52" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-opacity=".75"/>
+<path d="M0,260 C120,250 200,238 300,240 C420,242 500,214 600,220 C720,227 800,196 900,190 C1000,184 1100,170 1200,160" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-opacity=".45" stroke-dasharray="5 7"/>
+<g fill="#22d3ee"><circle cx="220" cy="182" r="4"/><circle cx="430" cy="128" r="4"/><circle cx="650" cy="170" r="4"/><circle cx="880" cy="86" r="4"/></g></svg></div>
+<div class="lc-zimols"><div class="lc-mazs">Ice Math</div><div class="lc-liels">NHL <span>stats</span></div>
+<div class="lc-cipi"><span>Predictions</span><span>xG</span><span>Fantasy</span><span>Referees</span></div></div>
+
+<div class="lc-forma"><div class="lc-lbl">PASSWORD</div><div class="lc-mez login-mez">Press <b>Enter ↵</b> to sign in</div></div></div>"""
 
 
 def check_password():
@@ -277,14 +347,14 @@ def check_password():
                     '<style>@keyframes login-rezerve { to { visibility: visible; } }</style>'
                     '<a href="?ievade=1" target="_top">Ievadīt paroli</a></div>', unsafe_allow_html=True)
         return False
-    st.markdown(LOGIN_CSS, unsafe_allow_html=True)
+    st.markdown(LOGIN_CSS + LOGIN_DEKORS, unsafe_allow_html=True)
     st.text_input("Password", type="password", placeholder="Password", label_visibility="collapsed", on_change=entered, key="password")
     if st.session_state.get("password_correct") is False:
         st.markdown('<div class="login-err">Incorrect password</div>', unsafe_allow_html=True)
     return False
 
 
-APP_VERSIJA = "v1.1.55"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.56"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
