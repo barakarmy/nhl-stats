@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.61"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.62"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1579,8 +1579,8 @@ POMOC = {
     "PP %": "Vairākuma (Power Play) efektivitāte pamatlaikā: vārti vairākumā / vairākuma iespējas, bez papildlaika",
     "PK %": "Mazākuma (Penalty Kill) efektivitāte pamatlaikā: neielaisto vārtu daļa, kad komanda spēlē mazākumā, bez papildlaika",
     "Noraid./sp": "Vidēji noraidījumu skaits spēlē (tikai minor sodi pamatlaikā; dubultais minor = 2; bez major, 10 min disciplinārajiem un kautiņiem)",
-    "Forma (5)": "Pēdējās 5 spēles (vecākā → jaunākā): zaļa = win, sarkana = loss, ar oranžu daļu = OT win / SO win vai OT loss / SO loss. Uzved uz bumbiņas, lai redzētu rezultātu un pretinieku",
-    "Forma": "Pēdējās spēles (vecākā → jaunākā): zaļa = win, sarkana = loss, ar oranžu daļu = OT win / SO win vai OT loss / SO loss. Uzved uz bumbiņas, lai redzētu rezultātu un pretinieku",
+    "Forma (5)": "Pēdējās 5 spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku",
+    "Forma": "Pēdējās spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku",
     "Gūti vārti": "Pēdējās izvēlētajās spēlēs gūtie vārti pamatlaikā (kopā)",
     "Ielaisti vārti": "Pēdējās izvēlētajās spēlēs ielaistie vārti pamatlaikā (kopā)",
     # periodi
@@ -3440,7 +3440,7 @@ def _kartosanas_izvele(key, opcijas, izv):
 
 def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=(), burbuli=None, bur_kol=None, platas=(), indekss=False, kartot=True,
             atgriezt=False, logo_saites=None, numurs_no=1, vienadiem=None, vienadiem_dati=None, kart_papildus=None, kart_bez=(),
-            pielip_kol=None, kart_vieta=None):
+            pielip_kol=None, kart_vieta=None, rindu_detalas=None):
     """
     Visas lietotnes tabulas: DataFrame kā caurspīdīga HTML tabula ar paskaidrojumiem virsrakstos (uzvedot peli).
     config: Streamlit column_config (None = kolonna paslēpta; image = logotips; progress = josla; format = skaitļa formāts; width='large' = plata teksta kolonna);
@@ -3451,6 +3451,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
     kart_bez: kolonnas, kuras izvēlnē nerāda.
     pielip_kol: cik pirmās kolonnas pielīp, ritinot pa labi (noklusējums: "#" + logo = 2, citādi 1).
     kart_vieta: konteiners, kurā likt pogu "Kārtot" (piem., kartītes galvā blakus filtriem); citādi – virs tabulas.
+    rindu_detalas: HTML katrai rindai – paslēpta detaļu rinda zem tās; klikšķis / pieskāriens rindai to atver (kopš v1.1.62).
     """
     if df is None or df.empty:
         if atgriezt:
@@ -3532,6 +3533,8 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
                 burbuli = [burbuli[i] for i in seciba]
             if logo_saites is not None:
                 logo_saites = [logo_saites[i] for i in seciba]
+            if rindu_detalas is not None:
+                rindu_detalas = [rindu_detalas[i] for i in seciba]
             if "#" in df.columns:
                 df["#"] = range(numurs_no, numurs_no + len(df))
     # pielīpošās pirmās kolonnas (redzams, kurai komandai / spēlētājam pieder cipari, ritinot pa labi): "#" + logo vai pirmā kolonna
@@ -3583,8 +3586,11 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
                 sun = sun.replace('<td class="', f'<td class="{c["pl"].strip()} ', 1) if sun.startswith('<td class="') else sun.replace("<td", f'<td class="{c["pl"].strip()}"', 1)
                 rinda = rinda[:ns] + sun
         rindas += f"<tr>{rinda}</tr>"
+        if rindu_detalas is not None:
+            rindas += f'<tr class="tb-det"><td colspan="{len(kol)}"><div class="tbd">{rindu_detalas[i]}</div></td></tr>'
     garsa = " garsa" if len(df) > 12 else ""
-    html_ = (f'<div class="tb-wrap{garsa}"><table class="tb{" kompakta" if kompakta else ""}"><thead><tr>{galva}</tr></thead>'
+    html_ = (f'<div class="tb-wrap{garsa}"><table class="tb{" kompakta" if kompakta else ""}{" tb-izv" if rindu_detalas is not None else ""}">'
+             f'<thead><tr>{galva}</tr></thead>'
              f'<tbody>{rindas}</tbody></table></div>')
     if atgriezt:
         return html_
@@ -5786,7 +5792,23 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
         n = int(n)
         if n < 1:
             return '<span class="fb kser">–</span>'
-        return (f'<span class="fb kser{" k" if n >= 5 else ""}">' + (KARST_IK["f"] if n >= 5 else "") + f'{e(T("{} sp.", n))}</span>')
+        vien = T("{} sp.", n).replace(str(n), "", 1)          # " GP" / " sp." – telefonā var paslēpt
+        return (f'<span class="fb kser{" k" if n >= 5 else ""}">' + (KARST_IK["f"] if n >= 5 else "")
+                + f'<span class="ks-n">{n}</span><span class="ks-u">{e(vien)}</span></span>')
+
+    def _detalas(r, r_, pid):                               # detaļu rinda (atveras, pieskaroties rindai): visi rādītāji, kāpēc karsts, spēles
+        f2 = lambda v, f_="{:.2f}": "–" if v is None or pd.isna(v) else f_.format(v)      # noqa: E731
+        pari = [("G", int(r.G_w)), ("A", int(r.A_w)), ("P", int(r.P_w)), (T("Metieni"), int(r.SOG_w)), (T("Sērija"), T("{} sp.", int(r.serija))),
+                (T("Sezonā"), f2(r.vid_sez)), (T("Nāk. sp."), f2(r.gaidamie_nakamaja)),
+                (T("Karstums kopā"), f2(r.karstums, "{:.0f}")) if norma else (T("Pret normu"), f2(r.z, "{:+.1f}σ"))]
+        g = speles_df[speles_df["playerId"] == pid]
+        spel = "".join(f'<span class="tbd-s"><b>{e(i18n.datums(pd.Timestamp(x.datums), "%d.%m"))}</b> {"vs" if x.vieta == "Mājās" else "@"} '
+                       f'{e(str(x.pretinieks))} · {int(x.goals)}G {int(x.assists)}A</span>' for x in g.itertuples())
+        sez = T("{} sp · {}G {}A {}P · {} metieni", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
+        return ('<div class="tbd-g">' + "".join(f'<span class="tbd-p"><small>{e(str(l_))}</small><b>{e(str(v_))}</b></span>' for l_, v_ in pari) + "</div>"
+                + f'<div class="tbd-t"><small>{e(T("Kāpēc karsts"))}</small>{e(da.karstuma_teksts(r_, mkods))}</div>'
+                + f'<div class="tbd-t"><small>{e(T("Sezonā"))}</small>{e(sez)}</div>'
+                + (f'<div class="tbd-t"><small>{e(T("Pēdējās spēles"))}</small><span class="tbd-sl">{spel}</span></div>' if spel else ""))
 
     vis = pd.DataFrame({
         "#": range(1, len(res) + 1),
@@ -5819,7 +5841,8 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
     df_html(vis, config={"_kar": None, "_ser": None},
             formati={"Sezonā": "{:.2f}", "Nāk. sp.": "{:.2f}", "Pret normu": "{:+.1f}σ", "Karstums kopā": "{:.0f}"}, paskaidr=pask,
             kart_papildus={"_kar": "Virs normas (z)" if norma else "Karstums", "_ser": "Sērija"},
-            kart_bez=("#",), pielip_kol=2)
+            kart_bez=("#",), pielip_kol=2,
+            rindu_detalas=[_detalas(r, r_, pid) for r, (pid, r_) in zip(res.itertuples(), res.iterrows())])
     st.caption(("Kārtots pēc kopējā karstuma (forma, sērija, virs savas normas, metieni). " if not norma else
                 "Kārtots pēc tā, cik spēlētājs pārspēj savu līdzšinējo līmeni. ")
                + f"Logs: pēdējās 5 (ja spēlētājs nospēlējis mazāk, tiek ņemtas visas viņa spēles). "
@@ -6172,6 +6195,60 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
 .kj-yt { width: 16px; height: 16px; flex: none; color: #ff4e45; }
 .kj-v { font-size: 11px; letter-spacing: .04em; }
 @media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-l2 { flex-direction: column; } .kj-l2 > span + span::before { display: none; } }
+
+/* ----- (v1.1.62) ritināmas tabulas: nekas neparādās pa kreisi no pielīpošās kolonnas (atkāpe – šūnās, nevis lodziņā) ----- */
+.tb-wrap { padding-left: 0 !important; padding-right: 0 !important; }
+.tb-wrap:not(:is([class*="st-key-karte_"], [class*="st-key-rmb_"], .st-key-rez_fokuss_kartite, [data-testid="stExpander"], .rzb-det) .tb-wrap) > .tb {
+  --tb-mala: 1rem; }
+.tb-wrap > .tb > * > tr:not(.tb-det) > :is(th, td):first-child { padding-left: max(var(--tb-mala, 0px), .72rem); }
+.tb-wrap > .tb > * > tr:not(.tb-det) > :is(th, td):first-child:has(+ .c1) { padding-left: max(var(--tb-mala, 0px), .3rem); }
+.tb-wrap > .tb > * > tr > :is(th, td):last-child { padding-right: max(var(--tb-mala, 0px), .72rem); }
+.tb-wrap > .tb :is(td, th).c0:has(+ .c1) { width: calc(2.3rem + var(--tb-mala, .3rem)); min-width: calc(2.3rem + var(--tb-mala, .3rem));
+  max-width: calc(2.3rem + var(--tb-mala, .3rem)); }
+.tb-wrap > .tb :is(td, th).c1 { left: calc(2.3rem + var(--tb-mala, .3rem)); }
+/* pielīpošajām šūnām rindu atdalītājs ar ēnu (rāmis zem tām citādi pazūd) */
+.tb tbody tr:not(:last-child) > td.c0:has(+ td.c1) { box-shadow: inset 0 -1px 0 var(--d-b2); }
+.tb tbody tr:not(:last-child) > :is(td.c1, td.c0:not(:has(+ td.c1))) { box-shadow: 1px 0 0 var(--d-b), inset 0 -1px 0 var(--d-b2); }
+.tb tbody tr.tb-atv > td:is(.c0, .c1) { box-shadow: none; }
+
+/* ----- (v1.1.62) detaļu rinda zem tabulas rindas (Karstie): atveras, pieskaroties / uzklikšķinot rindai ----- */
+.tb tr.tb-det { display: none; }
+.tb tr.tb-atv + tr.tb-det { display: table-row; }
+table.tb-izv > tbody > tr:not(.tb-det) { cursor: pointer; }
+html .stApp .tb tr.tb-atv > td, html .stApp .tb tr.tb-det > td { background: var(--d-galva-h) !important; }
+.tb tr.tb-atv > td { border-bottom-color: transparent !important; }
+.tb tr.tb-det > td { white-space: normal !important; text-align: left !important; position: static !important; box-shadow: none !important;
+  padding: .15rem 1rem .95rem 3.3rem !important; }
+.tb tbody tr:nth-last-child(2):has(+ tr.tb-det:last-child) > td { border-bottom: 0 !important; }
+.tbd { display: flex; flex-direction: column; gap: 10px; max-width: 760px; }
+.tbd-g { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.tbd-p { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.tbd :is(.tbd-p, .tbd-t) small { font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--d-d); }
+.tbd-p b { font-size: 14px; font-weight: 700; color: var(--d-t); }
+.tbd-t { font-size: 12.5px; color: var(--d-m); line-height: 1.45; } .tbd-t small { display: block; margin-bottom: 2px; }
+.tbd-sl { display: flex; flex-wrap: wrap; gap: 3px 14px; } .tbd-s { white-space: nowrap; } .tbd-s b { color: var(--d-t); font-weight: 700; }
+
+/* ----- (v1.1.62) Karstie telefonā: kompakta tabula, kas ietilpst ekrānā (#, spēlētājs, karstums, forma, P, sērija) ----- */
+@media (max-width: 640px) {
+  .st-key-karte_ks .tb > * > tr > :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(8), :nth-child(10), :nth-child(11), :nth-child(12)) { display: none !important; }
+  .st-key-karte_ks .tb > * > tr:not(.tb-det) > :is(th, td) { padding: .6rem .28rem !important; }
+  .st-key-karte_ks .tb > * > tr:not(.tb-det) > :is(th, td):first-child { width: 1.45rem !important; min-width: 1.45rem !important; max-width: 1.45rem !important;
+    padding-left: 0 !important; text-align: center; }
+  .st-key-karte_ks .tb :is(th, td).c1 { left: 1.45rem !important; }
+  .st-key-karte_ks .tb th { letter-spacing: .06em !important; font-size: 9.5px !important; white-space: normal !important; line-height: 1.25; vertical-align: bottom; }
+  .st-key-karte_ks .ksp { gap: 6px !important; } .st-key-karte_ks .ksp img { width: 20px !important; height: 20px !important; }
+  .st-key-karte_ks .ksp b { font-size: 13px !important; max-width: 98px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st-key-karte_ks .ksp small { font-size: 11px !important; max-width: 98px; overflow: hidden; } .st-key-karte_ks .ksp small .kss { display: none !important; }
+  .st-key-karte_ks .tb .fb.kh { flex-direction: column; align-items: flex-start !important; gap: 4px !important; }
+  .st-key-karte_ks .tb .fb.kh b { min-width: 0 !important; font-size: 14px; } .st-key-karte_ks .kh-j { width: 34px !important; height: 4px !important; }
+  .st-key-karte_ks .kh .bubble { display: none !important; }
+  .st-key-karte_ks .kst { gap: 2px !important; } .st-key-karte_ks .kst b { width: 5px !important; }
+  .st-key-karte_ks .tb td.rk::after { content: ""; display: block; width: 6px; height: 6px; margin: 5px auto 0; border-right: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor; transform: rotate(45deg); opacity: .55; transition: transform .2s ease; }
+  .st-key-karte_ks .tb tr.tb-atv td.rk::after { transform: rotate(225deg); margin-top: 8px; }
+  .st-key-karte_ks .tb tr.tb-det > td { padding: .1rem .5rem .9rem 1.8rem !important; }
+  .st-key-karte_ks .ks-u { display: none; } .st-key-karte_ks .fb.kser { padding: 2px 8px !important; gap: 3px !important; font-size: 12px !important; }
+}
 </style>"""
 
 
@@ -6336,7 +6413,7 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 [class*="st-key-navi-"].st-key-navi-divk { display: none; }
 @media (hover: hover) and (min-width: 1241px) { [class*="st-key-navg-"]:hover [class*="st-key-navi-"] { display: grid !important; } }
 @media (hover: none) and (min-width: 1241px) { [class*="st-key-navg-"]:focus-within [class*="st-key-navi-"] { display: grid !important; } }
-.st-key-topbar.nav-aizvert [class*="st-key-navg-"] [class*="st-key-navi-"] { display: none !important; }
+@media (min-width: 1241px) { .st-key-topbar.nav-aizvert [class*="st-key-navg-"] [class*="st-key-navi-"] { display: none !important; } }   /* tikai datora izkrītošajai izvēlnei (kopš v1.1.62) */
 [class*="st-key-navi-"] > div { width: auto !important; }
 [class*="st-key-navi-"][class*="-2k"] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px !important; width: 640px !important; }
 .izv-gr { font-size: 10.5px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--nav-ik); padding: 2px 10px 8px; }
@@ -6598,6 +6675,7 @@ IZVELNES_SKRIPTS = """
   }
   function izvAtvert(f) {
     var b = josla(); if (!b) return;
+    b.classList.remove('nav-aizvert');                // pēc pārejas no izvēlnes (telefonā) – visas grupas atkal redzamas
     b.classList.add('izv-atv'); if (f) b.setAttribute('data-izv', f); else b.removeAttribute('data-izv');
     var p = b.querySelector('.izv-poga'); if (p) p.setAttribute('aria-expanded', 'true');
     var l = b.querySelector('.st-key-navlinks'); if (l) l.scrollTop = 0;
@@ -6640,7 +6718,13 @@ IZVELNES_SKRIPTS = """
     });
   }
   function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); }); }
-  var reg = [['click', klik], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
+  function tbIzv(e) {                     // tabula ar detaļām (tb-izv): klikšķis rindai atver / aizver zem tās esošo detaļu rindu
+    var t = e.target; if (!t || !t.closest || t.closest('a, .bubble')) return;
+    var tr = t.closest('table.tb-izv > tbody > tr'); if (!tr || tr.classList.contains('tb-det')) return;
+    var nx = tr.nextElementSibling; if (!nx || !nx.classList.contains('tb-det')) return;
+    tr.classList.toggle('tb-atv');
+  }
+  var reg = [['click', klik], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
   plan();
