@@ -10,6 +10,119 @@ Angļu tulkojumi NHL stats lietotnei: {"latviešu teksts": "English text"}. Izma
 
 EN = {
     # ===== app.py =====
+    # ----- jaunais dizains, 2. solis (v1.1.58): Karstākie spēlētāji, Prognozes -----
+    'Kurš tieši tagad spēlē virs sava līmeņa – atjaunots katru rītu pēc spēlēm.':
+        'Who is producing above his level right now – updated every morning after the games.',
+    'Karstākais šobrīd':
+        'Hottest right now',
+    'Visvairāk virs normas':
+        'Most above his norm',
+    '{} {} pēdējās {} · karstums {}/100':
+        '{} {} in last {} · heat {}/100',
+    '{} {} pēdējās {} · virs normas {}σ':
+        '{} {} in last {} · above norm {}σ',
+    'Visvairāk vārtu · pēdējās 5':
+        'Most goals · last 5',
+    'Garākā punktu sērija':
+        'Longest point streak',
+    'Visvairāk metienu · pēdējās 5':
+        'Most shots · last 5',
+    '{} sp.':
+        '{} GP',
+    'Pēdējās {} spēles · kārtots pēc kopējā karstuma':
+        'Last {} games · sorted by overall heat',
+    'Pēdējās {} spēles · kārtots pēc tā, cik spēlētājs pārspēj savu normu':
+        'Last {} games · sorted by how much the player beats his own norm',
+    'Min. spēles':
+        'Min. games',
+    'Centrs':
+        'Center',
+    'Kreisais malējais':
+        'Left wing',
+    'Labais malējais':
+        'Right wing',
+    'Aizsargs':
+        'Defense',
+    'Virs normas':
+        'Above norm',
+    'Pret normu':
+        'Vs norm',
+    'Forma · {}':
+        'Form · {}',
+    'Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts. Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā':
+        'Overall heat score 0–100 (form vs league 40 %, above own norm 30 %, streak 20 %, shots 10 %): 30+ warm, 50+ hot, 70+ very hot. Hover (on a phone – tap): why the player is hot and the season at a glance',
+    'Indekss virs savas normas (z): 1+ silts, 2+ karsts, 3+ ļoti karsts. Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā':
+        'Index above his own norm (z): 1+ warm, 2+ hot, 3+ very hot. Hover (on a phone – tap): why the player is hot and the season at a glance',
+    'Stabiņi – {} katrā loga spēlē (vecākā → jaunākā; ciāns = mājās, violets = izbraukumā; uzvedot peli – spēle)':
+        'Bars – {} in each game of the window (oldest → newest; cyan = home, purple = away; hover – the game)',
+    'Vārti pēdējās {} spēlēs':
+        'Goals in the last {} games',
+    'Piespēles pēdējās {} spēlēs':
+        'Assists in the last {} games',
+    'Punkti pēdējās {} spēlēs':
+        'Points in the last {} games',
+    'Metieni pēdējās {} spēlēs':
+        'Shots in the last {} games',
+    'Indekss z: cik spēlētājs logā pārspēj savu līdzšinējo līmeni (0 = parasts līmenis, 2+ karsts)':
+        'Index z: how much the player outperforms his own previous level in the window (0 = usual level, 2+ hot)',
+    'Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · taisnīgais koeficients = 1 / varbūtība · pamatlaiks':
+        'Poisson model with goalies, rest, travel and lineups · fair odds = 1 / probability · regulation time',
+    'Modelis pret tirgu':
+        'Model vs market',
+    'Šovakar · {}':
+        'Tonight · {}',
+    'Rītvakar · {}':
+        'Tomorrow · {}',
+    'Precizitāte šosezon':
+        'Season accuracy',
+    'log loss 1X2 · tirgus {} · {} spēles':
+        'log loss 1X2 · market {} · {} games',
+    'arhīvs vēl krājas':
+        'archive still building',
+    'Lielākā atšķirība no tirgus':
+        'Biggest gap vs market',
+    'pret {}':
+        'vs {}',
+    'ar OT: modelis {}% · tirgus {}% · {} pp':
+        'incl. OT: model {}% · market {}% · {} pp',
+    'koeficientu šīm spēlēm vēl nav':
+        'no odds for these games yet',
+    'Sastāva brīdinājumi':
+        'Lineup alerts',
+    'komandām trūkst svarīgu spēlētāju':
+        'teams missing key players',
+    'svarīgi spēlētāji netrūkst':
+        'no key players missing',
+    'Apstiprināti vārtsargi':
+        'Goalies confirmed',
+    'pārbaude ik 30 min vakarā':
+        'checked every 30 min in the evening',
+    'Augsta ticamība':
+        'High confidence',
+    'Vidēja ticamība':
+        'Medium confidence',
+    'Zema ticamība':
+        'Low confidence',
+    '{} uzvara':
+        '{} win',
+    'tirgus':
+        'market',
+    'taisnīgais koef.':
+        'fair odds',
+    '{} uzvara ar OT':
+        '{} win incl. OT',
+    'Kopā vārti (ar OT)':
+        'Total goals (incl. OT)',
+    'Kopā vārti':
+        'Total goals',
+    'gaidāmie vārti':
+        'expected goals',
+    'Tirgus pamatlaikā':
+        'Market in regulation',
+    'Karstums kopā':
+        'Heat score',
+    'Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts':
+        'Overall heat score 0–100 (form vs league 40 %, above own norm 30 %, streak 20 %, shots 10 %): 30+ warm, 50+ hot, 70+ very hot',
     # ----- navigācija (v1.1.57) -----
     'Spēlētāji, tiesneši':
         'Players & refs',
@@ -1841,8 +1954,8 @@ EN = {
         'Player data (sezonas/speletaji.csv) is not available yet.',
     'Kā tiek noteikts, ka spēlētājs ir karsts?':
         'How do we decide that a player is hot?',
-    '**Logs.** Vienmēr tiek skatītas spēlētāja pēdējās 5 spēles (ja nospēlēts mazāk – visas). Rādītājs – punkti, vārti vai piespēles (punkti = vārti + piespēles). Pozīcijas filtrs atdala uzbrucējus un aizsargus, jo aizsargiem līgas vidējais ir daudz zemāks.\n\n**Kārtot: Karstākie kopā** (noklusējums) – kopējais **karstums 0–100** no četrām daļām:\n1. **Forma pret līgu – 40 %.** Cik logā iegūts vairāk par līgas vidējo savā pozīcijā (ņemot vērā spēļu skaitu). Šī daļa atbild uz jautājumu “vai viņš tagad spēlē augstā līmenī”, tāpēc augšā ir arī zvaigznes (piem., McDavid), kas spēlē labi visu laiku.\n2. **Virs savas normas – 30 %.** Indekss z (sk. zemāk): cik spēlētājs pārspēj pats sevi. Ja viņš spēlē zem savas normas, šī daļa nedaudz atņem.\n3. **Sērija – 20 %.** Spēles pēc kārtas ar rādītāju; pilnu svaru dod ~10 spēļu sērija (līdz 15 – vēl nedaudz vairāk).\n4. **Pamatotība – 10 %.** Vai metienu skaits logā audzis pret sezonas vidējo (līdz ±50 %). Vairāk metienu nozīmē, ka forma nav tikai veiksme. Piespēlēm metieni neko nepasaka, tāpēc tur šī daļa visiem ir vienāda.\n\nLīmeņi: **70+** ļoti karsts {}, **50–69** karsts {}, **30–49** silts, zem 30 – parasti.\n\n**Kārtot: Virs savas normas** – tikai indekss **z** = (faktiskais − gaidāmais) / √gaidāmais. Gaidāmais = spēlētāja iepriekšējo spēļu vidējais (pirms loga), pievilkts pie līgas vidējā ar 10 spēlēm, lai jaunam vai maz spēlējušam spēlētājam tas būtu tuvu līgas vidējam; reizināts ar spēlēm logā. 0 = parasts līmenis, **1+** silts, **2+** karsts {}, **3+** ļoti karsts {}. Šajā režīmā augšā ir tie, kas pēkšņi spēlē daudz labāk nekā parasti (arī vidējie spēlētāji), bet zvaigzne, kas spēlē savā ierastajā augstajā līmenī, ir zemāk.\n\n**Kas tiek sarakstā.** Vismaz izvēlētais spēļu skaits logā (slīdnis) un rādītājs vismaz **2 dažādās** spēlēs – viena “uzspridzināta” spēle nepadara karstu. Papildus tiek iekļauti spēlētāji ar rādītāju **{}+ mājas** {} vai **izbraukuma** {} spēlēs pēc kārtas (skaitot tikai attiecīgās vietas spēles), pat ja kopējā forma nav izcila. Rāda līdz 50 spēlētājiem.\n\n**Simboli un kolonnas**\n- Zem vārda: {} ļoti karsts, {} karsts; {} / {} – rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (krāsas kā formas stabiņiem). Uzvedot peli uz ikonas – paskaidrojums.\n- **Forma:** 5 stabiņi – katra loga spēle no vecākās (pa kreisi) uz jaunāko; augstums = rādītājs spēlē, zils – mājās, violets – izbraukumā, zems pelēks – 0. Uzvedot peli uz stabiņa – datums, pretinieks, G un A. Zīmīte labajā pusē – karstums (vai z režīmā “Virs savas normas”), krāsa: sarkana – ļoti karsts, oranža – karsts, dzeltena – silts, pelēka – parasti.\n- **Logā:** vārti, piespēles un punkti logā; zem tiem – vidēji spēlē un spēļu skaits.\n- **Sērija:** spēles pēc kārtas ar rādītāju (no jaunākās). **Sezonā:** vidēji spēlē visā sezonā.\n- **Nāk. sp.:** gaidāmais nākamajā spēlē = 75 % sezonas vidējais + 25 % loga vidējais (abi pievilkti pie līgas vidējā). Hokejā forma saglabājas tikai nedaudz – liela daļa uzliesmojumu ir veiksme, tāpēc prognoze ir piesardzīga.\n- **Sezona īsumā:** sezonas spēles, G, A, P un metieni. Uzvedot peli (telefonā – pieskaroties) – **“Kāpēc karsts”**: cik iegūts logā, sērijas, vai auguši metieni (pamatots) vai ļoti augsts šaušanas % (var būt veiksme), un vai audzis laiks laukumā (+1 min un vairāk).\n\n**Ņem vērā.** Sezonas sākumā izlase ir maza, tāpēc vietas var strauji mainīties. Pretinieku stiprums netiek ņemts vērā. Tā ir statistikas indikācija, nevis garantija.':
-        "**Window.** We always look at the player's last 5 games (if he has played fewer – all of them). Stat – points, goals or assists (points = goals + assists). The position filter separates forwards and defensemen, because the league average for defensemen is much lower.\n\n**Sort: Hottest overall** (default) – an overall **heat score 0–100** made of four parts:\n1. **Form vs league – 40 %.** How much more the player produced in the window than the league average for his position (taking the number of games into account). This part answers “is he playing at a high level right now”, so stars who play well all the time (e.g. McDavid) are also near the top.\n2. **Above his norm – 30 %.** The z index (see below): how much the player outperforms himself. If he plays below his norm, this part takes a little away.\n3. **Streak – 20 %.** Consecutive games with the stat; a ~10-game streak gives the full weight (up to 15 – slightly more).\n4. **Substance – 10 %.** Whether the number of shots in the window has grown compared to the season average (up to ±50 %). More shots mean the form is not just luck. For assists shots say nothing, so this part is the same for everyone.\n\nLevels: **70+** very hot {}, **50–69** hot {}, **30–49** warm, below 30 – normal.\n\n**Sort: Above his norm** – only the index **z** = (actual − expected) / √expected. Expected = the player's average in earlier games (before the window), pulled toward the league average with 10 games, so that for a new player or one with few games it is close to the league average; multiplied by the games in the window. 0 = normal level, **1+** warm, **2+** hot {}, **3+** very hot {}. In this mode the top shows players who suddenly play much better than usual (including average players), while a star playing at his usual high level is lower.\n\n**Who is on the list.** At least the selected number of games in the window (slider) and the stat in at least **2 different** games – one “explosive” game does not make a player hot. Players with the stat in **{}+ home** {} or **away** {} games in a row (counting only games at that venue) are also included, even if their overall form is not outstanding. Up to 50 players are shown.\n\n**Symbols and columns**\n- Under the name: {} very hot, {} hot; {} / {} – the stat in this many home / away games in a row (colors as in the form bars). Hover over an icon for an explanation.\n- **Form:** 5 bars – each game in the window from oldest (left) to newest; height = the stat in the game, blue – home, purple – away, low gray – 0. Hover over a bar – date, opponent, G and A. The badge on the right – heat score (or z in the “Above his norm” mode), color: red – very hot, orange – hot, yellow – warm, gray – normal.\n- **In window:** goals, assists and points in the window; below them – per game and the number of games.\n- **Streak:** consecutive games with the stat (from the most recent). **Season:** average per game for the whole season.\n- **Next gm:** expected in the next game = 75 % season average + 25 % window average (both pulled toward the league average). In hockey form persists only a little – much of a hot streak is luck, so the prediction is cautious.\n- **Season at a glance:** season games, G, A, P and shots. Hover (on a phone – tap) – **“Why hot”**: what he produced in the window, streaks, whether shots have grown (justified) or the shooting % is very high (may be luck), and whether ice time has grown (+1 min or more).\n\n**Keep in mind.** Early in the season the sample is small, so positions can change quickly. Opponent strength is not taken into account. This is a statistical indication, not a guarantee.",
+    '**Logs.** Vienmēr tiek skatītas spēlētāja pēdējās 5 spēles (ja nospēlēts mazāk – visas). Rādītājs – punkti, vārti vai piespēles (punkti = vārti + piespēles). Pozīcijas filtrs atdala uzbrucējus un aizsargus, jo aizsargiem līgas vidējais ir daudz zemāks.\n\n**Kārtot: Karstākie kopā** (noklusējums) – kopējais **karstums 0–100** no četrām daļām:\n1. **Forma pret līgu – 40 %.** Cik logā iegūts vairāk par līgas vidējo savā pozīcijā (ņemot vērā spēļu skaitu). Šī daļa atbild uz jautājumu “vai viņš tagad spēlē augstā līmenī”, tāpēc augšā ir arī zvaigznes (piem., McDavid), kas spēlē labi visu laiku.\n2. **Virs savas normas – 30 %.** Indekss z (sk. zemāk): cik spēlētājs pārspēj pats sevi. Ja viņš spēlē zem savas normas, šī daļa nedaudz atņem.\n3. **Sērija – 20 %.** Spēles pēc kārtas ar rādītāju; pilnu svaru dod ~10 spēļu sērija (līdz 15 – vēl nedaudz vairāk).\n4. **Pamatotība – 10 %.** Vai metienu skaits logā audzis pret sezonas vidējo (līdz ±50 %). Vairāk metienu nozīmē, ka forma nav tikai veiksme. Piespēlēm metieni neko nepasaka, tāpēc tur šī daļa visiem ir vienāda.\n\nLīmeņi: **70+** ļoti karsts {}, **50–69** karsts {}, **30–49** silts, zem 30 – parasti.\n\n**Kārtot: Virs savas normas** – tikai indekss **z** = (faktiskais − gaidāmais) / √gaidāmais. Gaidāmais = spēlētāja iepriekšējo spēļu vidējais (pirms loga), pievilkts pie līgas vidējā ar 10 spēlēm, lai jaunam vai maz spēlējušam spēlētājam tas būtu tuvu līgas vidējam; reizināts ar spēlēm logā. 0 = parasts līmenis, **1+** silts, **2+** karsts {}, **3+** ļoti karsts {}. Šajā režīmā augšā ir tie, kas pēkšņi spēlē daudz labāk nekā parasti (arī vidējie spēlētāji), bet zvaigzne, kas spēlē savā ierastajā augstajā līmenī, ir zemāk.\n\n**Kas tiek sarakstā.** Vismaz izvēlētais spēļu skaits logā (izvēle “Min. spēles”) un rādītājs vismaz **2 dažādās** spēlēs – viena “uzspridzināta” spēle nepadara karstu. Papildus tiek iekļauti spēlētāji ar rādītāju **{}+ mājas** {} vai **izbraukuma** {} spēlēs pēc kārtas (skaitot tikai attiecīgās vietas spēles), pat ja kopējā forma nav izcila. Rāda līdz 50 spēlētājiem.\n\n**Simboli un kolonnas**\n- Zem vārda: komanda un pozīcija; {} ļoti karsts, {} karsts; {} / {} – rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (krāsas kā formas stabiņiem). Uzvedot peli uz ikonas – paskaidrojums.\n- **Karstums:** skaitlis 0–100 un josla (režīmā “Virs savas normas” – indekss z). Uzvedot peli (telefonā – pieskaroties) – **“Kāpēc karsts”**: cik iegūts logā, sērijas, vai auguši metieni (pamatots) vai ļoti augsts šaušanas % (var būt veiksme), vai audzis laiks laukumā (+1 min un vairāk), un sezona īsumā.\n- **Forma:** 5 stabiņi – katra loga spēle no vecākās (pa kreisi) uz jaunāko; augstums = rādītājs spēlē, ciāns – mājās, violets – izbraukumā, zems pelēks – 0. Uzvedot peli uz stabiņa – datums, pretinieks, G un A.\n- **G, A, P, Metieni:** vārti, piespēles, punkti un metieni logā.\n- **Sērija:** spēles pēc kārtas ar rādītāju (no jaunākās); ar liesmu – 5 un vairāk. **Sezonā:** vidēji spēlē visā sezonā.\n- **Nāk. sp.:** gaidāmais nākamajā spēlē = 75 % sezonas vidējais + 25 % loga vidējais (abi pievilkti pie līgas vidējā). Hokejā forma saglabājas tikai nedaudz – liela daļa uzliesmojumu ir veiksme, tāpēc prognoze ir piesardzīga.\n- **Pret normu:** indekss z – cik spēlētājs logā pārspēj savu līdzšinējo līmeni.\n- **Augšā kartītes:** karstākais spēlētājs tabulā un līgas līderi (visi spēlētāji, kas spēlēja savas komandas pēdējā spēlē): visvairāk vārtu un metienu pēdējās 5 spēlēs (līkne – pa spēlēm) un garākā pašreizējā punktu sērija.\n\n**Ņem vērā.** Sezonas sākumā izlase ir maza, tāpēc vietas var strauji mainīties. Pretinieku stiprums netiek ņemts vērā. Tā ir statistikas indikācija, nevis garantija.':
+        "**Window.** We always look at the player's last 5 games (if he has played fewer – all of them). Stat – points, goals or assists (points = goals + assists). The position filter separates forwards and defensemen, because the league average for defensemen is much lower.\n\n**Sort: Hottest overall** (default) – an overall **heat score 0–100** made of four parts:\n1. **Form vs league – 40 %.** How much more the player produced in the window than the league average for his position (taking the number of games into account). This part answers “is he playing at a high level right now”, so stars who play well all the time (e.g. McDavid) are also near the top.\n2. **Above his norm – 30 %.** The z index (see below): how much the player outperforms himself. If he plays below his norm, this part takes a little away.\n3. **Streak – 20 %.** Consecutive games with the stat; a ~10-game streak gives the full weight (up to 15 – slightly more).\n4. **Substance – 10 %.** Whether the number of shots in the window has grown compared to the season average (up to ±50 %). More shots mean the form is not just luck. For assists shots say nothing, so this part is the same for everyone.\n\nLevels: **70+** very hot {}, **50–69** hot {}, **30–49** warm, below 30 – normal.\n\n**Sort: Above his norm** – only the index **z** = (actual − expected) / √expected. Expected = the player's average in earlier games (before the window), pulled toward the league average with 10 games, so that for a new player or one with few games it is close to the league average; multiplied by the games in the window. 0 = normal level, **1+** warm, **2+** hot {}, **3+** very hot {}. In this mode the top shows players who suddenly play much better than usual (including average players), while a star playing at his usual high level is lower.\n\n**Who is on the list.** At least the selected number of games in the window (the “Min. games” choice) and the stat in at least **2 different** games – one “explosive” game does not make a player hot. Players with the stat in **{}+ home** {} or **away** {} games in a row (counting only games at that venue) are also included, even if their overall form is not outstanding. Up to 50 players are shown.\n\n**Symbols and columns**\n- Under the name: team and position; {} very hot, {} hot; {} / {} – the stat in this many home / away games in a row (colors as in the form bars). Hover over an icon for an explanation.\n- **Heat score:** a number 0–100 and a bar (in the “Above his norm” mode – the z index). Hover (on a phone – tap) – **“Why hot”**: what he produced in the window, streaks, whether shots have grown (justified) or the shooting % is very high (may be luck), whether ice time has grown (+1 min or more), and the season at a glance.\n- **Form:** 5 bars – each game in the window from oldest (left) to newest; height = the stat in the game, cyan – home, purple – away, low gray – 0. Hover over a bar – date, opponent, G and A.\n- **G, A, P, Shots:** goals, assists, points and shots in the window.\n- **Streak:** consecutive games with the stat (from the most recent); with a flame – 5 or more. **Season:** average per game for the whole season.\n- **Next gm:** expected in the next game = 75 % season average + 25 % window average (both pulled toward the league average). In hockey form persists only a little – much of a hot streak is luck, so the prediction is cautious.\n- **Vs norm:** the z index – how much the player outperforms his own previous level in the window.\n- **Cards at the top:** the hottest player in the table and the league leaders (all players who played in their team's latest game): most goals and shots in the last 5 games (the line – game by game) and the longest current point streak.\n\n**Keep in mind.** Early in the season the sample is small, so positions can change quickly. Opponent strength is not taken into account. This is a statistical indication, not a guarantee.",
     'Minimālais spēļu skaits logā':
         'Minimum games in window',
     'Viena spēle nekad netiek ņemta vērā; agrā sezonā logā var būt mazāk spēļu':
