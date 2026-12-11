@@ -10,6 +10,8 @@ Angļu tulkojumi NHL stats lietotnei: {"latviešu teksts": "English text"}. Izma
 
 EN = {
     # ===== app.py =====
+    'Ievadīt paroli':                      # saite pieteikšanās lapā, ja pārlūks 4 s neatbild (labots 11.12.2026)
+        'Enter password',
     'Parole nav iestatīta. Streamlit Cloud → App settings → Secrets pievieno rindu: APP_PASSWORD = "tava_parole" un spied Save changes (izmaiņas stājas spēkā aptuveni minūtes laikā).':
         'Password is not set. In Streamlit Cloud → App settings → Secrets add the line: APP_PASSWORD = "your_password" and press Save changes (it takes effect in about a minute).',
     'Karstākie spēlētāji':
