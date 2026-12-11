@@ -2464,4 +2464,9 @@ EN = {
         'Final',
     'Spēles zvaigznes':
         'Three stars',
+    # ----- kājene (v1.1.61) -----
+    'Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}':
+        'Data: NHL & Scouting The Refs · updated every morning at {}',
+    'Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums':
+        'For information only – statistical models, not a guarantee or betting advice',
 }
