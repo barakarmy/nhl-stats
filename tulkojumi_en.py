@@ -10,6 +10,15 @@ Angļu tulkojumi NHL stats lietotnei: {"latviešu teksts": "English text"}. Izma
 
 EN = {
     # ===== app.py =====
+    # ----- jaunais dizains, 3. solis (v1.1.59): lapu galvas -----
+    'Mājas':
+        'Home',
+    'Nākamās spēles Rīgas laikā, tiesneši un ātrā salīdzināšana':
+        'Upcoming games in Riga time, referees and quick comparison',
+    'Rezultāti pa dienām ar periodiem un spēles statistiku':
+        'Results by day with periods and game stats',
+    'Comebacks, pirmie vārti, trešā perioda karaļi un citi fakti':
+        'Comebacks, first goals, third-period kings and other facts',
     # ----- jaunais dizains, 2. solis (v1.1.58): Karstākie spēlētāji, Prognozes -----
     'Kurš tieši tagad spēlē virs sava līmeņa – atjaunots katru rītu pēc spēlēm.':
         'Who is producing above his level right now – updated every morning after the games.',
