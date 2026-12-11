@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.62"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.63"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1610,7 +1610,7 @@ POMOC = {
     "Sezona īsumā": "Sezonas kopsavilkums: spēles, vārti (G), piespēles (A), punkti (P), metieni vārtos",
     "Kāpēc karsts": "Automātisks īss paskaidrojums: rezultāts logā, sērija, metieni un šaušanas %, laiks laukumā",
     # kalendārs
-    "Laiks (Rīga)": "Spēles sākuma laiks pēc Rīgas laika",
+    "Laiks (Rīga)": "Spēles sākuma laiks pēc Rīgas laika. Uzspied uz laika (⇄), lai salīdzinātu abas komandas",
     "Galvenie tiesneši": "Spēlei piešķirtie galvenie tiesneši (NHL tos paziņo dažas stundas pirms spēles)",
     # tiesneši
     "Spēles šosezon": "Spēles, kurās tiesnesis šosezon ir strādājis",
@@ -5046,6 +5046,25 @@ def lapa_mazakums():
 # ============================================================================
 # LAPA: KALENDĀRS
 # ============================================================================
+KAL_CMP_IK = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" '
+              'aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>')
+
+
+def _kal_laiks(t, h, v):
+    """Kalendāra laika šūna (kopš v1.1.63): saite uz komandu salīdzinājumu (mājinieki pa kreisi) ar mazu ⇄ ikonu."""
+    e = _html.escape
+    tit = e(T("Salīdzināt komandas: {} @ {}", da.pilns_nosaukums(v), da.pilns_nosaukums(h)))
+    return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", a=h, b=v))}" target="_self" title="{tit}">'
+                    f'<span>{t:%H:%M}</span>{KAL_CMP_IK}</a></span>')
+
+
+def _kal_komanda(k):
+    """Kalendāra komandas šūna: datorā pilns nosaukums ar saīsinājumu, telefonā logo + saīsinājums."""
+    e = _html.escape
+    return HtmlSuna(f'<span class="fb kal-k"><img class="tb-logo kal-lg" src="{e(da.logo_url(k))}" alt="">'
+                    f'<span class="kal-n">{e(komandas_etikete(k))}</span><span class="kal-a">{e(k)}</span></span>')
+
+
 def lapa_kalendars():
     lapas_virsraksts("schedule")
     if KAL is None:
@@ -5076,22 +5095,12 @@ def lapa_kalendars():
             for gid in grupa["game_id"]:
                 vardi = da.planotie_vardi(plan, gid)
                 ties_txt.append(", ".join(vardi) if vardi else "Tiesneši nav paziņoti")
-            tab = pd.DataFrame({
-                "Laiks (Rīga)": grupa["sakums_lv"].dt.strftime("%H:%M"),
-                "Viesi": grupa["viesu_komanda"].map(komandas_etikete),
-                "Mājinieki": grupa["majas_komanda"].map(komandas_etikete),
-                "Galvenie tiesneši": ties_txt})
-            if n_dienas < 2:                                   # pirmās divas redzamās dienas: pogas uz komandu salīdzinājumu virs tabulas (mājinieki pa kreisi)
-                salid = None
-                with st.container(key=f"pg_kal_salid{n_dienas}"):
-                    st.markdown('<div class="pg-lab">⇄ Salīdzināt komandas</div>', unsafe_allow_html=True)
-                    with st.container(key=f"pgr_kal_salid{n_dienas}"):
-                        for h, v, g_ in zip(grupa["majas_komanda"], grupa["viesu_komanda"], grupa["game_id"]):
-                            if st.button(f"⇄ {v} @ {h}", key=f"kals_{g_}", help=None if mobila_ierice() else f"Salīdzināt komandas: {da.pilns_nosaukums(v)} @ {da.pilns_nosaukums(h)}"):
-                                salid = (h, v)
-                if salid and _lapa_pec_nosaukuma("Salīdzināt komandas") is not None:
-                    _sl_salidzinat(*salid)
-                    st.switch_page(_lapa_pec_nosaukuma("Salīdzināt komandas"))
+            tab = pd.DataFrame({                              # kopš v1.1.63: uzspiežot uz laika – salīdzinājums (mājinieki pa kreisi), visām spēlēm
+                "Laiks (Rīga)": [_kal_laiks(t, h, v) for t, h, v in zip(grupa["sakums_lv"], grupa["majas_komanda"], grupa["viesu_komanda"])],
+                "Viesi": [_kal_komanda(k) for k in grupa["viesu_komanda"]],
+                "Mājinieki": [_kal_komanda(k) for k in grupa["majas_komanda"]],
+                "Galvenie tiesneši": [HtmlSuna(f'<span class="fb kal-r"><span class="kal-rl">{_html.escape(T("Tiesneši"))}:</span>'
+                                               f'<span>{_html.escape(T(x))}</span></span>') for x in ties_txt]})
             rtabula_bez_kartosanas(tab, hide_index=True, width="stretch")
 
 
@@ -6195,6 +6204,42 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
 .kj-yt { width: 16px; height: 16px; flex: none; color: #ff4e45; }
 .kj-v { font-size: 11px; letter-spacing: .04em; }
 @media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-l2 { flex-direction: column; } .kj-l2 > span + span::before { display: none; } }
+
+/* ----- (v1.1.63) pielīpošā virsraksta rinda nedaudz virs lodziņa / zem joslas malas – virs tās ritinot nekas nespīd cauri ----- */
+html .stApp .tb-wrap:not(.der) > .tb > thead th { top: -3px !important; padding-top: calc(.72rem + 3px) !important; }
+html .stApp .tb-wrap.der > .tb > thead th { top: calc(var(--tb-top, 0px) - 6px) !important; padding-top: calc(.72rem + 6px) !important; }
+
+/* ----- (v1.1.63) Kalendārs: laiks – saite uz salīdzinājumu (⇄); telefonā katra spēle vienā rindā, tiesneši zem tās ----- */
+.fb.kal-t { display: inline-flex; }
+a.kal-cmp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; margin: -3px 0; border-radius: 8px; color: var(--d-t) !important;
+  text-decoration: none !important; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--d-seg-akt);
+  box-shadow: inset 0 0 0 1px var(--d-seg-loks); transition: background .15s ease; }
+a.kal-cmp svg { width: 13px; height: 13px; flex: none; color: var(--d-c); }
+a.kal-cmp:hover { background: rgba(34,211,238,.24); } html.gaiss a.kal-cmp:hover { background: rgba(8,145,178,.2); }
+.tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
+.kal-a, .kal-rl { display: none; }
+.fb.kal-r { gap: 5px; }
+@media (max-width: 640px) {
+  [class*="st-key-rmb_kal_"] .tb-wrap { overflow: visible !important; max-height: none !important; }
+  [class*="st-key-rmb_kal_"] .tb, [class*="st-key-rmb_kal_"] .tb > tbody { display: block; width: 100%; }
+  [class*="st-key-rmb_kal_"] .tb > thead { display: none; }
+  [class*="st-key-rmb_kal_"] .tb > tbody > tr { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr); grid-template-areas: "t a h ." "t r r r";
+    align-items: center; column-gap: 12px; row-gap: 4px; padding: 11px 2px; border-bottom: 1px solid var(--d-b2); }
+  [class*="st-key-rmb_kal_"] .tb > tbody > tr:last-child { border-bottom: 0; }
+  html .stApp [class*="st-key-rmb_kal_"] .tb > tbody > tr:is(*, :hover) > td { display: block; padding: 0 !important; border: 0 !important; position: static !important;
+    background: none !important; box-shadow: none !important; white-space: nowrap; }
+  [class*="st-key-rmb_kal_"] .tb > tbody > tr > td:nth-child(1) { grid-area: t; align-self: start; }
+  [class*="st-key-rmb_kal_"] .tb > tbody > tr > td:nth-child(2) { grid-area: a; }
+  [class*="st-key-rmb_kal_"] .tb > tbody > tr > td:nth-child(3) { grid-area: h; }
+  html .stApp [class*="st-key-rmb_kal_"] .tb > tbody > tr > td:nth-child(4) { grid-area: r; white-space: normal !important; font-size: 12.5px; color: var(--d-d); }
+  [class*="st-key-rmb_kal_"] .kal-k { gap: 7px; font-weight: 700; font-size: 15px; }
+  [class*="st-key-rmb_kal_"] td:nth-child(3) .kal-k::before { content: "@"; margin-right: 5px; color: var(--d-d); font-weight: 500; }
+  [class*="st-key-rmb_kal_"] .kal-n { display: none; } [class*="st-key-rmb_kal_"] .kal-a { display: inline; }
+  [class*="st-key-rmb_kal_"] .tb .kal-k img.tb-logo { display: block !important; }
+  [class*="st-key-rmb_kal_"] .kal-rl { display: inline; color: var(--d-d); font-weight: 700; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+  [class*="st-key-rmb_kal_"] .fb.kal-r { display: inline; } [class*="st-key-rmb_kal_"] .fb.kal-r > span + span { margin-left: 6px; color: var(--d-m); }
+  [class*="st-key-rmb_kal_"] a.kal-cmp { padding: 6px 9px; margin: 0; font-size: 15px; }
+}
 
 /* ----- (v1.1.62) ritināmas tabulas: nekas neparādās pa kreisi no pielīpošās kolonnas (atkāpe – šūnās, nevis lodziņā) ----- */
 .tb-wrap { padding-left: 0 !important; padding-right: 0 !important; }
