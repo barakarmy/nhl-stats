@@ -193,6 +193,11 @@ html.tumss .lg img { filter: blur(calc(var(--b, 0px) * var(--k))) drop-shadow(0 
 
   function onRender(args, theme) {
     if (theme && theme.textColor) document.body.style.color = theme.textColor;
+    if (args.etiketes) {                    // apzīmējumi zem rullīšiem lietotāja valodā (kopš v1.1.59)
+      var na = document.getElementById('na'), nb = document.getElementById('nb');
+      if (na && args.etiketes[0]) na.textContent = args.etiketes[0];
+      if (nb && args.etiketes[1]) nb.textContent = args.etiketes[1];
+    }
     var key = JSON.stringify(args.sakuma || []);
     if (!built) {
       teams = args.komandas || []; N = teams.length;
@@ -252,12 +257,14 @@ def _komponents():
     return _KOMP
 
 
-def izvele(komandas, sakuma, key="rulli"):
+def izvele(komandas, sakuma, key="rulli", etiketes=None):
     """
     Parāda divus rullīšus. komandas: [{"kods", "nos" (nosaukums), "logo" (adrese)}]; sakuma: (kods_kreisais, kods_labais).
+    etiketes: (kreisais, labais) apzīmējums zem rullīšiem (noklusējums "Mājas", "Viesi"; app.py padod tulkotus).
     Atgriež (kreisās komandas kods, labās komandas kods): pašreizējā izvēle (pirms lietotājs ko mainījis, tā ir sākuma izvēle).
     """
-    val = _komponents()(komandas=list(komandas), sakuma=list(sakuma), key=key, default={"a": sakuma[0], "b": sakuma[1]})
+    val = _komponents()(komandas=list(komandas), sakuma=list(sakuma), etiketes=list(etiketes or ("Mājas", "Viesi")), key=key,
+                        default={"a": sakuma[0], "b": sakuma[1]})
     try:
         return val["a"], val["b"]
     except (TypeError, KeyError):
