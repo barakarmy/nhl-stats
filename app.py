@@ -39,6 +39,8 @@ CITI SVARĪGI FAKTI
   izvēle glabājas pārlūkā (localStorage "nhl_motivs"). CSS: tumšais = html:not(.gaiss), gaišais = html.gaiss.
   Streamlit pamata motīvs paliek "light" (.streamlit/config.toml) – tumšās krāsas uzliek CSS.
 - Navigācija (kopš v1.1.57): fiksēta josla augšā (NAV_CSS, augseja_josla); planšetē / telefonā ☰ izvēlne, telefonā arī apakšējā josla.
+- Jaunais dizains (kopš v1.1.58, DIZAINS_CSS): lapas galva (lapas_galva), KPI kartītes (kpi_kartite), kartītes (konteiners karte_*),
+  segmentu pogas (visas izvele / sledzis grupas). Jaunajā dizainā: Karstākie spēlētāji, Prognozes; pārējās lapas – 3. solī.
 - Noraidījumi = tikai minor sodi (dubultais minor = 2); bez major, 10 min disciplinārajiem un kautiņiem.
 - Regulārā sezona (RS) un play-off (PO) vienmēr tiek skaitīti atsevišķi (speles.csv: speles_tips 2 = RS, 3 = PO; sezona, piem., 20262027).
   Statistikas lapās pārslēdzējs "Regulārā sezona · Play-off" parādās tikai tad, kad datos ir PO spēles; Līgas pārskats vienmēr RS;
@@ -357,7 +359,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.57"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.58"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1528,8 +1530,9 @@ def sledzis(label, opcijas, neitrala, default=None, key=None):
     return cur if cur in opcijas else neitrala
 
 
-def izvele(label, opcijas, default=None, key=None):
-    """Filtru / kārtošanas pogu grupa: tumšas noapaļotas pogas (kā "Salīdzināt"), aktīvā izcelta zilā krāsā. Atgriež izvēlēto vērtību."""
+def izvele(label, opcijas, default=None, key=None, etiketes=None):
+    """Filtru / kārtošanas pogu grupa (kopš v1.1.58 – segmentu josla, aktīvā izcelta ciānā). Atgriež izvēlēto vērtību.
+    etiketes: {vērtība: redzamais nosaukums} – ja pogas nosaukums atšķiras no vērtības (piem., datums)."""
     opcijas = list(opcijas)
     key = key or "izv_" + "".join(ch if ch.isalnum() else "_" for ch in label)
     d = default if default in opcijas else opcijas[0]
@@ -1539,7 +1542,8 @@ def izvele(label, opcijas, default=None, key=None):
             st.markdown(f'<div class="pg-lab">{_html.escape(label)}</div>', unsafe_allow_html=True)
         with st.container(key=f"pgr_{key}"):
             for o in opcijas:
-                st.button(ETIKETES.get(o, str(o)), key=f"{key}__{o}", type="primary" if o == cur else "secondary", on_click=_izv_set, args=(key, o))
+                st.button((etiketes or {}).get(o) or ETIKETES.get(o, str(o)), key=f"{key}__{o}", type="primary" if o == cur else "secondary",
+                          on_click=_izv_set, args=(key, o))
     return cur
 
 
@@ -1779,51 +1783,193 @@ def _pk(x, uzr=""):
     return f'<span class="pk-x">{u}<b>{x * 100:.0f}%</b><span class="pk-k">{modelis.koeficients(x):.2f}</span></span>'
 
 
-def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=None):
+PROGN_CSS = """<style>
+/* ===== Prognozes (kopš v1.1.58): spēļu kartītes divās kolonnās ===== */
+.gk-r { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; align-items: start; }
+@media (max-width: 1100px) { .gk-r { grid-template-columns: minmax(0, 1fr); } }
+.gk { background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 20px; padding: 16px 20px 14px; box-shadow: var(--d-kart-ena); min-width: 0; color: var(--d-m); }
+.gk-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px; color: var(--d-d); }
+.gk-h b { color: var(--d-t); font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 14px; font-weight: 800; }
+.gk-tic { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--d-m); }
+.gk-tic i { width: 7px; height: 7px; border-radius: 50%; background: var(--d-zals); box-shadow: 0 0 6px var(--d-zals); }
+.gk-tic.vid i { background: var(--d-dzelt); box-shadow: 0 0 6px var(--d-dzelt); } .gk-tic.zem i { background: var(--d-sark); box-shadow: 0 0 6px var(--d-sark); }
+.gk-t { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 12px; }
+.gk-k { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gk-k.m { flex-direction: row-reverse; text-align: right; }
+.gk-k img { width: 42px !important; height: 42px !important; max-width: none !important; object-fit: contain; flex: none; }
+.gk-k b { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-weight: 700; font-size: 15.5px; color: var(--d-t); line-height: 1.2; }
+.gk-k small { display: block; font-size: 12.5px; color: var(--d-d); }
+.gk-k .gs { display: none; }
+.gk-x { text-align: center; white-space: nowrap; }
+.gk-x b { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--d-t); }
+.gk-x b span { color: var(--d-d); font-weight: 400; margin: 0 4px; }
+.gk-x small { display: block; font-size: 9.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--d-d); margin-top: 2px; }
+.gk-p { display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; font-size: 12.5px; color: var(--d-m); }
+.gk-p b { color: var(--d-t); } .gk-p small { color: var(--d-d); margin-left: 3px; }
+.gk-j { display: flex; gap: 3px; height: 8px; margin-top: 6px; }
+.gk-j i { display: block; height: 100%; border-radius: 4px; }
+.gk-j .a { background: var(--d-v); } .gk-j .x { background: var(--d-x); } .gk-j .h { background: var(--d-c); }
+.gk-tm { font-size: 11.5px; color: var(--d-d); margin-top: 7px; }
+.gk-tm .pl, .gk-fl .d.pl { color: var(--d-zals); font-weight: 700; } .gk-tm .mn, .gk-fl .d.mn { color: var(--d-sark); font-weight: 700; }
+.gk-f { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.gk-fl { border: 1px solid var(--d-b); border-radius: 14px; padding: 10px 12px; background: var(--d-flise); min-width: 0; }
+.gk-fl .u { font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gk-fl .v { display: flex; align-items: baseline; gap: 4px 8px; margin-top: 4px; flex-wrap: wrap; }
+.gk-fl .v b { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 20px; font-weight: 800; color: var(--d-t); }
+.gk-fl .v span { font-size: 12.5px; color: var(--d-d); }
+.gk-fl .v .d { margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--d-seg-h); color: var(--d-m); }
+.gk-fl .v .d.pl { background: rgba(52,211,153,.14); } .gk-fl .v .d.mn { background: rgba(248,113,113,.14); }
+.gk-c { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.gk-ch { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--d-b); font-size: 12px;
+  color: var(--d-m); background: var(--d-flise); line-height: 1.35; }
+.gk-ch svg { width: 13px; height: 13px; flex: none; }
+.gk-ch.br { border-color: rgba(251,191,36,.42); background: rgba(251,191,36,.10); color: var(--d-dzelt-t); }
+.gk-ch.info { border-color: rgba(34,211,238,.42); background: rgba(34,211,238,.10); color: var(--d-c2); }
+.gk-ch.ok { border-color: rgba(52,211,153,.40); background: rgba(52,211,153,.10); color: var(--d-zals); }
+.gk .pk-d { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--d-b2); }
+.gk .pk-d summary { color: var(--d-c2) !important; font-size: 12.5px; }
+.gk .pk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gk .pk-t td { border-top-color: var(--d-b2); }
+@media (max-width: 560px) {
+  .gk { padding: 14px 14px 12px; } .gk-k img { width: 34px !important; height: 34px !important; } .gk-k b { font-size: 15px; }
+  .gk-k .gl { display: none; } .gk-k .gs { display: inline; }
+  .gk-x b { font-size: 21px; } .gk-t { gap: 8px; } .gk-f { grid-template-columns: 1fr; } .gk .pk-grid { grid-template-columns: 1fr; }
+  .gk-p { font-size: 11.5px; }
+}
+</style>"""
+
+GK_IK = {
+    "vartsargs": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 10h17M9 6v12M15 6v12"/></svg>',
+    "ok": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    "br": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4.2M12 17v.4" stroke-linecap="round"/></svg>',
+    "sastavs": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/></svg>',
+    "info": '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.4"/></svg>',
+}
+
+
+def _gk_cips(teksts, veids="", ikona=None):
+    ik = GK_IK.get(ikona or veids or "info", "")
+    return f'<span class="gk-ch{(" " + veids) if veids else ""}">{ik}{_html.escape(teksts)}</span>'
+
+
+def _tirgus_dati(home, away, pr):
+    """Tirgus (Pinnacle bez uzcenojuma vai vidējais) šai spēlei: {"1x2": {...}, "ml": {...}, "tot": (līnija, tirgus over, modelis over)} vai None."""
+    x = speles_koeficienti(home, away)
+    if x is None or x["majas"].iloc[0] != home:          # kalendārā mājinieki ir pirmā komanda; drošībai pārbaude
+        return None
+    out = {}
+    k = {izn: _pinnacle_vai_vid(x, "1x2", izn)[0] for izn in ("1", "X", "2")}
+    if all(k.values()):
+        out["1x2"] = modelis.tirgus_varbutibas(k)
+    km = {izn: _pinnacle_vai_vid(x, "ml", izn)[0] for izn in ("1", "2")}
+    if all(km.values()):
+        out["ml"] = modelis.tirgus_varbutibas(km)
+    tot = x[(x["tirgus"] == "tot") & (x["bukmeikers"] == "pinnacle")]
+    if tot.empty:
+        tot = x[x["tirgus"] == "tot"]
+    if not tot.empty:
+        lin = float(tot["linija"].mode().iloc[0])
+        ko = {i: _pinnacle_vai_vid(x, "tot", i, lin)[0] for i in ("over", "under")}
+        tvo = modelis.tirgus_varbutibas(ko) if all(ko.values()) else None
+        mo = modelis.pilnas_speles_over(pr, lin)
+        if tvo and mo is not None:
+            out["tot"] = (lin, tvo["over"], mo)
+    return {k_: v_ for k_, v_ in out.items() if v_} or None
+
+
+def _starpiba_html(d):
+    kl = " pl" if d >= 5 else (" mn" if d <= -5 else "")
+    return f'<span class="d{kl}">{d:+.0f} pp</span>'
+
+
+def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=None, tirgus=None):
+    """Spēles prognozes kartīte (jaunais dizains kopš v1.1.58): viesi pa kreisi, mājinieki pa labi; 1X2 josla; uzvarētājs ar OT un
+    kopējie vārti pret tirgu; čipi – vārtsargi, sastāvs, atpūta, ceļš, H2H, tiesneši; "Visi tirgi" – visas līnijas un periodi."""
     e = _html.escape
     f = pr["faktori"]
     cipi = []
     if vartsargi:
-        vt = []
         for kom, sar, stat in vartsargi:
             if sar:
                 pid, vards, pv, _ = max(sar, key=lambda z: z[2])
                 uzv = vards.split(" ")[-1] if vards else "?"
-                vt.append(T(f"{kom} {uzv} ✓ apstiprināts" if stat == "Confirmed" else
-                            (f"{kom} {uzv} (gaidāms)" if stat else f"{kom} {uzv} ~{pv * 100:.0f}% pēc rotācijas")))
-        if vt:
-            cipi.append("vārtsargi: " + ", ".join(vt))
+                if stat == "Confirmed":
+                    cipi.append(_gk_cips(T(f"{kom} {uzv} ✓ apstiprināts"), "ok", "vartsargs"))
+                else:
+                    cipi.append(_gk_cips(T(f"{kom} {uzv} (gaidāms)" if stat else f"{kom} {uzv} ~{pv * 100:.0f}% pēc rotācijas"), "", "vartsargs"))
     fv_h, fv_a = f.get("vartsargi", (1.0, 1.0))
     if abs(fv_h - 1) >= 0.02 or abs(fv_a - 1) >= 0.02:
-        cipi.append(f"vārtsargu ietekme: {home} vārti {fv_h - 1:+.0%}, {away} vārti {fv_a - 1:+.0%}")
+        cipi.append(_gk_cips(T(f"vārtsargu ietekme: {home} vārti {fv_h - 1:+.0%}, {away} vārti {fv_a - 1:+.0%}"), "", "vartsargs"))
     sk_h, sk_a, sd_h, sd_a, inf_h, inf_a = f.get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
     if abs(sk_h - 1) >= 0.02 or abs(sk_a - 1) >= 0.02:
-        cipi.append(f"sastāvs: {home} vārti {sk_h - 1:+.0%}, {away} vārti {sk_a - 1:+.0%}")
+        cipi.append(_gk_cips(T(f"sastāvs: {home} vārti {sk_h - 1:+.0%}, {away} vārti {sk_a - 1:+.0%}"),
+                             "info" if max(sk_h, sk_a) > 1.02 and min(sk_h, sk_a) >= 0.98 else "", "sastavs"))
     for kom, inf, sd in ((home, inf_h, sd_h), (away, inf_a, sd_a)):
         if inf and inf["trukst"] and sd <= -5:                  # svarīgākie trūkstošie (pēc ierastā laika laukumā)
             iss = {"INJURY_RESERVE": "IR", "SUSPENSION": "SUSP", "DAY_TO_DAY": "DTD"}          # ESPN statuss īsi
-            cipi.append(f"{kom} trūkst: " + ", ".join(v + (f" ({iss.get(st_, st_)})" if st_ else "") for v, _, st_ in inf["trukst"][:3]))
-    if f["b2b_h"]: cipi.append(f"{home}: otrā spēle pēc kārtas")
-    if f["b2b_a"]: cipi.append(f"{away}: otrā spēle pēc kārtas")
-    if f["cels_h"]: cipi.append(f"{home}: garš ceļš")
-    if f["cels_a"]: cipi.append(f"{away}: garš ceļš")
-    if f["po"]: cipi.append("play-off")
+            cipi.append(_gk_cips(T(f"{kom} trūkst: " + ", ".join(v + (f" ({iss.get(st_, st_)})" if st_ else "") for v, _, st_ in inf["trukst"][:3])), "br"))
+    for kom, atsl in ((home, "b2b_h"), (away, "b2b_a")):
+        if f[atsl]:
+            cipi.append(_gk_cips(T(f"{kom}: otrā spēle pēc kārtas"), "br"))
+    for kom, atsl in ((home, "cels_h"), (away, "cels_a")):
+        if f[atsl]:
+            cipi.append(_gk_cips(T(f"{kom}: garš ceļš")))
+    if f["po"]:
+        cipi.append(_gk_cips(T("play-off")))
     kh, ka, n_h2h = f["h2h"]
     if n_h2h and (abs(kh - 1) > 0.005 or abs(ka - 1) > 0.005):
-        cipi.append(f"H2H ({n_h2h} sp.): {home} {kh - 1:+.0%}, {away} {ka - 1:+.0%}")
+        cipi.append(_gk_cips(T(f"H2H ({n_h2h} sp.): {home} {kh - 1:+.0%}, {away} {ka - 1:+.0%}")))
     if nor and abs(nor["tiesnesu_koef"] - 1) > 0.005:
-        cipi.append(f"tiesneši: noraidījumi {nor['tiesnesu_koef'] - 1:+.0%}")
-    tic_kl = {"Augsta": "ok", "Vidēja": "", "Zema": "slikti"}[pr["ticamiba"]]
-    x = pr["1x2"]; o = pr["ar_ot"]; t55 = pr["totali"][5.5]
-    galva = (f'<div class="pk-g"><div class="pk-kom"><img src="{e(da.logo_url(away))}" alt=""><b>{e(da.pilns_nosaukums(away))}</b>'
-             f'<span class="pk-at">@</span><img src="{e(da.logo_url(home))}" alt=""><b>{e(da.pilns_nosaukums(home))}</b></div>'
-             f'<div class="pk-laiks">{pd.Timestamp(sakums):%d.%m(%H:%M)} · <span class="kpi-r {tic_kl}" title="Mazākais šīs sezonas spēļu skaits abām komandām: {pr["n_min"]}">'
-             f'ticamība: {e(pr["ticamiba"])}</span></div></div>')
-    kops = (f'<div class="pk-s"><div class="pk-1x2"><span class="pk-l">Pamatlaikā</span><span class="pk-v">{_pk(x["1"], home)} {_pk(x["X"], "X")} {_pk(x["2"], away)}</span></div>'
-            f'<div><span class="pk-l">Uzvarētājs ar OT</span><span class="pk-v">{_pk(o["1"], home)} {_pk(o["2"], away)}</span></div>'
-            f'<div><span class="pk-l">Gaidāmie vārti</span><span class="pk-v"><span class="pk-x"><small class="pk-u">{e(home)} : {e(away)}</small>'
-            f'<b>{pr["lh"]:.2f} : {pr["la"]:.2f}</b><span class="pk-k">kopā {pr["lh"] + pr["la"]:.2f}</span></span></span></div>'
-            f'<div><span class="pk-l">Totāls 5.5</span><span class="pk-v">{_pk(t55["over"], "Over")} {_pk(t55["under"], "Under")}</span></div></div>')
+        cipi.append(_gk_cips(T(f"tiesneši: noraidījumi {nor['tiesnesu_koef'] - 1:+.0%}")))
+
+    tic = {"Augsta": ("", "Augsta ticamība"), "Vidēja": ("vid", "Vidēja ticamība"), "Zema": ("zem", "Zema ticamība")}[pr["ticamiba"]]
+    sak = pd.Timestamp(sakums)
+    galva = (f'<div class="gk-h"><span><b>{sak:%H:%M}</b> · {e(i18n.datums(sak, "%d.%m."))}</span>'
+             f'<span class="gk-tic {tic[0]}" title="{e(T("Mazākais šīs sezonas spēļu skaits abām komandām: {}", pr["n_min"]))}"><i></i>{e(T(tic[1]))}</span></div>')
+    kom = (f'<div class="gk-t"><div class="gk-k"><img src="{e(da.logo_url(away))}" alt=""><span><b><span class="gl">{e(da.pilns_nosaukums(away))}</span>'
+           f'<span class="gs">{e(away)}</span></b>'
+           f'<small>{e(T("Viesi"))}</small></span></div>'
+           f'<div class="gk-x"><b>{pr["la"]:.2f}<span>:</span>{pr["lh"]:.2f}</b><small>{e(T("Gaidāmie vārti"))}</small></div>'
+           f'<div class="gk-k m"><img src="{e(da.logo_url(home))}" alt=""><span><b><span class="gl">{e(da.pilns_nosaukums(home))}</span>'
+           f'<span class="gs">{e(home)}</span></b>'
+           f'<small>{e(T("Mājās"))}</small></span></div></div>')
+    x = pr["1x2"]
+    kf = modelis.koeficients
+    josla = (f'<div class="gk-p"><span>{e(T("{} uzvara", away))} <b>{x["2"] * 100:.0f}%</b><small>{kf(x["2"]):.2f}</small></span>'
+             f'<span>{e(T("Neizšķirts"))} <b>{x["X"] * 100:.0f}%</b><small>{kf(x["X"]):.2f}</small></span>'
+             f'<span>{e(T("{} uzvara", home))} <b>{x["1"] * 100:.0f}%</b><small>{kf(x["1"]):.2f}</small></span></div>'
+             f'<div class="gk-j" title="{e(T("Pamatlaikā"))}"><i class="a" style="flex:{x["2"]:.4f}"></i><i class="x" style="flex:{x["X"]:.4f}"></i>'
+             f'<i class="h" style="flex:{x["1"]:.4f}"></i></div>')
+    tm = ""
+    if tirgus and tirgus.get("1x2"):
+        tv = tirgus["1x2"]
+        dal = []
+        for izn, nos in (("2", away), ("X", "X"), ("1", home)):
+            d = (x[izn] - tv[izn]) * 100
+            kl = "pl" if d >= 5 else ("mn" if d <= -5 else "")
+            dal.append(f'{e(nos)} {tv[izn] * 100:.0f}% <span class="{kl}">({d:+.0f})</span>')
+        tm = (f'<div class="gk-tm" title="{e(T("Tirgus varbūtības no Pinnacle koeficientiem bez uzcenojuma; iekavās – modelis mīnus tirgus, procentpunktos"))}">'
+              f'{e(T("Tirgus pamatlaikā"))}: ' + " · ".join(dal) + "</div>")
+    # flīzes: uzvarētājs ar OT (favorīts) un kopējie vārti
+    o = pr["ar_ot"]
+    fav, fk = (home, "1") if o["1"] >= o["2"] else (away, "2")
+    if tirgus and tirgus.get("ml"):
+        tml = tirgus["ml"][fk]
+        v1 = (f'<b>{o[fk] * 100:.0f}%</b><span>{e(T("tirgus"))} {tml * 100:.0f}%</span>' + _starpiba_html((o[fk] - tml) * 100))
+    else:
+        v1 = f'<b>{o[fk] * 100:.0f}%</b><span>{e(T("taisnīgais koef."))} {kf(o[fk]):.2f}</span>'
+    fl1 = f'<div class="gk-fl"><div class="u">{e(T("{} uzvara ar OT", fav))}</div><div class="v">{v1}</div></div>'
+    if tirgus and tirgus.get("tot"):
+        lin, tvo, mo = tirgus["tot"]
+        v2 = (f'<b>{mo * 100:.0f}%</b><span>over {lin:g} · {e(T("tirgus"))} {tvo * 100:.0f}%</span>' + _starpiba_html((mo - tvo) * 100))
+        u2 = T("Kopā vārti (ar OT)")
+    else:
+        t55 = pr["totali"][5.5]
+        v2 = f'<b>{pr["lh"] + pr["la"]:.2f}</b><span>{e(T("gaidāmie vārti"))} · over 5.5 {t55["over"] * 100:.0f}%</span>'
+        u2 = T("Kopā vārti")
+    fl2 = f'<div class="gk-fl"><div class="u">{e(u2)}</div><div class="v">{v2}</div></div>'
+    flizes = f'<div class="gk-f">{fl1}{fl2}</div>'
+    # visi tirgi (kā līdz šim)
     rinda = lambda nos, *v: f'<tr><td>{e(nos)}</td>' + "".join(f"<td>{_pk(z)}</td>" for z in v) + "</tr>"   # noqa: E731
     tot = "".join(rinda(f"Totāls {lin}", pr["totali"][lin]["over"], pr["totali"][lin]["under"]) for lin in (4.5, 5.5, 6.5))
     pm = pr["plus_minus"]
@@ -1832,6 +1978,9 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     top = " ".join(f'<span class="pk-top">{s_}<small>{pv * 100:.0f}%</small></span>' for pv, s_ in pr["top"])
     per = "".join(f'<tr><td>{nr}. periods <small>({v["gaidami"]:.2f})</small></td>'
                   + "".join(f'<td>{_pk(v[lin]["over"])}</td>' for lin in (0.5, 1.5, 2.5)) + "</tr>" for nr, v in pr["periodi"].items())
+    o_ = pr["ar_ot"]
+    ar_ot = (f'<table class="pk-t"><tr><th>{e(T("Uzvarētājs ar OT"))}</th><th></th><th></th></tr>'
+             f'<tr><td>{e(home)} / {e(away)}</td><td>{_pk(o_["1"])}</td><td>{_pk(o_["2"])}</td></tr></table>')
     nor_html = ""
     if nor:
         nor_html = (f'<div class="pk-sek"><div class="pk-h">Noraidījumi (minor, pamatlaiks)</div>'
@@ -1845,61 +1994,34 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
              f'<div class="pk-grid"><div class="pk-sek"><div class="pk-h">Vārti (pamatlaiks)</div>'
              f'<table class="pk-t"><tr><th></th><th>Over</th><th>Under</th></tr>{tot}</table>'
              f'<table class="pk-t"><tr><th>±1.5</th><th></th><th></th></tr>{pml}</table>'
-             f'<table class="pk-t"><tr><th>Neizšķirts pamatlaikā</th><th></th><th></th></tr>{otl}</table>'
+             f'<table class="pk-t"><tr><th>Neizšķirts pamatlaikā</th><th></th><th></th></tr>{otl}</table>{ar_ot}'
              f'<div class="pk-piez">Ticamākie rezultāti: {top}</div></div>'
              f'<div class="pk-sek"><div class="pk-h">Periodi: over (gaidāmie vārti)</div>'
              f'<table class="pk-t"><tr><th></th><th>0.5</th><th>1.5</th><th>2.5</th></tr>{per}</table></div>{nor_html}</div></details>')
-    fakt = f'<div class="pk-f">{" · ".join(e(T(c)) for c in cipi)}</div>' if cipi else ""
-    return f'<div class="pk">{galva}{kops}{tirgus_html(home, away, pr)}{fakt}{sikak}</div>'
+    c = f'<div class="gk-c">{"".join(cipi)}</div>' if cipi else ""
+    return f'<div class="gk">{galva}{kom}{josla}{tm}{flizes}{c}{sikak}</div>'
 
 
-def tirgus_html(home, away, pr):
-    """Modelis pret tirgu: Pinnacle (bez uzcenojuma) 1X2 pamatlaikā un galvenais totāls (ar OT), starpība procentpunktos."""
-    x = speles_koeficienti(home, away)
-    if x is None:
-        return ""
-    e = _html.escape
-    if x["majas"].iloc[0] != home:                        # kalendārā mājinieki ir pirmā komanda; drošībai pārbaude
-        return ""
-    k = {izn: _pinnacle_vai_vid(x, "1x2", izn)[0] for izn in ("1", "X", "2")}
-    dalas = []
-    tv = modelis.tirgus_varbutibas(k) if all(k.values()) else None
-    if tv:
-        def st_(izn, nos):
-            d = (pr["1x2"][izn] - tv[izn]) * 100
-            kl = "pk-pl" if d >= 5 else ("pk-mn" if d <= -5 else "")
-            return f'{e(nos)} {tv[izn] * 100:.0f}% <span class="{kl}">({d:+.0f})</span>'
-        dalas.append("Tirgus pamatlaikā: " + " · ".join(st_(i, n) for i, n in (("1", home), ("X", "X"), ("2", away))))
-    tot = x[(x["tirgus"] == "tot") & (x["bukmeikers"] == "pinnacle")]
-    if tot.empty:
-        tot = x[x["tirgus"] == "tot"]
-    if not tot.empty:
-        lin = tot["linija"].mode().iloc[0]
-        ko = {i: _pinnacle_vai_vid(x, "tot", i, lin)[0] for i in ("over", "under")}
-        tvo = modelis.tirgus_varbutibas(ko) if all(ko.values()) else None
-        mo = modelis.pilnas_speles_over(pr, float(lin))
-        if tvo and mo is not None:
-            d = (mo - tvo["over"]) * 100
-            kl = "pk-pl" if d >= 5 else ("pk-mn" if d <= -5 else "")
-            dalas.append(f"Over {lin:g} (ar OT): tirgus {tvo['over'] * 100:.0f}%, modelis {mo * 100:.0f}% <span class=\"{kl}\">({d:+.0f})</span>")
-    if not dalas:
-        return ""
-    return (f'<div class="pk-m" title="Tirgus varbūtības no Pinnacle koeficientiem bez uzcenojuma; iekavās – modelis mīnus tirgus, procentpunktos">'
-            + "<br>".join(dalas) + "</div>")
-
-
-def modelis_pret_tirgu_bloks():
-    """Pārbaude uz aizvadītām spēlēm: prognozes un koeficienti, kas saglabāti PIRMS spēles (prognozes_arhivs.csv)."""
+@st.cache_data(show_spinner=False, ttl=900)
+def _mpt_dati(versija):
+    """Modelis pret tirgu uz aizvadītām spēlēm (prognozes_arhivs.csv): (arhīvs, vērtējums) vai (None, None)."""
     prog = da.ielasit_prognozu_arhivu()
     if prog is None:
-        st.caption("Arhīvs vēl ir tukšs. Tas sāks krāties pēc koeficientu ielādēm (3× dienā): katrā ielādē tiek saglabātas modeļa "
-                   "prognozes un tā brīža koeficienti, lai vēlāk godīgi salīdzinātu ar rezultātiem.")
-        return
+        return None, None
     r = RAW_VISS if globals().get("RAW_VISS") is not None else RAW
     rez = pd.DataFrame({"game_id": r["game_id"].astype("int64"),
                         "hg": r[["home_p1", "home_p2", "home_p3"]].fillna(0).sum(axis=1), "ag": r[["away_p1", "away_p2", "away_p3"]].fillna(0).sum(axis=1),
                         "h_tot": r["home_total"], "a_tot": r["away_total"]})
-    v = modelis.vertet_pret_tirgu(prog, rez)
+    return prog, modelis.vertet_pret_tirgu(prog, rez)
+
+
+def modelis_pret_tirgu_bloks():
+    """Pārbaude uz aizvadītām spēlēm: prognozes un koeficienti, kas saglabāti PIRMS spēles (prognozes_arhivs.csv)."""
+    prog, v = _mpt_dati(VERSIJA)
+    if prog is None:
+        st.caption("Arhīvs vēl ir tukšs. Tas sāks krāties pēc koeficientu ielādēm (3× dienā): katrā ielādē tiek saglabātas modeļa "
+                   "prognozes un tā brīža koeficienti, lai vēlāk godīgi salīdzinātu ar rezultātiem.")
+        return
     n = v.get("speles", 0)
     st.caption(f"Arhīvā: {prog['game_id'].nunique()} spēles ar prognozēm, no tām aizvadītas un novērtējamas: {n}.")
     if n == 0:
@@ -1926,6 +2048,72 @@ def modelis_pret_tirgu_bloks():
                       "Pārspēj noslēgumu %": "Cik % likmju rīta koeficients bija augstāks par pēdējo pirms spēles"})
     st.caption("Svarīgākais rādītājs ir CLV: ja tas ilgtermiņā ir pozitīvs, modelis atrod informāciju, ko tirgus vēl nav ievērtējis. "
                "ROI uz maziem paraugiem ir ļoti nejaušs. Tā ir simulācija, nevis ieteikums likt likmes.")
+
+
+def _modela_skaidrojums(p, meta):
+    st.markdown(
+        "- **Komandu stiprums:** uzbrukums un aizsardzība no visām spēlēm, ņemot vērā pretinieku (svērta Puasona regresija). "
+        "Šīs sezonas spēles sver vairāk, iepriekšējās sezonas (DB) – mazāk; sezonas sākumā prognoze balstās galvenokārt uz DB.\n"
+        "- **Korekcijas:** mājas priekšrocība, otrā spēle pēc kārtas, garš ceļš, play-off, H2H (ja pārbaude rāda, ka tā uzlabo), "
+        "tiesneši – noraidījumiem.\n"
+        "- **xG (paredzamie vārti):** ja kalibrēšana to izvēlas, komandu stiprums tiek rēķināts no vārtu un paredzamo vārtu sajaukuma "
+        "(metienu vieta, leņķis, veids, atlēcieni), un vārtsarga kvalitāte – kā ielaistie vārti pret paredzamajiem (GSAx).\n"
+        "- **Sākuma vārtsargs:** kad komanda paziņo vārtsargu (✓ apstiprināts, “gaidāms” – ļoti ticams; pārbaude ik 30 min vakarā), "
+        "modelis izmanto viņu; līdz tam – ticamo vārtsargu pēc rotācijas (komandas pēdējās 10 spēles; otrajā spēlē pēc kārtas biežāk sāk otrs vārtsargs) "
+        "un viņa glābšanas % vienādos sastāvos (pievilkts pie līgas vidējā) salīdzinājumā ar komandas parasto vārtsargu sajaukumu. "
+        "Ietekmes stiprumu nosaka kalibrēšana.\n"
+        "- **Neizšķirti:** neizšķirtu iespēja pamatlaikā tiek pielāgota šīs sezonas līdzšinējam līmenim (ja kalibrēšana to izvēlas); "
+        "no tās izriet arī tirgus “Papildlaiks jā/nē”.\n"
+        "- **Visi tirgi** ir no vienas pamatlaika rezultātu matricas (ar neizšķirtu korekciju; gaidāmo vārtu kopsumma piesardzīgi pievilkta "
+        "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures. "
+        "Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma).")
+    if p.get("sastavs_savi") or p.get("sastavs_pret"):
+        st.markdown(
+            "- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR "
+            "(viņu vietā – aizvietotājs). Spēlētāja vērtība – viņa ierastais laiks laukumā (trenera vērtējums). Ja trūkst spēlētāju, kuri "
+            "parasti spēlē daudz, komandas gaidāmie vārti samazinās un pretinieka – nedaudz palielinās; stiprumu nosaka pārbaude pret vēsturi.")
+    if meta:
+        mt, bz = meta.get("parbaude", {}), meta.get("baze", {})
+        st.markdown(
+            f"**Pārbaude pret vēsturi** ({str(meta.get('parbaudes_sezona'))[:4]}/{str(meta.get('parbaudes_sezona'))[6:]}, "
+            f"{mt.get('speles', 0)} spēles, katra prognozēta tikai no datiem pirms tās): log loss 1X2 **{mt.get('logloss_1x2', float('nan')):.4f}** "
+            f"(bāze no iepriekšējo sezonu biežumiem {bz.get('logloss_1x2', float('nan')):.4f}; mazāk = labāk), totāls 5.5 "
+            f"**{mt.get('logloss_o55', float('nan')):.4f}** (bāze {bz.get('logloss_o55', float('nan')):.4f}); neizšķirti pamatlaikā "
+            f"{mt.get('neizskirti_prog', 0):.1%} prognoze / {mt.get('neizskirti_fakt', 0):.1%} fakts; vidēji vārti "
+            f"{mt.get('videji_varti_prog', 0):.2f} / {mt.get('videji_varti_fakt', 0):.2f}. "
+            f"H2H korekcija: {'tiek lietota' if p.get('h2h_lietot') else 'netiek lietota (neuzlaboja prognozes)'}. Kalibrēts: {meta.get('izveidots', '')}.")
+        kal = meta.get("kalibracija_1") or []
+        if kal:
+            rtabula(pd.DataFrame({"Mājinieku uzvara (prognoze)": [f"{k['no'] * 100:.0f}–{k['lidz'] * 100:.0f}%" for k in kal],
+                                  "Spēles": [k["speles"] for k in kal], "Vidēji prognoze": [k["prognoze"] * 100 for k in kal],
+                                  "Notika": [k["fakts"] * 100 for k in kal]}), hide_index=True, kartot=False,
+                    column_config={"Vidēji prognoze": st.column_config.NumberColumn(format="%.0f"), "Notika": st.column_config.NumberColumn(format="%.0f")},
+                    paskaidr={"Notika": "Cik % no šīm spēlēm mājinieki tiešām uzvarēja pamatlaikā – jo tuvāk prognozei, jo labāk kalibrēts modelis"})
+    else:
+        st.caption("Modelis vēl nav kalibrēts pret vēsturi (python modelis.py --kalibret), tiek lietoti noklusējuma iestatījumi.")
+
+
+def _prognozu_dienas():
+    """Nākamās spēļu dienas (NHL datums, kā kalendārā) ar vēl nesāktām spēlēm: [(datums, etiķete, spēles DataFrame)], līdz 3 dienām."""
+    if KAL is None or KAL.empty:
+        return []
+    nak = KAL[KAL["sakums_lv"] > pd.Timestamp.now(tz=da.LV_TZ)].sort_values("sakums_lv")
+    nak = nak[nak["majas_komanda"].isin(modelis.NHL_KOMANDAS_SARAKSTS) & nak["viesu_komanda"].isin(modelis.NHL_KOMANDAS_SARAKSTS)]
+    if nak.empty:
+        return []
+    d_ = pd.to_datetime(nak["datums"], errors="coerce").dt.date if "datums" in nak.columns else nak["sakums_lv"].dt.date
+    sodien = datetime.datetime.now(da.LV_TZ).date()
+    out = []
+    for dat in sorted(d_.dropna().unique())[:3]:
+        g = nak[d_ == dat]
+        if dat == sodien:
+            et = T("Šovakar · {}", len(g))
+        elif dat == sodien + timedelta(days=1):
+            et = T("Rītvakar · {}", len(g))
+        else:
+            et = f"{i18n.datums(pd.Timestamp(dat), '%d.%m.')} · {len(g)}"
+        out.append((str(dat), et, g))
+    return out
 
 
 # ============================================================================
@@ -2094,7 +2282,7 @@ def picks_aktualie(md):
     with st.expander("Kā tiek atlasīti picks"):
         n = picks.NOKLUSETIE
         ml_txt = f"{(max(n['max_likme'].values()) if isinstance(n['max_likme'], dict) else n['max_likme']) * 100:.0f}"
-        ev_txt = (" / ".join(f"{picks.TIRGU_NOS.get(t_, t_)} {v_ * 100:.0f}%" for t_, v_ in n["min_ev"].items())
+        ev_txt = (" / ".join(f"{T(picks.TIRGU_NOS.get(t_, t_))} {v_ * 100:.0f}%" for t_, v_ in n["min_ev"].items())
                   if isinstance(n["min_ev"], dict) else f"{n['min_ev'] * 100:.0f}%")
         st.markdown(
             "1. **Implied probability** = 1 / koeficients – ko paredz bukmeikers (ar uzcenojumu). **Tirgus taisnīgā varbūtība** – Pinnacle "
@@ -2338,80 +2526,86 @@ def speles_prognoze(home, away, sak, po, md):
 
 
 def lapa_prognozes():
-    st.title("Prognozes")
     md = modela_dati(da.modela_versija())                # pārrēķina tikai, kad mainās spēles / vārtsargi / metieni / iestatījumi
+    SADALAS = ["Spēles", "Picks", "Modelis pret tirgu"]
+    dienas = _prognozu_dienas()
+    with st.container(key="galva_prog"):
+        st.markdown(lapas_galva("Modelis", "Prognozes", "Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · "
+                                "taisnīgais koeficients = 1 / varbūtība · pamatlaiks"), unsafe_allow_html=True)
+        with st.container(key="gdala_prog"):
+            sadala = _izv_vertiba("prog_sad2", SADALAS, "Spēles")
+            if sadala == "Spēles" and dienas:
+                etik = {d: et for d, et, _ in dienas}     # pogu redzamie nosaukumi (vērtība – datums)
+                diena = izvele("", list(etik), key="prog_diena", etiketes=etik)
+            else:
+                diena = None
+            izvele("", SADALAS, key="prog_sad2")
     if md[1] is None:
         st.info("Modelim vēl nav datu (ne šīs sezonas, ne DB).")
         return
-    with st.container(key="frinda_prog"):
-        sadala = izvele("Sadaļa", ["Prognozes", "Picks"], key="prog_sadala")
+    g, mod, (p, meta), rindas, vr, vu = md
     if sadala == "Picks":
         lapa_picks(md)
         return
-    g, mod, (p, meta), rindas, vr, vu = md
-    with st.expander("Kā modelis strādā un cik tas precīzs", expanded=False):
-        st.markdown(
-            "- **Komandu stiprums:** uzbrukums un aizsardzība no visām spēlēm, ņemot vērā pretinieku (svērta Puasona regresija). "
-            "Šīs sezonas spēles sver vairāk, iepriekšējās sezonas (DB) – mazāk; sezonas sākumā prognoze balstās galvenokārt uz DB.\n"
-            "- **Korekcijas:** mājas priekšrocība, otrā spēle pēc kārtas, garš ceļš, play-off, H2H (ja pārbaude rāda, ka tā uzlabo), "
-            "tiesneši – noraidījumiem.\n"
-            "- **xG (paredzamie vārti):** ja kalibrēšana to izvēlas, komandu stiprums tiek rēķināts no vārtu un paredzamo vārtu sajaukuma "
-            "(metienu vieta, leņķis, veids, atlēcieni), un vārtsarga kvalitāte – kā ielaistie vārti pret paredzamajiem (GSAx).\n"
-            "- **Sākuma vārtsargs:** kad komanda paziņo vārtsargu (✓ apstiprināts, “gaidāms” – ļoti ticams; pārbaude ik 30 min vakarā), "
-            "modelis izmanto viņu; līdz tam – ticamo vārtsargu pēc rotācijas (komandas pēdējās 10 spēles; otrajā spēlē pēc kārtas biežāk sāk otrs vārtsargs) "
-            "un viņa glābšanas % vienādos sastāvos (pievilkts pie līgas vidējā) salīdzinājumā ar komandas parasto vārtsargu sajaukumu. "
-            "Ietekmes stiprumu nosaka kalibrēšana.\n"
-            "- **Neizšķirti:** neizšķirtu iespēja pamatlaikā tiek pielāgota šīs sezonas līdzšinējam līmenim (ja kalibrēšana to izvēlas); "
-            "no tās izriet arī tirgus “Papildlaiks jā/nē”.\n"
-            "- **Visi tirgi** ir no vienas pamatlaika rezultātu matricas (ar neizšķirtu korekciju; gaidāmo vārtu kopsumma piesardzīgi pievilkta "
-            "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures. "
-            "Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma).")
-        if p.get("sastavs_savi") or p.get("sastavs_pret"):
-            st.markdown(
-                "- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR "
-                "(viņu vietā – aizvietotājs). Spēlētāja vērtība – viņa ierastais laiks laukumā (trenera vērtējums). Ja trūkst spēlētāju, kuri "
-                "parasti spēlē daudz, komandas gaidāmie vārti samazinās un pretinieka – nedaudz palielinās; stiprumu nosaka pārbaude pret vēsturi.")
-        if meta:
-            mt, bz = meta.get("parbaude", {}), meta.get("baze", {})
-            st.markdown(
-                f"**Pārbaude pret vēsturi** ({str(meta.get('parbaudes_sezona'))[:4]}/{str(meta.get('parbaudes_sezona'))[6:]}, "
-                f"{mt.get('speles', 0)} spēles, katra prognozēta tikai no datiem pirms tās): log loss 1X2 **{mt.get('logloss_1x2', float('nan')):.4f}** "
-                f"(bāze no iepriekšējo sezonu biežumiem {bz.get('logloss_1x2', float('nan')):.4f}; mazāk = labāk), totāls 5.5 "
-                f"**{mt.get('logloss_o55', float('nan')):.4f}** (bāze {bz.get('logloss_o55', float('nan')):.4f}); neizšķirti pamatlaikā "
-                f"{mt.get('neizskirti_prog', 0):.1%} prognoze / {mt.get('neizskirti_fakt', 0):.1%} fakts; vidēji vārti "
-                f"{mt.get('videji_varti_prog', 0):.2f} / {mt.get('videji_varti_fakt', 0):.2f}. "
-                f"H2H korekcija: {'tiek lietota' if p.get('h2h_lietot') else 'netiek lietota (neuzlaboja prognozes)'}. Kalibrēts: {meta.get('izveidots', '')}.")
-            kal = meta.get("kalibracija_1") or []
-            if kal:
-                rtabula(pd.DataFrame({"Mājinieku uzvara (prognoze)": [f"{k['no'] * 100:.0f}–{k['lidz'] * 100:.0f}%" for k in kal],
-                                      "Spēles": [k["speles"] for k in kal], "Vidēji prognoze": [k["prognoze"] * 100 for k in kal],
-                                      "Notika": [k["fakts"] * 100 for k in kal]}), hide_index=True, kartot=False,
-                        column_config={"Vidēji prognoze": st.column_config.NumberColumn(format="%.0f"), "Notika": st.column_config.NumberColumn(format="%.0f")},
-                        paskaidr={"Notika": "Cik % no šīm spēlēm mājinieki tiešām uzvarēja pamatlaikā – jo tuvāk prognozei, jo labāk kalibrēts modelis"})
-        else:
-            st.caption("Modelis vēl nav kalibrēts pret vēsturi (python modelis.py --kalibret), tiek lietoti noklusējuma iestatījumi.")
-    with st.expander("Modelis pret tirgu (reālās spēles)", expanded=False):
-        modelis_pret_tirgu_bloks()
+    if sadala == "Modelis pret tirgu":
+        with st.container(key="karte_mpt"):
+            st.markdown(f'<div class="kg-v">{_html.escape(T("Modelis pret tirgu (reālās spēles)"))}</div>', unsafe_allow_html=True)
+            modelis_pret_tirgu_bloks()
+        return
     if KAL is None or KAL.empty:
         st.warning("Nav atrasts kalendārs (sezonas/nhl_kalendars.csv).")
         return
-    skaits = st.slider("Cik tuvākās spēles rādīt", 3, 15, 7, key="prog_skaits")
-    nak = KAL[KAL["sakums_lv"] > pd.Timestamp.now(tz=da.LV_TZ)].sort_values("sakums_lv").head(skaits)
-    if nak.empty:
+    if not dienas:
         st.info("Kalendārā šobrīd nav nākamo spēļu.")
         return
-    for _, r in nak.iterrows():
+    speles = next((gg for d, _, gg in dienas if d == diena), dienas[0][2])
+
+    # ---- prognozes izvēlētajai dienai (vajag jau KPI kartītēm) ----
+    kartites, brid_kom, vg_apst, vg_kopa, starpibas = [], 0, 0, 0, []
+    for _, r in speles.iterrows():
         home, away, sak = r["majas_komanda"], r["viesu_komanda"], r["sakums_lv"]
-        if home not in modelis.NHL_KOMANDAS_SARAKSTS or away not in modelis.NHL_KOMANDAS_SARAKSTS:
-            continue
         po = int(str(r.get("speles_tips", "RS")) == "PO")
         pr, vs_h, st_h, vs_a, st_a = speles_prognoze(home, away, sak, po, md)
         vardi, ref_pr, liga_kopa = speles_tiesnesi(r["game_id"])
         tk = (ref_pr["kopa"] / liga_kopa) if (vardi and ref_pr is not None and liga_kopa and pd.notna(ref_pr["kopa"])) else 1.0
         nor = modelis.noraidijumi(rindas, home, away, p=p, tiesnesu_koef=tk, tips="PO" if po else "RS")
         tiesn_txt = ("Tiesneši: " + ", ".join(vardi)) if vardi else "tiesneši vēl nav paziņoti"
-        st.markdown(prognozes_karte_html(home, away, sak, tiesn_txt, pr, nor, mod, [(home, vs_h, st_h), (away, vs_a, st_a)]), unsafe_allow_html=True)
+        tirg = _tirgus_dati(home, away, pr)
+        kartites.append(prognozes_karte_html(home, away, sak, tiesn_txt, pr, nor, mod, [(away, vs_a, st_a), (home, vs_h, st_h)], tirg))
+        sast = pr["faktori"].get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
+        brid_kom += sum(1 for inf, sd in ((sast[4], sast[2]), (sast[5], sast[3])) if inf and inf.get("trukst") and sd <= -5)
+        for vs, st_ in ((vs_h, st_h), (vs_a, st_a)):
+            if vs:
+                vg_kopa += 1
+                vg_apst += int(st_ == "Confirmed")
+        if tirg and tirg.get("ml"):
+            for izn, kom_, pret in (("1", home, away), ("2", away, home)):
+                starpibas.append(((pr["ar_ot"][izn] - tirg["ml"][izn]) * 100, kom_, pret, pr["ar_ot"][izn], tirg["ml"][izn]))
+
+    # ---- KPI ----
+    e = _html.escape
+    prog_a, v_mpt = _mpt_dati(VERSIJA)
+    kk = []
+    if v_mpt and v_mpt.get("speles"):
+        lg = v_mpt["logloss"]
+        kk.append(kpi_kartite(T("Precizitāte šosezon"), f'<span class="s">{lg["modelis"]:.3f}</span>',
+                              T("log loss 1X2 · tirgus {} · {} spēles", f'{lg["tirgus_rits"]:.3f}', v_mpt["speles"])))
+    else:
+        kk.append(kpi_kartite(T("Precizitāte šosezon"), '<span class="s">–</span>', T("arhīvs vēl krājas")))
+    if starpibas:
+        d, kom_, pret, pm_, pt_ = max(starpibas, key=lambda z: abs(z[0]))
+        kk.append(kpi_kartite(T("Lielākā atšķirība no tirgus"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
+                              T("ar OT: modelis {}% · tirgus {}% · {} pp", f"{pm_ * 100:.0f}", f"{pt_ * 100:.0f}", f"{d:+.0f}")))
+    else:
+        kk.append(kpi_kartite(T("Lielākā atšķirība no tirgus"), '<span class="s">–</span>', T("koeficientu šīm spēlēm vēl nav")))
+    kk.append(kpi_kartite(T("Sastāva brīdinājumi"), f'<span class="s">{brid_kom}</span>',
+                          T("komandām trūkst svarīgu spēlētāju") if brid_kom else T("svarīgi spēlētāji netrūkst")))
+    kk.append(kpi_kartite(T("Apstiprināti vārtsargi"), f'<span class="s">{vg_apst} / {vg_kopa}</span>', T("pārbaude ik 30 min vakarā")))
+    st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="gk-r">{"".join(kartites)}</div>', unsafe_allow_html=True)
     st.caption("Prognozes ir matemātisks novērtējums no pieejamajiem datiem (pamatlaiks), nevis garantija.")
+    with st.expander("Kā modelis strādā un cik tas precīzs", expanded=False):
+        _modela_skaidrojums(p, meta)
 
 
 # ============================================================================
@@ -3178,7 +3372,8 @@ def _kartosanas_izvele(key, opcijas, izv):
 
 
 def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=(), burbuli=None, bur_kol=None, platas=(), indekss=False, kartot=True,
-            atgriezt=False, logo_saites=None, numurs_no=1, vienadiem=None, vienadiem_dati=None, kart_papildus=None, kart_bez=()):
+            atgriezt=False, logo_saites=None, numurs_no=1, vienadiem=None, vienadiem_dati=None, kart_papildus=None, kart_bez=(),
+            pielip_kol=None):
     """
     Visas lietotnes tabulas: DataFrame kā caurspīdīga HTML tabula ar paskaidrojumiem virsrakstos (uzvedot peli).
     config: Streamlit column_config (None = kolonna paslēpta; image = logotips; progress = josla; format = skaitļa formāts; width='large' = plata teksta kolonna);
@@ -3187,6 +3382,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
     vienadiem_dati (DataFrame ar tādu pašu rindu secību kā df). Bez tā vienādās vērtības paliek noklusējuma secībā (stabila kārtošana).
     kart_papildus: {kolonna: nosaukums} – papildu kārtošanas izvēles (kolonnai jābūt df, to var paslēpt ar config None), izvēlnē pirmās;
     kart_bez: kolonnas, kuras izvēlnē nerāda.
+    pielip_kol: cik pirmās kolonnas pielīp, ritinot pa labi (noklusējums: "#" + logo = 2, citādi 1).
     """
     if df is None or df.empty:
         if atgriezt:
@@ -3260,7 +3456,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
             if "#" in df.columns:
                 df["#"] = range(numurs_no, numurs_no + len(df))
     # pielīpošās pirmās kolonnas (redzams, kurai komandai / spēlētājam pieder cipari, ritinot pa labi): "#" + logo vai pirmā kolonna
-    pielip = 2 if (len(kol) > 1 and str(kol[0]["label"]) == "#" and kol[1]["logo"]) else 1
+    pielip = pielip_kol or (2 if (len(kol) > 1 and str(kol[0]["label"]) == "#" and kol[1]["logo"]) else 1)
     for n_, c in enumerate(kol):
         c["pl"] = f" c{n_}" if n_ < pielip else ""
     galva = ""
@@ -5190,13 +5386,183 @@ def lapa_tiesnesi():
                 "PIM min": sp["pim_home"] + sp["pim_away"]}), hide_index=True, width="stretch")
 
 # ============================================================================
-# LAPA: KARSTĀKIE SPĒLĒTĀJI
+# JAUNAIS DIZAINS – KOPĪGIE ELEMENTI (kopš v1.1.58): lapas galva, segmentu pogas, kartītes, KPI kartītes ar līkni
+#   Lapas galva: lapas_galva() – uzraksts virs (piem., SPĒLĒTĀJI), virsraksts (pirmais vārds trekns, pārējie plāni), apraksts;
+#     konteiners galva_<x> (pa kreisi galva, pa labi gdala_<x> ar pogām).
+#   Kartīte: konteiners karte_<x> (fons, apmale, noapaļota); tās galva kgalva_<x>, filtri kfiltri_<x>.
+#   KPI: kpi_kartites_html() – 4 kartītes rindā (planšetē / telefonā 2).
+#   Segmentu pogas: visas izvele() / sledzis() grupas (konteineri pgr_*) – viena josla ar aktīvo izceltu ciānā.
+# ============================================================================
+DIZAINS_CSS = """<style>
+:root { --d-t: #e8edf7; --d-m: rgba(232,237,247,.68); --d-d: rgba(232,237,247,.48); --d-b: rgba(255,255,255,.10); --d-b2: rgba(255,255,255,.06);
+  --d-kart: rgba(9,14,66,.55); --d-kart-ena: 0 10px 30px rgba(0,0,25,.18); --d-c: #22d3ee; --d-c2: #67e8f9; --d-v: #a78bfa; --d-p: #f472b6;
+  --d-seg: rgba(255,255,255,.04); --d-seg-h: rgba(255,255,255,.06); --d-seg-akt: rgba(34,211,238,.13); --d-seg-loks: rgba(34,211,238,.34);
+  --d-flise: rgba(255,255,255,.035); --d-galva: #070c52; --d-sliede: rgba(255,255,255,.08); --d-x: rgba(255,255,255,.16);
+  --d-zals: #34d399; --d-dzelt: #fbbf24; --d-dzelt-t: #fcd34d; --d-sark: #f87171; }
+html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.72); --d-d: rgba(11,31,74,.52); --d-b: rgba(11,31,74,.10); --d-b2: rgba(11,31,74,.07);
+  --d-kart: rgba(255,255,255,.76); --d-kart-ena: 0 1px 2px rgba(11,31,74,.04), 0 14px 34px rgba(11,31,74,.08); --d-c: #0891b2; --d-c2: #0e7490;
+  --d-v: #7c3aed; --d-p: #db2777; --d-seg: rgba(255,255,255,.78); --d-seg-h: rgba(11,31,74,.05); --d-seg-akt: rgba(8,145,178,.12);
+  --d-seg-loks: rgba(8,145,178,.38); --d-flise: rgba(11,31,74,.035); --d-galva: #f5f8fc; --d-sliede: rgba(11,31,74,.08); --d-x: rgba(11,31,74,.16);
+  --d-zals: #059669; --d-dzelt: #d97706; --d-dzelt-t: #b45309; --d-sark: #dc2626; }
+
+/* ----- lapas galva ----- */
+[class*="st-key-galva_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 14px 28px !important; margin: .1rem 0 1.1rem; }
+[class*="st-key-galva_"] > div { width: auto !important; flex: 0 1 auto; min-width: 0; }
+[class*="st-key-galva_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+[class*="st-key-gdala_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px !important; }
+[class*="st-key-gdala_"] > div { width: auto !important; }
+.lg-u { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 11px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase;
+  color: var(--d-c); margin-bottom: 6px; }
+.lg-v { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 38px; font-weight: 800; letter-spacing: -.035em; line-height: 1.06; color: var(--d-t); }
+.lg-v span { font-weight: 300; }
+.lg-a { margin-top: 8px; font-size: 14.5px; line-height: 1.45; color: var(--d-m); max-width: 600px; }
+@media (max-width: 768px) { .lg-v { font-size: 30px; } .lg-a { font-size: 13.5px; } [class*="st-key-gdala_"] { justify-content: flex-start; } }
+
+/* ----- segmentu pogas (visas izvele / sledzis grupas) ----- */
+[class*="st-key-pg_"] { width: auto !important; gap: 5px !important; }
+.pg-lab { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); opacity: 1; margin: 0 0 0 .2rem; }
+[class*="st-key-pgr_"] { display: inline-flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 2px !important; width: auto !important; max-width: 100%;
+  padding: 3px !important; border-radius: 12px; background: var(--d-seg); border: 1px solid var(--d-b); box-sizing: border-box; }
+[class*="st-key-pgr_"] > div { width: auto !important; flex: 0 0 auto; }
+[class*="st-key-pgr_"] button { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 9px !important;
+  min-height: 32px !important; padding: 4px 13px !important; transform: none !important; transition: background .15s ease, color .15s ease; }
+[class*="st-key-pgr_"] button p { color: var(--d-m) !important; font-weight: 600 !important; font-size: 13.5px !important; }
+[class*="st-key-pgr_"] button:hover { background: var(--d-seg-h) !important; transform: none !important; box-shadow: none !important; }
+[class*="st-key-pgr_"] button:hover p { color: var(--d-t) !important; }
+[class*="st-key-pgr_"] button[data-testid="stBaseButton-primary"], [class*="st-key-pgr_"] button[kind="primary"] {
+  background: var(--d-seg-akt) !important; box-shadow: inset 0 0 0 1px var(--d-seg-loks) !important; }
+[class*="st-key-pgr_"] button[data-testid="stBaseButton-primary"] p, [class*="st-key-pgr_"] button[kind="primary"] p { color: var(--d-t) !important; }
+[class*="st-key-pgr_"] button:focus-visible { outline: 2px solid var(--d-c); outline-offset: 1px; }
+
+/* ----- kārtošanas poga virs tabulām ("⇅ Kārtot") – tāda pati kā segmentu pogas ----- */
+[class*="st-key-tbs_"] button { background: var(--d-seg) !important; border: 1px solid var(--d-b) !important; box-shadow: none !important;
+  border-radius: 10px !important; min-height: 32px !important; }
+[class*="st-key-tbs_"] button p { color: var(--d-m) !important; font-size: 13px !important; }
+[class*="st-key-tbs_"] button:hover { background: var(--d-seg-h) !important; } [class*="st-key-tbs_"] button:hover p { color: var(--d-t) !important; }
+
+/* ----- kartīte ----- */
+[class*="st-key-karte_"] { background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 20px; padding: 18px 20px 12px !important;
+  box-shadow: var(--d-kart-ena); gap: .7rem !important; }
+[class*="st-key-kgalva_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+  gap: 12px 20px !important; }
+[class*="st-key-kgalva_"] > div { width: auto !important; min-width: 0; }
+[class*="st-key-kgalva_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+[class*="st-key-kfiltri_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 8px 10px !important; align-items: center; justify-content: flex-end; }
+[class*="st-key-kfiltri_"] > div { width: auto !important; }
+[class*="st-key-kmin_"] { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; }
+[class*="st-key-kmin_"] > div { width: auto !important; }
+.kg-v { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 17px; font-weight: 700; color: var(--d-t); letter-spacing: -.01em; }
+.kg-a { font-size: 12.5px; color: var(--d-d); margin-top: 3px; }
+.kg-l { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; }
+[class*="st-key-karte_"] [data-testid="stCaptionContainer"] { color: var(--d-d) !important; }
+/* tabula kartītē: bez vertikālām līnijām, virsraksti ar lielajiem burtiem */
+[class*="st-key-karte_"] .tb { font-size: 13.5px; border: 0 !important; }
+[class*="st-key-karte_"] .tb :is(th, td) { border-left: 0 !important; border-right: 0 !important; border-top: 0 !important; }
+[class*="st-key-karte_"] .tb th { background: var(--d-galva) !important; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--d-d) !important; border-bottom: 1px solid var(--d-b) !important; padding-top: .55rem; padding-bottom: .55rem; }
+[class*="st-key-karte_"] .tb td { border-bottom: 1px solid var(--d-b2) !important; padding-top: .55rem; padding-bottom: .55rem; }
+[class*="st-key-karte_"] .tb td.c0, [class*="st-key-karte_"] .tb td.c1 { background: var(--d-galva) !important; }
+[class*="st-key-karte_"] .tb td.c0 { color: var(--d-d); font-weight: 600; }
+[class*="st-key-karte_"] .tb tbody tr:hover td { background: rgba(34,211,238,.05) !important; }
+@media (min-width: 1401px) { [class*="st-key-karte_"] .tb td.c0, [class*="st-key-karte_"] .tb td.c1 { background: transparent !important; } }
+
+/* ----- KPI kartītes ----- */
+.kk-r { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 16px; }
+.kk { position: relative; overflow: hidden; background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 18px 13px;
+  box-shadow: var(--d-kart-ena); min-width: 0; }
+.kk-u { display: flex; align-items: center; gap: 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--d-d);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kk-u i { flex: none; width: 13px; height: 13px; background: var(--d-c); -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+.kk-v { display: flex; align-items: center; gap: 9px; margin-top: 8px; min-width: 0; }
+.kk-v .s { flex: none; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 26px; font-weight: 800; color: var(--d-t); letter-spacing: -.02em; line-height: 1.1; }
+.kk-v .n { font-size: 15px; font-weight: 600; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.kk-v .n.liels { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.kk-v img { flex: none; width: 30px; height: 30px; object-fit: contain; }
+.kk-a { font-size: 12.5px; color: var(--d-d); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kk.ar-l .kk-a { padding-right: 112px; }
+.kk-l { position: absolute; right: 14px; bottom: 12px; width: 104px; height: 34px; }
+@media (max-width: 1100px) { .kk-r { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .kk-r { gap: 10px; } .kk { padding: 12px 13px; } .kk-l { display: none; } .kk.ar-l .kk-a { padding-right: 0; }
+  .kk-v .s { font-size: 22px; } .kk-v .n.liels { font-size: 17px; } .kk-v .n { font-size: 13.5px; white-space: normal; line-height: 1.25; }
+  .kk-u { font-size: 9.5px; letter-spacing: .1em; white-space: normal; line-height: 1.3; } .kk-a { white-space: normal; line-height: 1.35; font-size: 12px; } }
+/* esošās KPI kartītes (Picks, Fakti u.c.) tādā pašā izskatā */
+html .kpi, html .kn { background: var(--d-kart) !important; border: 1px solid var(--d-b) !important; border-radius: 18px; box-shadow: var(--d-kart-ena); }
+html .kpi-l { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; color: var(--d-d); opacity: 1; }
+html .kpi-v { color: var(--d-t); }
+
+/* ----- Karstākie spēlētāji: šūnas ----- */
+.ksp { display: inline-flex; align-items: center; gap: 11px; }
+.ksp img { width: 32px !important; height: 32px !important; max-width: none !important; object-fit: contain; flex: none; }
+.ksp b { display: block; font-weight: 700; font-size: 14px; color: var(--d-t); }
+.ksp small { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--d-d); margin-top: 1px; white-space: nowrap; }
+.ksp small .kss { gap: 5px; }
+.kh { display: inline-flex; align-items: center; gap: 9px; }
+.kh b { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 800; min-width: 2rem; text-align: right; color: var(--d-t); }
+.kh-j { display: inline-block; width: 92px; height: 6px; border-radius: 6px; background: var(--d-sliede); overflow: hidden; }
+.kh-j .kh-f { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--d-c), var(--d-v), var(--d-p)); }
+.tb .kh.spw { border-bottom: 0; }
+.fb.kser { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap;
+  border: 1px solid var(--d-b); color: var(--d-d); }
+.kser.k { background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.38); color: var(--d-dzelt-t); }
+.kser svg { width: 11px; height: 11px; }
+.fb.kf .kst b { background: var(--d-c); } .fb.kf .kst b.v { background: var(--d-v); }
+
+/* ----- šaurāki ekrāni: tabula kartītē ritinās horizontāli (virsraksta rinda pielīp lodziņa augšā) ----- */
+@media (max-width: 1400px) {
+  [class*="st-key-karte_"] .tb-wrap { overflow-x: auto; }
+  [class*="st-key-karte_"] .tb-wrap.garsa { max-height: 72vh; overflow: auto; overscroll-behavior: contain; }
+  [class*="st-key-karte_"] .tb thead th { top: 0 !important; }
+}
+@media (max-width: 768px) {
+  [class*="st-key-kfiltri_"] { justify-content: flex-start; }
+  [class*="st-key-karte_"] { padding: 16px 14px 10px !important; border-radius: 18px; }
+}
+</style>"""
+
+
+def lapas_galva(uzraksts, virsraksts, apraksts=""):
+    """Lapas galva: uzraksts virs (ciāns), virsraksts (pirmais vārds trekns, pārējie plāni), apraksts zem. Teksti tiek tulkoti šeit."""
+    e = _html.escape
+    pirmais, _, parejie = T(virsraksts).partition(" ")
+    v = e(pirmais) + (f" <span>{e(parejie)}</span>" if parejie else "")
+    return (f'<div class="lg"><div class="lg-u">{e(T(uzraksts))}</div><div class="lg-v" role="heading" aria-level="1">{v}</div>'
+            + (f'<div class="lg-a">{e(T(apraksts))}</div>' if apraksts else "") + "</div>")
+
+
+def likne_svg(vertibas, krasa="#22d3ee"):
+    """Maza līkne KPI kartītei (vecākā → jaunākā vērtība)."""
+    v = [float(x) for x in vertibas if x is not None and not pd.isna(x)]
+    if len(v) < 2:
+        return ""
+    w, h, mx = 104, 34, max(max(v), 1.0)
+    pts = [(3 + i * (w - 6) / (len(v) - 1), h - 4 - (x / mx) * (h - 10)) for i, x in enumerate(v)]
+    lin = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    lauk = f"M{pts[0][0]:.1f},{h} L" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + f" L{pts[-1][0]:.1f},{h} Z"
+    gid = f"kl{zlib.crc32(lin.encode()) % 1000000}"
+    return (f'<svg class="kk-l" viewBox="0 0 {w} {h}" aria-hidden="true"><defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0" stop-color="{krasa}" stop-opacity=".34"/><stop offset="1" stop-color="{krasa}" stop-opacity="0"/></linearGradient></defs>'
+            f'<path d="{lauk}" fill="url(#{gid})"/><polyline points="{lin}" fill="none" stroke="{krasa}" stroke-width="2" stroke-linejoin="round" '
+            f'stroke-linecap="round"/><circle cx="{pts[-1][0]:.1f}" cy="{pts[-1][1]:.1f}" r="2.8" fill="{krasa}"/></svg>')
+
+
+def kpi_kartite(uzraksts, vertiba_html, apraksts="", ikona=None, likne=""):
+    """Viena KPI kartīte (teksti jau tulkoti; vertiba_html – gatavs HTML)."""
+    e = _html.escape
+    ik = f"<i style='--ik: {_ik_url(ikona)}'></i>" if ikona else ""
+    return (f'<div class="kk{" ar-l" if likne else ""}"><div class="kk-u">{ik}{e(uzraksts)}</div><div class="kk-v">{vertiba_html}</div>'
+            f'<div class="kk-a">{e(apraksts)}</div>{likne}</div>')
+
+
+# ============================================================================
+# LAPA: KARSTĀKIE SPĒLĒTĀJI (jaunais dizains kopš v1.1.58)
 # ============================================================================
 KARST_IK = {                                                 # B variants: vienkrāsainas SVG ikonas (krāsa no CSS, kā formas stabiņiem)
     "f": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 1s1 3.5-1.5 6.5S8 12 9 15c-2-1-3-3-3-5C3 13 3 22 12 23c6 0 9-4 9-9 0-6-5-8-7.5-13z"/></svg>',
     "m": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>',
     "v": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>',
 }
+POZ_NOS = {"C": "Centrs", "L": "Kreisais malējais", "R": "Labais malējais", "D": "Aizsargs"}
 
 
 def _ik_html(veids, kl, n=""):
@@ -5204,73 +5570,114 @@ def _ik_html(veids, kl, n=""):
     return f'<span class="kss"><span class="kik {kl}">{KARST_IK[veids] * (2 if kl == "f3" else 1)}{n}</span></span>'
 
 
+@st.cache_data(show_spinner=False)
+def karsto_lideri(versija, logs=5):
+    """Līgas līderi KPI kartītēm: katra spēlētāja pēdējās `logs` spēles; tikai aktīvie (spēlējuši savas komandas pēdējā spēlē).
+    Atgriež {"varti": (vārds, komanda, skaits, [pa spēlēm]), "metieni": (...), "serija": (vārds, komanda, spēles)} vai None."""
+    sk = ielasit_papildu("speletaji", versija)
+    if sk is None or sk.empty:
+        return None
+    x = sk[["datums", "game_id", "team", "playerId", "vards", "goals", "points", "sog"]].copy()
+    x["_d"] = pd.to_datetime(x["datums"], errors="coerce")
+    x = x.sort_values(["playerId", "_d", "game_id"])
+    kom_ped = x.groupby("team")["_d"].max()
+    sp = x.groupby("playerId").agg(_d=("_d", "max"), team=("team", "last"), vards=("vards", "last"))
+    aktivi = sp.index[sp["_d"] >= sp["team"].map(kom_ped)]
+    x = x[x["playerId"].isin(aktivi)]
+    if x.empty:
+        return None
+    w = x.groupby("playerId").tail(logs)
+    s = w.groupby("playerId").agg(G=("goals", "sum"), P=("points", "sum"), SOG=("sog", "sum"))
+    out = {}
+    for atsl, kol, papild in (("varti", "G", "P"), ("metieni", "SOG", "G")):
+        pid = s.sort_values([kol, papild], ascending=False).index[0]
+        vert = w[w["playerId"] == pid]["goals" if kol == "G" else "sog"].fillna(0).tolist()
+        out[atsl] = (sp.at[pid, "vards"], sp.at[pid, "team"], int(s.at[pid, kol]), vert)
+    ser = x.groupby("playerId")["points"].agg(lambda v: da._trailing_serija(v.fillna(0).values))
+    pts = x.groupby("playerId")["points"].sum()
+    pid = pd.DataFrame({"s": ser, "p": pts}).sort_values(["s", "p"], ascending=False).index[0]
+    out["serija"] = (sp.at[pid, "vards"], sp.at[pid, "team"], int(ser.at[pid]))
+    return out
+
+
 def lapa_karstie():
     sk = ielasit_papildu("speletaji", VERSIJA)
     if sk is None:
         st.info("Spēlētāju dati (sezonas/speletaji.csv) vēl nav pieejami.")
         return
-
-    with st.expander("Kā tiek noteikts, ka spēlētājs ir karsts?"):
-        st.markdown(
-            "**Logs.** Vienmēr tiek skatītas spēlētāja pēdējās 5 spēles (ja nospēlēts mazāk – visas). Rādītājs – punkti, vārti vai piespēles "
-            "(punkti = vārti + piespēles). Pozīcijas filtrs atdala uzbrucējus un aizsargus, jo aizsargiem līgas vidējais ir daudz zemāks.\n\n"
-            "**Kārtot: Karstākie kopā** (noklusējums) – kopējais **karstums 0–100** no četrām daļām:\n"
-            "1. **Forma pret līgu – 40 %.** Cik logā iegūts vairāk par līgas vidējo savā pozīcijā (ņemot vērā spēļu skaitu). "
-            "Šī daļa atbild uz jautājumu “vai viņš tagad spēlē augstā līmenī”, tāpēc augšā ir arī zvaigznes (piem., McDavid), kas spēlē labi visu laiku.\n"
-            "2. **Virs savas normas – 30 %.** Indekss z (sk. zemāk): cik spēlētājs pārspēj pats sevi. Ja viņš spēlē zem savas normas, šī daļa nedaudz atņem.\n"
-            "3. **Sērija – 20 %.** Spēles pēc kārtas ar rādītāju; pilnu svaru dod ~10 spēļu sērija (līdz 15 – vēl nedaudz vairāk).\n"
-            "4. **Pamatotība – 10 %.** Vai metienu skaits logā audzis pret sezonas vidējo (līdz ±50 %). Vairāk metienu nozīmē, ka forma nav tikai veiksme. "
-            "Piespēlēm metieni neko nepasaka, tāpēc tur šī daļa visiem ir vienāda.\n\n"
-            f"Līmeņi: **70+** ļoti karsts {_ik_html('f', 'f3')}, **50–69** karsts {_ik_html('f', 'f2')}, **30–49** silts, zem 30 – parasti.\n\n"
-            "**Kārtot: Virs savas normas** – tikai indekss **z** = (faktiskais − gaidāmais) / √gaidāmais. Gaidāmais = spēlētāja iepriekšējo spēļu vidējais "
-            "(pirms loga), pievilkts pie līgas vidējā ar 10 spēlēm, lai jaunam vai maz spēlējušam spēlētājam tas būtu tuvu līgas vidējam; reizināts ar spēlēm logā. "
-            f"0 = parasts līmenis, **1+** silts, **2+** karsts {_ik_html('f', 'f2')}, **3+** ļoti karsts {_ik_html('f', 'f3')}. Šajā režīmā augšā ir tie, kas pēkšņi spēlē daudz labāk nekā parasti "
-            "(arī vidējie spēlētāji), bet zvaigzne, kas spēlē savā ierastajā augstajā līmenī, ir zemāk.\n\n"
-            "**Kas tiek sarakstā.** Vismaz izvēlētais spēļu skaits logā (slīdnis) un rādītājs vismaz **2 dažādās** spēlēs – viena “uzspridzināta” spēle nepadara karstu. "
-            f"Papildus tiek iekļauti spēlētāji ar rādītāju **{da.VIETAS_SERIJAS_SLIEKSNIS}+ mājas** {_ik_html('m', 'm')} vai **izbraukuma** {_ik_html('v', 'v')} spēlēs pēc kārtas "
-            "(skaitot tikai attiecīgās vietas spēles), pat ja kopējā forma nav izcila. Rāda līdz 50 spēlētājiem.\n\n"
-            "**Simboli un kolonnas**\n"
-            f"- Zem vārda: {_ik_html('f', 'f3')} ļoti karsts, {_ik_html('f', 'f2')} karsts; {_ik_html('m', 'm', '4')} / {_ik_html('v', 'v', '5')} – "
-            "rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (krāsas kā formas stabiņiem). Uzvedot peli uz ikonas – paskaidrojums.\n"
-            "- **Forma:** 5 stabiņi – katra loga spēle no vecākās (pa kreisi) uz jaunāko; augstums = rādītājs spēlē, zils – mājās, violets – izbraukumā, "
-            "zems pelēks – 0. Uzvedot peli uz stabiņa – datums, pretinieks, G un A. Zīmīte labajā pusē – karstums (vai z režīmā “Virs savas normas”), "
-            "krāsa: sarkana – ļoti karsts, oranža – karsts, dzeltena – silts, pelēka – parasti.\n"
-            "- **Logā:** vārti, piespēles un punkti logā; zem tiem – vidēji spēlē un spēļu skaits.\n"
-            "- **Sērija:** spēles pēc kārtas ar rādītāju (no jaunākās). **Sezonā:** vidēji spēlē visā sezonā.\n"
-            "- **Nāk. sp.:** gaidāmais nākamajā spēlē = 75 % sezonas vidējais + 25 % loga vidējais (abi pievilkti pie līgas vidējā). "
-            "Hokejā forma saglabājas tikai nedaudz – liela daļa uzliesmojumu ir veiksme, tāpēc prognoze ir piesardzīga.\n"
-            "- **Sezona īsumā:** sezonas spēles, G, A, P un metieni. Uzvedot peli (telefonā – pieskaroties) – **“Kāpēc karsts”**: cik iegūts logā, "
-            "sērijas, vai auguši metieni (pamatots) vai ļoti augsts šaušanas % (var būt veiksme), un vai audzis laiks laukumā (+1 min un vairāk).\n\n"
-            "**Ņem vērā.** Sezonas sākumā izlase ir maza, tāpēc vietas var strauji mainīties. Pretinieku stiprums netiek ņemts vērā. "
-            "Tā ir statistikas indikācija, nevis garantija.", unsafe_allow_html=True)
-
+    e = _html.escape
     max_gp = int(sk.groupby("playerId").size().max())
-    s1, _ = st.columns([1, 2])                              # minimālais spēļu skaits: uzreiz zem skaidrojuma
-    with s1:
-        min_sp = st.slider("Minimālais spēļu skaits logā", 2, 5, max(2, min(3, max_gp)), key="ks_min",
-                               help="Viena spēle nekad netiek ņemta vērā; agrā sezonā logā var būt mazāk spēļu")
-    logs_t = "Pēdējās 5"                                   # logs vienmēr pēdējās 5 spēles
-    with st.container(key="frinda_ks"):                   # Rādītājs, Pozīcija un Kārtot blakus pa kreisi
-        metrika = izvele("Rādītājs", ["Punkti", "Vārti", "Piespēles"], key="ks_m")
-        poz = sledzis("Pozīcija", ["Uzbrucēji", "Aizsargi"], "Visi", key="ks_poz")
-        kart = izvele("Kārtot", ["Karstākie kopā", "Virs savas normas"], key="ks_kart")
+    min_noklus = str(max(2, min(3, max_gp)))
+    # izvēles (pogas ir zemāk – galvā un kartītē; vērtības vajag jau tagad, lai aprēķinātu tabulu un KPI)
+    MET, POZ, MIN = ["Punkti", "Vārti", "Piespēles"], ["Visi", "Uzbrucēji", "Aizsargi"], ["2", "3", "4", "5"]
+    metrika = _izv_vertiba("ks_m", MET, "Punkti")
+    poz = _izv_vertiba("ks_poz2", POZ, "Visi")
+    min_sp = int(_izv_vertiba("ks_min2", MIN, min_noklus))
 
+    with st.container(key="galva_ks"):
+        st.markdown(lapas_galva("Spēlētāji", "Karstākie spēlētāji",
+                                "Kurš tieši tagad spēlē virs sava līmeņa – atjaunots katru rītu pēc spēlēm."), unsafe_allow_html=True)
+        with st.container(key="gdala_ks"):
+            kart = izvele("", ["Karstākie kopā", "Virs savas normas"], key="ks_kart")
+
+    logs = 5                                               # logs vienmēr pēdējās 5 spēles
     mkods = {"Punkti": "punkti", "Vārti": "vardi", "Piespēles": "piespeles"}[metrika]
     nos = {"punkti": "punkti", "vardi": "vārti", "piespeles": "piespēles"}[mkods]
     kol_m = {"punkti": "points", "vardi": "goals", "piespeles": "assists"}[mkods]
     norma = kart == "Virs savas normas"
-    logs = int(logs_t.split()[-1])
     res = da.karstie_speletaji(sk, mkods, logs, min_sp, kartot="norma" if norma else "kopa")
     if not res.empty:
         res = res[(res["z"].notna()) | res["tr_serija"]] if norma else res[res["karstums"].notna() | res["tr_serija"]]
     if not res.empty and poz != "Visi":
         res = res[res["grupa"] == ("D" if poz == "Aizsargi" else "F")]
-    if res.empty:
-        st.info("Nav spēlētāju, kas atbilst nosacījumiem (nepietiek spēļu vai rādītājs bijis tikai vienā spēlē). "
-                "Pamēģini samazināt minimālo spēļu skaitu vai izvēlēties garāku logu.")
-        return
     res = res.head(50)
 
+    # ---- KPI: karstākais (tabulas pirmais) + līgas līderi pēdējās 5 spēlēs ----
+    kk = []
+    if not res.empty:
+        r0 = res.iloc[0]
+        if norma:
+            apr = T("{} {} pēdējās {} · virs normas {}σ", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['z']:+.1f}") if pd.notna(r0["z"]) else ""
+        else:
+            apr = T("{} {} pēdējās {} · karstums {}/100", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['karstums']:.0f}") if pd.notna(r0["karstums"]) else ""
+        kk.append(kpi_kartite(T("Visvairāk virs normas") if norma else T("Karstākais šobrīd"),
+                              f'<img src="{e(da.logo_url(r0["Komanda"]))}" alt=""><span class="n liels">{e(r0["Speletajs"])}</span>', apr, "hot-players"))
+    lid = karsto_lideri(VERSIJA, logs)
+    if lid:
+        v_, k_, n_, vert = lid["varti"]
+        kk.append(kpi_kartite(T("Visvairāk vārtu · pēdējās 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
+                              da.pilns_nosaukums(k_), "xg", likne_svg(vert, "#22d3ee")))
+        v_, k_, n_ = lid["serija"]
+        kk.append(kpi_kartite(T("Garākā punktu sērija"), f'<span class="s">{e(T("{} sp.", n_))}</span><span class="n">{e(v_)}</span>',
+                              da.pilns_nosaukums(k_), "ot-so"))
+        v_, k_, n_, vert = lid["metieni"]
+        kk.append(kpi_kartite(T("Visvairāk metienu · pēdējās 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
+                              da.pilns_nosaukums(k_), "predictions", likne_svg(vert, "#a78bfa")))
+    if kk:
+        st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
+
+    # ---- tabulas kartīte ----
+    with st.container(key="karte_ks"):
+        with st.container(key="kgalva_ks"):
+            st.markdown(f'<div class="kg-v">{e(T("Karstākie spēlētāji"))}</div><div class="kg-a">'
+                        + e(T("Pēdējās {} spēles · kārtots pēc kopējā karstuma", logs) if not norma else
+                            T("Pēdējās {} spēles · kārtots pēc tā, cik spēlētājs pārspēj savu normu", logs)) + "</div>", unsafe_allow_html=True)
+            with st.container(key="kfiltri_ks"):
+                izvele("", MET, key="ks_m")
+                izvele("", POZ, key="ks_poz2")
+                with st.container(key="kmin_ks"):
+                    st.markdown(f'<span class="kg-l">{e(T("Min. spēles"))}</span>', unsafe_allow_html=True)
+                    izvele("", MIN, default=min_noklus, key="ks_min2")
+        if res.empty:
+            st.info("Nav spēlētāju, kas atbilst nosacījumiem (nepietiek spēļu vai rādītājs bijis tikai vienā spēlē). "
+                    "Pamēģini samazināt minimālo spēļu skaitu vai izvēlēties garāku logu.")
+        else:
+            _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs)
+    with st.expander("Kā tiek noteikts, ka spēlētājs ir karsts?"):
+        _karsto_skaidrojums()
+
+
+def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
     e = _html.escape
     speles_df = da.speletaju_speles(sk[sk["playerId"].isin(res.index)], RAW, logs)
 
@@ -5283,7 +5690,7 @@ def lapa_karstie():
 
     rad_v = {"punkti": "punktu", "vardi": "vārtiem", "piespeles": "piespēli"}[mkods]
 
-    def _liesmas(r):                                        # statuss zem vārda (B): liesmas + mājas / izbraukuma sērija
+    def _liesmas(r):                                        # statuss: liesmas + mājas / izbraukuma sērija
         lv = _limenis(r)
         d_ = []
         if lv >= 2:
@@ -5294,7 +5701,24 @@ def lapa_karstie():
             d_.append(f'<span class="kik v" title="{int(r.ser_viesos)} izbraukuma spēles pēc kārtas ar {rad_v}">{KARST_IK["v"]}{int(r.ser_viesos)}</span>')
         return "".join(d_)
 
-    def _forma(pid, r):                                     # 5 stabiņi (vecākā → jaunākā) + karstuma zīmīte
+    def _speletajs(r):
+        st_ = _liesmas(r)
+        return (f'<span class="fb ksp"><img src="{e(da.logo_url(r.Komanda))}" alt=""><span><b>{e(r.Speletajs)}</b>'
+                f'<small>{e(r.Komanda)} · {e(T(POZ_NOS.get(r.Poz, r.Poz)))}' + (f'<span class="kss">{st_}</span>' if st_ else "") + "</small></span></span>")
+
+    def _karstums(r, r_):                                   # skaitlis + josla; uzvedot peli – "Kāpēc karsts" un sezona īsumā
+        if norma:
+            v = r.z
+            txt, pl = (f"{v:+.1f}" if pd.notna(v) else "–"), (0 if pd.isna(v) else max(0, min(100, v / 4 * 100)))
+        else:
+            v = r.karstums
+            txt, pl = (f"{v:.0f}" if pd.notna(v) else "–"), (0 if pd.isna(v) else max(0, min(100, v)))
+        sez = T("{} sp · {}G {}A {}P · {} metieni", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
+        return (f'<span class="fb kh spw" tabindex="0"><b>{txt}</b><span class="kh-j"><span class="kh-f" style="width:{pl:.0f}%"></span></span>'
+                f'<span class="bubble"><span class="bt">{e(T("Kāpēc karsts"))}</span>{e(da.karstuma_teksts(r_, mkods))}'
+                f'<span class="bl">{e(T("Sezonā"))}: {e(sez)}</span></span></span>')
+
+    def _forma(pid):                                        # 5 stabiņi (vecākā → jaunākā)
         g = speles_df[speles_df["playerId"] == pid].iloc[::-1]
         st_ = ""
         for x in g.itertuples():
@@ -5303,49 +5727,88 @@ def lapa_karstie():
             kl = "m" if x.vieta == "Mājās" else "v"
             tip = f"{x.datums:%d.%m} · {'mājās' if kl == 'm' else 'izbr.'} vs {x.pretinieks} · {int(x.goals)}G {int(x.assists)}A"
             st_ += f'<b class="{kl}{" n" if v == 0 else ""}" style="height:{h}px" title="{e(tip)}"></b>'
-        if norma:
-            val, lab = (f"{r.z:+.1f}" if pd.notna(r.z) else "–"), "virs savas normas (z): 1+ silts, 2+ karsts, 3+ ļoti karsts"
-        else:
-            val, lab = (f"{r.karstums:.0f}" if pd.notna(r.karstums) else "–"), "karstums 0–100: 30+ silts, 50+ karsts, 70+ ļoti karsts"
-        kr = f"k{_limenis(r)}"
-        return f'<span class="fb kf"><span class="kst">{st_}</span><span class="kchip {kr}" title="{e(lab)}">{val}</span></span>'
+        return f'<span class="fb kf"><span class="kst">{st_}</span></span>'
+
+    def _serija(n):
+        n = int(n)
+        if n < 1:
+            return '<span class="fb kser">–</span>'
+        return (f'<span class="fb kser{" k" if n >= 5 else ""}">' + (KARST_IK["f"] if n >= 5 else "") + f'{e(T("{} sp.", n))}</span>')
 
     vis = pd.DataFrame({
-        "Spēlētājs": [f'<span class="fb kv"><span class="knm">{e(r.Speletajs)}</span>'
-                      + (f'<span class="kss">{_liesmas(r)}</span>' if _liesmas(r) else "") + "</span>" for r in res.itertuples()],
-        "Komanda": [da.logo_url(k) for k in res["Komanda"]], "Poz": res["Poz"].values,
-        "Forma": [_forma(pid, r) for pid, r in zip(res.index, res.itertuples())],
-        "Logā": [f'<span class="fb kv"><span>{int(r.G_w)}G {int(r.A_w)}A · <b>{int(r.P_w)}P</b></span>'
-                 f'<span class="ksm">{r.vid_w:.2f} / sp. · {int(r.n_w)} sp.</span></span>' for r in res.itertuples()],
-        "Sērija": res["serija"].astype(int).values,
+        "#": range(1, len(res) + 1),
+        "Spēlētājs": [_speletajs(r) for r in res.itertuples()],
+        "Virs normas" if norma else "Karstums": [_karstums(r, r_) for r, (_, r_) in zip(res.itertuples(), res.iterrows())],
+        f"Forma · {nos}": [_forma(pid) for pid in res.index],
+        "G": res["G_w"].astype(int).values, "A": res["A_w"].astype(int).values, "P": res["P_w"].astype(int).values,
+        "Metieni": res["SOG_w"].astype(int).values,
+        "Sērija": [_serija(n) for n in res["serija"]],
         "Sezonā": res["vid_sez"].values,
         "Nāk. sp.": res["gaidamie_nakamaja"].values,
-        "Sezona īsumā": [f'<span class="fb kv"><span class="spw" tabindex="0">{int(r.GP)} sp · {int(r.G_sez)}G {int(r.A_sez)}A {int(r.P_sez)}P · '
-                         f'{int(r.SOG_sez)} metieni<span class="bubble"><span class="bt">Kāpēc karsts</span>{e(da.karstuma_teksts(r_, mkods))}</span></span></span>'
-                         for r, (_, r_) in zip(res.itertuples(), res.iterrows())],
+        **({"Karstums kopā": res["karstums"].values} if norma else {"Pret normu": res["z"].values}),
     })
     pask = {
         "Spēlētājs": f"Zem vārda: divas sarkanas liesmas – ļoti karsts, oranža liesma – karsts; zila māja / violeta lidmašīna ar skaitli – rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (no {da.VIETAS_SERIJAS_SLIEKSNIS})",
-        "Forma": f"Stabiņi – {nos} katrā loga spēlē (vecākā → jaunākā; zils = mājās, violets = izbraukumā; uzvedot peli – spēle). "
-                 + ("Zīmīte – indekss virs savas normas (z): 1+ silts, 2+ karsts, 3+ ļoti karsts." if norma else
-                    "Zīmīte – kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): "
-                    "30+ silts, 50+ karsts, 70+ ļoti karsts."),
-        "Logā": f"Vārti, piespēles un punkti pēdējās {logs} spēlēs; zem – {nos} spēlē logā",
+        "Karstums": "Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts. "
+                    "Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā",
+        "Virs normas": "Indekss virs savas normas (z): 1+ silts, 2+ karsts, 3+ ļoti karsts. Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā",
+        f"Forma · {nos}": f"Stabiņi – {nos} katrā loga spēlē (vecākā → jaunākā; ciāns = mājās, violets = izbraukumā; uzvedot peli – spēle)",
+        "G": f"Vārti pēdējās {logs} spēlēs", "A": f"Piespēles pēdējās {logs} spēlēs", "P": f"Punkti pēdējās {logs} spēlēs",
+        "Metieni": f"Metieni pēdējās {logs} spēlēs",
         "Sērija": f"Spēles pēc kārtas ar {'punktu' if mkods == 'punkti' else ('vārtiem' if mkods == 'vardi' else 'piespēli')}",
         "Sezonā": f"Vidēji {nos} spēlē visā sezonā",
         "Nāk. sp.": f"Gaidāmie {nos} nākamajā spēlē: 75% sezonas vidējais + 25% pēdējo spēļu vidējais (abi pievilkti pie līgas vidējā)",
-        "Sezona īsumā": "Sezonas kopsavilkums. Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts",
+        "Pret normu": "Indekss z: cik spēlētājs logā pārspēj savu līdzšinējo līmeni (0 = parasts līmenis, 2+ karsts)",
+        "Karstums kopā": "Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts",
     }
     vis["_kar"] = (res["z"] if norma else res["karstums"]).values           # paslēptas kolonnas – tikai kārtošanai
-    vis["_P"], vis["_G"], vis["_A"] = res["P_w"].values, res["G_w"].values, res["A_w"].values
-    df_html(vis, config={"_kar": None, "_P": None, "_G": None, "_A": None},
-            formati={"Sezonā": "{:.2f}", "Nāk. sp.": "{:.2f}"}, paskaidr=pask, logo_kol=("Komanda",),
-            kart_papildus={"_kar": "Virs normas (z)" if norma else "Karstums", "_P": "Punkti logā", "_G": "Vārti logā", "_A": "Piespēles logā"},
-            kart_bez=("Poz",))
+    vis["_ser"] = res["serija"].values
+    df_html(vis, config={"_kar": None, "_ser": None},
+            formati={"Sezonā": "{:.2f}", "Nāk. sp.": "{:.2f}", "Pret normu": "{:+.1f}σ", "Karstums kopā": "{:.0f}"}, paskaidr=pask,
+            kart_papildus={"_kar": "Virs normas (z)" if norma else "Karstums", "_ser": "Sērija"},
+            kart_bez=("#",), pielip_kol=2)
     st.caption(("Kārtots pēc kopējā karstuma (forma, sērija, virs savas normas, metieni). " if not norma else
                 "Kārtots pēc tā, cik spēlētājs pārspēj savu līdzšinējo līmeni. ")
-               + f"Logs: {logs_t.lower()} (ja spēlētājs nospēlējis mazāk, tiek ņemtas visas viņa spēles). "
+               + f"Logs: pēdējās 5 (ja spēlētājs nospēlējis mazāk, tiek ņemtas visas viņa spēles). "
                "Sezonas sākumā izlase ir maza, tāpēc rangs var strauji mainīties. Tā ir statistikas indikācija, nevis garantija.")
+
+
+def _karsto_skaidrojums():
+    st.markdown(
+        "**Logs.** Vienmēr tiek skatītas spēlētāja pēdējās 5 spēles (ja nospēlēts mazāk – visas). Rādītājs – punkti, vārti vai piespēles "
+        "(punkti = vārti + piespēles). Pozīcijas filtrs atdala uzbrucējus un aizsargus, jo aizsargiem līgas vidējais ir daudz zemāks.\n\n"
+        "**Kārtot: Karstākie kopā** (noklusējums) – kopējais **karstums 0–100** no četrām daļām:\n"
+        "1. **Forma pret līgu – 40 %.** Cik logā iegūts vairāk par līgas vidējo savā pozīcijā (ņemot vērā spēļu skaitu). "
+        "Šī daļa atbild uz jautājumu “vai viņš tagad spēlē augstā līmenī”, tāpēc augšā ir arī zvaigznes (piem., McDavid), kas spēlē labi visu laiku.\n"
+        "2. **Virs savas normas – 30 %.** Indekss z (sk. zemāk): cik spēlētājs pārspēj pats sevi. Ja viņš spēlē zem savas normas, šī daļa nedaudz atņem.\n"
+        "3. **Sērija – 20 %.** Spēles pēc kārtas ar rādītāju; pilnu svaru dod ~10 spēļu sērija (līdz 15 – vēl nedaudz vairāk).\n"
+        "4. **Pamatotība – 10 %.** Vai metienu skaits logā audzis pret sezonas vidējo (līdz ±50 %). Vairāk metienu nozīmē, ka forma nav tikai veiksme. "
+        "Piespēlēm metieni neko nepasaka, tāpēc tur šī daļa visiem ir vienāda.\n\n"
+        f"Līmeņi: **70+** ļoti karsts {_ik_html('f', 'f3')}, **50–69** karsts {_ik_html('f', 'f2')}, **30–49** silts, zem 30 – parasti.\n\n"
+        "**Kārtot: Virs savas normas** – tikai indekss **z** = (faktiskais − gaidāmais) / √gaidāmais. Gaidāmais = spēlētāja iepriekšējo spēļu vidējais "
+        "(pirms loga), pievilkts pie līgas vidējā ar 10 spēlēm, lai jaunam vai maz spēlējušam spēlētājam tas būtu tuvu līgas vidējam; reizināts ar spēlēm logā. "
+        f"0 = parasts līmenis, **1+** silts, **2+** karsts {_ik_html('f', 'f2')}, **3+** ļoti karsts {_ik_html('f', 'f3')}. Šajā režīmā augšā ir tie, kas pēkšņi spēlē daudz labāk nekā parasti "
+        "(arī vidējie spēlētāji), bet zvaigzne, kas spēlē savā ierastajā augstajā līmenī, ir zemāk.\n\n"
+        "**Kas tiek sarakstā.** Vismaz izvēlētais spēļu skaits logā (izvēle “Min. spēles”) un rādītājs vismaz **2 dažādās** spēlēs – viena “uzspridzināta” spēle nepadara karstu. "
+        f"Papildus tiek iekļauti spēlētāji ar rādītāju **{da.VIETAS_SERIJAS_SLIEKSNIS}+ mājas** {_ik_html('m', 'm')} vai **izbraukuma** {_ik_html('v', 'v')} spēlēs pēc kārtas "
+        "(skaitot tikai attiecīgās vietas spēles), pat ja kopējā forma nav izcila. Rāda līdz 50 spēlētājiem.\n\n"
+        "**Simboli un kolonnas**\n"
+        f"- Zem vārda: komanda un pozīcija; {_ik_html('f', 'f3')} ļoti karsts, {_ik_html('f', 'f2')} karsts; {_ik_html('m', 'm', '4')} / {_ik_html('v', 'v', '5')} – "
+        "rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (krāsas kā formas stabiņiem). Uzvedot peli uz ikonas – paskaidrojums.\n"
+        "- **Karstums:** skaitlis 0–100 un josla (režīmā “Virs savas normas” – indekss z). Uzvedot peli (telefonā – pieskaroties) – **“Kāpēc karsts”**: "
+        "cik iegūts logā, sērijas, vai auguši metieni (pamatots) vai ļoti augsts šaušanas % (var būt veiksme), vai audzis laiks laukumā (+1 min un vairāk), "
+        "un sezona īsumā.\n"
+        "- **Forma:** 5 stabiņi – katra loga spēle no vecākās (pa kreisi) uz jaunāko; augstums = rādītājs spēlē, ciāns – mājās, violets – izbraukumā, "
+        "zems pelēks – 0. Uzvedot peli uz stabiņa – datums, pretinieks, G un A.\n"
+        "- **G, A, P, Metieni:** vārti, piespēles, punkti un metieni logā.\n"
+        "- **Sērija:** spēles pēc kārtas ar rādītāju (no jaunākās); ar liesmu – 5 un vairāk. **Sezonā:** vidēji spēlē visā sezonā.\n"
+        "- **Nāk. sp.:** gaidāmais nākamajā spēlē = 75 % sezonas vidējais + 25 % loga vidējais (abi pievilkti pie līgas vidējā). "
+        "Hokejā forma saglabājas tikai nedaudz – liela daļa uzliesmojumu ir veiksme, tāpēc prognoze ir piesardzīga.\n"
+        "- **Pret normu:** indekss z – cik spēlētājs logā pārspēj savu līdzšinējo līmeni.\n"
+        "- **Augšā kartītes:** karstākais spēlētājs tabulā un līgas līderi (visi spēlētāji, kas spēlēja savas komandas pēdējā spēlē): visvairāk vārtu "
+        "un metienu pēdējās 5 spēlēs (līkne – pa spēlēm) un garākā pašreizējā punktu sērija.\n\n"
+        "**Ņem vērā.** Sezonas sākumā izlase ir maza, tāpēc vietas var strauji mainīties. Pretinieku stiprums netiek ņemts vērā. "
+        "Tā ir statistikas indikācija, nevis garantija.", unsafe_allow_html=True)
 
 
 # ============================================================================
@@ -5709,7 +6172,7 @@ def augseja_josla(aktiva):
     """Fiksēta josla augšā: zīmols, saites (grupām – izkrītošā izvēlne), čips "Atjaunots", motīva poga (to ievieto skripts), ☰;
     telefonā arī apakšējā josla. Visas saites ir st.page_link (pāreja starp lapām bez lapas pārlādes)."""
     pedejais = len(STRUKTURA) - 1
-    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + _nav_ikonu_css(STRUKTURA), unsafe_allow_html=True)
+    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(STRUKTURA) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
     with st.container(key="topbar"):
         with st.container(key="brand"):
