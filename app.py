@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.63"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.64"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -2752,7 +2752,7 @@ def tip_html(teksts, paskaidrojums):
 
 
 def sl_rinda_html(nos, paskaidr, a, b, labak, dec):
-    """Viena rinda: vērtība | nosaukums (paskaidrojums uzejot ar peli) | vērtība, un sarkani-melna josla. Labākais cipars treknrakstā."""
+    """Viena rinda: vērtība | nosaukums (paskaidrojums uzejot ar peli) | vērtība, un ciāna / violeta josla (kopš v1.1.64, kā Rezultātos). Labākais cipars treknrakstā."""
     if a is None or b is None or pd.isna(a) or pd.isna(b):
         fa = "–" if a is None or pd.isna(a) else _sk(a, dec)
         fb = "–" if b is None or pd.isna(b) else _sk(b, dec)
@@ -5631,6 +5631,7 @@ KARST_IK = {                                                 # B variants: vienk
     "v": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>',
 }
 POZ_NOS = {"C": "Centrs", "L": "Kreisais malējais", "R": "Labais malējais", "D": "Aizsargs"}
+POZ_IS = {"C": "C", "L": "LW", "R": "RW", "D": "D"}            # telefonā (kopš v1.1.64) – īsi, lai zem vārda ietilptu arī ikonas
 
 
 def _ik_html(veids, kl, n=""):
@@ -5772,7 +5773,8 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
     def _speletajs(r):
         st_ = _liesmas(r)
         return (f'<span class="fb ksp"><img src="{e(da.logo_url(r.Komanda))}" alt=""><span><b>{e(r.Speletajs)}</b>'
-                f'<small>{e(r.Komanda)} · {e(T(POZ_NOS.get(r.Poz, r.Poz)))}' + (f'<span class="kss">{st_}</span>' if st_ else "") + "</small></span></span>")
+                f'<small><span>{e(r.Komanda)} · <span class="poz-n">{e(T(POZ_NOS.get(r.Poz, r.Poz)))}</span>'
+                f'<span class="poz-a">{e(POZ_IS.get(r.Poz, r.Poz))}</span></span>' + (f'<span class="kss">{st_}</span>' if st_ else "") + "</small></span></span>")
 
     def _karstums(r, r_):                                   # skaitlis + josla; uzvedot peli – "Kāpēc karsts" un sezona īsumā
         if norma:
@@ -5807,14 +5809,19 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
 
     def _detalas(r, r_, pid):                               # detaļu rinda (atveras, pieskaroties rindai): visi rādītāji, kāpēc karsts, spēles
         f2 = lambda v, f_="{:.2f}": "–" if v is None or pd.isna(v) else f_.format(v)      # noqa: E731
-        pari = [("G", int(r.G_w)), ("A", int(r.A_w)), ("P", int(r.P_w)), (T("Metieni"), int(r.SOG_w)), (T("Sērija"), T("{} sp.", int(r.serija))),
-                (T("Sezonā"), f2(r.vid_sez)), (T("Nāk. sp."), f2(r.gaidamie_nakamaja)),
-                (T("Karstums kopā"), f2(r.karstums, "{:.0f}")) if norma else (T("Pret normu"), f2(r.z, "{:+.1f}σ"))]
+        pari = [("G", int(r.G_w)), ("A", int(r.A_w)), ("P", int(r.P_w)), ("Metieni", int(r.SOG_w)), ("Sērija", T("{} sp.", int(r.serija))),
+                ("Sezonā", f2(r.vid_sez)), ("Nāk. sp.", f2(r.gaidamie_nakamaja)),
+                ("Karstums kopā", f2(r.karstums, "{:.0f}")) if norma else ("Pret normu", f2(r.z, "{:+.1f}σ"))]
+
+        def _uzr(k_):                                       # nosaukums ar paskaidrojumu (pieskaroties / uzvedot) – tie paši, kas tabulas virsrakstos
+            h_ = pask.get(k_)
+            return (f'<span class="tbh" tabindex="0"><small>{e(T(k_))}</small><span class="bubble">{e(T(h_))}</span></span>' if h_
+                    else f'<small>{e(T(k_))}</small>')
         g = speles_df[speles_df["playerId"] == pid]
         spel = "".join(f'<span class="tbd-s"><b>{e(i18n.datums(pd.Timestamp(x.datums), "%d.%m"))}</b> {"vs" if x.vieta == "Mājās" else "@"} '
                        f'{e(str(x.pretinieks))} · {int(x.goals)}G {int(x.assists)}A</span>' for x in g.itertuples())
         sez = T("{} sp · {}G {}A {}P · {} metieni", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
-        return ('<div class="tbd-g">' + "".join(f'<span class="tbd-p"><small>{e(str(l_))}</small><b>{e(str(v_))}</b></span>' for l_, v_ in pari) + "</div>"
+        return ('<div class="tbd-g">' + "".join(f'<span class="tbd-p">{_uzr(l_)}<b>{e(str(v_))}</b></span>' for l_, v_ in pari) + "</div>"
                 + f'<div class="tbd-t"><small>{e(T("Kāpēc karsts"))}</small>{e(da.karstuma_teksts(r_, mkods))}</div>'
                 + f'<div class="tbd-t"><small>{e(T("Sezonā"))}</small>{e(sez)}</div>'
                 + (f'<div class="tbd-t"><small>{e(T("Pēdējās spēles"))}</small><span class="tbd-sl">{spel}</span></div>' if spel else ""))
@@ -6205,6 +6212,28 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
 .kj-v { font-size: 11px; letter-spacing: .04em; }
 @media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-l2 { flex-direction: column; } .kj-l2 > span + span::before { display: none; } }
 
+/* ----- (v1.1.64) paskaidrojumi telefonā – tieši virs apakšējās joslas ar nelielu atstarpi (nevis zem tās) ----- */
+@media (max-width: 768px) {
+  html .stApp :is(.tb .bubble, .tb th:nth-last-child(-n+3) .bubble, .tip .bubble) { bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important; max-height: 52vh; }
+}
+/* detaļu rindas nosaukumi ar paskaidrojumu (pieskaroties – telefonā, uzvedot – datorā) */
+.poz-a { display: none; }
+.tbd .tbh small { border-bottom: 1px dotted var(--d-d); cursor: help; }
+@media (max-width: 900px), (hover: none) { .tb .tbh:is(:focus, :focus-within) .bubble { display: block; } }
+/* Rezultāti telefonā: spēles zvaigznes pilnībā (vairākās rindās) */
+@media (max-width: 760px) {
+  .rzb-ap { align-items: flex-end; } .rzb-zv { white-space: normal; align-items: flex-start; line-height: 1.45; } .rzb-zv svg { margin-top: 3px; }
+}
+/* Salīdzināšana: komandu krāsas un joslas – ciāna (kreisā) / violeta (labā), kā Rezultātos */
+html .stApp :is(.cmp-krasa.a, .cmp-bar i.a, .cf-c i.a) { background: #22d3ee !important; }
+html .stApp :is(.cmp-krasa.b, .cmp-bar i.b, .cf-c i.b) { background: #a78bfa !important; }
+html.gaiss .stApp :is(.cmp-krasa.a, .cmp-bar i.a, .cf-c i.a) { background: #06b6d4 !important; }
+html.gaiss .stApp :is(.cmp-krasa.b, .cmp-bar i.b, .cf-c i.b) { background: #8b5cf6 !important; }
+html .stApp .cel-c.l { border-top-color: #22d3ee !important; } html .stApp .cel-c.r { border-top-color: #a78bfa !important; }
+html.gaiss .stApp .cel-c.l { border-top-color: #06b6d4 !important; } html.gaiss .stApp .cel-c.r { border-top-color: #8b5cf6 !important; }
+.cmp-bar { gap: 3px !important; height: 6px !important; } .cmp-bar i, .cmp-bar i.a, .cmp-bar i.b { border-radius: 99px !important; }
+.cmp-krasa { border-radius: 99px !important; }
+
 /* ----- (v1.1.63) pielīpošā virsraksta rinda nedaudz virs lodziņa / zem joslas malas – virs tās ritinot nekas nespīd cauri ----- */
 html .stApp .tb-wrap:not(.der) > .tb > thead th { top: -3px !important; padding-top: calc(.72rem + 3px) !important; }
 html .stApp .tb-wrap.der > .tb > thead th { top: calc(var(--tb-top, 0px) - 6px) !important; padding-top: calc(.72rem + 6px) !important; }
@@ -6283,7 +6312,10 @@ html .stApp .tb tr.tb-atv > td, html .stApp .tb tr.tb-det > td { background: var
   .st-key-karte_ks .tb th { letter-spacing: .06em !important; font-size: 9.5px !important; white-space: normal !important; line-height: 1.25; vertical-align: bottom; }
   .st-key-karte_ks .ksp { gap: 6px !important; } .st-key-karte_ks .ksp img { width: 20px !important; height: 20px !important; }
   .st-key-karte_ks .ksp b { font-size: 13px !important; max-width: 98px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .st-key-karte_ks .ksp small { font-size: 11px !important; max-width: 98px; overflow: hidden; } .st-key-karte_ks .ksp small .kss { display: none !important; }
+  .st-key-karte_ks .ksp small { font-size: 11px !important; max-width: 104px; flex-wrap: wrap; white-space: normal !important; column-gap: 5px !important; row-gap: 1px; }
+  .st-key-karte_ks .ksp small > span:first-child { white-space: nowrap; } .st-key-karte_ks .poz-n { display: none; } .st-key-karte_ks .poz-a { display: inline; }
+  .st-key-karte_ks .ksp small .kss, .st-key-karte_ks .ksp small .kss .kik { gap: 2px !important; } .st-key-karte_ks .ksp small .kss { column-gap: 4px !important; }
+  .st-key-karte_ks .ksp small .kss .kik { font-size: 10.5px; } .st-key-karte_ks .ksp small .kss .kik svg { width: 10px !important; height: 10px !important; }
   .st-key-karte_ks .tb .fb.kh { flex-direction: column; align-items: flex-start !important; gap: 4px !important; }
   .st-key-karte_ks .tb .fb.kh b { min-width: 0 !important; font-size: 14px; } .st-key-karte_ks .kh-j { width: 34px !important; height: 4px !important; }
   .st-key-karte_ks .kh .bubble { display: none !important; }
@@ -6767,7 +6799,13 @@ IZVELNES_SKRIPTS = """
     var t = e.target; if (!t || !t.closest || t.closest('a, .bubble')) return;
     var tr = t.closest('table.tb-izv > tbody > tr'); if (!tr || tr.classList.contains('tb-det')) return;
     var nx = tr.nextElementSibling; if (!nx || !nx.classList.contains('tb-det')) return;
-    tr.classList.toggle('tb-atv');
+    var bija = tr.classList.contains('tb-atv'), y0 = tr.getBoundingClientRect().top;
+    tr.parentElement.querySelectorAll('tr.tb-atv').forEach(function (x) { x.classList.remove('tb-atv'); });     // vienlaikus – tikai viena
+    if (!bija) tr.classList.add('tb-atv');
+    var dy = tr.getBoundingClientRect().top - y0;                // aizvērtā rinda bija augstāk – rinda neaizlec prom no pirksta
+    if (Math.abs(dy) > 1) { var sc = tr.closest('.tb-wrap'), m = d.querySelector('[data-testid="stMain"]');
+      if (sc && sc.scrollHeight > sc.clientHeight + 2 && getComputedStyle(sc).overflowY !== 'visible') { var s0 = sc.scrollTop; sc.scrollTop += dy; dy -= sc.scrollTop - s0; }
+      if (Math.abs(dy) > 1 && m) m.scrollTop += dy; }
   }
   var reg = [['click', klik], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
