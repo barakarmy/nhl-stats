@@ -1,6 +1,4 @@
 datums_et,sakums_utc,majas,viesi,komanda,puse,vartsargs,statuss,statusa_laiks,ielade
-2026-12-11,2026-12-12T03:00:00Z,SJS,LAK,LAK,away,Darcy Kuemper,Unconfirmed,,2026-12-11T14:54:18Z
-2026-12-11,2026-12-12T03:00:00Z,SJS,LAK,SJS,home,Alex Nedeljkovic,Unconfirmed,,2026-12-11T14:54:18Z
 2026-12-12,2026-12-12T18:00:00Z,BOS,NJD,NJD,away,Connor Hellebuyck,Unconfirmed,,2026-12-12T14:41:15Z
 2026-12-12,2026-12-12T18:00:00Z,BOS,NJD,BOS,home,Jeremy Swayman,Unconfirmed,,2026-12-12T14:41:15Z
 2026-12-12,2026-12-12T18:00:00Z,CBJ,MTL,MTL,away,Jakub Dobes,Confirmed,2026-12-11T17:48:39.463Z,2026-12-12T14:41:15Z
@@ -27,3 +25,11 @@ datums_et,sakums_utc,majas,viesi,komanda,puse,vartsargs,statuss,statusa_laiks,ie
 2026-12-12,2026-12-13T03:00:00Z,LAK,VAN,LAK,home,Anton Forsberg,Unconfirmed,,2026-12-12T14:41:15Z
 2026-12-12,2026-12-13T03:00:00Z,SEA,NSH,NSH,away,Juuse Saros,Unconfirmed,,2026-12-12T14:41:15Z
 2026-12-12,2026-12-13T03:00:00Z,SEA,NSH,SEA,home,Philipp Grubauer,Unconfirmed,,2026-12-12T14:41:15Z
+2026-12-13,2026-12-13T18:00:00Z,CAR,BOS,BOS,away,Jeremy Swayman,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-13T18:00:00Z,CAR,BOS,CAR,home,Pyotr Kochetkov,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-13T23:00:00Z,NYR,CBJ,CBJ,away,Cam Talbot,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-13T23:00:00Z,NYR,CBJ,NYR,home,Joonas Korpisalo,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-14T00:00:00Z,TOR,ANA,ANA,away,Ville Husso,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-14T00:00:00Z,TOR,ANA,TOR,home,Anthony Stolarz,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-14T01:00:00Z,STL,TBL,TBL,away,Andrei Vasilevskiy,Unconfirmed,,2026-12-13T05:32:01Z
+2026-12-13,2026-12-14T01:00:00Z,STL,TBL,STL,home,Joel Hofer,Unconfirmed,,2026-12-13T05:32:01Z
