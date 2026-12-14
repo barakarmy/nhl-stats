@@ -56,6 +56,7 @@ def kajene_html():
             f'<div class="kj-l1">{e(T("Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}", f"{h_:02d}:{m_:02d}"))}</div>'
             f'<div class="kj-l2"><span>{e(T("Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums"))}</span>'
             f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a></span>'
+            f'<span><a class="kj-skats" role="button" tabindex="0">Desktop site</a></span>'      # (v1.1.83) tikai skārienekrāniem; skripts
             f'<span class="kj-v">{e(APP_VERSIJA)}</span></div></div>')
 
 
