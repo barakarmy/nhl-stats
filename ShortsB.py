@@ -9716,11 +9716,11 @@ def _vs_karte(pid, r, D, nr, e_now, vest):
     rk, n_lig = r.get("xga_rank"), int(D.get("n_lig") or 32)
     r5, dl = _vs_rost(e_now, vest, pid, r["rost"])
     spec = [
-        ("pair", {"tips": "skaitlis", "lab": "PROJECTED STARTS", "val": f"{r['exp']:.1f}", "sub": f"of {int(r['n_kom'])} team games",
+        ("pair", {"tips": "skaitlis", "lab": "PROJECTED STARTS", "val": S.sk1(r["exp"]), "sub": f"of {int(r['n_kom'])} team games",
                   "gauge": {"frac": float(r["dala"]), "mark": None, "txt": f"{k_} of last {n_} starts" if n_ else ""}},
                  {"tips": "skaitlis", "lab": "SAVE %", "val": _vs_svf(sv), "sub": f"league {_vs_svf(lg_sv)}",
                   "gauge": {"frac": min(1.0, max(0.0, (sv - 87) / 7)), "mark": min(1.0, max(0.0, (lg_sv - 87) / 7)), "txt": "scale .870–.940"}}),
-        ("pair", {"tips": "skaitlis", "lab": "SAVED ABOVE EXPECTED", "val": S.minus(f"{gsx:+.1f}"), "sub": f"season  ·  {int(r['GP'])} GP",
+        ("pair", {"tips": "skaitlis", "lab": "SAVED ABOVE EXPECTED", "val": S.minus(S.sk1(gsx, True)), "sub": f"season  ·  {int(r['GP'])} GP",
                   "val_kr": S.ZALS if gsx >= 0.5 else (S.SARKANS if gsx <= -0.5 else None)},
                  {"tips": "skaitlis", "lab": "TEAM xG AGAINST / GP", "val": f"{float(r['kom_xga']):.2f}",
                   "sub": (f"{_vs_ord(rk)} fewest of {n_lig}" if rk else f"last {S.VS_PRET_DIENAS} days"),
@@ -9734,7 +9734,7 @@ def _vs_karte(pid, r, D, nr, e_now, vest):
         ("full", r5)]
     return {"tips": "fantasy", "nr": nr, "akc": VS_KR, "augsa": f"STREAM #{nr}  ·  {r['rost']:.0f}% ROSTERED (ESPN)",
             "v1": vv[0] if len(vv) > 1 else "", "v2": vv[-1], "badge": str(r["team"]), "bkr": S.kkrasa(str(r["team"])),
-            "liels": "STREAM", "info": f"Goalie  ·  {r['exp']:.1f} projected starts next week",
+            "liels": "STREAM", "info": f"Goalie  ·  {S.sk1(r['exp'])} projected starts next week",
             "viz": {"spec": spec, "poz": "GOALIE", "grupa": "stream", "rost": float(r["rost"]), "sp_nak": int(r["n_kom"]),
                     "ned": _vs_ned(r, D["pirmdiena"]), "ned_lab": "NEXT WEEK", "rost_d": dl},
             "_vs": {"pid": int(pid), "sv": sv, "gsx": gsx, "rk": rk, "opp_ch": ch[0]}}
@@ -9761,7 +9761,7 @@ def _vs_teikums(c, r, D, lietoti, hero=False):
         g_ = int(round(v["gsx"]))
         kand.append(("gsax", f"He's saved {_VARDIEM.get(g_, g_)} goals above expected this season."))
     if v["sv"] == v["sv"] and v["sv"] >= float(D["lg_sv"]) + 0.5:
-        kand.append(("sv", f"He's stopping {v['sv']:.1f} percent of shots. League average: {float(D['lg_sv']):.1f}."))
+        kand.append(("sv", f"He's stopping {S.sk1(v['sv'])} percent of shots. League average: {S.sk1(D['lg_sv'])}."))
     if v["rk"] and v["rk"] <= 8:
         kand.append(("def", "And the defense in front of him allows very few chances."))
     if not hero:
@@ -9792,9 +9792,9 @@ def veids_vartsargu_streameri_b(m, a):
     tv = {"lab": "NHL · FANTASY", "liels": "GOALIE STREAMS", "kr": [], "labaja": f"WEEK OF {S.dat(start).upper()}"}
     # 2. aina – nedēļas kalendārs (#1 augšā, vārdi redzami – kā streameriem)
     rmax = max(float(t.loc[p_, "rost"]) for p_ in izv)
-    r_lim = int(min(50, max(5, math.ceil(rmax / 5) * 5)))
+    r_lim = int(max(5, math.ceil((round(rmax) + 0.5) / 5) * 5))     # kopš 14.12.2026: 14.9 % balsī ir "15" → "all under 20", ne 15
     sp = [{"kom": str(t.loc[p_, "team"]), "poz": "", "rost": float(t.loc[p_, "rost"]), "v1": karts[p_]["v1"], "v2": karts[p_]["v2"],
-           "nr": karts[p_]["nr"], "gp": None, "gp_txt": f"{float(t.loc[p_, 'exp']):.1f} GS", "ned": karts[p_]["viz"]["ned"],
+           "nr": karts[p_]["nr"], "gp": None, "gp_txt": f"{S.sk1(t.loc[p_, 'exp'])} GS", "ned": karts[p_]["viz"]["ned"],
            "akc": VS_KR, "drop": False, "hero": False} for p_ in izv]
     k_kal = {"tips": "fantasy_kalendars", "ilgums": 3.8, "tag": VS_TAG, "_tv": tv,
              "virsr": [("GOALIE", S.BALTS), ("STREAMERS", S.DZELTENS)],
@@ -9822,7 +9822,7 @@ def veids_vartsargu_streameri_b(m, a):
             else:
                 iem = "tough schedule"
             rr_.append({"vards": str(x["vards"]), "team": str(x["team"]), "apaksa": f"{x['rost']:.0f}% rostered  ·  {iem}",
-                        "liels": f"{float(x['exp']):.1f}", "maz": "PROJ. STARTS", "liels_kr": S.SARKANS, "izcelt": False})
+                        "liels": S.sk1(x["exp"]), "maz": "PROJ. STARTS", "liels_kr": S.SARKANS, "izcelt": False})
             sit_r.append((str(x["vards"]), str(x["team"]), iem))
         nm_ = [v_ for v_, _, _ in sit_r[:2]]
         k_sit = {"tips": "fakts_serijas", "ilgums": 4.2, "virsr": S.reta_frase(VS_SIT_VIRSR, veids="vartsargu_streameri", n=1),
@@ -9835,7 +9835,10 @@ def veids_vartsargu_streameri_b(m, a):
     rh_ = float(hr["rost"])
     pirms = (S.reta_frase(ISS_FAN_ROST, veids="vartsargu_streameri", n=1).format(r=f"{rh_:.0f}", a=f"{100 - rh_:.0f}")
              if rh_ >= 1 else "Almost nobody has him.")
-    runa.append((pirms + " " + S.reta_frase(VS_BEIGAS, veids="vartsargu_streameri", n=2)).strip())
+    beig_ = VS_BEIGAS
+    if S.pd.Timestamp.now().normalize() >= S.pd.Timestamp(start).normalize():
+        beig_ = [x for x in VS_BEIGAS if "Monday" not in x and "week starts" not in x] or VS_BEIGAS
+    runa.append((pirms + " " + S.reta_frase(beig_, veids="vartsargu_streameri", n=2)).strip())
     # tablo: punkti – kartītes pēc kalendāra (STREAM – dzelteni, SIT – sarkans)
     kr_all = [S.SARKANS if c.get("tips") == "fakts_serijas" else VS_KR for c in kartes[1:]]
     tv["kr"] = kr_all
@@ -9847,7 +9850,7 @@ def veids_vartsargu_streameri_b(m, a):
         else:
             c["_tv_idx"] = i
     gs = f"{int(round(float(hr['exp'])))} starts"
-    saraksts = [f"#{karts[p_]['nr']} {t.loc[p_, 'vards']} ({t.loc[p_, 'team']}) – {float(t.loc[p_, 'exp']):.1f} projected starts, "
+    saraksts = [f"#{karts[p_]['nr']} {t.loc[p_, 'vards']} ({t.loc[p_, 'team']}) – {S.sk1(t.loc[p_, 'exp'])} projected starts, "
                 f"{float(t.loc[p_, 'rost']):.0f}% rostered, save % {_vs_svf(float(t.loc[p_, 'sv']))}" for p_ in izv]
     if sit_r:
         saraksts.append("Sit / risky: " + "; ".join(f"{v_} ({k_}) – {i_}" for v_, k_, i_ in sit_r))
@@ -9872,7 +9875,7 @@ def veids_vartsargu_streameri_b(m, a):
          "fantasy_ieteikumi": {"veids": "vartsargu_streameri", "datums": D["atsauce"].strftime("%Y-%m-%d"),
                                "nedela": [start.strftime("%Y-%m-%d"), beigas.strftime("%Y-%m-%d")],
                                "add": {str(int(p_)): str(t.loc[p_, "vards"]) for p_ in izv}},
-         "parbaudei": ([f"  STREAM {t.loc[p_, 'vards']} ({t.loc[p_, 'team']}) – {float(t.loc[p_, 'exp']):.1f} starti, "
+         "parbaudei": ([f"  STREAM {t.loc[p_, 'vards']} ({t.loc[p_, 'team']}) – {S.sk1(t.loc[p_, 'exp'])} starti, "
                         f"daļa {float(t.loc[p_, 'dala']) * 100:.0f}%" for p_ in izv]
                        + [f"  SIT    {v_} ({k_}) – {i_}" for v_, k_, i_ in sit_r]
                        + ["  Pārbaudi, vai komanda nav paziņojusi citu pirmo vārtsargu / traumu (DailyFaceoff starting goalies)."]
@@ -9880,10 +9883,10 @@ def veids_vartsargu_streameri_b(m, a):
     s["apraksts"] = s["apraksts"] + " " + " ".join(f"{x['v1']} {x['v2']}".strip() + f" ({x['badge']})." for x in
                                                    (karts[p_] for p_ in izv))
     sv_h, gx_h, nv_h = float(hr["sv"]), float(hr["GSAx"]), int(hr["n_vaji"])
-    lk = dict(_rost_lauki(rh_), ST=f"{float(hr['exp']):.1f}", STb="Projected for " + _vs_skaits(float(hr["exp"])),
+    lk = dict(_rost_lauki(rh_), ST=S.sk1(hr["exp"]), STb="Projected for " + _vs_skaits(float(hr["exp"])),
               VJ=str(nv_h) if nv_h >= 2 else None, VJb=_VARDIEM.get(nv_h, str(nv_h)).capitalize() if nv_h >= 2 else None,
-              SV=_vs_svf(sv_h) if sv_h == sv_h and sv_h >= float(D["lg_sv"]) + 0.5 else None, SVb=f"A {sv_h:.1f}",
-              GX=f"{gx_h:.1f}" if gx_h >= 3 else None, GXb=str(int(round(gx_h))))
+              SV=_vs_svf(sv_h) if sv_h == sv_h and sv_h >= float(D["lg_sv"]) + 0.5 else None, SVb="A " + S.sk1(sv_h),
+              GX=S.sk1(gx_h) if gx_h >= 3 else None, GXb=str(int(round(gx_h))))
     noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["vartsargs"], _q_sk(Q2_VS_SK, lk) or NOSL_Q2["vs_stream"],
                   "vartsargu_streameri", bez_q1=True)
     nsl = (s.get("intro") or {}).get("noslepums")
@@ -9994,10 +9997,10 @@ def veids_pirkt_pardot_b(m, a):
     sur = str(hero["v2"]).upper()
     hd = float(hr["G"] - hr["xG"])
     saraksts = ([f"Sell high: {g.loc[c['_pid'], 'vards']} ({c['badge']}) – {int(g.loc[c['_pid'], 'G'])} G vs "
-                 f"{g.loc[c['_pid'], 'xG']:.1f} xG, {g.loc[c['_pid'], 'sh']:.0f}% shooting, {g.loc[c['_pid'], 'rost']:.0f}% rostered"
+                 f"{S.sk1(g.loc[c['_pid'], 'xG'])} xG, {g.loc[c['_pid'], 'sh']:.0f}% shooting, {g.loc[c['_pid'], 'rost']:.0f}% rostered"
                  for c in sell_k]
                 + [f"Buy low: {g.loc[c['_pid'], 'vards']} ({c['badge']}) – {int(g.loc[c['_pid'], 'G'])} G vs "
-                   f"{g.loc[c['_pid'], 'xG']:.1f} xG, {g.loc[c['_pid'], 'sh']:.0f}% shooting, {g.loc[c['_pid'], 'rost']:.0f}% rostered"
+                   f"{S.sk1(g.loc[c['_pid'], 'xG'])} xG, {g.loc[c['_pid'], 'sh']:.0f}% shooting, {g.loc[c['_pid'], 'rost']:.0f}% rostered"
                    for c in buy_k])
     s = {"intro": {"aki": True, "tag": PP_TAG, "ilgums": 2.6, "_tv": tv}, "kartes": kar, "runa": runa,
          "outro": {"rindas": [], "info": []}, "lidz": D["lidz"], "_bez_zimoga": True,
@@ -10011,7 +10014,7 @@ def veids_pirkt_pardot_b(m, a):
                     "rostered on ESPN.",
          "tagi": "#NHL #hockey #fantasyhockey #xG #Shorts",
          "thumb": {"tag": PP_TAG, "hook": ["BUY LOW", "SELL HIGH"], "vards": sur, "badge": str(hr["team"]),
-                   "skaitlis": S.minus(f"{hd:+.1f}"), "kr": PP_BUY_KR, "apaksa": "goals vs expected", "datums": D["lidz"]},
+                   "skaitlis": S.minus(S.sk1(hd, True)), "kr": PP_BUY_KR, "apaksa": "goals vs expected", "datums": D["lidz"]},
          "csv": D["kand"].sort_values(["grupa", "score"], ascending=[False, False]).round(3).reset_index(),
          "fantasy_ieteikumi": {"veids": "pirkt_pardot", "datums": D["atsauce"].strftime("%Y-%m-%d"), "nedela": D["nedela"],
                                "pp": {str(c["_pid"]): f"{c['v1']} {c['v2']}".strip() + (" (sell)" if c["_sell"] else " (buy)")
@@ -10019,9 +10022,9 @@ def veids_pirkt_pardot_b(m, a):
          "parbaudei": ([f"  {'SELL' if c['_sell'] else 'BUY '}  {g.loc[c['_pid'], 'vards']} ({c['badge']})" for c in kartes]
                        + ([f"  Izlaisti: {len(D['izslegti'])}"] + [f"    {x}" for x in D["izslegti"][:10]] if D.get("izslegti") else []))}
     G_h, xg_h = int(hr["G"]), float(hr["xG"])
-    lk = {"Gt": f"{G_h} GOAL{'' if G_h == 1 else 'S'}", "Gv": f"{G_h} goal{'' if G_h == 1 else 's'}", "XG": f"{xg_h:.1f}",
+    lk = {"Gt": f"{G_h} GOAL{'' if G_h == 1 else 'S'}", "Gv": f"{G_h} goal{'' if G_h == 1 else 's'}", "XG": S.sk1(xg_h),
           "XGv": S.xgv(xg_h),
-          "D": f"{abs(G_h - xg_h):.1f}" if xg_h - G_h >= 2 else None, "SOG": int(hr["sog"]) if int(hr["sog"]) >= 40 else None,
+          "D": S.sk1(abs(G_h - xg_h)) if xg_h - G_h >= 2 else None, "SOG": int(hr["sog"]) if int(hr["sog"]) >= 40 else None,
           "SH": f"{float(hr['sh']):.0f}" if float(hr["sh"]) <= lg_sh * 0.75 else None, "LG": f"{lg_sh:.0f}"}
     noslepuma_aki(s, [(str(hr["team"]), sur)], NOSL_Q1["speletajs"], _q_sk(Q2_PP_SK, lk) or NOSL_Q2["pirkt_pardot"],
                   "pirkt_pardot", bez_q1=True)
@@ -10036,7 +10039,7 @@ def veids_pirkt_pardot_b(m, a):
             G_ = int(hr["G"])
             s["virsraksts"] = _virsr_izvele(VIRSR_PP, "pirkt_pardot",
                                             {"buy": hr["vards"], "sell": sr["vards"], "g": f"{G_} goal{'' if G_ == 1 else 's'}",
-                                             "xg": f"{float(hr['xG']):.1f}", "sh": f"{float(sr['sh']):.0f}"}, s) or s["virsraksts"]
+                                             "xg": S.sk1(hr["xG"]), "sh": f"{float(sr['sh']):.0f}"}, s) or s["virsraksts"]
         s["thumb"]["hook"] = list(nsl["q2"][0])
     else:
         s["intro"] = None
