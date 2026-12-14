@@ -17,8 +17,9 @@ if RAW_VISS is not None and not RAW_VISS.empty:
 else:
     SEZONA, PO_IR = None, False
 _lapa_nos = LAPU_LV.get(getattr(lapas, "url_path", ""), getattr(lapas, "title", ""))
-if _lapa_nos in LAPAS_VISAS_SPELES:
+if _lapa_nos in LAPAS_VISAS_SPELES or LAPU_SADALA.get(getattr(lapas, "url_path", "")) in ("fantasy", "predictions"):
     SEZ_DALA = None
+    LAPAS_VISAS_SPELES.add(_lapa_nos)                     # Fantasy / Predictions lapām RS / PO pārslēdzēja nav (kopš v1.1.78)
 elif _lapa_nos == "Līgas pārskats" or not PO_IR:
     SEZ_DALA = da.TIPS_RS
 else:
