@@ -1,0 +1,571 @@
+# NHL stats – lapas/fantasy/fantasy_kopigie.py: Fantasy sadaļas kopīgais (kopš v1.1.78) – dati, punktu sistēma, nedēļa,
+# pretinieku grūtība, tabulas, spēlētāja kartīte (dialogs) un CSS. Izmanto tikai kodols/ un šīs mapes failus.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi. Visi nosaukumi sākas ar fan_ / FAN_.
+#
+# DATI (atjaunojas paši, nekas nav jāspiež):
+#   sezonas/fantasy_advanced.csv – spēlētāju statistika: sezona (s_), 30 dienas (l30_), 14 dienas (l14_), ESPN rostered % un statuss
+#                                  (katru rītu, NHL Daily Update → fantasy_adv.py)
+#   sezonas/fantasy_espn.csv     – ESPN rostered % un traumas (arī vārtsargiem)
+#   sezonas/nhl_kalendars.csv    – nākamās spēles; jau aizvadītās šīs nedēļas spēles – no speles.csv
+#   sezonas/vartsargi.csv, vartsargi_sakuma.csv – vārtsargu starti un apstiprinātie sākuma vārtsargi (ik 30 min vakarā)
+# Fantasy nedēļa: pirmdiena–svētdiena pēc NHL (ET) datuma, kā ESPN / Yahoo.
+
+from zoneinfo import ZoneInfo as _FanZI
+
+FAN_ET = _FanZI("America/New_York")
+FAN_PUNKTI_NOKL = {"g": 2.0, "a": 1.0, "ppp": 0.5, "shp": 0.5, "sog": 0.1, "hit": 0.1, "blk": 0.5, "pm": 0.0, "pim": 0.0}   # ESPN noklusējums
+FAN_PUNKTU_NOS = {"g": "Goals", "a": "Assists", "ppp": "Power-play points", "shp": "Shorthanded points", "sog": "Shots on goal",
+                  "hit": "Hits", "blk": "Blocked shots", "pm": "Plus / minus", "pim": "Penalty minutes"}
+FAN_PERIODI = {"Season": "s", "30 days": "l30", "14 days": "l14"}
+FAN_POZ = {"C": "C", "L": "LW", "R": "RW", "D": "D", "G": "G"}
+FAN_VIEGLA_NAKTS = 7          # dienā ≤ 7 spēles (≤ 14 komandas) = "light night": lielākajai daļai līgas dalībnieku ir brīvas vietas sastāvā
+FAN_STATUSS = {"INJURY_RESERVE": ("IR", "s"), "OUT": ("OUT", "s"), "DAY_TO_DAY": ("DTD", "o"), "SUSPENSION": ("SUSP", "s")}
+DN_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+# ---------------------------------------------------------------- punktu sistēma (lietotāja iestatījums)
+def fan_punkti():
+    p = dict(FAN_PUNKTI_NOKL)
+    p.update(st.session_state.get("fan_pts") or {})
+    return p
+
+
+def _fan_pts_maina(k):
+    d = dict(st.session_state.get("fan_pts") or {})
+    d[k] = float(st.session_state.get(f"fan_pts_{k}") or 0)
+    st.session_state["fan_pts"] = d
+
+
+def _fan_pts_atjaunot():
+    st.session_state["fan_pts"] = dict(FAN_PUNKTI_NOKL)
+    for k in FAN_PUNKTI_NOKL:
+        st.session_state.pop(f"fan_pts_{k}", None)
+
+
+def fan_punktu_poga():
+    """Poga "Scoring" (uznirstošais logs): punkti par G, A, PPP, SHP, SOG, HIT, BLK, +/-, PIM. Der visām Fantasy lapām."""
+    p = fan_punkti()
+    with st.popover("Scoring" + ("" if p == FAN_PUNKTI_NOKL else " · custom"), icon=":material/tune:"):
+        st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy. Saved for this session '
+                    '(your ESPN league scoring will load automatically when league import is added).</div>', unsafe_allow_html=True)
+        c = st.columns(3)
+        for i, k in enumerate(FAN_PUNKTI_NOKL):
+            with c[i % 3]:
+                st.number_input(FAN_PUNKTU_NOS[k], value=float(p[k]), step=0.1, format="%.1f", key=f"fan_pts_{k}",
+                                on_change=_fan_pts_maina, args=(k,))
+        st.button("Reset to ESPN default", on_click=_fan_pts_atjaunot, key="fan_pts_reset")
+
+
+def fan_filtri(apraksts):
+    """Poga "Filters · …" (uznirstošais logs) – papildu filtri; uz telefona neaizņem pusi ekrāna."""
+    return st.popover(apraksts, icon=":material/filter_list:")
+
+
+# ---------------------------------------------------------------- dati
+@st.cache_data(show_spinner=False)
+def _fan_adv(versija):
+    df = da.ielasit_tabulu("fantasy_advanced")
+    if df is None or df.empty:
+        return pd.DataFrame()
+    df = df.copy()
+    df["player_id"] = pd.to_numeric(df["player_id"], errors="coerce")
+    df = df.dropna(subset=["player_id"])
+    df["player_id"] = df["player_id"].astype(int)
+    return df
+
+
+@st.cache_data(show_spinner=False)
+def _fan_espn(versija):
+    df = da.ielasit_tabulu("fantasy_espn")
+    if df is None or df.empty:
+        return pd.DataFrame()
+    df = df.dropna(subset=["playerId"]).copy()
+    df["playerId"] = df["playerId"].astype(int)
+    return df.drop_duplicates("playerId")
+
+
+def fan_speletaji():
+    """Laukuma spēlētāji ar FP/G pēc lietotāja punktu sistēmas: {s,l30,l14}_fp, ixG, Δ7d, šīs nedēļas spēles (wk), statuss."""
+    df = _fan_adv(VERSIJA)
+    if df.empty:
+        return df
+    p = fan_punkti()
+    jauns = {}
+    for per in FAN_PERIODI.values():
+        gp = pd.to_numeric(df.get(f"{per}_gp"), errors="coerce").replace(0, np.nan)
+        s_ = sum(pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) * v for k, v in p.items() if v)
+        jauns[f"{per}_fp"] = (s_ / gp) if not isinstance(s_, int) else 0.0
+        jauns[f"{per}_ixg"] = pd.to_numeric(df.get(f"{per}_ixg60"), errors="coerce") * pd.to_numeric(df.get(f"{per}_toi_gp"), errors="coerce") * gp.fillna(0) / 60
+    df = pd.concat([df, pd.DataFrame(jauns, index=df.index)], axis=1)
+    df["delta7"] = pd.to_numeric(df["rostered_7d"], errors="coerce")          # fantasy_adv.py: rostered_7d = izmaiņa 7 dienās (procentpunkti)
+    ned = fan_nedela(0)
+    df["wk"] = df["team"].map(lambda t: sum(1 for d in ned["atlikusas"] if d in ned["kom"].get(t, {})))
+    df["wk_viegl"] = df["team"].map(lambda t: sum(1 for d in ned["atlikusas"] if d in ned["kom"].get(t, {}) and d in ned["vieglas"]))
+    df["vesels"] = ~df["status"].isin(["INJURY_RESERVE", "OUT", "SUSPENSION"])
+    return df
+
+
+def fan_sodien():
+    return datetime.datetime.now(FAN_ET).date()
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_spelu_saraksts(versija, no, lidz):
+    """Visas spēles [no; lidz] pēc NHL datuma: aizvadītās (speles.csv) + nākamās (nhl_kalendars.csv). [(datums, mājas, viesi)]."""
+    out = {}
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    if raw is not None and not raw.empty and {"datums", "home_team", "away_team"} <= set(raw.columns):
+        r = raw[["datums", "game_id", "home_team", "away_team"]].copy()
+        r["d"] = pd.to_datetime(r["datums"], errors="coerce").dt.date
+        for x in r[(r["d"] >= no) & (r["d"] <= lidz)].itertuples():
+            out[int(x.game_id)] = (x.d, str(x.home_team), str(x.away_team))
+    if KAL is not None and not KAL.empty:
+        k = KAL[["datums", "game_id", "majas_komanda", "viesu_komanda"]].copy()
+        k["d"] = pd.to_datetime(k["datums"], errors="coerce").dt.date
+        for x in k[(k["d"] >= no) & (k["d"] <= lidz)].itertuples():
+            out.setdefault(int(x.game_id), (x.d, str(x.majas_komanda), str(x.viesu_komanda)))
+    return list(out.values())
+
+
+def fan_nedela(nobide=0):
+    """Fantasy nedēļa (P–Sv, ET datums): dienas, spēļu skaits dienā, komanda → {datums: (pretinieks, mājās?)}, vieglās naktis, atlikušās dienas."""
+    sod = fan_sodien()
+    pirmd = sod - datetime.timedelta(days=sod.weekday()) + datetime.timedelta(weeks=nobide)
+    dienas = [pirmd + datetime.timedelta(days=i) for i in range(7)]
+    sp = _fan_spelu_saraksts(VERSIJA, dienas[0], dienas[-1])
+    sk = {d: 0 for d in dienas}
+    kom = {}
+    for d, m, v in sp:
+        sk[d] = sk.get(d, 0) + 1
+        kom.setdefault(m, {})[d] = (v, True)
+        kom.setdefault(v, {})[d] = (m, False)
+    return {"dienas": dienas, "sk": sk, "kom": kom, "vieglas": {d for d in dienas if 0 < sk[d] <= FAN_VIEGLA_NAKTS},
+            "atlikusas": [d for d in dienas if d >= sod], "sodien": sod, "nobide": nobide}
+
+
+@st.cache_data(show_spinner=False)
+def _fan_kom_stiprums(versija):
+    """Komanda → (vārti par spēli, ielaistie par spēli, vieta pēc ielaistajiem 1 = ielaiž visvairāk, vieta pēc gūtajiem 1 = gūst vismazāk)."""
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    if raw is None or raw.empty:
+        return {}
+    r = raw.copy()
+    if "tips" in r.columns and (r["tips"] == da.TIPS_RS).any():
+        r = r[r["tips"] == da.TIPS_RS]                     # tikai regulārā sezona
+    rindas = []
+    for x in r.itertuples():
+        try:
+            rindas.append((x.home_team, float(x.home_total), float(x.away_total)))
+            rindas.append((x.away_team, float(x.away_total), float(x.home_total)))
+        except Exception:
+            continue
+    t = pd.DataFrame(rindas, columns=["k", "gf", "ga"]).groupby("k").mean()
+    t["ga_r"] = t["ga"].rank(ascending=False, method="min")
+    t["gf_r"] = t["gf"].rank(ascending=True, method="min")
+    return {k: (round(v.gf, 2), round(v.ga, 2), int(v.ga_r), int(v.gf_r)) for k, v in t.iterrows()}
+
+
+def fan_pretinieka_klase(pret, vartsargam=False):
+    """Zaļš – viegls pretinieks (ielaiž daudz; vārtsargam – gūst maz), sarkans – grūts; vidējie – bez krāsas."""
+    s_ = _fan_kom_stiprums(VERSIJA).get(pret)
+    if not s_:
+        return ""
+    r = s_[3] if vartsargam else s_[2]
+    return "z" if r <= 10 else ("s" if r >= 23 else "")
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_vartsargi_bazi(versija):
+    """Vārtsargi šosezon: starti, SV %, GAA, komanda, startu daļa komandas pēdējās 10 spēlēs, ESPN rostered %, trauma."""
+    vg = da.ielasit_tabulu("vartsargi")
+    if vg is None or vg.empty:
+        return pd.DataFrame()
+    vg = vg.copy()
+    vg["sp"] = vg["toi"].astype(str).str.strip().ne("00:00")
+    vg["sv_"] = pd.to_numeric(vg["saves"], errors="coerce").fillna(0)
+    vg["sa_"] = pd.to_numeric(vg["shotsAgainst"], errors="coerce").fillna(0)
+    vg["ga_"] = pd.to_numeric(vg["goalsAgainst"], errors="coerce").fillna(0)
+    vg["st_"] = vg["starter"].astype(str).str.lower().isin(["true", "1"])
+    vg = vg.sort_values(["datums", "game_id"])
+    ped10 = {k: set(g["game_id"].drop_duplicates().tail(10)) for k, g in vg.groupby("team")}
+    es = _fan_espn(versija)
+    esg = es[es["poz"] == "G"].set_index("playerId") if not es.empty else pd.DataFrame()
+    rows = []
+    for pid, g in vg[vg["sp"]].groupby("playerId"):
+        t = str(g.iloc[-1]["team"])
+        st_ = int(g["st_"].sum())
+        sa = g["sa_"].sum()
+        rows.append({"pid": int(pid), "name": str(g.iloc[-1]["vards"]), "team": t, "gs": st_, "gp": int(g["game_id"].nunique()),
+                     "w": int((g["decision"].astype(str) == "W").sum()), "sv": (g["sv_"].sum() / sa) if sa else np.nan,
+                     "gaa": g["ga_"].sum() / max(1, st_), "so": int(((g["ga_"] == 0) & g["st_"]).sum()),
+                     "dala": int((g["st_"] & g["game_id"].isin(ped10.get(t, set()))).sum()) / 10,
+                     "rost": float(esg["rostered"].get(int(pid), np.nan)) if not esg.empty else np.nan,
+                     "trauma": str(esg["trauma"].get(int(pid), "ACTIVE")) if not esg.empty else "ACTIVE"})
+    return pd.DataFrame(rows)
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_sakuma_vartsargi(versija):
+    """(datums ET, komanda) → (vārtsargs, statuss) no Daily Faceoff (vartsargi_sakuma.csv)."""
+    s = da.ielasit_tabulu("vartsargi_sakuma")
+    if s is None or s.empty:
+        return {}
+    out = {}
+    for x in s.itertuples():
+        try:
+            out[(pd.to_datetime(x.datums_et).date(), str(x.komanda))] = (str(x.vartsargs), str(x.statuss))
+        except Exception:
+            continue
+    return out
+
+
+def fan_vartsargi(nobide=0):
+    """Vārtsargi ar prognozētajiem startiem nedēļā: apstiprināts (Confirmed) = 1, cits apstiprināts = 0, citādi – startu daļa pēdējās 10 spēlēs."""
+    g = _fan_vartsargi_bazi(VERSIJA)
+    if g.empty:
+        return g
+    ned = fan_nedela(nobide)
+    sak = _fan_sakuma_vartsargi(VERSIJA)
+    dienas = ned["atlikusas"] if nobide == 0 else ned["dienas"]
+    prog, apst, pret = [], [], []
+    for x in g.itertuples():
+        kd = ned["kom"].get(x.team, {})
+        s_, a_, p_ = 0.0, 0, []
+        for d in dienas:
+            if d not in kd:
+                continue
+            p_.append(d)
+            info = sak.get((d, x.team))
+            if info and info[1].lower().startswith("confirm"):
+                if info[0] == x.name:
+                    s_ += 1
+                    a_ += 1
+            elif info and info[1].lower().startswith(("likely", "expected", "probable")):
+                s_ += 0.85 if info[0] == x.name else 0.15
+            else:
+                s_ += x.dala
+        prog.append(round(s_, 1))
+        apst.append(a_)
+        pret.append(len(p_))
+    g = g.copy()
+    g["proj"], g["apst"], g["wk"] = prog, apst, pret
+    return g
+
+
+# ---------------------------------------------------------------- noformējums
+def fan_foto(pid, kom, liels=False):
+    sez = int(str(SEZONA)[:4]) if SEZONA else datetime.date.today().year
+    cls = "fn-ft fn-ft-l" if liels else "fn-ft"
+    return (f'<span class="{cls}" style="background-image:url(\'https://assets.nhle.com/mugs/nhl/{sez}{sez + 1}/{_html.escape(str(kom))}/{int(pid)}.png\')">'
+            f'</span>')
+
+
+def fan_logo(kom):
+    return f'<img class="fn-lg" src="{_html.escape(da.logo_url(kom))}" alt="">'
+
+
+def fan_karte_saite(pid, teksts, lapa_url):
+    """Vārds → Fantasy spēlētāja kartīte (dialogs) tajā pašā lapā: navIet("u:<lapa>?p=<id>"); bez skripta – jaunā cilnē."""
+    e = _html.escape
+    href = iekseja_saite(lapa_url, p=int(pid))
+    return f'<a class="nav-a fn-a" data-nav="u:{e(lapa_url)}?p={int(pid)}" href="{e(href)}" target="_blank" rel="noopener">{e(teksts)}</a>'
+
+
+def fan_statuss_html(statuss):
+    s_ = FAN_STATUSS.get(str(statuss))
+    return f' <span class="fn-pl {s_[1]}">{s_[0]}</span>' if s_ else ""
+
+
+def fan_speletajs_suna(r, lapa_url, ar_rost=True):
+    """Spēlētāja šūna: foto, vārds (saite uz kartīti), komanda · pozīcija · rostered %."""
+    e = _html.escape
+    rost = f' · {r["rostered"]:.0f}% rost' if ar_rost and pd.notna(r.get("rostered")) else ""
+    return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
+            f'{fan_statuss_html(r.get("status"))}</b><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
+
+
+def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
+    """Šīs nedēļas spēles kā punkti P–Sv: aizpildīts = spēle (zaļš – vieglā nakts), tukšs – nav; aizvadītās dienas – blāvas."""
+    ned = ned or fan_nedela(0)
+    kd = ned["kom"].get(kom, {})
+    h = ""
+    for i, d in enumerate(ned["dienas"]):
+        if d in kd:
+            pret, majas = kd[d]
+            cls = "on" + (" vg" if d in ned["vieglas"] else "") + (" pg" if d < ned["sodien"] else "")
+            h += f'<i class="{cls}" title="{DN_EN[i]} {"vs" if majas else "@"} {_html.escape(pret)}"></i>'
+        else:
+            h += '<i></i>'
+    return f'<span class="fn-dots">{h}</span>'
+
+
+def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
+    """Pretinieku čipi (vs BOS / @BOS) ar grūtības krāsu."""
+    ned = ned or fan_nedela(0)
+    kd = ned["kom"].get(kom, {})
+    dienas = ned["atlikusas"] if (tikai_atlikusas and ned["nobide"] == 0) else ned["dienas"]
+    out = []
+    for d in dienas:
+        if d in kd:
+            pret, majas = kd[d]
+            out.append(f'<span class="fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}" title="{DN_EN[d.weekday()]}">'
+                       f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}</span>')
+    return "".join(out) or '<span class="fn-tuks">–</span>'
+
+
+def fan_tabula(rindas, kolonnas, klase=""):
+    """Vienkārša HTML tabula: kolonnas = [(virsraksts, funkcija(rinda) → HTML, klase)]; pirmā kolonna pielīp pie kreisās malas."""
+    e = _html.escape
+    gal = "".join(f'<th class="{c}">{e(v)}</th>' for v, _f, c in kolonnas)
+    rr = "".join("<tr>" + "".join(f'<td class="{c}">{f(r)}</td>' for _v, f, c in kolonnas) + "</tr>" for r in rindas)
+    return f'<div class="fn-tw {klase}"><table class="fn-tb"><thead><tr>{gal}</tr></thead><tbody>{rr}</tbody></table></div>'
+
+
+def fan_sk(x, f="{:.2f}", tuks="–"):
+    try:
+        if x is None or (isinstance(x, float) and np.isnan(x)) or pd.isna(x):
+            return tuks
+        return f.format(x)
+    except Exception:
+        return tuks
+
+
+def fan_galva(virsraksts, apraksts):
+    st.markdown(FAN_CSS, unsafe_allow_html=True)
+    ned = fan_nedela(0)
+    d0, d1 = ned["dienas"][0], ned["dienas"][-1]
+    uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
+    st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
+
+
+def fan_svaigums():
+    """Datu datums (paraksts zem tabulām)."""
+    df = _fan_adv(VERSIJA)
+    if df.empty or "stats_through" not in df.columns:
+        return ""
+    try:
+        d = pd.to_datetime(df["stats_through"].dropna().max()).date()
+        return f"Stats through {d.strftime('%b')} {d.day} · ESPN rostered % updated every morning"
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------- spēlētāja kartīte (dialogs)
+def _fan_karte_aizvert():
+    for k in ("p", "g"):
+        try:
+            del st.query_params[k]
+        except Exception:
+            pass
+
+
+@st.dialog(" ", width="large", on_dismiss=_fan_karte_aizvert)
+def _fan_karte_dialogs(pid):
+    fan_speletaja_karte(pid)
+
+
+def fan_karte_no_adreses():
+    """Ja adresē ir ?p=<id> – atver Fantasy spēlētāja kartīti (dialogs). Jāizsauc katras Fantasy lapas sākumā."""
+    p = str(st.query_params.get("p") or "")
+    if p.isdigit():
+        _fan_karte_dialogs(int(p))
+
+
+def _fan_trends(jauns, vecs):
+    if jauns is None or vecs is None or pd.isna(jauns) or pd.isna(vecs) or not vecs:
+        return ""
+    d = (jauns - vecs) / abs(vecs)
+    if d >= 0.12:
+        return '<span class="fn-pl z">▲</span>'
+    if d <= -0.12:
+        return '<span class="fn-pl s">▼</span>'
+    return '<span class="fn-pl cy">=</span>'
+
+
+def fan_speletaja_karte(pid):
+    e = _html.escape
+    df = fan_speletaji()
+    r = df[df["player_id"] == int(pid)] if not df.empty else df
+    if r.empty:
+        st.markdown('<div class="fn-tuks">Player not found in the fantasy data.</div>', unsafe_allow_html=True)
+        return
+    r = r.iloc[0]
+    st.markdown(FAN_CSS, unsafe_allow_html=True)
+    d7 = r.get("delta7")
+    d7_h = f' <span class="fn-pl {"z" if d7 > 0 else "s"}">{d7:+.1f} in 7 days</span>' if pd.notna(d7) and abs(d7) >= 0.1 else ""
+    st.markdown(f'<div class="fn-kh">{fan_foto(r["player_id"], r["team"], True)}<div><div class="fn-u">{fan_logo(r["team"])}{e(da.pilns_nosaukums(r["team"]))} · '
+                f'{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}</div><div class="fn-kv">{e(r["name"])}{fan_statuss_html(r.get("status"))}</div>'
+                f'<div class="fn-ka">{fan_sk(r.get("rostered"), "{:.1f}")}% rostered on ESPN{d7_h}</div></div></div>', unsafe_allow_html=True)
+
+    def per_sp(per, k):
+        gp = r.get(f"{per}_gp")
+        v = r.get(f"{per}_{k}")
+        return (v / gp) if gp and pd.notna(gp) and pd.notna(v) and gp > 0 else np.nan
+    rindas = [("FP / game", lambda per: r.get(f"{per}_fp"), "{:.2f}"),
+              ("Games", lambda per: r.get(f"{per}_gp"), "{:.0f}"),
+              ("Goals / game", lambda per: per_sp(per, "g"), "{:.2f}"),
+              ("Points / game", lambda per: per_sp(per, "pts"), "{:.2f}"),
+              ("PP points / game", lambda per: per_sp(per, "ppp"), "{:.2f}"),
+              ("Shots / game", lambda per: per_sp(per, "sog"), "{:.1f}"),
+              ("Hits / game", lambda per: per_sp(per, "hit"), "{:.1f}"),
+              ("Blocks / game", lambda per: per_sp(per, "blk"), "{:.1f}"),
+              ("TOI / game", lambda per: r.get(f"{per}_toi_gp"), "{:.1f}"),
+              ("ixG / 60", lambda per: r.get(f"{per}_ixg60"), "{:.2f}"),
+              ("xGF % (5v5 on ice)", lambda per: r.get(f"{per}_xgf_pct"), "{:.1f}"),
+              ("PDO (5v5 on ice)", lambda per: r.get(f"{per}_pdo"), "{:.1f}")]
+    h = "".join(f'<tr><td>{e(n)}</td>' + "".join(f'<td>{fan_sk(f_(per), fm)}</td>' for per in ("s", "l30", "l14"))
+                + f'<td>{_fan_trends(f_("l14"), f_("s")) if n not in ("Games", "PDO (5v5 on ice)") else ""}</td></tr>' for n, f_, fm in rindas)
+    ned = fan_nedela(0)
+    ned2 = fan_nedela(1)
+    k_ = int(r.get("wk") or 0)
+    k2 = len(ned2["kom"].get(r["team"], {}))
+    # kāpēc vērts / signāli
+    sig = []
+    fs, f14 = r.get("s_fp"), r.get("l14_fp")
+    if pd.notna(fs) and pd.notna(f14) and fs > 0 and (f14 - fs) / fs >= 0.15:
+        sig.append(f"<b>Trending up:</b> {f14:.2f} FP/G over the last 14 days vs {fs:.2f} for the season.")
+    elif pd.notna(fs) and pd.notna(f14) and fs > 0 and (f14 - fs) / fs <= -0.15:
+        sig.append(f"<b>Cooling off:</b> {f14:.2f} FP/G over the last 14 days vs {fs:.2f} for the season.")
+    if pd.notna(d7) and d7 >= 3:
+        sig.append(f"<b>Being picked up:</b> rostered % up {d7:.1f} points in 7 days.")
+    if k_ >= 4:
+        sig.append(f"<b>Busy week:</b> {k_} games left this week" + (f", {int(r.get('wk_viegl') or 0)} on light nights." if r.get("wk_viegl") else "."))
+    g_, x_ = r.get("s_g"), r.get("s_ixg")
+    if pd.notna(g_) and pd.notna(x_) and r.get("s_gp", 0) >= 10:
+        if g_ - x_ <= -3:
+            sig.append(f"<b>Due for goals:</b> {int(g_)} goals on {x_:.1f} expected – shooting luck should turn.")
+        elif g_ - x_ >= 4:
+            sig.append(f"<b>Running hot:</b> {int(g_)} goals on {x_:.1f} expected – likely to cool off.")
+    sig_h = "".join(f"<li>{s_}</li>" for s_ in sig) or "<li>No strong signals right now.</li>"
+    st.markdown(f'<div class="fn-tw"><table class="fn-tb fn-kt"><thead><tr><th></th><th>Season</th><th>30 days</th><th>14 days</th><th>Trend</th></tr></thead>'
+                f'<tbody>{h}</tbody></table></div>'
+                f'<div class="fn-kg"><div class="fn-kh2"><b>This week</b><span class="fn-pl cy">{k_} games left</span>'
+                f'<span class="fn-pl">{k2} next week</span></div>{fan_nedelas_kartites(r["team"], ned)}</div>'
+                f'<div class="fn-sig"><b>Signals</b><ul>{sig_h}</ul></div>', unsafe_allow_html=True)
+    if STATS_IR and PROFILS_SP is not None:
+        st.page_link(PROFILS_SP, label="Full stats card", icon=":material/open_in_new:", query_params={"id": int(r["player_id"])})
+
+
+def fan_nedelas_kartites(kom, ned, vartsargam=False):
+    """7 dienu kartītes: diena, pretinieks (ar grūtību), vieglā nakts."""
+    kd = ned["kom"].get(kom, {}) if kom else {}
+    h = ""
+    for i, d in enumerate(ned["dienas"]):
+        cls = "fn-wd" + (" vg" if d in ned["vieglas"] else "") + (" sd" if d == ned["sodien"] else "") + (" pg" if d < ned["sodien"] else "")
+        if kom is None:
+            mid, apak = f'<span>{ned["sk"][d]}</span>', ("light night" if d in ned["vieglas"] else "games")
+        elif d in kd:
+            pret, majas = kd[d]
+            mid = f'<span class="fn-op {fan_pretinieka_klase(pret, vartsargam)}">{"" if majas else "@"}{_html.escape(pret)}</span>'
+            apak = f'{ned["sk"][d]} games'
+        else:
+            mid, apak = '<span class="fn-tuks">–</span>', f'{ned["sk"][d]} games'
+        h += f'<div class="{cls}"><b>{DN_EN[i]} {d.day}</b>{mid}<small>{apak}</small></div>'
+    return f'<div class="fn-wk">{h}</div>'
+
+
+FAN_CSS = """<style>
+.fn-u { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--d-c); display: flex; align-items: center; gap: 6px; }
+.fn-k { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 18px; padding: 16px 18px; box-shadow: var(--d-kart-ena); box-sizing: border-box; min-width: 0; }
+.fn-kh2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; } .fn-kh2 b { font-size: 16px; font-weight: 800; color: var(--d-t); margin-right: auto; }
+.fn-g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.fn-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.fn-kp .l { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; color: var(--d-d); text-transform: uppercase; }
+.fn-kp .n { font: 800 27px 'Plus Jakarta Sans', 'Inter', sans-serif; margin-top: 6px; color: var(--d-t); letter-spacing: -.02em; line-height: 1.15; }
+.fn-kp .a { color: var(--d-d); font-size: 12.5px; margin-top: 4px; }
+.fn-wk { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.fn-wd { border-radius: 14px; padding: 9px 6px 7px; background: rgba(148,163,184,.08); border: 1px solid var(--d-b); text-align: center; min-width: 0; }
+.fn-wd.vg { background: rgba(52,211,153,.11); border-color: rgba(52,211,153,.45); } .fn-wd.sd { outline: 2px solid var(--d-c); outline-offset: -1px; } .fn-wd.pg { opacity: .5; }
+.fn-wd b { display: block; font-size: 12px; color: var(--d-d); font-weight: 700; } .fn-wd > span { display: block; font: 800 21px 'Inter', sans-serif; color: var(--d-t); margin: 2px 0; }
+.fn-wd > span.fn-op { font-size: 13px; display: inline-block; margin: 5px 0 3px; } .fn-wd small { display: block; font-size: 11px; color: var(--d-d); }
+.fn-wd.vg small { color: #34d399; font-weight: 700; } html.gaiss .fn-wd.vg small { color: #059669; }
+.fn-rw { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--d-b); }
+.fn-rw:first-child { border-top: 0; }
+.fn-pc { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.fn-ft { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(148,163,184,.18) center / cover no-repeat; }
+.fn-ft-l { width: 78px; height: 78px; }
+.fn-lg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.fn-nm { min-width: 0; } .fn-nm b { display: block; font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-nm small { display: block; color: var(--d-d); font-size: 12px; white-space: nowrap; }
+.fn-a, .fn-a:visited { color: inherit !important; text-decoration: none !important; } .fn-a:hover { color: var(--d-c) !important; text-decoration: underline !important; }
+.fn-vl { text-align: right; font: 800 16px 'Inter', sans-serif; color: var(--d-t); white-space: nowrap; } .fn-vl small { display: block; font-size: 11px; font-weight: 600; color: var(--d-d); }
+.fn-pl { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 7px; white-space: nowrap; background: rgba(148,163,184,.15); color: var(--d-d); vertical-align: 1px; }
+.fn-pl.z { background: rgba(52,211,153,.15); color: #34d399; } .fn-pl.s { background: rgba(248,113,113,.15); color: #f87171; }
+.fn-pl.o { background: rgba(251,146,60,.15); color: #fb923c; } .fn-pl.cy { background: rgba(34,211,238,.14); color: var(--d-c); }
+html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } html.gaiss .fn-pl.o { color: #c2410c; }
+.fn-dots { display: inline-flex; gap: 3px; } .fn-dots i { width: 9px; height: 9px; border-radius: 3px; background: rgba(148,163,184,.2); }
+.fn-dots i.on { background: var(--d-c); } .fn-dots i.on.vg { background: #34d399; } .fn-dots i.pg { opacity: .35; }
+.fn-op { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin: 1px 3px 1px 0; background: rgba(148,163,184,.13); color: var(--d-t); white-space: nowrap; }
+.fn-op.z { background: rgba(52,211,153,.17); color: #34d399; } .fn-op.s { background: rgba(248,113,113,.15); color: #f87171; }
+.fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
+html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
+.fn-tuks { color: var(--d-d); }
+.fn-tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--d-b); background: var(--d-galva); box-shadow: var(--d-kart-ena); margin: 0 0 .6rem; }
+.fn-tb { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; color: var(--d-t); }
+.fn-tb th { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); text-align: right; padding: 10px 8px;
+  border-bottom: 1px solid var(--d-b); white-space: nowrap; background: var(--d-galva); position: sticky; top: 0; }
+.fn-tb td { padding: 7px 8px; border-bottom: 1px solid var(--d-b); text-align: right; white-space: nowrap; vertical-align: middle; }
+.fn-tb tr:last-child td { border-bottom: 0; }
+.fn-tb th:first-child, .fn-tb td:first-child { text-align: left; position: sticky; left: 0; background: var(--d-galva); z-index: 1; padding-left: 14px; }
+.fn-tb td.l, .fn-tb th.l { text-align: left; } .fn-tb td.c, .fn-tb th.c { text-align: center; }
+.fn-tb td.b { font-weight: 800; } .fn-tb td.fp { font-weight: 800; color: var(--d-c); }
+.fn-tb tbody tr:hover td { background: color-mix(in srgb, var(--d-c) 6%, var(--d-galva)); }
+.fn-tb .fn-pc { max-width: 260px; }
+.fn-kt td:first-child { color: var(--d-d); font-weight: 600; }
+.fn-kh { display: flex; gap: 16px; align-items: center; margin: -10px 0 14px; } .fn-kv { font: 800 28px 'Plus Jakarta Sans', 'Inter', sans-serif; color: var(--d-t); letter-spacing: -.02em; }
+.fn-ka { color: var(--d-d); font-size: 13px; margin-top: 2px; }
+.fn-kg { margin: 14px 0 10px; }
+.fn-sig { background: rgba(34,211,238,.07); border: 1px solid var(--d-b); border-radius: 14px; padding: 12px 14px; color: var(--d-t); font-size: 13.5px; margin-bottom: 8px; }
+.fn-sig ul { margin: 6px 0 0; padding-left: 18px; } .fn-sig li { margin: 3px 0; }
+.fn-pop { color: var(--d-d); font-size: 13px; margin-bottom: 8px; }
+.fn-piez { color: var(--d-d); font-size: 12.5px; margin: 4px 2px 14px; line-height: 1.5; }
+.fn-sar-v { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-c); margin: 6px 0 8px; }
+[class*="st-key-fn_saite_"] [data-testid="stPageLink"] a { padding: 0 !important; min-height: 0 !important; background: none !important; }
+[class*="st-key-fn_saite_"] [data-testid="stPageLink"] a > span:first-child:not(:has(p)), [class*="st-key-fn_saite_"] [data-testid="stIconMaterial"],
+[class*="st-key-fn_saite_"] a::before { display: none !important; }
+[class*="st-key-fn_saite_"] [data-testid="stPageLink"] p { color: var(--d-c) !important; font-size: 13px !important; font-weight: 700 !important; }
+[class*="st-key-fn_kh_"] { display: flex !important; flex-direction: row !important; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+[class*="st-key-fn_kh_"] > div { width: auto !important; flex: none; }
+[class*="st-key-fn_bl_"] { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 18px 16px !important; box-shadow: var(--d-kart-ena); }
+[class*="st-key-fn_bl_"] [data-testid="stMarkdownContainer"], [class*="st-key-fn_bl_"] [data-testid="stMarkdown"] { margin-bottom: 0 !important; }
+.fn-blv { font-size: 16px; font-weight: 800; color: var(--d-t); }
+/* logrīki Fantasy lapās (skaitļu lauki, izvēlnes, punktu poga, slēdzis) – lapas krāsās, abos motīvos */
+.stApp [data-testid="stNumberInput"] [data-baseweb="input"], .stApp [data-testid="stNumberInputContainer"], .stApp [data-baseweb="select"] > div {
+  background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t) !important; }
+.stApp [data-testid="stNumberInput"] input, .stApp [data-baseweb="select"] input, .stApp [data-baseweb="select"] [class*="singleValue"],
+.stApp [data-baseweb="select"] div { color: var(--d-t) !important; -webkit-text-fill-color: var(--d-t); background: transparent !important; }
+.stApp [data-baseweb="select"] > div { background: var(--d-galva) !important; }
+.stApp [data-testid="stNumberInputStepDown"], .stApp [data-testid="stNumberInputStepUp"] { background: transparent !important; color: var(--d-d) !important; }
+.stApp [data-testid="stNumberInputStepDown"]:hover, .stApp [data-testid="stNumberInputStepUp"]:hover { color: var(--d-c) !important; }
+.stApp [data-baseweb="select"] svg { color: var(--d-d) !important; fill: var(--d-d) !important; }
+[data-baseweb="popover"] ul[role="listbox"], [data-baseweb="popover"] [data-baseweb="menu"] { background: var(--d-galva) !important; border: 1px solid var(--d-b); }
+[data-baseweb="popover"] li[role="option"] { color: var(--d-t) !important; background: transparent !important; }
+[data-baseweb="popover"] li[role="option"]:hover, [data-baseweb="popover"] li[aria-selected="true"] { background: color-mix(in srgb, var(--d-c) 14%, transparent) !important; }
+.stApp [data-testid="stWidgetLabel"] p { color: var(--d-d) !important; font-size: 12.5px !important; font-weight: 600 !important; }
+.stApp [data-testid="stPopoverButton"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t) !important;
+  border-radius: 12px !important; margin-top: 22px; margin-right: 6px; }
+[class*="st-key-fn_popi"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; gap: 0 !important; }
+[class*="st-key-fn_popi"] > div { width: auto !important; flex: none !important; min-width: 0; }
+@media (max-width: 640px) { .stApp [data-testid="stPopoverButton"] { margin-top: 2px; } }
+[data-testid="stPopoverBody"] [data-testid="stCheckbox"] { margin-top: 6px; }
+.stApp [data-testid="stPopoverButton"] p, .stApp [data-testid="stPopoverButton"] span { color: var(--d-t) !important; }
+[data-testid="stPopoverBody"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t); }
+.stApp [data-testid="stCheckbox"] label p { color: var(--d-t) !important; }
+
+[data-testid="stDialog"]:has(.fn-kh) > div { background: #0b1150 !important; color: var(--d-t) !important;
+  border: 1px solid var(--d-b) !important; border-radius: 22px !important; }
+[data-testid="stDialog"]:has(.fn-kh) button[aria-label="Close"], [data-testid="stDialog"]:has(.fn-kh) button[aria-label="Close"] * { color: var(--d-t) !important; }
+[data-testid="stDialog"]:has(.fn-kh) [data-testid="stPageLink"] p { color: var(--d-c) !important; font-weight: 700 !important; }
+html.gaiss [data-testid="stDialog"]:has(.fn-kh) > div { background: #ffffff !important; }
+div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[role="dialog"] .fn-tb th, div[role="dialog"] .fn-tb td:first-child { background: transparent; }
+@media (max-width: 760px) {
+  .fn-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .fn-g2 { grid-template-columns: 1fr; }
+  .fn-kp .n { font-size: 21px; } .fn-k { padding: 12px 14px; border-radius: 16px; }
+  .fn-wk { gap: 3px; } .fn-wd { padding: 6px 1px 5px; border-radius: 10px; } .fn-wd > span { font-size: 16px; } .fn-wd b { font-size: 10.5px; }
+  .fn-wd small { font-size: 9px; } .fn-wd > span.fn-op { font-size: 10px; padding: 2px 3px; }
+  .fn-rw { grid-template-columns: minmax(0, 1fr) auto; } .fn-rw > .fn-mid { display: none; }
+  .fn-tb { font-size: 12px; } .fn-tb .fn-pc { max-width: 170px; } .fn-ft-l { width: 60px; height: 60px; } .fn-kv { font-size: 22px; }
+  .fn-kt td, .fn-kt th { padding: 6px 5px; } .fn-kt th:first-child, .fn-kt td:first-child { padding-left: 8px; white-space: normal; min-width: 92px; }
+  .fn-kh { margin-top: 0; gap: 12px; }
+}
+</style>"""

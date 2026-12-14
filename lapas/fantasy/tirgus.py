@@ -1,0 +1,60 @@
+# NHL stats – lapas/fantasy/tirgus.py: Buy low · Sell high /trade-targets (kopš v1.1.78; tā pati loģika kā pirkt / pārdot Shorts).
+# Vārti pret sagaidāmajiem vārtiem (ixG): buy low – vārtu mazāk, nekā pienākas; sell high – vairāk. Arī precizitāte pret līgas vidējo un PDO.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+
+def lapa_fan_tirgus():
+    e = _html.escape
+    fan_galva("Buy low · Sell high", "Rostered players scoring far below (buy) or above (sell) what their chances are worth.")
+    fan_karte_no_adreses()
+    df = fan_speletaji()
+    if df.empty:
+        st.info("Fantasy data is not available yet.")
+        return
+    c = st.columns([1.15, 1.5, 1], gap="small")
+    with c[0]:
+        per_n = izvele("Period", list(FAN_PERIODI), default="Season", key="fan_t_per")
+    with c[1]:
+        poz = izvele("Position", ["All", "F", "D"], default="F", key="fan_t_poz")
+    per = FAN_PERIODI[per_n]
+    gp_k = f"fan_t_gp_{per}"
+    with c[2]:
+        with fan_filtri(f'≥ {st.session_state.get("fan_t_rost", 40)}% · {st.session_state.get(gp_k, {"s": 10, "l30": 6, "l14": 4}[per])}+ GP'):
+            min_rost = st.number_input("Min rostered %", 0, 100, 40, 5, key="fan_t_rost")
+            min_gp = st.number_input("Min games", 0, 82, {"s": 10, "l30": 6, "l14": 4}[per], 1, key=gp_k)
+    x = df.copy()
+    if poz == "F":
+        x = x[x["pos"].isin(["C", "L", "R"])]
+    elif poz == "D":
+        x = x[x["pos"] == "D"]
+    buy, sell = fan_tirgus(x, per, min_rost, min_gp)
+    vid = df[df[f"{per}_gp"] >= 1]
+    liga_sh = vid[f"{per}_g"].sum() / max(1, vid[f"{per}_sog"].sum()) * 100
+
+    def sh(r):
+        s_ = r[f"{per}_sog"]
+        return fan_sk(r[f"{per}_g"] / s_ * 100 if s_ else np.nan, "{:.1f}%")
+
+    def dif(r, krasa):
+        return f'<span class="fn-pl {krasa}" style="font-size:13px">{r["dif"]:+.1f}</span>'
+
+    def kol(krasa):
+        return [("Player", lambda r: fan_speletajs_suna(r, "trade-targets"), "l"),
+                ("G − xG", lambda r: dif(r, krasa), ""),
+                ("Goals", lambda r: fan_sk(r[f"{per}_g"], "{:.0f}"), "b"),
+                ("xG", lambda r: fan_sk(r[f"{per}_ixg"], "{:.1f}"), ""),
+                ("Shots", lambda r: fan_sk(r[f"{per}_sog"], "{:.0f}"), ""),
+                ("Sh %", sh, ""),
+                ("PDO", lambda r: fan_sk(r[f"{per}_pdo"], "{:.1f}"), ""),
+                ("GP", lambda r: fan_sk(r[f"{per}_gp"], "{:.0f}"), ""),
+                ("FP/G", lambda r: fan_sk(r[f"{per}_fp"]), "fp"),
+                ("7d", lambda r: "" if pd.isna(r["delta7"]) or abs(r["delta7"]) < 0.1 else
+                 f'<span class="fn-pl {"z" if r["delta7"] > 0 else "s"}">{r["delta7"]:+.1f}</span>', "")]
+    st.markdown('<div class="fn-sar-v">Buy low – goals should come</div>', unsafe_allow_html=True)
+    st.markdown(fan_tabula([r for _, r in buy[buy["dif"] < 0].head(15).iterrows()], kol("z")), unsafe_allow_html=True)
+    st.markdown('<div class="fn-sar-v" style="color:#fb923c">Sell high – likely to cool off</div>', unsafe_allow_html=True)
+    st.markdown(fan_tabula([r for _, r in sell[sell["dif"] > 0].head(15).iterrows()], kol("o")), unsafe_allow_html=True)
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)}, all situations. xG – expected goals from the player\'s own shots '
+                f'(ixG); G − xG below zero = fewer goals than his chances deserve. Sh % – goals / shots on goal (league {liga_sh:.1f}%). '
+                'PDO – 5v5 on-ice shooting % + save % (average ≈ 100; far above = lucky, far below = unlucky). Only players rostered in at least '
+                f'{min_rost}% of ESPN leagues – the ones you can actually trade for.</div>', unsafe_allow_html=True)

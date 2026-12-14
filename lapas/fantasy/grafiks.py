@@ -1,0 +1,47 @@
+# NHL stats – lapas/fantasy/grafiks.py: Schedule /weekly-schedule (kopš v1.1.78; kā Google Sheet lapa Schedule).
+# Komandas × dienas (P–Sv): pretinieki ar grūtības krāsu, spēles nedēļā, spēles vieglajās naktīs; šī / nākamā / pēc 2 nedēļām.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+
+def lapa_fan_grafiks():
+    e = _html.escape
+    fan_galva("Weekly schedule", "Games per team this week and the next two – light nights and easy matchups highlighted.")
+    fan_karte_no_adreses()
+    c = st.columns([1.6, 1.4], gap="small")
+    with c[0]:
+        v = izvele("Week", ["This week", "Next week", "In 2 weeks"], default="This week", key="fan_gr_ned")
+    with c[1]:
+        skats = izvele("Colour", ["For skaters", "For goalies"], default="For skaters", key="fan_gr_kr")
+    nob = {"This week": 0, "Next week": 1, "In 2 weeks": 2}[v]
+    vart = skats == "For goalies"
+    ned = fan_nedela(nob)
+    st.markdown(fan_nedelas_kartites(None, ned), unsafe_allow_html=True)
+    st.markdown('<div style="height:10px"></div>', unsafe_allow_html=True)
+    kom = sorted(set(da.KOMANDAS) | set(ned["kom"]))
+    rindas = []
+    for k in kom:
+        kd = ned["kom"].get(k, {})
+        atl = sum(1 for d in kd if d >= ned["sodien"])
+        rindas.append({"k": k, "gp": len(kd), "vg": sum(1 for d in kd if d in ned["vieglas"]), "atl": atl, "kd": kd})
+    rindas.sort(key=lambda r: (-r["gp"], -r["vg"], r["k"]))
+
+    def diena(d):
+        def f(r):
+            if d not in r["kd"]:
+                return '<span class="fn-tuks">·</span>'
+            pret, majas = r["kd"][d]
+            return (f'<span class="fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}"'
+                    f'{" style=opacity:.45" if d < ned["sodien"] else ""}>{"" if majas else "@"}{e(pret)}</span>')
+        return f
+    kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b></div>', "l")]
+    for d in ned["dienas"]:
+        kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""), diena(d), "c"))
+    kol += [("GP", lambda r: f'<span class="fn-pl {"cy" if r["gp"] >= 4 else ("s" if r["gp"] <= 2 else "")}">{r["gp"]}</span>', "c"),
+            ("Light", lambda r: str(r["vg"]), "c")]
+    if nob == 0:
+        kol.append(("Left", lambda r: str(r["atl"]), "c b"))
+    st.markdown(fan_tabula(rindas, kol), unsafe_allow_html=True)
+    st.markdown('<div class="fn-piez">● / green underline – light night (≤ 7 games): most fantasy teams have open lineup slots. '
+                + ("Colour – opponent for goalies: green scores few goals, red scores many. " if vart else
+                   "Colour – opponent for skaters: green allows many goals, red allows few. ")
+                + "@ – away game. Regular-season games, NHL (Eastern) dates.</div>", unsafe_allow_html=True)
