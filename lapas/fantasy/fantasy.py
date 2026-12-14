@@ -26,14 +26,24 @@ def fan_lapa_pec_url(url):
     return next((p for p in VISAS_LAPAS if getattr(p, "url_path", None) == url), None)
 
 
+def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
+    """Brīvie aģenti: ja pievienota ESPN līga – tie, kas nav nevienā līgas komandā; citādi – ESPN rostered ≤ max_rost."""
+    aizn = fan_ligas_aiznemtie() if "fan_ligas_aiznemtie" in globals() else None
+    if aizn is not None and st.session_state.get("fan_ligas_fa", True):
+        return df[~df["player_id"].isin(aizn)]
+    return df[df["rostered"] <= max_rost]
+
+
 def fan_pickups(df, n=None, max_rost=FAN_MAX_ROST, per="l14", min_gp=3):
-    x = df[df["vesels"] & (df["rostered"] <= max_rost) & (df[f"{per}_gp"] >= min_gp) & (df["s_gp"] >= 5)]
+    x = fan_brivie_filtrs(df, max_rost)
+    x = x[x["vesels"] & (x[f"{per}_gp"] >= min_gp) & (x["s_gp"] >= 5)]
     x = x.sort_values(f"{per}_fp", ascending=False)
     return x.head(n) if n else x
 
 
 def fan_streameri(df, ned_nobide=0, max_rost=FAN_MAX_ROST):
-    x = df[df["vesels"] & (df["rostered"] <= max_rost) & (df["s_gp"] >= 10) & (df["l30_gp"] >= 3)].copy()
+    x = fan_brivie_filtrs(df, max_rost)
+    x = x[x["vesels"] & (x["s_gp"] >= 10) & (x["l30_gp"] >= 3)].copy()
     if ned_nobide:
         ned = fan_nedela(ned_nobide)
         x["wk"] = x["team"].map(lambda t: len(ned["kom"].get(t, {})))
@@ -58,6 +68,7 @@ def lapa_fantasy():
     if df.empty:
         st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
         return
+    fan_tava_nedela_bloks()                         # kopš v1.1.79: mana komanda (ja iestatīta) – mana_komanda.py
     ned = fan_nedela(0)
     sod = ned["sodien"]
     sk_sod = ned["sk"].get(sod, 0)
@@ -101,4 +112,4 @@ def lapa_fantasy():
         h += "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl o">SELL HIGH</span>') for _, r in sell.head(2).iterrows())
         fan_bloks("tr", "Trade targets", fan_lapa_pec_url("trade-targets"), "Buy low · Sell high", h)
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
-                'FP/G uses your scoring (button on the Waiver wire page). Tap a name for the player card.</div>', unsafe_allow_html=True)
+                'FP/G uses your scoring (Scoring button on Waiver wire / Streamers / My team). Tap a name for the player card.</div>', unsafe_allow_html=True)
