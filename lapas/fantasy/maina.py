@@ -137,15 +137,15 @@ def lapa_fan_maina():
         rr = ""
         for k in ids:
             v = ros[k]
-            rr += (f'<tr><td class="c0"><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><b>'
-                   + (fan_karte_saite(v["pid"], v["name"], "trade-analyzer") if not v["varts"] else e(v["name"])) + fan_statuss_html(v["status"])
-                   + f'</b><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
+            rr += (f'<tr><td class="c0"><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><div class="fn-nr"><b>'
+                   + (fan_karte_saite(v["pid"], v["name"], "trade-analyzer") if not v["varts"] else e(v["name"])) + '</b>' + fan_statuss_html(v["status"])
+                   + f'</div><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
                    f'<td>{fan_sk(v["fs"])}</td><td>{fan_sk(v["f30"])}</td><td>{fan_sk(v["f14"])}</td>'
                    f'<td>{("<span class=fn-pl " + ("o" if v["veiks"] > 0 else "z") + ">" + format(-v["veiks"], "+.2f") + "</span>") if abs(v["veiks"]) >= 0.05 else "–"}</td>'
                    f'<td class="fp">{fan_sk(v["adj"])}</td><td>{fan_sk(v["atl"], "{:.0f}")}</td><td class="b">{fan_sk(v["ros"], "{:.0f}")}</td></tr>')
         return rr
-    gal = ('<thead><tr><th>Player</th><th>FP/G season</th><th>30 d</th><th>14 d</th><th>Luck adj.</th><th>ROS FP/G</th>'
-           '<th>Games left</th><th>ROS pts</th></tr></thead>')
+    gal = ('<thead><tr>' + fan_th("Player", "c0") + "".join(fan_th(v) for v in ("FP/G season", "30 d", "14 d", "Luck adj.", "ROS FP/G", "Games left", "ROS pts"))
+           + '</tr></thead>')
     fa_rinda = ""
     if starpiba_n > 0 and fa:
         fa_rinda = (f'<tr class="fn-br"><td><b>+ {starpiba_n} open roster spot{"s" if starpiba_n > 1 else ""}</b>'
