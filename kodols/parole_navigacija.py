@@ -235,11 +235,12 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.74"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.75"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
-    # STATISTIKAS sadaļa (kopš v1.1.73: sākumlapa ir pamatlapa "/", Predictions un Fantasy – atsevišķas sadaļas, sk. zemāk)
+    # STATISTIKAS sadaļas josla (kopš v1.1.73: sākumlapa ir pamatlapa "/", Predictions un Fantasy – atsevišķas sadaļas, sk. zemāk;
+    # kopš v1.1.75 sadaļas sākums – /statistics, lapu faili – lapas/statistika/)
     {"lapa": ("lapa_karstie", "Karstākie spēlētāji", "hot-players", "local_fire_department")},
     # grupas ar izvēlni (funkcija, nosaukums, url, Material ikona)
     {"lapa": ("lapa_parskats", "Līgas pārskats", "standings", "leaderboard")},       # kopš v1.1.74 – atsevišķi joslā
@@ -267,55 +268,73 @@ NAV = [
 ]
 
 
-def _lazy(funkcijas_nosaukums):
-    """Lapas funkcija tiek atrasta pēc nosaukuma izpildes brīdī (funkcijas ir definētas zemāk failā; izpildās tikai pēc pieteikšanās)."""
+def _lazy(funkcijas_nosaukums, sadala=None, url=None):
+    """Lapas funkcija tiek atrasta pēc nosaukuma izpildes brīdī (funkcijas ir definētas citos failos; izpildās tikai pēc pieteikšanās).
+    Kopš v1.1.75 pirms lapas – piekļuves pārbaude (kodols/sadalas.py: ir_piekluve); ja plāns sadaļu neiekļauj – abonementa_lapa()."""
     def _izsaukt():
         globals()["_TABULU_SKAITS"][0] = 0                # tabulu numerācija katrā lapas izpildē sākas no jauna (stabilas kārtošanas atslēgas)
         globals()["_TB_KONT"][0] = 0
+        if not ir_piekluve(sadala, url):
+            abonementa_lapa(sadala)
+            return
         globals()[funkcijas_nosaukums]()
     _izsaukt.__name__ = funkcijas_nosaukums
     return _izsaukt
 
 
 LAPU_LV = {}                 # url → latviskais lapas nosaukums (loģikai; redzamais nosaukums ir tulkots)
+LAPU_SADALA = {}             # url → sadaļa ("statistics" / "predictions" / "fantasy"; pamatlapai None)
 
 
-def _lapa(rec, noklusejuma):
+def _lapa(rec, noklusejuma, sadala=None):
     f, nos, url, ikona = rec
     LAPU_LV[url] = nos
-    return st.Page(_lazy(f), title=T(nos), icon=f":material/{ikona}:", url_path=url, default=noklusejuma)
+    LAPU_SADALA[url] = sadala
+    return st.Page(_lazy(f, sadala, url), title=T(nos), icon=f":material/{ikona}:", url_path=url, default=noklusejuma)
+
+
+def lapas_sadala(lapa):
+    """Sadaļa, kurai pieder st.Page (pamatlapai – None)."""
+    return LAPU_SADALA.get(getattr(lapa, "url_path", ""))
+
+
+STATS_IR = "statistics" in AKTIVAS_SADALAS
 
 
 STRUKTURA, _pirma = [], True            # [(tips, nosaukums, [(ieraksts, st.Page), ...]), ...]
 ZIMOLA_LAPA = None
-for _ier in NAV:
+for _ier in (NAV if STATS_IR else []):                   # statistikas lapas – tikai, ja sadaļa ieslēgta
     if "zimols" in _ier:                                  # lapa zem zīmola (nav sākumlapa)
-        ZIMOLA_LAPA = _lapa(_ier["zimols"], False)
+        ZIMOLA_LAPA = _lapa(_ier["zimols"], False, "statistics")
         continue
     _recs = _ier["lapas"] if "grupa" in _ier else [_ier["lapa"]]
     _lapas = []
     for _rec in _recs:
-        _lapas.append((_rec, _lapa(_rec, False)))
+        _lapas.append((_rec, _lapa(_rec, False, "statistics")))
         _pirma = False
     STRUKTURA.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
-# kopš v1.1.73: pamatlapa "/" (pieteikšanās → 3 sadaļas) un atsevišķās sadaļas Predictions, Fantasy
+# kopš v1.1.73: pamatlapa "/" (pieteikšanās → sadaļu kartītes); kopš v1.1.75 katrai sadaļai sava sākuma lapa: /statistics, /predictions, /fantasy
 SAKUMS = _lapa(("lapa_sakums", "Home", "home", "home"), True)
-PROGNOZES_LAPA = _lapa(("lapa_prognozes", "Prognozes", "predictions", "insights"), False)
-FANTASY_LAPA = _lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), False)
-LAPA_STATS = STRUKTURA[0][2][0][1]                                    # statistikas sadaļas sākums – Hot players
+LAPA_STATS = _lapa(("lapa_statistika_sakums", "Statistics", "statistics", "query_stats"), False, "statistics") if STATS_IR else None
+LAPA_KARSTIE = STRUKTURA[0][2][0][1] if STRUKTURA else None          # statistikas joslas pirmā lapa – Hot players
+PROGNOZES_LAPA = (_lapa(("lapa_prognozes", "Prognozes", "predictions", "insights"), False, "predictions")
+                  if "predictions" in AKTIVAS_SADALAS else None)
+FANTASY_LAPA = _lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), False, "fantasy") if "fantasy" in AKTIVAS_SADALAS else None
+SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantasy": FANTASY_LAPA}   # sadaļa → sākuma lapa (None = izslēgta)
 VISAS_LAPAS = ([SAKUMS] + [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])
-               + [PROGNOZES_LAPA, FANTASY_LAPA])                     # [0] = sākumlapa
+               + [p for p in SADALU_LAPAS.values() if p is not None])          # [0] = sākumlapa
 # profilu lapas (kopš v1.1.67) – nav izvēlnē; atveras no meklētāja un tabulām: /player?id=8478402, /referee?n=Wes McCauley
-PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False)
-PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False)
+PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False, "statistics") if STATS_IR else None
+PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False, "statistics") if STATS_IR else None
+_PROFILI = [p for p in (PROFILS_SP, PROFILS_TS) if p is not None]
 
 
 
 # Navigācija tiek reģistrēta PIRMS paroles pārbaudes: tad adrese (piem., /rezultati?spele=...) tiek saglabāta arī tad, ja vispirms jāievada parole
 if NAV_REZIMS == "pielagots":
-    lapas = st.navigation(VISAS_LAPAS + [PROFILS_SP, PROFILS_TS], position="hidden")
+    lapas = st.navigation(VISAS_LAPAS + _PROFILI, position="hidden")
 else:
-    lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": [PROFILS_SP, PROFILS_TS], "Sections": [SAKUMS, PROGNOZES_LAPA, FANTASY_LAPA]}, position="top")
+    lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": _PROFILI, "Sections": [SAKUMS] + [p for p in SADALU_LAPAS.values() if p is not None]}, position="top")
 
 if not check_password():
     st.stop()
