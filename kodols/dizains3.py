@@ -6,7 +6,7 @@
 # JAUNAIS DIZAINS, 3. SOLIS (kopš v1.1.59): lapu galvas visām lapām, tabulas kartītēs, Streamlit logrīki jaunajā stilā
 # ============================================================================
 LAPU_GALVAS = {        # url → (uzraksts virs, virsraksts, apraksts); None – no navigācijas (grupas nosaukums / NAV_APRAKSTI)
-    "standings": (None, "League standings", "Regulation-time stats · W includes OT and SO wins · click a team for its page"),
+    "standings": ("Teams", "League standings", "Regulation-time stats · W includes OT and SO wins · click a team for its page"),
     "compare": (None, "Salīdzināt komandas", None),
     "team": (None, "Komandas statistika", None),
     "periods": (None, "Periodi", None),
@@ -18,8 +18,8 @@ LAPU_GALVAS = {        # url → (uzraksts virs, virsraksts, apraksts); None –
     "ot-so": (None, "OT / SO", None),
     "penalties": (None, "Noraidījumi", None),
     "back-to-back": (None, "Back to Back", None),
-    "players": (None, "Spēlētāji", None),
-    "referees": (None, "Tiesneši", None),
+    "players": ("Teams & Players", "Player stats", None),
+    "referees": ("Officials", "Tiesneši", None),
     "schedule": ("Spēles", "Game schedule", "Upcoming games in Riga time, referees and quick comparison"),
     "results": ("Spēles", "Game results", "Results by day with periods and game stats"),
     "facts": ("NHL", "Fakti", "Comebacks, first goals, third-period kings and other facts"),
@@ -128,5 +128,3 @@ html:not(.gaiss) .stApp [data-testid="stAlertContainer"] { background-color: rgb
 /* ----- virsraksti lapās (h3, h5) ----- */
 .stApp h2, .stApp h3, .stApp h4, .stApp h5 { color: var(--d-t); }
 </style>"""
-
-
