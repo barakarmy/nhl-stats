@@ -235,15 +235,12 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.72"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.73"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
-    # zīmols "NHL stats" ved uz Fakti (atsevišķas pogas joslā tiem nav); sākumlapa vienmēr ir Karstākie spēlētāji
-    {"zimols": ("lapa_fakti", "Fakti", "facts", "lightbulb")},
-    # atsevišķas pogas joslā (bez izvēlnes); pirmā no tām (Karstākie spēlētāji) ir sākumlapa
+    # STATISTIKAS sadaļa (kopš v1.1.73: sākumlapa ir pamatlapa "/", Predictions un Fantasy – atsevišķas sadaļas, sk. zemāk)
     {"lapa": ("lapa_karstie", "Karstākie spēlētāji", "hot-players", "local_fire_department")},
-    {"lapa": ("lapa_prognozes", "Prognozes", "predictions", "insights")},
     # grupas ar izvēlni (funkcija, nosaukums, url, Material ikona)
     {"grupa": "Komandas", "lapas": [
         ("lapa_parskats", "Līgas pārskats", "standings", "leaderboard"),
@@ -260,6 +257,7 @@ NAV = [
         ("lapa_otso", "OT / SO", "ot-so", "timer"),
         ("lapa_noraidijumi", "Noraidījumi", "penalties", "gavel"),
         ("lapa_b2b", "Back to Back", "back-to-back", "event_repeat"),
+        ("lapa_fakti", "Fakti", "facts", "lightbulb"),
     ]},
     {"grupa": "Spēlētāji un tiesneši", "lapas": [
         ("lapa_speletaji", "Spēlētāji", "players", "person"),
@@ -299,10 +297,16 @@ for _ier in NAV:
     _recs = _ier["lapas"] if "grupa" in _ier else [_ier["lapa"]]
     _lapas = []
     for _rec in _recs:
-        _lapas.append((_rec, _lapa(_rec, _pirma)))
+        _lapas.append((_rec, _lapa(_rec, False)))
         _pirma = False
     STRUKTURA.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
-VISAS_LAPAS = [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])   # [0] = sākumlapa
+# kopš v1.1.73: pamatlapa "/" (pieteikšanās → 3 sadaļas) un atsevišķās sadaļas Predictions, Fantasy
+SAKUMS = _lapa(("lapa_sakums", "Home", "home", "home"), True)
+PROGNOZES_LAPA = _lapa(("lapa_prognozes", "Prognozes", "predictions", "insights"), False)
+FANTASY_LAPA = _lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), False)
+LAPA_STATS = STRUKTURA[0][2][0][1]                                    # statistikas sadaļas sākums – Hot players
+VISAS_LAPAS = ([SAKUMS] + [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])
+               + [PROGNOZES_LAPA, FANTASY_LAPA])                     # [0] = sākumlapa
 # profilu lapas (kopš v1.1.67) – nav izvēlnē; atveras no meklētāja un tabulām: /player?id=8478402, /referee?n=Wes McCauley
 PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False)
 PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False)
@@ -313,7 +317,7 @@ PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), F
 if NAV_REZIMS == "pielagots":
     lapas = st.navigation(VISAS_LAPAS + [PROFILS_SP, PROFILS_TS], position="hidden")
 else:
-    lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": [PROFILS_SP, PROFILS_TS]}, position="top")
+    lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": [PROFILS_SP, PROFILS_TS], "Sections": [SAKUMS, PROGNOZES_LAPA, FANTASY_LAPA]}, position="top")
 
 if not check_password():
     st.stop()
@@ -324,5 +328,3 @@ if st.session_state.get("_auth_zetons"):
             _auth_komponents()(rakstit=st.session_state["_auth_zetons"], key="nhl_auth_rakstit", default=None)
     except Exception:
         pass
-
-
