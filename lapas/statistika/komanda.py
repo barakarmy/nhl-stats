@@ -77,10 +77,6 @@ KOM_SKATI = [("overview", "Overview"), ("roster", "Roster & TOI"), ("goalies", "
 KOM_SKATI_VECIE = {"stats": "overview", "player-stats": "roster", "past-games": "games", "upcoming": "games"}
 
 
-def _lapa_pec_nosaukuma(nosaukums):
-    return next((p for p in VISAS_LAPAS if LAPU_LV.get(p.url_path) == nosaukums), None)
-
-
 def spel_foto_html(player_id, komanda, vards=""):
     """Spēlētāja oficiālais NHL foto (assets.nhle.com), pietuvināts sejai. Ja foto nav, paliek tukšs gaišs aplis."""
     try:
@@ -819,6 +815,3 @@ def lapa_komanda():
                 if rr:
                     kartes_dz += f'<div class="dz-k"><div class="dz-h">{e(grupa)}</div>{rr}</div>'
             st.markdown(f'<div class="dz-g">{kartes_dz}</div>', unsafe_allow_html=True)
-
-
-
