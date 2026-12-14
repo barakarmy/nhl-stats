@@ -647,6 +647,9 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
 .fn-tw.tb-wrap { padding: 0 !important; margin: 0 0 .6rem; }
+/* (v1.1.83) ritinot kolonnas "pielīp" pie pielīpošās kolonnas malas – nepaliek pusē nogrieztas šūnas tai blakus (scroll-padding-left iestata skripts) */
+.fn-tw.tb-wrap { scroll-snap-type: x mandatory; }
+.fn-tw.tb-wrap .fn-tb thead th:not(:first-child) { scroll-snap-align: start; }
 /* (v1.1.82) pielīpošā pirmā kolonna: necaurspīdīga, ar malu un ēnu – pārējās kolonnas neplūst kopā ar to; vārda šūna fiksētā platumā */
 .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(0,0,0,.45), -3px 0 0 var(--d-galva); padding-right: 12px; }
 html.gaiss .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(11,31,74,.18), -3px 0 0 var(--d-galva); }
@@ -722,7 +725,7 @@ html:not(.gaiss) [data-testid="stMultiSelectDropdown"] > div > div:first-child:n
 .fn-ro.out { background: rgba(248,113,113,.14); color: #f87171; text-decoration: line-through; } .fn-ro.ns { background: rgba(148,163,184,.13); color: var(--d-d); }
 .fn-ro.pg { background: transparent; color: var(--d-d); opacity: .5; } .fn-ro.vg { box-shadow: inset 0 -2px 0 #34d399; }
 html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626; }
-.fn-tb tr.fn-br td { background: rgba(251,191,36,.06); }
+.fn-tb tr.fn-br td { background: color-mix(in srgb, #fbbf24 6%, var(--d-galva)); }      /* necaurspīdīgs – pielīpošā šūna aizsedz ritināto */
 .fn-mv { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px;
   background: rgba(148,163,184,.07); margin-top: 8px; }
 .fn-bar { display: grid; grid-template-columns: 70px minmax(0, 1fr) 60px; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--d-d); }
