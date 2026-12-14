@@ -411,9 +411,16 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
 def fan_tabula(rindas, kolonnas, klase=""):
     """Vienkārša HTML tabula: kolonnas = [(virsraksts, funkcija(rinda) → HTML, klase)]; pirmā kolonna pielīp pie kreisās malas."""
     e = _html.escape
-    gal = "".join(f'<th class="{c}">{e(v)}</th>' for v, _f, c in kolonnas)
-    rr = "".join("<tr>" + "".join(f'<td class="{c}">{f(r)}</td>' for _v, f, c in kolonnas) + "</tr>" for r in rindas)
-    return f'<div class="fn-tw {klase}"><table class="fn-tb"><thead><tr>{gal}</tr></thead><tbody>{rr}</tbody></table></div>'
+    gal = "".join(f'<th class="{c}{" c0" if i == 0 else ""}">{e(v)}</th>' for i, (v, _f, c) in enumerate(kolonnas))
+    rr = "".join("<tr>" + "".join(f'<td class="{c}{" c0" if i == 0 else ""}">{f(r)}</td>' for i, (_v, f, c) in enumerate(kolonnas)) + "</tr>"
+                 for r in rindas)
+    return fan_tabulas_ietvars(f'<thead><tr>{gal}</tr></thead><tbody>{rr}</tbody>', klase)
+
+
+def fan_tabulas_ietvars(saturs, klase=""):
+    """Tabulas ietvars kā statistikas lapās (tb-wrap, kopš v1.1.81): telefonā ēna labajā malā, vienreizēja "pavelc" animācija,
+    vilkšana aiz pirmās kolonnas ritina lapu; datorā, ja tabula ietilpst, galva pielīp zem joslas."""
+    return f'<div class="fn-tw tb-wrap {klase}"><table class="fn-tb">{saturs}</table></div>'
 
 
 def fan_sk(x, f="{:.2f}", tuks="–"):
@@ -596,6 +603,19 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 .fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
+.fn-tw.tb-wrap { padding: 0 !important; margin: 0 0 .6rem; }
+.fn-tw.tb-wrap.der .fn-tb th { top: var(--tb-top, 0px); z-index: 2; }
+.fn-tw.tb-wrap.der .fn-tb th:first-child { z-index: 3; }
+@media (max-width: 900px), (hover: none) { .fn-tw.tb-wrap:not(.der) .fn-tb :is(td, th).c0 { touch-action: none; } }
+/* izkrītošie saraksti (multiselect / selectbox) tumšajā motīvā – nevis balti */
+html:not(.gaiss) [data-testid="stMultiSelectDropdown"], html:not(.gaiss) [data-testid="stSelectboxVirtualDropdown"],
+html:not(.gaiss) [data-baseweb="popover"] [role="listbox"] { background: #0b1150 !important; border: 1px solid var(--d-b) !important; }
+[data-testid="stMultiSelectDropdown"] [role="option"], [data-testid="stSelectboxVirtualDropdown"] [role="option"] { color: var(--d-t) !important; }
+[data-testid="stMultiSelectDropdown"] [role="option"] *, [data-testid="stSelectboxVirtualDropdown"] [role="option"] * { color: inherit !important; background: transparent; }
+[data-testid="stMultiSelectDropdown"] [role="option"]:hover, [data-testid="stMultiSelectDropdown"] [role="option"][aria-selected="true"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover, [data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--d-c) 16%, transparent) !important; }
+html:not(.gaiss) [data-testid="stMultiSelectDropdown"] > div > div:first-child:not([role]) { background: transparent !important; }
 .fn-tw { overflow-x: auto; border-radius: 16px; border: 1px solid var(--d-b); background: var(--d-galva); box-shadow: var(--d-kart-ena); margin: 0 0 .6rem; }
 .fn-tb { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; color: var(--d-t); }
 .fn-tb th { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); text-align: right; padding: 10px 8px;
@@ -645,18 +665,18 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .st-key-fan_kr_l, .st-key-fan_kr_r { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; padding: 0 !important; }
 .stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-fan_kr_l, .st-key-fan_kr_r)) { position: absolute !important; width: 0; height: 0; overflow: hidden; }
 /* logrīki Fantasy lapās (skaitļu lauki, izvēlnes, punktu poga, slēdzis) – lapas krāsās, abos motīvos */
-.stApp [data-testid="stNumberInput"] [data-baseweb="input"], .stApp [data-testid="stNumberInputContainer"], .stApp [data-baseweb="select"] > div {
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInput"] [data-baseweb="input"], :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInputContainer"], :is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] > div {
   background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t) !important; }
-.stApp [data-testid="stNumberInput"] input, .stApp [data-baseweb="select"] input, .stApp [data-baseweb="select"] [class*="singleValue"],
-.stApp [data-baseweb="select"] div { color: var(--d-t) !important; -webkit-text-fill-color: var(--d-t); background: transparent !important; }
-.stApp [data-baseweb="select"] > div { background: var(--d-galva) !important; }
-.stApp [data-testid="stNumberInputStepDown"], .stApp [data-testid="stNumberInputStepUp"] { background: transparent !important; color: var(--d-d) !important; }
-.stApp [data-testid="stNumberInputStepDown"]:hover, .stApp [data-testid="stNumberInputStepUp"]:hover { color: var(--d-c) !important; }
-.stApp [data-baseweb="select"] svg { color: var(--d-d) !important; fill: var(--d-d) !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInput"] input, :is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] input, :is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] [class*="singleValue"],
+:is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] div { color: var(--d-t) !important; -webkit-text-fill-color: var(--d-t); background: transparent !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] > div { background: var(--d-galva) !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInputStepDown"], :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInputStepUp"] { background: transparent !important; color: var(--d-d) !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInputStepDown"]:hover, :is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stNumberInputStepUp"]:hover { color: var(--d-c) !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-baseweb="select"] svg { color: var(--d-d) !important; fill: var(--d-d) !important; }
 [data-baseweb="popover"] ul[role="listbox"], [data-baseweb="popover"] [data-baseweb="menu"] { background: var(--d-galva) !important; border: 1px solid var(--d-b); }
 [data-baseweb="popover"] li[role="option"] { color: var(--d-t) !important; background: transparent !important; }
 [data-baseweb="popover"] li[role="option"]:hover, [data-baseweb="popover"] li[aria-selected="true"] { background: color-mix(in srgb, var(--d-c) 14%, transparent) !important; }
-.stApp [data-testid="stWidgetLabel"] p { color: var(--d-d) !important; font-size: 12.5px !important; font-weight: 600 !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stWidgetLabel"] p { color: var(--d-d) !important; font-size: 12.5px !important; font-weight: 600 !important; }
 .stApp [data-testid="stPopoverButton"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t) !important;
   border-radius: 12px !important; margin-top: 22px; margin-right: 6px; }
 [class*="st-key-fn_popi"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; gap: 0 !important; }
@@ -665,7 +685,7 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 [data-testid="stPopoverBody"] [data-testid="stCheckbox"] { margin-top: 6px; }
 .stApp [data-testid="stPopoverButton"] p, .stApp [data-testid="stPopoverButton"] span { color: var(--d-t) !important; }
 [data-testid="stPopoverBody"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t); }
-.stApp [data-testid="stCheckbox"] label p { color: var(--d-t) !important; }
+:is(.stApp, [data-testid="stPopoverBody"]) [data-testid="stCheckbox"] label p { color: var(--d-t) !important; }
 
 [data-testid="stDialog"]:has(.fn-kh) > div { background: #0b1150 !important; color: var(--d-t) !important;
   border: 1px solid var(--d-b) !important; border-radius: 22px !important; }
