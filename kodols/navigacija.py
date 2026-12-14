@@ -48,6 +48,7 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "trade-analyzer": '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
     "trade-targets": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     "weekly-schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
+    "getting-started": '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17.2v.1"/>',
     "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
 }
 NAV_GRUPU_IK = {"Teams & Players": "_komandas", "Statistika": "_statistika"}
@@ -79,8 +80,8 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
 NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Līgas pārskats": "t", "Teams & Players": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 # Fantasy sadaļa (kopš v1.1.78): apakšējā joslā Home · Overview · Pickups (izvēlne) · Buy/Sell · Schedule
 # kopš v1.1.79: Home · Overview · My team (izvēlne) · Pickups (izvēlne) · More (Buy low · Sell high, Schedule)
-NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "s", "Trade": "m", "Schedule": "m"}
-NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule"}       # īsie nosaukumi apakšējā joslā
+NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "s", "Trade": "m", "Schedule": "m", "How to start": "m"}
+NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule", "getting-started": "How to start"}       # īsie nosaukumi apakšējā joslā
 NAV_GRUPU_IK["Pickups"] = "waivers"
 NAV_GRUPU_IK["My team"] = "_komandas"
 NAV_GRUPU_IK["Trade"] = "trade-targets"
@@ -223,6 +224,36 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 .tema-poga .s { display: none; } html.gaiss .tema-poga .s { display: block; } html.gaiss .tema-poga .m { display: none; }
 .izv-poga { display: none; }
 .izv-fons { display: none; }
+/* ----- iestatījumi (kopš v1.1.83): zobrata poga joslā → panelis (motīvs, tabulu kustība, skats telefonā). Glabājas pārlūkā. ----- */
+.nav-lab .mekl { margin-right: 0; } .nav-lab > * { flex: none; }
+.iest-pan { display: none; position: fixed; z-index: 1000070; top: calc(var(--nav-h, 64px) + 8px); right: var(--iest-r, 12px);
+  width: min(340px, calc(100vw - 24px)); padding: 14px 16px 16px; border-radius: 18px; border: 1px solid var(--nav-mala);
+  background: var(--nav-izv-fons, #0c1366); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 18px 50px rgba(0,0,0,.45);
+  font-family: 'Inter', system-ui, sans-serif; color: var(--nav-t-akt); }
+html:not(.gaiss) .iest-pan { background: #0c1366; } html.gaiss .iest-pan { background: #ffffff; box-shadow: 0 18px 50px rgba(11,31,74,.18); }
+.iest-pan.atv { display: block; animation: iest-in .16s ease-out; }
+@keyframes iest-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.iest-gal { display: flex; align-items: center; justify-content: space-between; font-size: 16px; font-weight: 800; margin-bottom: 6px; }
+.iest-x { width: 32px; height: 32px; border-radius: 10px; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t); cursor: pointer;
+  font-size: 18px; line-height: 1; display: grid; place-items: center; padding: 0; }
+.iest-r { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--nav-mala); }
+.iest-r:first-of-type { border-top: 0; }
+.iest-r > span { font-size: 14px; font-weight: 700; } .iest-r small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--nav-t); line-height: 1.35; }
+.iest-seg { display: inline-flex; flex: none; padding: 3px; border-radius: 11px; background: var(--nav-cips); border: 1px solid var(--nav-mala); }
+.iest-seg button { border: 0; background: none; color: var(--nav-t); font: 600 12.5px 'Inter', sans-serif; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+.iest-seg button.akt { background: var(--nav-akt-fons, rgba(34,211,238,.16)); color: var(--nav-t-akt); box-shadow: inset 0 0 0 1px var(--nav-akt-loks, rgba(34,211,238,.4)); }
+.iest-sl { position: relative; flex: none; width: 44px; height: 26px; border-radius: 99px; border: 0; padding: 0; cursor: pointer; background: rgba(148,163,184,.35);
+  transition: background .15s ease; }
+.iest-sl::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s ease;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.iest-sl[aria-checked="true"] { background: #22d3ee; } .iest-sl[aria-checked="true"]::after { transform: translateX(18px); }
+.iest-skats { display: none; } .iest-pan.skar .iest-skats { display: flex; }
+.iest-pan:not(.skar) .iest-dat { display: block; } .iest-dat { display: none; font-size: 12px; color: var(--nav-t); line-height: 1.4; padding-top: 10px; border-top: 1px solid var(--nav-mala); }
+.iest-poga svg { width: 19px; height: 19px; }
+@media (max-width: 640px) { .iest-pan { left: 12px; right: 12px !important; width: auto; }
+  .iest-skats { flex-wrap: wrap; } .iest-skats > span { flex: 1 1 100%; } .iest-skats .iest-seg { flex: 1 1 100%; } .iest-skats .iest-seg button { flex: 1; } }
+.kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }
+html.skar .kj-skats { display: inline; }
 
 /* ----- apakšējā josla (tikai telefonā) ----- */
 .st-key-tabbar { display: none !important; }
@@ -583,16 +614,18 @@ IZVELNES_SKRIPTS = """
     var vel = !wr.classList.contains('der') && wr.scrollWidth > wr.clientWidth + 4 && wr.scrollLeft + wr.clientWidth < wr.scrollWidth - 4;
     if (wr.classList.contains('tb-vel') !== vel) wr.classList.toggle('tb-vel', vel);
   }
+  function tbKust() { try { return w.localStorage.getItem('nhl_tb_kust') !== '0'; } catch (e) { return true; } }   // iestatījumi (v1.1.83)
   function pavelc(wr) {
-    if (wr.getAttribute('data-pav') || !tel() || mazakKust() || wr.scrollLeft > 0 || wr.scrollWidth <= wr.clientWidth + 4) return;
+    if (wr.getAttribute('data-pav') || !tel() || mazakKust() || !tbKust() || wr.scrollLeft > 0 || wr.scrollWidth <= wr.clientWidth + 4) return;
     wr.setAttribute('data-pav', '1');
+    wr.style.scrollSnapType = 'none';                              // animācijas laikā bez "pielipšanas" pie kolonnām
     var t0 = 0, A = Math.min(56, wr.scrollWidth - wr.clientWidth), T = 900;
     function solis(ts) {
       if (!t0) t0 = ts;
       var k = Math.min(1, (ts - t0) / T);
-      if (wr.__pirksts) return;                                    // lietotājs pieskārās – animāciju pārtrauc
+      if (wr.__pirksts) { wr.style.scrollSnapType = ''; return; }   // lietotājs pieskārās – animāciju pārtrauc
       wr.scrollLeft = Math.round(A * Math.sin(Math.PI * k));
-      if (k < 1) w.requestAnimationFrame(solis); else wr.scrollLeft = 0;
+      if (k < 1) w.requestAnimationFrame(solis); else { wr.scrollLeft = 0; wr.style.scrollSnapType = ''; }
     }
     w.setTimeout(function () { w.requestAnimationFrame(solis); }, 350);
   }
@@ -603,6 +636,8 @@ IZVELNES_SKRIPTS = """
     d.querySelectorAll('.tb-wrap').forEach(function (wr) {
       tbVel(wr);
       if (io && !wr.__nov) { wr.__nov = 1; io.observe(wr); }
+      var c0 = wr.classList.contains('fn-tw') && wr.querySelector('.fn-tb thead th:first-child');      // (v1.1.83) kolonnas "pielīp" pie
+      if (c0) { var pl = c0.offsetWidth + 'px'; if (wr.style.scrollPaddingLeft !== pl) wr.style.scrollPaddingLeft = pl; }   // pielīpošās malas
     });
   }
   // ---- pielīpošās kolonnas (c0, c1) telefonā: vilkšana ritina LAPU (nevis tabulu); pa labi – tabulu, kā līdz šim ----
@@ -694,7 +729,7 @@ IZVELNES_SKRIPTS = """
     var inp = m.querySelector('.mekl-in'), sar = m.querySelector('.mekl-sar'), q = inp.value;
     var rez = meklAtrast(q), D = w.__nhlMekl || { l: {} };
     m.__rez = rez; m.__iz = rez.length ? 0 : -1;
-    if (!q.trim()) { sar.innerHTML = '<div class="mekl-tuks">Type a name – players, goalies, referees or teams</div>'; return; }
+    if (!q.trim()) { sar.innerHTML = ''; return; }                 // (v1.1.83) tukšs lauks – bez paskaidrojuma burbuļa
     if (!rez.length) { sar.innerHTML = '<div class="mekl-tuks">Nothing found for “' + esc(q) + '”</div>'; return; }
     sar.innerHTML = rez.map(function (it, i) {
       var lg = it[4] && D.l[it[4]] ? '<img src="' + esc(D.l[it[4]]) + '" alt="">' : '<span class="mekl-ti">R</span>';
@@ -721,6 +756,11 @@ IZVELNES_SKRIPTS = """
     var it = t.closest('.mekl-it'); if (it) { e.preventDefault(); meklIet(it.getAttribute('data-k')); return; }
     if (m.classList.contains('atv') && !t.closest('.mekl')) meklAizvert();
   }
+  function msIzvele(e) {                  // (v1.1.83) telefonā: izvēlējies spēlētāju multiselect sarakstā → saraksts un tastatūra aizveras
+    if (!w.matchMedia('(hover: none)').matches) return;
+    var t = e.target; if (!t || !t.closest || !t.closest('[data-testid="stMultiSelectDropdown"] [role="option"]')) return;
+    w.setTimeout(function () { var a = d.activeElement; if (a && a.tagName === 'INPUT' && a.closest('[data-testid="stMultiSelect"]')) a.blur(); }, 80);
+  }
   function meklIevade(e) { if (e.target && e.target.classList && e.target.classList.contains('mekl-in')) meklZimet(); }
   function meklTaust(e) {
     var t = e.target;
@@ -738,7 +778,7 @@ IZVELNES_SKRIPTS = """
     }
     if (e.key === 'Enter') { e.preventDefault(); if (rez.length && m.__iz >= 0) meklIet(rez[m.__iz][0] + ':' + rez[m.__iz][1]); }
   }
-  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['input', meklIevade], ['keydown', meklTaust],
+  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['input', meklIevade], ['keydown', meklTaust],
              ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
@@ -819,21 +859,90 @@ IZVELNES_SKRIPTS = """
   }
   function piemerot() { var t = tumss(), de = d.documentElement; de.classList.toggle('tumss', t); de.classList.toggle('gaiss', !t);
     iframes(t); tabuBultas(t); tumsieLauki(t);
-    var sw = d.querySelector('.tema-poga'); if (sw) { sw.setAttribute('aria-pressed', t ? 'true' : 'false'); sw.title = t ? '__T_GAISS__' : '__T_TUMSS__'; } }
-  function sledzis(atjaunot) {             // motīva poga joslā (vietā .tema-vieta; telefonā – blakus ☰)
+    if (d.getElementById('nhl-iest')) iestPanelis(); }
+  // ---- iestatījumi (kopš v1.1.83): zobrata poga joslā (motīva pogas vietā) → panelis: motīvs, tabulu kustība, skats telefonā.
+  // localStorage: nhl_motivs (gaiss/tumss), nhl_tb_kust ('0' = izslēgta), nhl_skats (auto/tablet/desktop – tikai skārienekrāniem).
+  function lsGet(k, n) { try { var v = w.localStorage.getItem(k); return v === null ? n : v; } catch (e) { return n; } }
+  function lsSet(k, v) { try { w.localStorage.setItem(k, v); } catch (e) {} }
+  function skar() { return w.matchMedia('(hover: none) and (pointer: coarse)').matches; }
+  var SKATI = { tablet: 'width=1024', desktop: 'width=1280' };
+  function skatsDok() { var r = [d]; try { if (w.top && w.top !== w && w.top.document) r.push(w.top.document); } catch (e) {} return r; }
+  function skatsPiem() {                   // "Desktop site": maina viewport (arī streamlit.app ārējā lapā), pārlūks parāda platāku lapu samazinātu
+    var v = skar() ? lsGet('nhl_skats', 'auto') : 'auto';
+    skatsDok().forEach(function (dd) {
+      try {
+        var m = dd.querySelector('meta[name="viewport"]');
+        if (!m) { if (v === 'auto') return; m = dd.createElement('meta'); m.name = 'viewport'; (dd.head || dd.documentElement).appendChild(m); }
+        if (!m.hasAttribute('data-nhl-orig')) m.setAttribute('data-nhl-orig', m.getAttribute('content') || 'width=device-width, initial-scale=1');
+        var c = SKATI[v] || m.getAttribute('data-nhl-orig'); if (m.getAttribute('content') !== c) m.setAttribute('content', c);
+      } catch (e) {}
+    });
+    d.documentElement.classList.toggle('skar', skar());
+    d.querySelectorAll('.kj-skats').forEach(function (a) { a.textContent = v === 'auto' ? 'Desktop site' : 'Mobile site'; });
+  }
+  var GEAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+    + '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1'
+    + 'a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1'
+    + 'a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1'
+    + 'a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  function iestPanelis() {
+    var p = d.getElementById('nhl-iest');
+    if (!p) {
+      p = d.createElement('div'); p.id = 'nhl-iest'; p.className = 'iest-pan'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Settings');
+      p.innerHTML = '<div class="iest-gal"><span>Settings</span><button type="button" class="iest-x" aria-label="Close">×</button></div>'
+        + '<div class="iest-r"><span>Theme</span><div class="iest-seg" data-k="nhl_motivs"><button type="button" data-v="tumss">Dark</button>'
+        + '<button type="button" data-v="gaiss">Light</button></div></div>'
+        + '<div class="iest-r"><span>Table swipe hint<small>On phones a wide table slides once to show there are more columns</small></span>'
+        + '<button type="button" class="iest-sl" role="switch" data-k="nhl_tb_kust" aria-label="Table swipe hint"></button></div>'
+        + '<div class="iest-r iest-skats"><span>Layout<small>Tablet and Desktop show the wider page, zoomed out to fit your screen</small></span>'
+        + '<div class="iest-seg" data-k="nhl_skats"><button type="button" data-v="auto">Phone</button><button type="button" data-v="tablet">Tablet</button>'
+        + '<button type="button" data-v="desktop">Desktop</button></div></div>'
+        + '<div class="iest-dat">On a computer the layout follows the window width – make the window narrower to see the phone layout.</div>';
+      d.body.appendChild(p);
+    }
+    p.classList.toggle('skar', skar());
+    p.querySelectorAll('.iest-seg').forEach(function (g) {
+      var k = g.getAttribute('data-k'), v = k === 'nhl_motivs' ? (tumss() ? 'tumss' : 'gaiss') : lsGet(k, 'auto');
+      g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('akt', b.getAttribute('data-v') === v); });
+    });
+    var sl = p.querySelector('.iest-sl'); if (sl) sl.setAttribute('aria-checked', tbKust() ? 'true' : 'false');
+    return p;
+  }
+  function iestAtv() { var p = d.getElementById('nhl-iest'); return !!(p && p.classList.contains('atv')); }
+  function iestAizvert() { var p = d.getElementById('nhl-iest'); if (p) p.classList.remove('atv');
+    var b = d.querySelector('.st-key-topbar .iest-poga'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  function iestAtvert() {
+    var p = iestPanelis(), b = d.querySelector('.st-key-topbar .iest-poga');
+    if (b) { var r = b.getBoundingClientRect(); p.style.setProperty('--iest-r', Math.max(12, w.innerWidth - r.right) + 'px'); b.setAttribute('aria-expanded', 'true'); }
+    try { meklAizvert(); izvAizvert(); } catch (e) {}
+    p.classList.add('atv');
+  }
+  function iestKlik(e) {
+    var t = e.target; if (!t || !t.closest) return;
+    if (t.closest('.kj-skats')) { e.preventDefault(); lsSet('nhl_skats', lsGet('nhl_skats', 'auto') === 'auto' ? 'desktop' : 'auto'); skatsPiem(); return; }
+    if (t.closest('.st-key-topbar .iest-poga')) { e.preventDefault(); e.stopPropagation(); if (iestAtv()) iestAizvert(); else iestAtvert(); return; }
+    var p = t.closest('#nhl-iest');
+    if (!p) { if (iestAtv()) iestAizvert(); return; }
+    if (t.closest('.iest-x')) { iestAizvert(); return; }
+    var sb = t.closest('.iest-seg button');
+    if (sb) {
+      var k = sb.parentNode.getAttribute('data-k'); lsSet(k, sb.getAttribute('data-v'));
+      if (k === 'nhl_motivs') piemerot(); else if (k === 'nhl_skats') skatsPiem();
+      iestPanelis(); return;
+    }
+    if (t.closest('.iest-sl')) { lsSet('nhl_tb_kust', tbKust() ? '0' : '1'); iestPanelis(); }
+  }
+  function iestTaust(e) { if (e.key === 'Escape' && iestAtv()) iestAizvert(); }
+  function sledzis(atjaunot) {             // iestatījumu poga joslā (vietā .tema-vieta); klase tema-poga – tas pats izskats, ko motīva pogai
     var vieta = d.querySelector('.st-key-topbar .tema-vieta'); if (!vieta) return;
     var vecais_sw = vieta.querySelector('.tema-poga');
-    if (vecais_sw) { if (!atjaunot) return; vecais_sw.remove(); }       // jauns skripta kadrs: poga ar dzīvu klikšķa apstrādi
-    var sw = d.createElement('button'); sw.type = 'button'; sw.className = 'tema-poga'; sw.setAttribute('aria-label', '__T_MOTIVS__');
-    sw.innerHTML = '<svg class="m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
-      + '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
-      + '<svg class="s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/>'
-      + '<path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>';
-    sw.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
-      try { w.localStorage.setItem('nhl_motivs', tumss() ? 'gaiss' : 'tumss'); } catch (e2) {}
-      piemerot(); });
+    if (vecais_sw) { if (!atjaunot) return; vecais_sw.remove(); }
+    var sw = d.createElement('button'); sw.type = 'button'; sw.className = 'tema-poga iest-poga'; sw.setAttribute('aria-label', 'Settings');
+    sw.setAttribute('aria-haspopup', 'dialog'); sw.setAttribute('aria-expanded', 'false'); sw.title = 'Settings';
+    sw.innerHTML = GEAR;
     vieta.appendChild(sw); piemerot();
   }
+  skatsPiem();
   piemerot(); sledzis(true);
   if (w.__nhlTemaMO) { try { w.__nhlTemaMO.disconnect(); } catch (e) {} }   // vecā kadra novērotāju aizstāj ar šī kadra
   var __nhlTemaT = null;
