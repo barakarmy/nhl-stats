@@ -310,26 +310,6 @@ def _cel_pilseta(k):
     return T(lokacijas.LOKACIJAS.get(k, {}).get("pilseta", k)) if lokacijas is not None else k
 
 
-def komandas_speles_pirms(kods, lidz):
-    """Komandas spēles pirms brīža `lidz`: aizvadītās (dati) un kalendārā plānotās. Atgriež [(sākums, mājinieki, game_id)] laika secībā."""
-    rindas = {}
-    raw_ = globals().get("RAW_VISS")                       # ceļojumam vienmēr visas spēles (RS un PO), neatkarīgi no atlases
-    raw_ = RAW if raw_ is None else raw_
-    if raw_ is not None and not raw_.empty and "sakums_lv" in raw_.columns:
-        x = raw_[((raw_["home_team"] == kods) | (raw_["away_team"] == kods)) & (raw_["sakums_lv"] < lidz)]
-        for r in x.itertuples():
-            rindas[r.game_id] = (r.sakums_lv, r.home_team, r.game_id)
-    if KAL is not None and not KAL.empty:
-        x = KAL[((KAL["majas_komanda"] == kods) | (KAL["viesu_komanda"] == kods)) & (KAL["sakums_lv"] < lidz)]
-        for r in x.itertuples():
-            rindas.setdefault(r.game_id, (r.sakums_lv, r.majas_komanda, r.game_id))
-    return sorted((v for v in rindas.values() if pd.notna(v[0])), key=lambda v: v[0])
-
-
-def _et_datums(ts):
-    return pd.Timestamp(ts).tz_convert("America/New_York").date()
-
-
 def sl_celojums_html(kreisa, laba):
     """
     Ceļojuma faktors salīdzinājumā (virs pēdējām 5 spēlēm).
@@ -438,10 +418,6 @@ def sl_kopsavilkums(scope, n):
         sub_ = da.filtret(DF, scope, n)
         k["Over55"] = (sub_["tot_reg_goals"] > 5.5).groupby(sub_["komanda"]).mean() * 100
     return k
-
-
-def _sl_tog(atslega, v):          # pārslēdzējs: klikšķis ieslēdz, atkārtots klikšķis uz tā paša izslēdz (tad - visas spēles)
-    st.session_state[atslega] = None if st.session_state.get(atslega) == v else v
 
 
 def lapa_salidzinat():
@@ -592,5 +568,3 @@ def lapa_salidzinat():
             components.html(CMP_PELD_SKRIPTS, height=0)
         except Exception:
             pass
-
-
