@@ -1,5 +1,10 @@
 # NHL stats – kodols/meklesana.py: meklētājs joslā (lupa) – spēlētāji, vārtsargi, tiesneši, komandas (kopš v1.1.67; v1.1.75 – iznests no lapas/profili.py).
 # Meklētājs ved uz statistikas sadaļas lapām, tāpēc josla to rāda tikai tad, ja sadaļa "statistics" ir ieslēgta.
+# Kopš v1.1.76/77 lupa redzama tikai sadaļās MEKLESANAS_SADALAS – tagad tikai Statistics (visas statistikas lapas un kartītes).
+# Pamatlapā (/), Predictions un Fantasy lupas nav. Fantasy vēlāk saņems savu meklētāju, kas meklē tikai Fantasy lapās un apakšlapās
+# (tad: "fantasy" šeit + savs indekss / pārejas pēc sadaļas mekl_indekss / _mekl_iet).
+MEKLESANAS_SADALAS = {"statistics"}
+
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 
