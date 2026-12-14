@@ -74,11 +74,6 @@ def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, i
             f'</label></div></div></div><div class="rzb-det">{detalas_html}</div></div>')
 
 
-# Ikdienas datu atjaunināšana (NHL Daily Update): cron-job.org 08:40 pēc Rīgas laika un GitHub rezerve 08:15 UTC (11:15 Rīgā vasaras laikā)
-DATU_ATJAUNINASANA_LV = [(8, 40)]                 # cron-job.org (darba laika josla Europe/Riga)
-DATU_ATJAUNINASANA_UTC = [(8, 15)]                # GitHub grafiks daily.yml: '15 8 * * *' (UTC)
-
-
 def rezultatu_statuss():
     """Rinda Rezultātu lapā: kad dati atjaunināti, kuras spēles tajos ir, cik pabeigtu spēļu vēl gaida rezultātu un kad nākamā atjaunināšana."""
     f = lambda t: i18n.datums(t, "%d.%m. %H:%M")                                                 # noqa: E731
@@ -187,5 +182,3 @@ def lapa_rezultati():
             info = f"{r['sakums_lv']:%H:%M}" + (f" · {vieta}" if vieta else "")
         kartites.append(rez_kartite_html(r, et, gid, "".join(det) or "<p>Detaļu vēl nav.</p>", atverts=ir_fokuss, fokuss=ir_fokuss, info=info))
     st.markdown('<div class="rz-r">' + "".join(kartites) + "</div>", unsafe_allow_html=True)
-
-
