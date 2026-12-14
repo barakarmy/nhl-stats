@@ -235,7 +235,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.77"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.78"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -321,8 +321,28 @@ PROGNOZES_LAPA = (_lapa(("lapa_prognozes", "Prognozes", "predictions", "insights
                   if "predictions" in AKTIVAS_SADALAS else None)
 FANTASY_LAPA = _lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), False, "fantasy") if "fantasy" in AKTIVAS_SADALAS else None
 SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantasy": FANTASY_LAPA}   # sadaļa → sākuma lapa (None = izslēgta)
+# FANTASY sadaļas josla (kopš v1.1.78). Pirmais ieraksts – sadaļas sākums /fantasy (Overview = FANTASY_LAPA).
+# Adreses vienā līmenī (Streamlit), bez "fantasy-" priekšā, lai uz VPS (baseUrlPath=/fantasy) būtu /fantasy/waivers utt.
+NAV_FANTASY = [
+    {"grupa": "Pickups", "lapas": [
+        ("lapa_fan_waivers", "Waiver wire", "waivers", "person_add"),
+        ("lapa_fan_streamers", "Streamers", "streamers", "bolt"),
+        ("lapa_fan_vartsargi", "Goalie streams", "goalie-streams", "sports_hockey"),
+    ]},
+    {"lapa": ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert")},
+    {"lapa": ("lapa_fan_grafiks", "Schedule", "weekly-schedule", "calendar_month")},
+]
+STRUKTURA_FANTASY = []
+if FANTASY_LAPA is not None:
+    STRUKTURA_FANTASY.append(("lapa", "Overview", [(("lapa_fantasy", "Overview", "fantasy", "dashboard"), FANTASY_LAPA)]))
+    for _ier in NAV_FANTASY:
+        _recs = _ier["lapas"] if "grupa" in _ier else [_ier["lapa"]]
+        _lapas = [(_rec, _lapa(_rec, False, "fantasy")) for _rec in _recs]
+        STRUKTURA_FANTASY.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
+SADALU_STRUKTURA = {"statistics": STRUKTURA, "fantasy": STRUKTURA_FANTASY}     # sadaļas ar savu joslu (izvēlnēm)
 VISAS_LAPAS = ([SAKUMS] + [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])
-               + [p for p in SADALU_LAPAS.values() if p is not None])          # [0] = sākumlapa
+               + [p for p in SADALU_LAPAS.values() if p is not None]
+               + [p for _, _, saraksts in STRUKTURA_FANTASY[1:] for _, p in saraksts])          # [0] = sākumlapa
 # profilu lapas (kopš v1.1.67) – nav izvēlnē; atveras no meklētāja un tabulām: /player?id=8478402, /referee?n=Wes McCauley
 PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False, "statistics") if STATS_IR else None
 PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False, "statistics") if STATS_IR else None
