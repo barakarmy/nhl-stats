@@ -38,6 +38,7 @@ SADALAS = {
     "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
         "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
         "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
+        "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Player card (/player-card)
         "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
         "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
