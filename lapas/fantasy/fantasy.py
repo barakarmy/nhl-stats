@@ -1,15 +1,104 @@
-# NHL stats – lapas/fantasy.py: sadaļa Fantasy (kopš v1.1.73; rīki tiks pievienoti pēc maketiem).
+# NHL stats – lapas/fantasy/fantasy.py: Fantasy sadaļas sākums /fantasy – Overview (kopš v1.1.78; makets A, lietotāja izvēle).
+# Šonedēļ: spēles šovakar, vieglās naktis, komandas ar 4 spēlēm, labākais papildinājums; nedēļas josla;
+# 4 bloki – Top pickups, Streamers, Goalie streams, Trade targets (katrs ar saiti uz savu lapu).
+# Kad būs ESPN līgas imports (2. daļa) – virs šī būs bloks "Your week" (mana komanda).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+FAN_MAX_ROST = 40          # "brīvais" spēlētājs = ESPN rostered ≤ 40 % (kamēr nav līgas importa)
+
+
+def fan_rinda(r, lapa_url, vertiba, apaksa, vidus=""):
+    return (f'<div class="fn-rw">{fan_speletajs_suna(r, lapa_url)}<div class="fn-mid">{vidus}</div>'
+            f'<div class="fn-vl">{vertiba}<small>{_html.escape(apaksa)}</small></div></div>')
+
+
+def fan_bloks(atslega, virsraksts, lapa, saites_teksts, saturs):
+    with st.container(key=f"fn_bl_{atslega}"):
+        with st.container(key=f"fn_kh_{atslega}"):
+            st.markdown(f'<div class="fn-blv">{_html.escape(virsraksts)}</div>', unsafe_allow_html=True)
+            if lapa is not None:
+                with st.container(key=f"fn_saite_{atslega}"):
+                    st.page_link(lapa, label=f"{saites_teksts} ›")
+        st.markdown(saturs, unsafe_allow_html=True)
+
+
+def fan_lapa_pec_url(url):
+    return next((p for p in VISAS_LAPAS if getattr(p, "url_path", None) == url), None)
+
+
+def fan_pickups(df, n=None, max_rost=FAN_MAX_ROST, per="l14", min_gp=3):
+    x = df[df["vesels"] & (df["rostered"] <= max_rost) & (df[f"{per}_gp"] >= min_gp) & (df["s_gp"] >= 5)]
+    x = x.sort_values(f"{per}_fp", ascending=False)
+    return x.head(n) if n else x
+
+
+def fan_streameri(df, ned_nobide=0, max_rost=FAN_MAX_ROST):
+    x = df[df["vesels"] & (df["rostered"] <= max_rost) & (df["s_gp"] >= 10) & (df["l30_gp"] >= 3)].copy()
+    if ned_nobide:
+        ned = fan_nedela(ned_nobide)
+        x["wk"] = x["team"].map(lambda t: len(ned["kom"].get(t, {})))
+        x["wk_viegl"] = x["team"].map(lambda t: sum(1 for d in ned["kom"].get(t, {}) if d in ned["vieglas"]))
+    x["proj"] = x["l30_fp"] * x["wk"]
+    return x[x["wk"] > 0].sort_values(["proj", "l30_fp"], ascending=False)
+
+
+def fan_tirgus(df, per="s", min_rost=40, min_gp=10):
+    """G − ixG: buy low (vārtu mazāk, nekā pienākas), sell high (vairāk). Tikai uzbrucēji + aizsargi ar pietiekami daudz spēlēm."""
+    x = df[(df["rostered"] >= min_rost) & (df[f"{per}_gp"] >= min_gp) & df[f"{per}_ixg"].notna()].copy()
+    x["dif"] = x[f"{per}_g"] - x[f"{per}_ixg"]
+    return x.sort_values("dif"), x.sort_values("dif", ascending=False)
+
 
 def lapa_fantasy():
     e = _html.escape
-    st.markdown(lapas_galva("Fantasy", "Fantasy hockey", "Tools for your fantasy league – built from the same data as the stats pages"),
-                unsafe_allow_html=True)
-    riki = [("Waiver pickups", "Best available players for next week: form, shots, ice time, schedule and ESPN rostered %."),
-            ("Streamers", "Players to stream for the rest of this week – most games and the softest opponents."),
-            ("Goalie streams", "Projected starts, opponent offense and save % for goalies on waivers."),
-            ("Buy low / Sell high", "Trade targets from goals vs expected goals: who is due and who is running hot."),
-            ("Weekly schedule", "Games per team this week and next, with easy and tough matchups highlighted.")]
-    st.markdown('<div class="kt-kk" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">' + "".join(
-        f'<div class="kt-k"><div class="kt-ku">Coming soon</div><div class="kt-kn" style="font-size:20px;white-space:normal">{e(n_)}</div>'
-        f'<div class="kt-ka">{e(a_)}</div></div>' for n_, a_ in riki) + "</div>", unsafe_allow_html=True)
+    fan_galva("Fantasy overview", "Everything that changes this week – pickups, streamers, goalies and trade targets. "
+                                  "Updates every morning, goalie news every 30 minutes in the evening.")
+    fan_karte_no_adreses()
+    df = fan_speletaji()
+    if df.empty:
+        st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
+        return
+    ned = fan_nedela(0)
+    sod = ned["sodien"]
+    sk_sod = ned["sk"].get(sod, 0)
+    vieglas = [d for d in ned["dienas"] if d in ned["vieglas"]]
+    vieglas_atl = [d for d in vieglas if d >= sod]
+    kom4 = sorted(k for k, kd in ned["kom"].items() if len(kd) >= 4)
+    pk = fan_pickups(df, 6)
+    lid = pk.iloc[0] if not pk.empty else None
+    kp = [("Games tonight", str(sk_sod), "light night – start your bench" if 0 < sk_sod <= FAN_VIEGLA_NAKTS else
+           ("no games today" if not sk_sod else "busy night")),
+          ("Light nights", " · ".join(DN_EN[d.weekday()] for d in vieglas_atl) or "–",
+           f"≤ {FAN_VIEGLA_NAKTS} games – most open lineup slots" if vieglas_atl else "none left this week"),
+          ("4-game teams", str(len(kom4)), " · ".join(kom4[:6]) + (" …" if len(kom4) > 6 else "") if kom4 else "no team plays 4"),
+          ("Top add", e(lid["name"]) if lid is not None else "–",
+           f'{lid["l14_fp"]:.2f} FP/G last 14 days · {lid["rostered"]:.0f}% rostered' if lid is not None else "")]
+    st.markdown('<div class="fn-g4">' + "".join(
+        f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n"{" style=font-size:21px" if i == 3 else ""}>{n_}</div>'
+        f'<div class="a">{e(a_)}</div></div>' for i, (l_, n_, a_) in enumerate(kp)) + "</div>", unsafe_allow_html=True)
+    fan_bloks("ned", "This week", fan_lapa_pec_url("weekly-schedule"), "Full schedule", fan_nedelas_kartites(None, ned))
+    st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
+
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', "FP/G · 14d", fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(5).iterrows())
+        fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
+        gv = fan_vartsargi(0)
+        if not gv.empty:
+            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= 4) & (gv["trauma"] == "ACTIVE") & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(5)
+        h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{e(g.name)}</b><small>{fan_logo(g.team)}'
+                    f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
+                    f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
+                    for g in (gv.itertuples() if not gv.empty else []))
+        fan_bloks("vs", "Goalie streams", fan_lapa_pec_url("goalie-streams"), "Goalie streams", h or '<div class="fn-tuks">No goalies.</div>')
+    with c2:
+        sr = fan_streameri(df).head(5)
+        h = "".join(fan_rinda(r, "fantasy", f'{r["proj"]:.1f}', "proj. pts", f'<span class="fn-pl cy">{int(r["wk"])} GP</span>')
+                    for _, r in sr.iterrows())
+        fan_bloks("str", "Streamers this week", fan_lapa_pec_url("streamers"), "Streamers", h or '<div class="fn-tuks">No games left this week.</div>')
+        buy, sell = fan_tirgus(df)
+        h = "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl z">BUY LOW</span>') for _, r in buy.head(3).iterrows())
+        h += "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl o">SELL HIGH</span>') for _, r in sell.head(2).iterrows())
+        fan_bloks("tr", "Trade targets", fan_lapa_pec_url("trade-targets"), "Buy low · Sell high", h)
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
+                'FP/G uses your scoring (button on the Waiver wire page). Tap a name for the player card.</div>', unsafe_allow_html=True)
