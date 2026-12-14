@@ -1,0 +1,328 @@
+# NHL stats – kodols/parole_navigacija.py: parole, pieteikšanās ekrāns, versija, lapu saraksts (NAV), navigācijas reģistrācija.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+# ============================================================================
+# PAROLE (ieteicams: Streamlit Cloud → Settings → Secrets → APP_PASSWORD = "...")
+# ============================================================================
+def _parole():
+    """Parole tiek ņemta tikai no Streamlit Secrets (kodā tās nav). Atgriež None, ja nav iestatīta."""
+    try:
+        v = str(st.secrets["APP_PASSWORD"])
+        return v or None
+    except Exception:
+        return None
+
+
+# Saites uz citām cilnēm: katra jauna cilne ir jauna sesija un prasītu paroli. Tāpēc saitēs, ko lietotne pati izveido (piem., burbuļos), tiek pievienots
+# īslaicīgs paraksts t=... (HMAC no derīguma laika ar paroli kā atslēgu; pati parole tajā nav). Jaunā cilne to pārbauda un paraksts tiek noņemts no adreses.
+SAITES_ZETONA_STUNDAS = 8
+
+
+def _auth_zetons(parole, lidz):
+    return f"{lidz}.{hmac.new(parole.encode(), f'nhl-saite:{lidz}'.encode(), hashlib.sha256).hexdigest()}"
+
+
+def _auth_zetons_derigs(zetons, parole):
+    try:
+        lidz, paraksts = str(zetons).split(".", 1)
+        if int(lidz) < time.time():
+            return False
+        return hmac.compare_digest(paraksts, _auth_zetons(parole, int(lidz)).split(".", 1)[1])
+    except Exception:
+        return False
+
+
+def saites_zetons():
+    """Derīgs 8-9 stundas (laiks noapaļots uz stundu, lai HTML nemainās katrā izpildē). None, ja parole nav iestatīta."""
+    p = _parole()
+    return _auth_zetons(p, (int(time.time()) // 3600 + SAITES_ZETONA_STUNDAS + 1) * 3600) if p else None
+
+
+# Pieteikšanās atcerēšanās pēc lapas atsvaidzināšanas: pēc paroles ievades pārlūka localStorage tiek saglabāts paraksts (HMAC no derīguma
+# laika ar paroli kā atslēgu; pati parole tajā nav). Jaunā sesijā (refresh, jauna cilne) mazs komponents to nolasa un nodod Python, kas to pārbauda.
+# localStorage nav atkarīgs no sīkdatnēm un Streamlit Cloud starpniekservera; paraksts nav redzams adresē. Paroles maiņa visus parakstus anulē.
+ATCERETIES_DIENAS = 3          # pēc paroles ievades pārlūks to atceras 3 dienas (termiņš netiek pagarināts, lietojot lapu)
+_AUTH_HTML = """<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"><script>
+(function () {
+  var NOS = 'nhl_auth', atbildets = false;
+  function send(t, d) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: t }, d), '*'); }
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.type !== 'streamlit:render') return;
+    var a = ev.data.args || {};
+    try { if (a.rakstit) localStorage.setItem(NOS, a.rakstit); } catch (e) {}
+    if (a.lasit && !atbildets) {
+      atbildets = true;
+      var v = '';
+      try { v = localStorage.getItem(NOS) || ''; } catch (e) {}
+      send('streamlit:setComponentValue', { value: v, dataType: 'json' });
+    }
+    send('streamlit:setFrameHeight', { height: 0 });
+  });
+  send('streamlit:componentReady', { apiVersion: 1 });
+})();
+</script></body></html>"""
+
+
+@st.cache_resource(show_spinner=False)
+def _auth_komponents():
+    """Komponents deklarēts vienreiz uz procesu; mapes nosaukums satur satura jaucējkodu (pārlūks neizmanto veco versiju)."""
+    import streamlit.components.v1 as components
+    h = hashlib.md5(_AUTH_HTML.encode("utf-8")).hexdigest()[:10]
+    mape = os.path.join(tempfile.gettempdir(), f"nhl_auth_{h}")
+    os.makedirs(mape, exist_ok=True)
+    fails = os.path.join(mape, "index.html")
+    if not os.path.exists(fails):
+        with open(fails, "w", encoding="utf-8") as f:
+            f.write(_AUTH_HTML)
+    return _deklaret_komponentu(f"nhl_auth_{h}", path=mape)       # deklarē app.py (sk. tur)
+
+
+# Pieteikšanās ekrāns (kopš 11.12.2026 – dizains "C2 · viss centrā"): zīmola zils fons ar režģi, centra aplis un sarkanā centra līnija,
+# "ICE MATH / NHL stats" ar sadaļām, paroles lauks ar apakšlīniju (iedegas ciānā), acs poga (Streamlit iebūvētā "Show password",
+# agrāk paslēpta), xG līkne apakšā. Lauks un kļūda – Streamlit elementi ar position: fixed; dekors – LOGIN_DEKORS (neklikšķināms).
+LOGIN_CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer { display: none !important; }
+.stApp .stMainBlockContainer, .stApp [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: none !important; }
+.stApp [data-testid="stTextInput"] { position: fixed !important; z-index: 1000; margin: 0 !important; }
+.stApp [data-testid="stTextInput"] label, .stApp [data-testid="InputInstructions"],
+.stApp [data-testid="stTextInput"] button[aria-label="Clear entry"] { display: none !important; }
+/* iekšējie Streamlit slāņi caurspīdīgi – redzams tikai mūsu lauks */
+.stApp [data-testid="stTextInput"] div, .stApp [data-testid="stTextInput"] input {
+  background: transparent !important; background-color: transparent !important; border: none !important; box-shadow: none !important; outline: none !important; }
+.stApp [data-testid="stTextInput"] input { text-align: center; padding-left: 2.7rem !important; padding-right: .3rem !important; }
+/* acs: Streamlit poga "Show password" / "Hide password" */
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"], .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] {
+  display: flex !important; align-items: center; justify-content: center; width: 2.7rem; min-width: 2.7rem; height: 2.4rem; margin: 0 .2rem 0 0;
+  background: transparent !important; border: 0 !important; border-radius: 10px; cursor: pointer; padding: 0 !important;
+  transition: color .15s ease, background .15s ease, transform .15s ease; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"] *, .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] * { color: inherit !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"] [data-testid="stIconMaterial"],
+.stApp [data-testid="stTextInput"] button[aria-label="Hide password"] [data-testid="stIconMaterial"] { font-size: 1.3rem !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Hide password"] { transform: scale(1.06); }
+.login-dekors, .login-dekors * { pointer-events: none; box-sizing: border-box; }
+.st-key-auth_lasit, .st-key-auth_krat { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; }   /* pārlūka atmiņas komponents – neredzams */
+.stApp:has(.login-err) .login-mez { visibility: hidden; }
+@keyframes login-iebid { from { opacity: 0; transform: translate(-50%, calc(-50% + 14px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+.stApp { background: radial-gradient(ellipse 60% 70% at 78% 50%, rgba(34,211,238,.10), transparent 65%),
+  linear-gradient(135deg, #000066 0%, #000039 52%, #000024 100%) !important; }
+.lc-rezgis { position: fixed; inset: 0; z-index: 1;
+  background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px);
+  background-size: 44px 44px; -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 50%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 50%, #000 40%, transparent 100%); }
+.lc-likne { position: fixed; left: 0; right: 0; bottom: 0; height: 38vh; z-index: 2; opacity: .9; }
+.lc-likne svg { width: 100%; height: 100%; }
+.lc-zimols { position: fixed; top: 50%; left: 31%; transform: translate(-50%, -50%); z-index: 900; width: min(460px, 44vw);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #fff; animation: login-iebid .55s cubic-bezier(.2,.8,.2,1) both; }
+.lc-zimols .lc-mazs { font-size: .78rem; letter-spacing: .34em; color: #67e8f9; font-weight: 700; text-transform: uppercase; }
+.lc-zimols .lc-liels { font-size: clamp(3rem, 7.2vw, 5.6rem); line-height: .95; font-weight: 800; letter-spacing: -.035em; margin: .35rem 0 .7rem; }
+.lc-zimols .lc-liels span { font-weight: 300; color: rgba(255,255,255,.72); }
+.lc-zimols .lc-cipi { display: flex; flex-wrap: wrap; gap: .45rem; }
+.lc-zimols .lc-cipi span { font-size: .74rem; color: rgba(255,255,255,.78); border: 1px solid rgba(255,255,255,.18); border-radius: 999px;
+  padding: .28rem .7rem; background: rgba(255,255,255,.04); }
+.lc-forma { position: fixed; top: 50%; left: 72%; transform: translate(-50%, -50%); width: min(330px, 40vw); height: 190px; z-index: 900;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; animation: login-iebid .55s .06s cubic-bezier(.2,.8,.2,1) both; }
+.lc-forma .lc-lbl { position: absolute; top: 34px; left: 0; font-size: .72rem; letter-spacing: .3em; color: #67e8f9; font-weight: 700; }
+.lc-forma .lc-mez { position: absolute; bottom: 30px; left: 0; font-size: .76rem; color: rgba(255,255,255,.55); }
+.lc-forma .lc-mez b { color: #fff; font-weight: 600; }
+.stApp [data-testid="stTextInput"] { top: calc(50% + 2px); left: 72%; transform: translate(-50%, -50%); width: min(330px, 40vw) !important;
+  border-bottom: 2px solid rgba(255,255,255,.32); transition: border-color .2s ease; animation: login-iebid .55s .1s cubic-bezier(.2,.8,.2,1) both; }
+.stApp [data-testid="stTextInput"]::after { content: ""; position: absolute; left: 0; bottom: -2px; height: 2px; width: 0; background: #22d3ee;
+  box-shadow: 0 0 12px rgba(34,211,238,.8); transition: width .3s ease; }
+.stApp [data-testid="stTextInput"]:focus-within::after { width: 100%; }
+.stApp [data-testid="stTextInput"] input { height: 3.1rem; text-align: left; padding-left: .1rem !important; color: #fff !important; -webkit-text-fill-color: #fff;
+  caret-color: #22d3ee; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 1.25rem; font-weight: 600; letter-spacing: .18em; }
+.stApp [data-testid="stTextInput"] input::placeholder { color: rgba(255,255,255,.35) !important; -webkit-text-fill-color: rgba(255,255,255,.35);
+  letter-spacing: .06em; font-weight: 400; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"], .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] { color: rgba(255,255,255,.55) !important; }
+.stApp [data-testid="stTextInput"] button[aria-label="Show password"]:hover, .stApp [data-testid="stTextInput"] button[aria-label="Hide password"] {
+  color: #22d3ee !important; background: rgba(34,211,238,.10) !important; }
+.login-err { position: fixed; top: calc(50% + 46px); left: 72%; transform: translateX(-50%); width: min(330px, 40vw); z-index: 1000;
+  color: #fca5a5; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: .8rem; font-weight: 600; letter-spacing: .03em; }
+@media (max-width: 760px) {
+  .lc-zimols { top: 27%; left: 50%; width: 86vw; text-align: center; }
+  .lc-zimols .lc-cipi { justify-content: center; }
+  .lc-forma { top: 64%; left: 50%; width: 82vw; }
+  .stApp [data-testid="stTextInput"] { top: calc(64% + 2px); left: 50%; width: 82vw !important; }
+  .login-err { top: calc(64% + 46px); left: 50%; width: 82vw; }
+  .lc-likne { height: 20vh; opacity: .7; }
+}
+
+.lc2-aplis { position: fixed; top: 44%; left: 50%; width: min(560px, 92vw); aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 3;
+  border-radius: 50%; border: 2px solid rgba(103,232,249,.10); box-shadow: inset 0 0 80px rgba(34,211,238,.05); }
+.lc2-aplis::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: rgba(103,232,249,.35); box-shadow: 0 0 18px rgba(103,232,249,.6); }
+.lc2-linija { position: fixed; left: 0; right: 0; top: 44%; height: 2px; z-index: 3;
+  background: linear-gradient(90deg, transparent, rgba(239,68,68,.16) 25%, rgba(239,68,68,.16) 75%, transparent); }
+.lc-zimols { top: 33%; left: 50%; width: min(620px, 90vw); text-align: center; }
+.lc-zimols .lc-liels { font-size: clamp(3.2rem, 8vw, 6.4rem); }
+.lc-zimols .lc-cipi { justify-content: center; }
+.lc-forma { top: 63%; left: 50%; width: min(360px, 82vw); height: 170px; text-align: center; }
+.lc-forma .lc-lbl { left: 0; right: 0; top: 26px; }
+.lc-forma .lc-mez { left: 0; right: 0; bottom: 24px; }
+.stApp [data-testid="stTextInput"] { top: calc(63% + 2px); left: 50%; width: min(360px, 82vw) !important; }
+.stApp [data-testid="stTextInput"]::after { left: 50%; transform: translateX(-50%); }
+.stApp [data-testid="stTextInput"] input { text-align: center; padding-left: 2.7rem !important; }
+.login-err { top: calc(63% + 46px); left: 50%; width: min(360px, 82vw); text-align: center; }
+@media (max-width: 760px) {
+  .lc-zimols { top: 30%; }
+  .lc-forma { top: 62%; left: 50%; width: 82vw; }
+  .stApp [data-testid="stTextInput"] { top: calc(62% + 2px); left: 50%; width: 82vw !important; }
+  .login-err { top: calc(62% + 46px); left: 50%; width: 82vw; }
+  .lc2-aplis, .lc2-linija { top: 30%; }
+}
+</style>"""
+LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div class="lc2-linija"></div><div class="lc2-aplis"></div><div class="lc-likne"><svg viewBox="0 0 1200 300" preserveAspectRatio="none">
+<defs><linearGradient id="lcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
+<path d="M0,230 C90,210 140,170 220,182 C300,194 340,120 430,128 C520,136 560,200 650,170 C740,140 780,70 880,86 C980,102 1030,40 1200,52 L1200,300 L0,300 Z" fill="url(#lcg)"/>
+<path d="M0,230 C90,210 140,170 220,182 C300,194 340,120 430,128 C520,136 560,200 650,170 C740,140 780,70 880,86 C980,102 1030,40 1200,52" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-opacity=".75"/>
+<path d="M0,260 C120,250 200,238 300,240 C420,242 500,214 600,220 C720,227 800,196 900,190 C1000,184 1100,170 1200,160" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-opacity=".45" stroke-dasharray="5 7"/>
+<g fill="#22d3ee"><circle cx="220" cy="182" r="4"/><circle cx="430" cy="128" r="4"/><circle cx="650" cy="170" r="4"/><circle cx="880" cy="86" r="4"/></g></svg></div>
+<div class="lc-zimols"><div class="lc-mazs">Ice Math</div><div class="lc-liels">NHL <span>stats</span></div>
+<div class="lc-cipi"><span>Predictions</span><span>xG</span><span>Fantasy</span><span>Referees</span></div></div>
+
+<div class="lc-forma"><div class="lc-lbl">PASSWORD</div><div class="lc-mez login-mez">Press <b>Enter ↵</b> to sign in</div></div></div>"""
+
+
+def check_password():
+    if st.session_state.get("password_correct"):
+        return True
+    parole = _parole()
+    if parole is None:
+        st.error("Parole nav iestatīta. Streamlit Cloud → App settings → Secrets pievieno rindu: APP_PASSWORD = \"tava_parole\" "
+                 "un spied Save changes (izmaiņas stājas spēkā aptuveni minūtes laikā).")
+        return False
+
+    zet = st.query_params.get("t")                       # saite no citas cilnes (burbulis u.c.): derīgs paraksts aizstāj paroles ievadi
+    if zet and _auth_zetons_derigs(zet, parole):
+        st.session_state["password_correct"] = True          # saite uz jaunu cilni: saglabāto pieteikšanos nepagarina
+        try:
+            del st.query_params["t"]                     # paraksts nepaliek adreses joslā
+        except Exception:
+            pass
+        return True
+
+    saglabats = None                                     # atcerētā pieteikšanās no pārlūka (localStorage); None = pārlūks vēl nav atbildējis
+    try:
+        with st.container(key="auth_lasit"):
+            saglabats = _auth_komponents()(lasit=True, key="nhl_auth_lasit", default=None)
+    except Exception:
+        saglabats = ""
+    if isinstance(saglabats, str) and saglabats and _auth_zetons_derigs(saglabats, parole):
+        st.session_state["password_correct"] = True          # termiņš netiek pagarināts: parole jāievada vismaz reizi 3 dienās
+        return True
+
+    def entered():
+        ievade = str(st.session_state.get("password", ""))
+        st.session_state["password_correct"] = hmac.compare_digest(ievade.encode(), parole.encode())
+        if st.session_state["password_correct"]:
+            st.session_state["_auth_zetons"] = _auth_zetons(parole, int(time.time()) + ATCERETIES_DIENAS * 86400)
+        st.session_state.pop("password", None)
+
+    if saglabats is None and st.query_params.get("ievade") != "1":
+        # Pārlūks vēl nav atbildējis, vai pieteikšanās ir saglabāta: paroles lauks netiek veidots vispār
+        # (citādi pēc atbildes tas uz mirkli paliek redzams, kamēr lapa pārzīmējas).
+        # Rezerve vienā elementā (pats sevi slēpj): ja atbilde nepienāk 4 s laikā, parādās saite uz paroles ievadi.
+        st.markdown('<div style="visibility:hidden;animation:login-rezerve 0s linear 4s forwards;text-align:center;margin-top:35vh;font-size:.9rem">'
+                    '<style>@keyframes login-rezerve { to { visibility: visible; } }</style>'
+                    '<a href="?ievade=1" target="_top">Ievadīt paroli</a></div>', unsafe_allow_html=True)
+        return False
+    st.markdown(LOGIN_CSS + LOGIN_DEKORS, unsafe_allow_html=True)
+    st.text_input("Password", type="password", placeholder="Password", label_visibility="collapsed", on_change=entered, key="password")
+    if st.session_state.get("password_correct") is False:
+        st.markdown('<div class="login-err">Incorrect password</div>', unsafe_allow_html=True)
+    return False
+
+
+APP_VERSIJA = "v1.1.72"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
+
+NAV = [
+    # zīmols "NHL stats" ved uz Fakti (atsevišķas pogas joslā tiem nav); sākumlapa vienmēr ir Karstākie spēlētāji
+    {"zimols": ("lapa_fakti", "Fakti", "facts", "lightbulb")},
+    # atsevišķas pogas joslā (bez izvēlnes); pirmā no tām (Karstākie spēlētāji) ir sākumlapa
+    {"lapa": ("lapa_karstie", "Karstākie spēlētāji", "hot-players", "local_fire_department")},
+    {"lapa": ("lapa_prognozes", "Prognozes", "predictions", "insights")},
+    # grupas ar izvēlni (funkcija, nosaukums, url, Material ikona)
+    {"grupa": "Komandas", "lapas": [
+        ("lapa_parskats", "Līgas pārskats", "standings", "leaderboard"),
+        ("lapa_salidzinat", "Salīdzināt komandas", "compare", "compare_arrows"),
+        ("lapa_komanda", "Komandas statistika", "team", "groups"),
+    ]},
+    {"grupa": "Statistika", "lapas": [
+        ("lapa_periodi", "Periodi", "periods", "view_timeline"),
+        ("lapa_forma", "Form & goals", "form", "trending_up"),
+        ("lapa_xg", "xG", "xg", "scatter_plot"),
+        ("lapa_over_under", "Over / Under", "over-under", "swap_vert"),
+        ("lapa_powerplay", "Vairākums", "powerplay", "bolt"),
+        ("lapa_mazakums", "Mazākums", "penalty-kill", "shield"),
+        ("lapa_otso", "OT / SO", "ot-so", "timer"),
+        ("lapa_noraidijumi", "Noraidījumi", "penalties", "gavel"),
+        ("lapa_b2b", "Back to Back", "back-to-back", "event_repeat"),
+    ]},
+    {"grupa": "Spēlētāji un tiesneši", "lapas": [
+        ("lapa_speletaji", "Spēlētāji", "players", "person"),
+        ("lapa_tiesnesi", "Tiesneši", "referees", "sports"),
+    ]},
+    # beigās atsevišķas sadaļas: Kalendārs (priekšpēdējais), Rezultāti (pēdējais)
+    {"lapa": ("lapa_kalendars", "Kalendārs", "schedule", "calendar_month")},
+    {"lapa": ("lapa_rezultati", "Rezultāti", "results", "sports_score")},
+]
+
+
+def _lazy(funkcijas_nosaukums):
+    """Lapas funkcija tiek atrasta pēc nosaukuma izpildes brīdī (funkcijas ir definētas zemāk failā; izpildās tikai pēc pieteikšanās)."""
+    def _izsaukt():
+        globals()["_TABULU_SKAITS"][0] = 0                # tabulu numerācija katrā lapas izpildē sākas no jauna (stabilas kārtošanas atslēgas)
+        globals()["_TB_KONT"][0] = 0
+        globals()[funkcijas_nosaukums]()
+    _izsaukt.__name__ = funkcijas_nosaukums
+    return _izsaukt
+
+
+LAPU_LV = {}                 # url → latviskais lapas nosaukums (loģikai; redzamais nosaukums ir tulkots)
+
+
+def _lapa(rec, noklusejuma):
+    f, nos, url, ikona = rec
+    LAPU_LV[url] = nos
+    return st.Page(_lazy(f), title=T(nos), icon=f":material/{ikona}:", url_path=url, default=noklusejuma)
+
+
+STRUKTURA, _pirma = [], True            # [(tips, nosaukums, [(ieraksts, st.Page), ...]), ...]
+ZIMOLA_LAPA = None
+for _ier in NAV:
+    if "zimols" in _ier:                                  # lapa zem zīmola (nav sākumlapa)
+        ZIMOLA_LAPA = _lapa(_ier["zimols"], False)
+        continue
+    _recs = _ier["lapas"] if "grupa" in _ier else [_ier["lapa"]]
+    _lapas = []
+    for _rec in _recs:
+        _lapas.append((_rec, _lapa(_rec, _pirma)))
+        _pirma = False
+    STRUKTURA.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
+VISAS_LAPAS = [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])   # [0] = sākumlapa
+# profilu lapas (kopš v1.1.67) – nav izvēlnē; atveras no meklētāja un tabulām: /player?id=8478402, /referee?n=Wes McCauley
+PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False)
+PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False)
+
+
+
+# Navigācija tiek reģistrēta PIRMS paroles pārbaudes: tad adrese (piem., /rezultati?spele=...) tiek saglabāta arī tad, ja vispirms jāievada parole
+if NAV_REZIMS == "pielagots":
+    lapas = st.navigation(VISAS_LAPAS + [PROFILS_SP, PROFILS_TS], position="hidden")
+else:
+    lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": [PROFILS_SP, PROFILS_TS]}, position="top")
+
+if not check_password():
+    st.stop()
+
+if st.session_state.get("_auth_zetons"):
+    try:
+        with st.container(key="auth_krat"):
+            _auth_komponents()(rakstit=st.session_state["_auth_zetons"], key="nhl_auth_rakstit", default=None)
+    except Exception:
+        pass
+
+

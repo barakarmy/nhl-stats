@@ -1,0 +1,792 @@
+# NHL stats – kodols/navigacija.py: augšējā josla, izvēlne, skripti.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+# ============================================================================
+# NAVIGĀCIJA (kopš v1.1.57): fiksēta josla augšā pa visu platumu – zīmols (ripa), saites, "Atjaunots" čips, motīva poga.
+#   Dators (> 1240 px): saites rindā, grupām izkrītošā izvēlne ar ikonām un īsiem aprakstiem (uzvedot peli).
+#   Planšete / telefons (≤ 1240 px): josla – zīmols, motīva poga, ☰; ☰ atver izvēlnes lapu ar visām sadaļām.
+#   Telefons (≤ 768 px): apakšā josla Karstie · Prognozes · Komandas · Statistika · Citas; pēdējās trīs atver izvēlnes
+#   lapu tikai ar savām apakšlapām (JS uzliek joslai data-izv="t" / "s" / "m").
+# Ikonas: līnijas SVG kā CSS maska (krāsa = teksta krāsa), katrai saitei pēc tās konteinera atslēgas (--ik).
+# Saišu konteineru atslēgas: navs-<i>-f<x> (atsevišķa saite), navg-<i>-f<x> (grupa), navp-<i>-<j> (saite grupā);
+#   f<x> – kurai apakšējās joslas pogai pieder: h (Karstie / Prognozes), t (Komandas), s (Statistika), m (Citas).
+# ============================================================================
+import urllib.parse as _up
+
+NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url vai īpašs nosaukums
+    "hot-players": '<path d="M12 3c.8 3.2 4.6 5.4 4.6 9.6a4.6 4.6 0 0 1-9.2 0c0-2.3 1.3-3.8 2.3-4.8.4 1.4 1.3 2.3 2.3 2.3-.9-2.8 0-5 0-7.1z"/>',
+    "predictions": '<path d="M3 17l5-6 4 4 4.5-7L21 14"/><path d="M3 21h18"/>',
+    "standings": '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    "compare": '<path d="M7 20V4M7 4L3.5 7.5M7 4l3.5 3.5M17 4v16M17 20l-3.5-3.5M17 20l3.5-3.5"/>',
+    "team": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>',
+    "periods": '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.8l2.4 1.6M9.5 2.5h5"/>',
+    "form": '<path d="M4 4v16h16"/><path d="M7.5 15l3.5-4.5 3 2.5 5-6.5"/>',
+    "xg": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="black"/>',
+    "over-under": '<path d="M7 4v16M7 4L3.5 7.5M7 4l3.5 3.5M17 20V4M17 20l-3.5-3.5M17 20l3.5-3.5"/>',
+    "powerplay": '<path d="M13 2.5L4.5 13.5H11l-1 8 8.5-11H12z"/>',
+    "penalty-kill": '<path d="M12 3l7.5 2.8v5.7c0 4.7-3.2 7.9-7.5 9.5-4.3-1.6-7.5-4.8-7.5-9.5V5.8z"/>',
+    "ot-so": '<path d="M4.5 11a7.5 7.5 0 0 1 13.4-4.6M18.5 3v4h-4M19.5 13a7.5 7.5 0 0 1-13.4 4.6M5.5 21v-4h4"/>',
+    "penalties": '<path d="M14.5 3.5l6 6M12 6l6 6M13.2 4.8L6.8 11.2l6 6 6.4-6.4M9.8 14.2L3.5 20.5"/>',
+    "back-to-back": '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15h6M13 13l2 2-2 2"/>',
+    "players": '<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
+    "referees": '<circle cx="9" cy="14.5" r="5"/><path d="M12.5 11l8-4v3.5l-6.3 3"/><circle cx="9" cy="14.5" r="1.2" fill="black"/>',
+    "schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    "results": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
+    "facts": '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.9 10.6c.6.6.9 1.3.9 2.4h6c0-1.1.3-1.8.9-2.4A6 6 0 0 0 12 3z"/>',
+    "_komandas": '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.6a3.5 3.5 0 0 1 0 6.8M18 14.3a6.5 6.5 0 0 1 3.5 5.7"/>',
+    "_statistika": '<path d="M4 4v16h16"/><path d="M8 16v-4M12 16V8M16 16v-6"/>',
+    "_speletaji": '<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
+    "_citas": '<circle cx="5.5" cy="12" r="1.6" fill="black" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="black" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="black" stroke="none"/>',
+    "_chev": '<path d="M6 9l6 6 6-6"/>',
+}
+NAV_GRUPU_IK = {"Komandas": "_komandas", "Statistika": "_statistika", "Spēlētāji un tiesneši": "_speletaji"}
+NAV_ISIE = {"Spēlētāji un tiesneši": "Players & refs"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
+NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (datorā)
+    "standings": "Standings and team metrics",
+    "compare": "Two teams side by side",
+    "team": "One team in detail",
+    "periods": "Goals and shots by period",
+    "form": "Last 5 / 10 games, trends",
+    "xg": "Expected goals, shot quality, GSAx",
+    "over-under": "Totals 4.5 · 5.5 · 6.5 by team",
+    "powerplay": "PP %, chances, goals",
+    "penalty-kill": "PK %, shorthanded goals against",
+    "ot-so": "Overtime and shootout records",
+    "penalties": "Minors drawn and taken",
+    "back-to-back": "Rest days and travel",
+    "players": "Player stats and leaders",
+    "referees": "Referees and their tendencies",
+}
+NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Komandas": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
+
+# Kanāla ripa (logo C variants: ciāna krāsās), tā pati, kas maketos
+RIPA_SVG = ('<svg class="ripa" viewBox="0 0 52 44" aria-hidden="true"><ellipse class="ripa-ena" cx="26" cy="31" rx="24" ry="9.5"/>'
+            '<path d="M3 15v12a23 10 0 0 0 46 0V15z" fill="#0891b2"/><path d="M3 19.5a23 10 0 0 0 46 0v4.2a23 10 0 0 1-46 0z" fill="#0e7490"/>'
+            '<ellipse cx="26" cy="15" rx="23" ry="10" fill="#67e8f9" stroke="#a5f3fc" stroke-width="1"/>'
+            '<path d="M19.5 9.2h13v2.3h-8.6l4 2.9-4 2.9h8.8v2.3H19.5v-2.1l5-3.1-5-3.1z" fill="#000039"/></svg>')
+
+
+def _ik_url(nos):
+    s = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' "
+         "stroke-linecap='round' stroke-linejoin='round'>" + NAV_IK[nos].replace('"', "'") + "</svg>")
+    return 'url("data:image/svg+xml,' + _up.quote(s, safe="") + '")'
+
+
+def _css_teksts(s):
+    return str(s).replace("\\", "\\\\").replace('"', '\\"').replace("\n", " ")
+
+
+NAV_CSS = """<style>
+/* ===== NAVIGĀCIJA (kopš v1.1.57) – krāsas abiem motīviem ===== */
+:root { --nav-h: 64px; --nav-pad: calc(max(0px, (100vw - 1500px) / 2) + 5rem); --nav-fons: rgba(3,6,42,.68); --nav-mala: rgba(255,255,255,.10); --nav-t: rgba(232,237,247,.70); --nav-t-akt: #ffffff;
+  --nav-akt-fons: rgba(34,211,238,.10); --nav-akt-loks: rgba(34,211,238,.30); --nav-akc: #22d3ee; --nav-hover: rgba(255,255,255,.07);
+  --nav-izv-fons: rgba(6,10,48,.97); --nav-ik-fons: rgba(34,211,238,.12); --nav-ik: #67e8f9; --nav-apr: rgba(232,237,247,.52);
+  --nav-flise: rgba(255,255,255,.04); --nav-cips: rgba(255,255,255,.05); --nav-fons-aizsegs: rgba(0,0,22,.60); --nav-ena: 0 20px 48px rgba(0,0,20,.60); }
+html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); --nav-t: rgba(11,31,74,.68); --nav-t-akt: #0b1f4a;
+  --nav-akt-fons: rgba(8,145,178,.10); --nav-akt-loks: rgba(8,145,178,.32); --nav-akc: #0891b2; --nav-hover: rgba(11,31,74,.05);
+  --nav-izv-fons: rgba(255,255,255,.98); --nav-ik-fons: rgba(8,145,178,.10); --nav-ik: #0e7490; --nav-apr: rgba(11,31,74,.56);
+  --nav-flise: rgba(11,31,74,.035); --nav-cips: rgba(255,255,255,.75); --nav-fons-aizsegs: rgba(11,31,74,.28); --nav-ena: 0 20px 48px rgba(11,31,74,.18); }
+@media (max-width: 1240px) { :root { --nav-h: 58px; } }
+@media (max-width: 768px) { :root { --nav-pad: 1rem; } }
+
+/* tukšie elementi (tikai <style>) un fiksētās joslas ietvars neaizņem vietu lapas augšā */
+.stApp [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] [data-testid="stMarkdownContainer"] > style:only-child) { display: none !important; }
+.stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topbar, .st-key-nav_skripts, .st-key-auth_krat)) {
+  position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; overflow: visible !important; }
+
+/* lapas saturs sākas zem fiksētās joslas */
+.stApp .stMainBlockContainer, .stApp [data-testid="stMainBlockContainer"] { padding-top: calc(var(--nav-h) + 1.4rem) !important; }
+
+/* ----- josla ----- */
+.st-key-topbar { position: fixed !important; top: 0; left: 0; right: 0; z-index: 1000; height: var(--nav-h); width: auto !important; margin: 0 !important;
+  display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 1.3rem !important;
+  padding: 0 var(--nav-pad) !important; border-bottom: 1px solid var(--nav-mala); box-sizing: border-box; }
+.st-key-topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--nav-fons);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3); backdrop-filter: blur(18px) saturate(1.3); }
+.st-key-topbar > div { width: auto !important; flex: 0 0 auto; min-width: 0; }
+.st-key-topbar > div:has(> .st-key-navlinks) { flex: 1 1 auto !important; }
+.st-key-topbar > div:has(> .st-key-navlab) { margin-left: auto !important; }
+.st-key-topbar [data-testid="stLayoutWrapper"] { width: auto !important; }
+.st-key-topbar [data-testid="stVerticalBlock"] { gap: 0 !important; }
+.st-key-topbar [data-testid="stElementContainer"] { width: auto !important; margin: 0 !important; }
+.st-key-topbar [data-testid="stMarkdown"], .st-key-topbar [data-testid="stMarkdownContainer"] { margin: 0 !important; }
+.st-key-topbar [data-testid="stMarkdownContainer"] p { margin: 0; }
+.st-key-topbar a[data-testid="stPageLink-NavLink"] > span:has([data-testid="stIconMaterial"]),
+.st-key-topbar [data-testid="stIconMaterial"] { display: none !important; }        /* Material ikonas aizstātas ar līniju ikonām (--ik) */
+.st-key-topbar a[data-testid="stPageLink-NavLink"] { text-decoration: none !important; }
+.st-key-topbar, .st-key-topbar p, .st-key-topbar a, .st-key-topbar .nav-title { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important; }
+
+/* ----- zīmols: ripa + ICE MATH / NHL stats; neredzama saite pāri visam zīmolam (ved uz Fakti) ----- */
+.st-key-brand { position: relative; gap: 0 !important; }
+.zim { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.zim .ripa { width: 42px; height: 36px; display: block; flex: none; }
+.zim .ripa-ena { fill: rgba(0,0,20,.45); } html.gaiss .zim .ripa-ena { fill: rgba(11,31,74,.16); }
+.zim .t1 { display: block; font-size: 9px; font-weight: 700; letter-spacing: .32em; line-height: 1; color: var(--nav-ik); margin-bottom: 4px; }
+.zim .t2 { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--nav-t-akt); }
+.zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
+.st-key-brand [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) { position: absolute !important; inset: 0; z-index: 2; opacity: 0; }
+.st-key-brand [data-testid="stPageLink"], .st-key-brand a[data-testid="stPageLink-NavLink"] { display: block !important; width: 100% !important; height: 100% !important; }
+
+/* ----- saites un grupu nosaukumi ----- */
+.st-key-navlinks { display: flex !important; flex-direction: row !important; align-items: center; gap: 2px !important; overflow: visible !important; }
+.st-key-navlinks > div { width: auto !important; flex: 0 0 auto; overflow: visible !important; }
+.izv-galva, .izv-atj { display: none; }
+.st-key-navlinks > div:has(.izv-galva), .st-key-navlinks > div:has(.izv-atj) { display: none !important; }
+.st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"], .nav-title {
+  position: relative; display: flex !important; align-items: center; gap: 7px; padding: 9px 12px !important; border-radius: 11px !important;
+  background: transparent !important; color: var(--nav-t) !important; cursor: pointer; transition: background .15s ease, color .15s ease; white-space: nowrap; }
+.st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"] p, .nav-title span {
+  font-size: 14px !important; font-weight: 600 !important; line-height: 1.2 !important; color: inherit !important; white-space: nowrap; }
+.st-key-topbar a[data-testid="stPageLink-NavLink"]::before, .nav-title .nav-ik {
+  content: ""; flex: 0 0 auto; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+.nav-title .nav-chev { flex: 0 0 auto; width: 14px; height: 14px; background: currentColor; opacity: .6; --ik: __CHEV__;
+  -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+.st-key-brand a[data-testid="stPageLink-NavLink"]::before { display: none; }
+.st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"]:hover, [class*="st-key-navg-"]:hover .nav-title {
+  background: var(--nav-hover) !important; color: var(--nav-t-akt) !important; }
+.st-key-navlinks [class*="st-key-navs-"][class*="-akt"] a[data-testid="stPageLink-NavLink"], .nav-title.aktivs {
+  color: var(--nav-t-akt) !important; background: var(--nav-akt-fons) !important; box-shadow: inset 0 0 0 1px var(--nav-akt-loks); }
+.st-key-navlinks [class*="st-key-navs-"][class*="-akt"] a[data-testid="stPageLink-NavLink"]::after, .nav-title.aktivs::after {
+  content: ""; position: absolute; left: 22%; right: 22%; bottom: calc((var(--nav-h) - 38px) / -2); height: 2px; border-radius: 2px;
+  background: var(--nav-akc); box-shadow: 0 0 12px var(--nav-akc); }
+
+/* ----- izkrītošā izvēlne (dators) ----- */
+[class*="st-key-navg-"] { position: relative; }
+[class*="st-key-navi-"] { display: none !important; position: absolute !important; top: calc(100% + 13px); left: -8px; z-index: 1001;
+  width: 330px !important; max-width: none !important; padding: 14px !important; gap: 2px !important;
+  background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6) top / 100% 2px no-repeat, var(--nav-izv-fons);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--nav-mala); border-radius: 16px; box-shadow: var(--nav-ena); }
+[class*="st-key-navi-"]::before { content: ""; position: absolute; left: 0; right: 0; top: -16px; height: 16px; }      /* "tilts": pele nepazaudē izvēlni */
+[class*="st-key-navg-"][class*="-rr"] [class*="st-key-navi-"] { left: auto; right: -8px; }
+[class*="st-key-navi-"].st-key-navi-divk { display: none; }
+@media (hover: hover) and (min-width: 1241px) { [class*="st-key-navg-"]:hover [class*="st-key-navi-"] { display: grid !important; } }
+@media (hover: none) and (min-width: 1241px) { [class*="st-key-navg-"]:focus-within [class*="st-key-navi-"] { display: grid !important; } }
+@media (min-width: 1241px) { .st-key-topbar.nav-aizvert [class*="st-key-navg-"] [class*="st-key-navi-"] { display: none !important; } }   /* tikai datora izkrītošajai izvēlnei (kopš v1.1.62) */
+[class*="st-key-navi-"] > div { width: auto !important; }
+[class*="st-key-navi-"][class*="-2k"] { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 6px !important; width: 640px !important; }
+.izv-gr { font-size: 10.5px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--nav-ik); padding: 2px 10px 8px; }
+[class*="st-key-navi-"] > div:has(.izv-gr) { grid-column: 1 / -1; }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] { position: relative; display: grid !important; grid-template-columns: 36px 1fr; column-gap: 12px;
+  align-items: center; padding: 9px 10px !important; border-radius: 12px !important; background: transparent !important; color: var(--nav-t-akt) !important; }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]::before { width: 36px; height: 36px; border-radius: 10px; -webkit-mask: none; mask: none;
+  background: var(--nav-ik-fons); }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]::after { content: ""; position: absolute; left: 19px; top: 50%; width: 18px; height: 18px;
+  transform: translateY(-50%); background: var(--nav-ik); -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] p { font-size: 14px !important; font-weight: 700 !important; line-height: 1.25 !important; color: inherit !important; white-space: normal; }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] p::after { display: block; margin-top: 2px; font-size: 12px; font-weight: 500;
+  color: var(--nav-apr); white-space: normal; line-height: 1.35; font-family: 'Inter', system-ui, sans-serif; }
+[class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]:hover { background: var(--nav-hover) !important; }
+[class*="st-key-navp-"][class*="-akt"] a[data-testid="stPageLink-NavLink"] { background: var(--nav-akt-fons) !important; box-shadow: inset 0 0 0 1px var(--nav-akt-loks); }
+
+/* ----- labā puse: "Atjaunots" čips (zaļais punkts lēni pulsē), motīva poga, ☰ ----- */
+.nav-lab { display: flex; align-items: center; gap: 10px; }
+.cips { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--nav-mala);
+  background: var(--nav-cips); font-size: 12px; font-weight: 500; color: var(--nav-t); white-space: nowrap; font-family: 'Inter', system-ui, sans-serif; }
+.cips .dot { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 6px rgba(52,211,153,.55);
+  animation: nav-elpo 2.8s ease-in-out infinite; }
+.cips .dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #34d399; animation: nav-vilnis 2.8s ease-out infinite; }
+@keyframes nav-vilnis { 0% { transform: scale(1); opacity: .65; } 75%, 100% { transform: scale(3.4); opacity: 0; } }
+@keyframes nav-elpo { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .cips .dot, .cips .dot::after { animation: none; } }
+.tema-poga, .izv-poga { position: relative; width: 38px; height: 38px; flex: none; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
+  border-radius: 11px; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t); transition: color .15s ease, background .15s ease; }
+.tema-poga:hover, .izv-poga:hover { color: var(--nav-t-akt); background: var(--nav-hover); }
+.tema-poga:focus-visible, .izv-poga:focus-visible, .tbg:focus-visible { outline: 2px solid var(--nav-akc); outline-offset: 2px; }
+.tema-poga svg, .izv-poga svg { width: 18px; height: 18px; display: block; }
+.tema-poga .s { display: none; } html.gaiss .tema-poga .s { display: block; } html.gaiss .tema-poga .m { display: none; }
+.izv-poga { display: none; }
+.izv-fons { display: none; }
+
+/* ----- apakšējā josla (tikai telefonā) ----- */
+.st-key-tabbar { display: none !important; }
+
+/* ===== Planšete un telefons: josla – zīmols, motīva poga, ☰; saites – izvēlnes lapā ===== */
+@media (max-width: 1240px) {
+  .st-key-topbar { gap: .6rem !important; }
+  .zim .ripa { width: 38px; height: 32px; } .zim .t2 { font-size: 17px; }
+  .izv-poga { display: inline-grid; }
+  .st-key-navlinks { display: none !important; }
+  .st-key-topbar.izv-atv .st-key-navlinks, .st-key-topbar:has(.izv-poga:focus) .st-key-navlinks, .st-key-topbar .st-key-navlinks:focus-within {
+    display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)); align-content: start; gap: 8px !important;
+    position: fixed !important; z-index: 1003; top: calc(var(--nav-h) + 8px); right: 12px; width: min(440px, calc(100vw - 24px)) !important;
+    max-height: calc(100vh - var(--nav-h) - 20px); overflow-y: auto !important; overscroll-behavior: contain; padding: 16px !important;
+    background: var(--nav-izv-fons); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px);
+    border: 1px solid var(--nav-mala); border-radius: 20px; box-shadow: var(--nav-ena); }
+  .st-key-topbar.izv-atv .izv-fons { display: block; position: fixed; inset: 0; z-index: 1002; background: var(--nav-fons-aizsegs); }
+  .st-key-navlinks > div { grid-column: span 3; width: auto !important; }
+  .st-key-navlinks > div:has(.izv-galva), .st-key-navlinks > div:has(.izv-atj), .st-key-navlinks > div:has(> [class*="st-key-navg-"]) { grid-column: 1 / -1; }
+  .st-key-navlinks > div:has(.izv-galva), .st-key-navlinks > div:has(.izv-atj) { display: block !important; }
+  .izv-galva { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 6px; }
+  .izv-galva b { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -.02em; color: var(--nav-t-akt); }
+  .izv-x { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; border: 1px solid var(--nav-mala); background: var(--nav-cips);
+    color: var(--nav-t); cursor: pointer; font-size: 22px; line-height: 1; }
+  .izv-atj { display: flex; justify-content: flex-start; padding-top: 4px; }
+  .nav-title { display: none !important; }
+  [class*="st-key-navg-"] { position: static; }
+  .st-key-navlinks [class*="st-key-navi-"], .st-key-navlinks [class*="st-key-navg-"][class*="-rr"] [class*="st-key-navi-"] {
+    display: grid !important; position: static !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px !important;
+    width: auto !important; max-width: 100% !important; min-width: 0; padding: 0 !important; background: none; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .st-key-navlinks [class*="st-key-navi-"][class*="-2k"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [class*="st-key-navi-"]::before { display: none; }
+  .izv-gr { padding: 10px 2px 0; }
+  /* flīzes: pa visu šūnas platumu */
+  .st-key-navlinks [data-testid="stLayoutWrapper"], .st-key-navlinks [data-testid="stVerticalBlock"], .st-key-navlinks [data-testid="stElementContainer"],
+  .st-key-navlinks [data-testid="stPageLink"], .st-key-navlinks [data-testid="stPageLink"] > div { width: 100% !important; max-width: 100% !important; }
+  .st-key-navlinks a[data-testid="stPageLink-NavLink"] { width: 100% !important; margin: 0 !important; box-sizing: border-box; }
+  .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"], .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] {
+    display: flex !important; align-items: center; gap: 12px; min-height: 54px; padding: 10px 12px !important; border-radius: 14px !important;
+    background: var(--nav-flise) !important; border: 1px solid var(--nav-mala); color: var(--nav-t-akt) !important; box-shadow: none; }
+  .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"]::before, .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]::before {
+    width: 34px; height: 34px; border-radius: 10px; background: var(--nav-ik-fons); -webkit-mask: none; mask: none; flex: 0 0 34px; }
+  .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"]::after, .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]::after,
+  .st-key-navlinks [class*="st-key-navs-"][class*="-akt"] a[data-testid="stPageLink-NavLink"]::after {
+    content: ""; position: absolute; left: 20px; top: 50%; bottom: auto; right: auto; width: 18px; height: 18px; transform: translateY(-50%); border-radius: 0;
+    background: var(--nav-ik); box-shadow: none; -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+  .st-key-navlinks a[data-testid="stPageLink-NavLink"] p { font-size: 14.5px !important; font-weight: 700 !important; white-space: normal !important; }
+  .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] p::after { display: none; }
+  .st-key-navlinks [class*="st-key-navs-"][class*="-akt"] a[data-testid="stPageLink-NavLink"],
+  .st-key-navlinks [class*="st-key-navp-"][class*="-akt"] a[data-testid="stPageLink-NavLink"] { background: var(--nav-akt-fons) !important; border-color: var(--nav-akt-loks); }
+  /* statistika: 3 kolonnas, ikona virs nosaukuma */
+  .st-key-navlinks [class*="st-key-navi-"][class*="-2k"] a[data-testid="stPageLink-NavLink"] { flex-direction: column; justify-content: center; gap: 6px;
+    min-height: 78px; padding: 10px 4px !important; text-align: center; }
+  .st-key-navlinks [class*="st-key-navi-"][class*="-2k"] a[data-testid="stPageLink-NavLink"]::before { width: 0; height: 22px; flex: 0 0 22px; background: none; }
+  .st-key-navlinks [class*="st-key-navi-"][class*="-2k"] a[data-testid="stPageLink-NavLink"]::after { left: 50%; top: 12px; transform: translateX(-50%); width: 20px; height: 20px; }
+  .st-key-navlinks [class*="st-key-navi-"][class*="-2k"] a[data-testid="stPageLink-NavLink"] p { font-size: 12.5px !important; line-height: 1.2 !important; text-align: center; }
+  /* filtrs pēc apakšējās joslas pogas (Komandas / Statistika / Citas) */
+  .st-key-topbar[data-izv="t"] .st-key-navlinks > div:has(> :is([class*="st-key-navs-"], [class*="st-key-navg-"]):not([class*="-ft"])),
+  .st-key-topbar[data-izv="s"] .st-key-navlinks > div:has(> :is([class*="st-key-navs-"], [class*="st-key-navg-"]):not([class*="-fs"])),
+  .st-key-topbar[data-izv="m"] .st-key-navlinks > div:has(> :is([class*="st-key-navs-"], [class*="st-key-navg-"]):not([class*="-fm"])) { display: none !important; }
+}
+@media (min-width: 1241px) and (max-width: 1479px) {        /* šaurāks dators: saites kompaktākas, lai visa josla ietilpst */
+  .st-key-topbar { gap: 1rem !important; }
+  .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"], .nav-title { padding: 9px 8px !important; gap: 6px; }
+  .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"] p, .nav-title span { font-size: 13.5px !important; } }
+@media (min-width: 1241px) and (max-width: 1399px) { .st-key-navlab .cips-t { display: none; } .st-key-navlab .cips { padding: 6px 9px; } }
+@media (max-width: 640px) { .st-key-navlab .cips { display: none; } }
+
+/* ===== Telefons: izvēlne kā apakšējā lapa, apakšējā josla ar 5 pogām ===== */
+@media (max-width: 768px) {
+  .stApp .stMainBlockContainer, .stApp [data-testid="stMainBlockContainer"] { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)) !important; }
+  .st-key-topbar.izv-atv .st-key-navlinks, .st-key-topbar:has(.izv-poga:focus) .st-key-navlinks, .st-key-topbar .st-key-navlinks:focus-within {
+    top: auto; bottom: 0; left: 0; right: 0; width: auto !important; max-height: 86vh; border-radius: 22px 22px 0 0; border-bottom: 0;
+    padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; }
+  .st-key-navlinks > div:has(.izv-galva)::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; margin: 0 auto 10px;
+    background: var(--nav-mala); }
+  .st-key-tabbar { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 !important; position: fixed !important; z-index: 1001;
+    left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 64px; width: auto !important; padding: 0 4px !important;
+    background: var(--nav-izv-fons); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--nav-mala); border-radius: 20px;
+    box-shadow: var(--nav-ena); }
+  .st-key-tabbar > div, .st-key-tabbar > div > div, .st-key-tabbar [data-testid="stElementContainer"], .st-key-tabbar [data-testid="stPageLink"],
+  .st-key-tabbar [data-testid="stPageLink"] > div, .st-key-tabbar [data-testid="stMarkdown"], .st-key-tabbar [data-testid="stMarkdownContainer"] {
+    height: 100% !important; width: 100% !important; min-width: 0; margin: 0 !important; }
+  .st-key-tabbar a[data-testid="stPageLink-NavLink"], .tbg { position: relative; display: flex !important; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; height: 62px !important; margin: 0 !important; padding: 0 !important; border-radius: 14px !important; background: transparent !important; color: var(--nav-t) !important; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; }
+  .st-key-tabbar a[data-testid="stPageLink-NavLink"]::before, .tbg i { content: ""; display: block; width: 22px; height: 22px; flex: 0 0 22px; background: currentColor;
+    -webkit-mask: var(--ik) center / contain no-repeat; mask: var(--ik) center / contain no-repeat; }
+  .st-key-tabbar a[data-testid="stPageLink-NavLink"] p, .tbg span { font-size: 10.5px !important; font-weight: 600 !important; line-height: 1 !important;
+    color: inherit !important; white-space: nowrap; margin: 0; }
+  .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"], .tbg.akt { color: var(--nav-t-akt) !important; }
+  .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"]::before, .tbg.akt i { background: var(--nav-akc); }
+  .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"]::after, .tbg.akt::after { content: ""; position: absolute; top: -1px; left: 50%; width: 26px; height: 3px;
+    margin-left: -13px; border-radius: 0 0 3px 3px; background: var(--nav-akc); box-shadow: 0 0 10px var(--nav-akc); }
+}
+</style>"""
+
+
+def atjaunosanas_laiki():
+    """(pēdējā veiksmīgā datu atjaunošana, nākamā plānotā) Rīgas laikā; pēdējā = None, ja faila nav vai tas nav nolasāms."""
+    lv = lambda t: t.astimezone(da.LV_TZ)                                                       # noqa: E731
+    tagad = datetime.datetime.now(datetime.timezone.utc)
+    atjaun = None                                       # tikai no veiksmīgas NHL Daily Update palaišanas (nhl_dati.py raksta šo failu)
+    c = da.DATU_MAPE / "pedeja_atjaunosana.json"
+    if c.exists():
+        try:
+            import json as _json
+            atjaun = lv(pd.Timestamp(_json.loads(c.read_text(encoding="utf-8"))["utc"]).to_pydatetime())
+        except Exception:
+            atjaun = None
+    kandidati = []                                     # nākamie ieplānotie laiki šodien un rīt (abi grafiki), agrākais pēc tagad
+    for d_ in (0, 1):
+        for h, m in DATU_ATJAUNINASANA_LV:
+            kandidati.append((lv(tagad) + timedelta(days=d_)).replace(hour=h, minute=m, second=0, microsecond=0))
+        for h, m in DATU_ATJAUNINASANA_UTC:
+            kandidati.append(lv((tagad + timedelta(days=d_)).replace(hour=h, minute=m, second=0, microsecond=0)))
+    nak = min(k for k in kandidati if k > lv(tagad))
+    return atjaun, nak
+
+
+def _atjaunots_html(ar_nakamo=False):
+    """Čips "Atjaunots 08:40" (zaļais punkts pulsē); vecākam datumam – ar datumu. ar_nakamo – izvēlnes lapai pievieno nākamo laiku."""
+    try:
+        atjaun, nak = atjaunosanas_laiki()
+    except Exception:
+        return ""
+    if atjaun is None:
+        return ""
+    sodien = atjaun.date() == datetime.datetime.now(da.LV_TZ).date()
+    laiks = atjaun.strftime("%H:%M") if sodien else i18n.datums(atjaun, "%d.%m. %H:%M")
+    nak_t = nak.strftime("%H:%M") if nak.date() == datetime.datetime.now(da.LV_TZ).date() else i18n.datums(nak, "%d.%m. %H:%M")
+    virsr = _html.escape(T("Data updated {} · next update {}", i18n.datums(atjaun, "%d.%m. %H:%M"), i18n.datums(nak, "%d.%m. %H:%M")), quote=True)
+    teksts = T("Updated {} · next {}", laiks, nak_t) if ar_nakamo else T("Updated {}", laiks)
+    return f'<span class="cips" title="{virsr}"><i class="dot"></i><span class="cips-t">{_html.escape(teksts)}</span></span>'
+
+
+def _nav_ikonu_css(struktura):
+    """Katras saites ikona (--ik) un apraksts izkrītošajā izvēlnē pēc konteinera atslēgas."""
+    r = []
+    for i, (tips, nosaukums, saraksts) in enumerate(struktura):
+        if tips == "grupa":
+            r.append(f'[class*="st-key-navg-{i}-"] {{ --ik: {_ik_url(NAV_GRUPU_IK.get(nosaukums, "_statistika"))}; }}')
+            for j, (rec, _p) in enumerate(saraksts):
+                url = rec[2]
+                if url in NAV_IK:
+                    r.append(f'[class*="st-key-navp-{i}-{j}"] {{ --ik: {_ik_url(url)}; }}')
+                if url in NAV_APRAKSTI:
+                    r.append(f'[class*="st-key-navp-{i}-{j}"] a[data-testid="stPageLink-NavLink"] p::after {{ content: "{_css_teksts(T(NAV_APRAKSTI[url]))}"; }}')
+        else:
+            url = saraksts[0][0][2]
+            if url in NAV_IK:
+                r.append(f'[class*="st-key-navs-{i}-"] {{ --ik: {_ik_url(url)}; }}')
+    r.append(f'[class*="st-key-tbl-h0"] {{ --ik: {_ik_url("hot-players")}; }} [class*="st-key-tbl-h1"] {{ --ik: {_ik_url("predictions")}; }}')
+    r.append(f'.tbg[data-izv="t"] {{ --ik: {_ik_url("_komandas")}; }} .tbg[data-izv="s"] {{ --ik: {_ik_url("_statistika")}; }} '
+             f'.tbg[data-izv="m"] {{ --ik: {_ik_url("_citas")}; }}')
+    return "<style>\n" + "\n".join(r) + "\n</style>"
+
+
+IZV_POGA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
+
+
+def augseja_josla(aktiva):
+    """Fiksēta josla augšā: zīmols, saites (grupām – izkrītošā izvēlne), čips "Atjaunots", motīva poga (to ievieto skripts), ☰;
+    telefonā arī apakšējā josla. Visas saites ir st.page_link (pāreja starp lapām bez lapas pārlādes)."""
+    pedejais = len(STRUKTURA) - 1
+    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(STRUKTURA) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS, unsafe_allow_html=True)
+    apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
+    with st.container(key="topbar"):
+        with st.container(key="brand"):
+            st.markdown(f'<div class="zim">{RIPA_SVG}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>',
+                        unsafe_allow_html=True)
+            st.page_link(ZIMOLA_LAPA or VISAS_LAPAS[0], label="Fakti")
+        with st.container(key="navlinks"):            # datorā – saišu rinda; planšetē / telefonā – izvēlnes lapa (☰)
+            st.markdown('<div class="izv-galva"><b>Izvēlne</b><span class="izv-x" role="button" aria-label="Aizvērt">×</span></div>',
+                        unsafe_allow_html=True)
+            for i, (tips, nosaukums, saraksts) in enumerate(STRUKTURA):
+                fx = NAV_APAKSA.get(nosaukums, "m")
+                if tips == "lapa":
+                    akt = saraksts[0][1].title == aktiva.title
+                    apakssadala[fx] = apakssadala.get(fx, False) or akt
+                    with st.container(key=f"navs-{i}-f{fx}" + ("-akt" if akt else "")):
+                        st.page_link(saraksts[0][1], label=nosaukums)
+                    continue
+                aktivs = any(p.title == aktiva.title for _, p in saraksts)
+                apakssadala[fx] = apakssadala.get(fx, False) or aktivs
+                with st.container(key=f"navg-{i}-f{fx}" + ("-rr" if i == pedejais else "")):      # -rr: izvēlne līdzināta pie labās malas
+                    st.markdown(f'<div class="nav-title{" aktivs" if aktivs else ""}" tabindex="0"><i class="nav-ik"></i>'
+                                f'<span>{NAV_ISIE.get(nosaukums, nosaukums)}</span><i class="nav-chev"></i></div>', unsafe_allow_html=True)
+                    with st.container(key=f"navi-{i}" + ("-2k" if len(saraksts) > 4 else "")):
+                        st.markdown(f'<div class="izv-gr">{nosaukums}</div>', unsafe_allow_html=True)
+                        for j, (rec, p) in enumerate(saraksts):
+                            with st.container(key=f"navp-{i}-{j}" + ("-akt" if p.title == aktiva.title else "")):
+                                st.page_link(p, label=rec[1])
+            st.markdown(f'<div class="izv-atj">{_atjaunots_html(True)}</div>', unsafe_allow_html=True)
+        with st.container(key="navlab"):
+            st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML}<span class="tema-vieta"></span>'
+                        f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
+                        f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
+        with st.container(key="tabbar"):              # telefonā: apakšējā josla
+            lapas_h = [s[0][1] for t, n, s in STRUKTURA if t == "lapa" and NAV_APAKSA.get(n) == "h"]
+            for k, (p, nos) in enumerate(zip(lapas_h, ("Hot", "Prognozes"))):
+                with st.container(key=f"tbl-h{k}" + ("-akt" if p.title == aktiva.title else "")):
+                    st.page_link(p, label=nos)
+            for fx, nos in (("t", "Komandas"), ("s", "Statistika"), ("m", "More")):
+                with st.container(key=f"tbg-{fx}"):
+                    st.markdown(f'<div class="tbg{" akt" if apakssadala.get(fx) else ""}" data-izv="{fx}" tabindex="0" role="button">'
+                                f'<i></i><span>{nos}</span></div>', unsafe_allow_html=True)
+        meklesana_josla()                             # kopš v1.1.67: meklētāja dati + slēptais lauks pārejām
+
+
+IZVELNES_SKRIPTS = """
+<script>
+(function () {
+  var w = window.parent, d = w.document;
+  try { d.documentElement.lang = '__VALODA__'; } catch (e) {}     // lietotne tikai angliski (kopš 11.12.2026)
+  function josla() { return d.querySelector('.st-key-topbar'); }
+  // Streamlit var pārbūvēt šo kadru (piem., mainoties elementu secībai lapā). Iepriekšējā kadra klausītāji tiek noņemti, un katrs jauns kadrs
+  // reģistrē savus; tāpēc izvēlnes nepaliek "iestrēgušas" (agrāk vecais kadrs bija likvidēts, bet tā iestatītais stāvoklis palika).
+  var vecais = w.__nhlIzv;
+  if (vecais) { try { vecais.reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); } catch (e) {} }
+  // ---- izvēlnes lapa (planšete / telefons): ☰ atver visas sadaļas; apakšējās joslas pogas – tikai savas grupas (data-izv) ----
+  function izvAizvert() {
+    var b = josla(); if (!b) return;
+    b.classList.remove('izv-atv'); b.removeAttribute('data-izv');
+    var p = b.querySelector('.izv-poga'); if (p) p.setAttribute('aria-expanded', 'false');
+  }
+  function izvAtvert(f) {
+    var b = josla(); if (!b) return;
+    b.classList.remove('nav-aizvert');                // pēc pārejas no izvēlnes (telefonā) – visas grupas atkal redzamas
+    b.classList.add('izv-atv'); if (f) b.setAttribute('data-izv', f); else b.removeAttribute('data-izv');
+    var p = b.querySelector('.izv-poga'); if (p) p.setAttribute('aria-expanded', 'true');
+    var l = b.querySelector('.st-key-navlinks'); if (l) l.scrollTop = 0;
+  }
+  function nonemtFokusu() { if (d.activeElement && d.activeElement.blur) d.activeElement.blur(); }
+  function klik(e) {                      // nospiežot saiti joslā: aizver izvēlni un noņem fokusu
+    var t = e.target, b = josla();
+    if (!b || !t || !t.closest) return;
+    var p = t.closest('.st-key-topbar .izv-poga, .st-key-topbar .tbg');
+    if (p) {
+      e.preventDefault();
+      var f = p.getAttribute('data-izv') || '';
+      if (b.classList.contains('izv-atv') && (b.getAttribute('data-izv') || '') === f) izvAizvert(); else izvAtvert(f);
+      nonemtFokusu(); return;
+    }
+    if (t.closest('.st-key-topbar .izv-x, .st-key-topbar .izv-fons')) { e.preventDefault(); izvAizvert(); nonemtFokusu(); return; }
+    var a = t.closest('.st-key-topbar a');
+    if (!a) return;
+    b.classList.add('nav-aizvert'); izvAizvert();
+    nonemtFokusu();
+  }
+  function taustins(e) { if (e.key === 'Escape') { var b = josla(); if (b && b.classList.contains('izv-atv')) { izvAizvert(); nonemtFokusu(); } } }
+  function atvert(e) {                    // atkal ļauj atvērt, kad lietotājs uzved peli vai pieskaras grupas nosaukumam
+    var t = e.target.closest && e.target.closest('.nav-title');
+    var b = josla();
+    if (t && b) b.classList.remove('nav-aizvert');
+  }
+  var raf = 0;
+  function tbTop() {                      // tabulu virsraksti pielīp zem augšējās joslas, ja tā ir pielipusi ekrāna augšā
+    raf = 0; var b = josla(), v = 0;
+    if (b) { var r = b.getBoundingClientRect(), ps = w.getComputedStyle(b).position; if ((ps === 'sticky' || ps === 'fixed') && r.top >= -1 && r.top < 40 && r.bottom > 0) v = Math.round(r.bottom + 6); }
+    d.documentElement.style.setProperty('--tb-top', v + 'px');
+  }
+  function tbDer() {                      // tabula ietilpst platumā (datorā) → klase "der": bez iekšējā lodziņa, virsraksts pielīp zem joslas
+    var der_ok = w.matchMedia('(hover: hover) and (min-width: 901px)').matches;
+    d.querySelectorAll('.tb-wrap').forEach(function (wr) {
+      var t = wr.querySelector('table'); if (!t) return;
+      var der = der_ok && t.scrollWidth <= wr.clientWidth + 2;
+      if (wr.classList.contains('der') !== der) wr.classList.toggle('der', der);
+      tbVel(wr);
+    });
+  }
+  function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); }); }
+  function tbIzv(e) {                     // tabula ar detaļām (tb-izv): klikšķis rindai atver / aizver zem tās esošo detaļu rindu
+    var t = e.target; if (!t || !t.closest || t.closest('a, .bubble')) return;
+    var tr = t.closest('table.tb-izv > tbody > tr'); if (!tr || tr.classList.contains('tb-det')) return;
+    var nx = tr.nextElementSibling; if (!nx || !nx.classList.contains('tb-det')) return;
+    var bija = tr.classList.contains('tb-atv'), y0 = tr.getBoundingClientRect().top;
+    tr.parentElement.querySelectorAll('tr.tb-atv').forEach(function (x) { x.classList.remove('tb-atv'); });     // vienlaikus – tikai viena
+    if (!bija) tr.classList.add('tb-atv');
+    var dy = tr.getBoundingClientRect().top - y0;                // aizvērtā rinda bija augstāk – rinda neaizlec prom no pirksta
+    if (Math.abs(dy) > 1) { var sc = tr.closest('.tb-wrap'), m = d.querySelector('[data-testid="stMain"]');
+      if (sc && sc.scrollHeight > sc.clientHeight + 2 && getComputedStyle(sc).overflowY !== 'visible') { var s0 = sc.scrollTop; sc.scrollTop += dy; dy -= sc.scrollTop - s0; }
+      if (Math.abs(dy) > 1 && m) m.scrollTop += dy; }
+  }
+  function kalCmp(e) {                    // kopš v1.1.65: Kalendāra laiks → salīdzinājums tajā pašā cilnē (nospiež slēpto pogu, bez pārlādes)
+    var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var a = t.closest('a.kal-cmp[data-kal]'); if (!a) return;
+    var bt = d.querySelector('.st-key-kals_' + a.getAttribute('data-kal') + ' button'); if (!bt) return;     // nav pogas → jaunā cilnē
+    e.preventDefault(); e.stopPropagation();
+    a.classList.add('kal-gaida'); bt.click();
+  }
+  // ---- Results (kopš v1.1.66): vienlaikus atvērtas tikai vienas detaļas; React pārizmanto kartītes (citā dienā tajā pašā vietā
+  // paliktu atvērta cita spēle), tāpēc atvērta drīkst būt tikai lietotāja tikko atvērtā (id) vai servera atvērtā (data-fok) ----
+  function rzMaina(e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('rzb-tg')) return;
+    if (t.checked) { w.__rzAtv = t.id; d.querySelectorAll('input.rzb-tg:checked').forEach(function (x) { if (x !== t) x.checked = false; }); }
+    else if (w.__rzAtv === t.id) w.__rzAtv = null;
+  }
+  function rzSinh() {
+    d.querySelectorAll('input.rzb-tg:checked').forEach(function (x) {
+      if (x.id !== w.__rzAtv && !x.hasAttribute('data-fok')) x.checked = false;
+    });
+  }
+  // ---- tabulas telefonā (kopš v1.1.66): pa labi ir vēl kolonnas → ēna labajā malā (klase tb-vel) + vienreiz "pavelc" ----
+  var tel = function () { return w.matchMedia('(max-width: 900px), (hover: none)').matches; };
+  var mazakKust = function () { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  function tbVel(wr) {
+    var vel = !wr.classList.contains('der') && wr.scrollWidth > wr.clientWidth + 4 && wr.scrollLeft + wr.clientWidth < wr.scrollWidth - 4;
+    if (wr.classList.contains('tb-vel') !== vel) wr.classList.toggle('tb-vel', vel);
+  }
+  function pavelc(wr) {
+    if (wr.getAttribute('data-pav') || !tel() || mazakKust() || wr.scrollLeft > 0 || wr.scrollWidth <= wr.clientWidth + 4) return;
+    wr.setAttribute('data-pav', '1');
+    var t0 = 0, A = Math.min(56, wr.scrollWidth - wr.clientWidth), T = 900;
+    function solis(ts) {
+      if (!t0) t0 = ts;
+      var k = Math.min(1, (ts - t0) / T);
+      if (wr.__pirksts) return;                                    // lietotājs pieskārās – animāciju pārtrauc
+      wr.scrollLeft = Math.round(A * Math.sin(Math.PI * k));
+      if (k < 1) w.requestAnimationFrame(solis); else wr.scrollLeft = 0;
+    }
+    w.setTimeout(function () { w.requestAnimationFrame(solis); }, 350);
+  }
+  var io = w.IntersectionObserver ? new w.IntersectionObserver(function (ee) {
+    ee.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio >= 0.6) { pavelc(x.target); io.unobserve(x.target); } });
+  }, { threshold: [0.6] }) : null;
+  function tbSkats() {
+    d.querySelectorAll('.tb-wrap').forEach(function (wr) {
+      tbVel(wr);
+      if (io && !wr.__nov) { wr.__nov = 1; io.observe(wr); }
+    });
+  }
+  // ---- pielīpošās kolonnas (c0, c1) telefonā: vilkšana ritina LAPU (nevis tabulu); pa labi – tabulu, kā līdz šim ----
+  var vilk = null, inerc = 0;
+  function lapa() { return d.querySelector('[data-testid="stMain"]'); }
+  function pirkstsSak(e) {
+    var t = e.target, wr = t && t.closest && t.closest('.tb-wrap'); if (wr) wr.__pirksts = 1;
+    if (!tel() || !wr || wr.classList.contains('der') || e.touches.length !== 1) { vilk = null; return; }
+    if (!t.closest('.tb td.c0, .tb td.c1, .tb th.c0, .tb th.c1') || t.closest('button, input, .bubble')) { vilk = null; return; }
+    if (inerc) { w.cancelAnimationFrame(inerc); inerc = 0; }
+    vilk = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), v: 0, kust: false };
+  }
+  function pirkstsKust(e) {
+    if (!vilk || e.touches.length !== 1) return;
+    var y = e.touches[0].clientY, dy = vilk.y - y, now = Date.now(), m = lapa();
+    if (!vilk.kust && Math.abs(dy) < 4 && Math.abs(e.touches[0].clientX - vilk.x) < 4) return;
+    vilk.kust = true;
+    if (e.cancelable) e.preventDefault();
+    if (m) m.scrollTop += dy;
+    var dt = Math.max(1, now - vilk.t); vilk.v = 0.8 * (dy / dt) + 0.2 * vilk.v;
+    vilk.y = y; vilk.t = now;
+  }
+  function pirkstsBeig(e) {
+    var t = e.target, wr = t && t.closest && t.closest('.tb-wrap'); if (wr) wr.__pirksts = 0;
+    if (!vilk) return;
+    var v = vilk.kust ? vilk.v : 0, m = lapa(), pr = 0; vilk = null;
+    if (!m || Math.abs(v) < 0.05) return;
+    function ruls(ts) {                                            // inerce kā parastai ritināšanai
+      if (!pr) pr = ts; var dt = ts - pr; pr = ts;
+      m.scrollTop += v * dt; v *= Math.pow(0.95, dt / 16);
+      inerc = Math.abs(v) > 0.02 ? w.requestAnimationFrame(ruls) : 0;
+    }
+    inerc = w.requestAnimationFrame(ruls);
+  }
+  if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
+  if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
+  var mraf = 0;
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); }); });
+  mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
+  var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
+             ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
+  tch.forEach(function (n) { d.addEventListener(n[0], n[1], n[2]); });
+  // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
+  // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
+  function navIet(k) {
+    var inp = d.querySelector('.st-key-mekl_cel input'); if (!inp) return false;
+    var setter = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set;
+    setter.call(inp, k + '|' + Date.now());
+    inp.dispatchEvent(new w.Event('input', { bubbles: true }));
+    inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
+    return true;
+  }
+  function navKlik(e) {
+    var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var a = t.closest('a.nav-a[data-nav]'); if (!a) return;
+    if (navIet(a.getAttribute('data-nav'))) { e.preventDefault(); e.stopPropagation(); a.classList.add('kal-gaida'); }
+  }
+  var MEKL_VEIDI = { p: 'Player', g: 'Goalie', r: 'Referee', t: 'Team' };
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function meklSar() {
+    var D = w.__nhlMekl; if (!D || !D.i) return [];
+    if (!D._n) D.i.forEach(function (it) { it._n = norm(it[2]); it._w = it._n.split(/[\\s\\-'’.]+/); it._k = norm(it[1]); });
+    D._n = 1; return D.i;
+  }
+  function meklAtrast(q) {
+    q = norm(q).trim(); if (!q) return [];
+    var tok = q.split(/\\s+/), out = [];
+    meklSar().forEach(function (it) {
+      var sc = 0;
+      for (var i = 0; i < tok.length; i++) {
+        var tk = tok[i], best = 0;
+        for (var j = 0; j < it._w.length; j++) if (it._w[j].indexOf(tk) === 0) { best = 3; break; }
+        if (!best && it._n.indexOf(tk) >= 0) best = 1;
+        if (!best && it[0] === 't' && it._k.indexOf(tk) === 0) best = 3;
+        if (!best) return;
+        sc += best;
+      }
+      if (it._n.indexOf(q) === 0) sc += 4;
+      if (it[0] === 't' && it._k === q) sc += 6;
+      out.push([sc, it]);
+    });
+    out.sort(function (a, b) { return b[0] - a[0] || b[1][5] - a[1][5]; });
+    return out.slice(0, 8).map(function (x) { return x[1]; });
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function meklEl() { return d.querySelector('.st-key-topbar .mekl'); }
+  function meklZimet() {
+    var m = meklEl(); if (!m) return;
+    var inp = m.querySelector('.mekl-in'), sar = m.querySelector('.mekl-sar'), q = inp.value;
+    var rez = meklAtrast(q), D = w.__nhlMekl || { l: {} };
+    m.__rez = rez; m.__iz = rez.length ? 0 : -1;
+    if (!q.trim()) { sar.innerHTML = '<div class="mekl-tuks">Type a name – players, goalies, referees or teams</div>'; return; }
+    if (!rez.length) { sar.innerHTML = '<div class="mekl-tuks">Nothing found for “' + esc(q) + '”</div>'; return; }
+    sar.innerHTML = rez.map(function (it, i) {
+      var lg = it[4] && D.l[it[4]] ? '<img src="' + esc(D.l[it[4]]) + '" alt="">' : '<span class="mekl-ti">R</span>';
+      return '<div class="mekl-it' + (i === 0 ? ' iz' : '') + '" role="option" data-k="' + esc(it[0] + ':' + it[1]) + '">' + lg +
+             '<span class="mekl-n"><b>' + esc(it[2]) + '</b><small>' + esc(it[3]) + '</small></span><em class="v-' + it[0] + '">' +
+             MEKL_VEIDI[it[0]] + '</em></div>';
+    }).join('');
+  }
+  function meklAtvert() {
+    var m = meklEl(); if (!m) return;
+    var p = m.querySelector('.mekl-poga'), r = p.getBoundingClientRect(), W = w.innerWidth;
+    m.style.setProperty('--mekl-r', Math.max(10, W - r.right) + 'px');            // lodziņš zem joslas, labā mala pie lupas
+    m.classList.add('atv'); izvAizvert();
+    var inp = m.querySelector('.mekl-in'); meklZimet();
+    w.setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
+  }
+  function meklAizvert() { var m = meklEl(); if (m && m.classList.contains('atv')) { m.classList.remove('atv'); var i = m.querySelector('.mekl-in'); if (i) i.blur(); } }
+  function meklIet(k) { meklAizvert(); var m = meklEl(); if (m) { m.querySelector('.mekl-in').value = ''; } navIet(k); }
+  function meklKlik(e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var m = meklEl(); if (!m) return;
+    if (t.closest('.mekl-poga')) { e.preventDefault(); if (m.classList.contains('atv')) meklAizvert(); else meklAtvert(); return; }
+    if (t.closest('.mekl-x')) { e.preventDefault(); meklAizvert(); return; }
+    var it = t.closest('.mekl-it'); if (it) { e.preventDefault(); meklIet(it.getAttribute('data-k')); return; }
+    if (m.classList.contains('atv') && !t.closest('.mekl')) meklAizvert();
+  }
+  function meklIevade(e) { if (e.target && e.target.classList && e.target.classList.contains('mekl-in')) meklZimet(); }
+  function meklTaust(e) {
+    var t = e.target;
+    if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('mekl-poga')) { e.preventDefault(); meklAtvert(); return; }
+    if (e.key === '/' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) { e.preventDefault(); meklAtvert(); return; }
+    if (!t || !t.classList || !t.classList.contains('mekl-in')) return;
+    var m = meklEl(), rez = (m && m.__rez) || [], its = m ? m.querySelectorAll('.mekl-it') : [];
+    if (e.key === 'Escape') { e.preventDefault(); meklAizvert(); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (!rez.length) return;
+      m.__iz = (m.__iz + (e.key === 'ArrowDown' ? 1 : -1) + rez.length) % rez.length;
+      its.forEach(function (x, i) { x.classList.toggle('iz', i === m.__iz); });
+      if (its[m.__iz] && its[m.__iz].scrollIntoView) its[m.__iz].scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (e.key === 'Enter') { e.preventDefault(); if (rez.length && m.__iz >= 0) meklIet(rez[m.__iz][0] + ':' + rez[m.__iz][1]); }
+  }
+  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['input', meklIevade], ['keydown', meklTaust],
+             ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
+  reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
+  w.addEventListener('resize', plan);
+  plan();
+  w.__nhlIzv = { reg: reg, mo: mo, tch: tch };
+  tbSkats();
+  var b0 = josla(); if (b0) { b0.classList.remove('nav-aizvert'); b0.classList.remove('izv-atv'); b0.removeAttribute('data-izv'); }          // jauns kadrs = tīrs sākums
+  // ---- motīvs (kopš v1.1.57): pēc noklusējuma tumšais; gaišais – ar pogu joslā (saule/mēness). Izvēle glabājas pārlūkā
+  // (localStorage "nhl_motivs" = "gaiss" / "tumss"). CSS: tumšais = html:not(.gaiss), gaišais = html.gaiss; klase "tumss" paliek
+  // saderībai (tās pašas izcelsmes iframe komponenti un skripti).
+  function tumss() {
+    try { return w.localStorage.getItem('nhl_motivs') !== 'gaiss'; } catch (e) { return true; }
+  }
+  var IFR_CSS = 'html.tumss body{color:#e6ebf2!important;background:transparent!important}html.tumss .lbl,html.tumss .nos,html.tumss span,html.tumss div{color:#e6ebf2}';
+  function iframes(t) {                    // tās pašas izcelsmes komponenti (piem., rullīši): tāda pati klase un gaišs teksts
+    d.querySelectorAll('iframe').forEach(function (f) {
+      try { var dd = f.contentDocument; if (!dd || !dd.documentElement) return;
+        dd.documentElement.classList.toggle('tumss', t);
+        if (!dd.getElementById('nhl-tumss')) { var s = dd.createElement('style'); s.id = 'nhl-tumss'; s.textContent = IFR_CSS; (dd.head || dd.documentElement).appendChild(s); }
+      } catch (e) {}
+    });
+  }
+  function gaissFons(el) {
+    var cs = w.getComputedStyle(el), bg = cs.backgroundColor || '', bi = cs.backgroundImage || '';
+    return /rgba?\\((25[0-5]|24\\d), *(25[0-5]|24\\d), *(25[0-5]|24\\d)(, *(1|0?\\.[5-9]\\d*))?\\)/.test(bg) || /gradient/.test(bi) && /(255, 255, 255|white)/.test(bi);
+  }
+  function krasa(s) {                      // "rgb(a)(...)" → {g: gaisums 0–255, a: alfa, pel: vai pelēcīga (nav krāsaina)}
+    var m = (s || '').match(/rgba?\\(([\\d.]+),\\s*([\\d.]+),\\s*([\\d.]+)(?:,\\s*([\\d.]+))?\\)/);
+    if (!m) return null;
+    var r = +m[1], g = +m[2], b = +m[3];
+    return { g: 0.299 * r + 0.587 * g + 0.114 * b, a: m[4] === undefined ? 1 : +m[4], pel: Math.max(r, g, b) - Math.min(r, g, b) < 40 };
+  }
+  var LAUKU_ZONAS = '.stSelectbox, .stMultiSelect, [data-baseweb="popover"], [data-testid="stSelectboxVirtualDropdown"], [role="listbox"]';
+  function tumsieLauki(t) {                 // izvēlnes un to saraksti: Streamlit krāsas nāk no iekšējām klasēm, tāpēc pārkrāso pēc aprēķinātās krāsas
+    d.querySelectorAll(LAUKU_ZONAS).forEach(function (z) {
+      [z].concat(Array.prototype.slice.call(z.querySelectorAll('*'))).forEach(function (el) {
+        if (el instanceof w.SVGElement) return;
+        if (t) {
+          var cs = w.getComputedStyle(el), bg = krasa(cs.backgroundColor), tx = krasa(cs.color), mainits = false;
+          if (el.dataset.nhlLauks !== '1') el.dataset.nhlOrigL = el.getAttribute('style') || '';
+          if (bg && bg.a > 0.3 && bg.g > 185) {                    // gaišs fons → tumši zils (izceltā rinda nedaudz gaišāka)
+            el.style.setProperty('background-color', bg.g > 238 ? '#0d1456' : '#1a2370', 'important'); mainits = true;
+          }
+          if (tx && tx.g < 140 && tx.pel) {                        // tumšs pelēks teksts → gaišs (krāsainu tekstu neaiztiek)
+            el.style.setProperty('color', '#e6ebf2', 'important'); el.style.setProperty('-webkit-text-fill-color', '#e6ebf2', 'important'); mainits = true;
+          }
+          if (mainits) el.dataset.nhlLauks = '1'; else if (el.dataset.nhlLauks !== '1') delete el.dataset.nhlOrigL;
+        } else if (el.dataset.nhlLauks === '1') {
+          el.setAttribute('style', el.dataset.nhlOrigL || ''); delete el.dataset.nhlOrigL; delete el.dataset.nhlLauks;
+        }
+      });
+    });
+  }
+  function tabuBultas(t) {                  // cilņu ritināšanas bultiņas tumšajā motīvā – tumši zilas
+    d.querySelectorAll('.stTabs').forEach(function (tb) {
+      var kandidati = [], tw = d.createTreeWalker(tb, 1, { acceptNode: function (n) {      // cilņu saturu un pašas cilnes izlaiž ar visu apakškoku
+        if (n.matches('[data-baseweb="tab-panel"], [role="tab"]')) return 2;             // FILTER_REJECT
+        return n.matches('[data-baseweb="tab-list"], [data-baseweb="tab-highlight"], [data-baseweb="tab-border"]') ? 3 : 1;   // SKIP / ACCEPT
+      } });
+      while (tw.nextNode()) kandidati.push(tw.currentNode);
+      kandidati.forEach(function (el) {
+        if (t) {
+          if (el.dataset.nhlBulta === '1' || (el.getBoundingClientRect().width < 90 && gaissFons(el))) {
+            if (el.dataset.nhlBulta !== '1') el.dataset.nhlOrig = el.getAttribute('style') || '';     // oriģinālais stils atjaunošanai
+            el.dataset.nhlBulta = '1';
+            el.style.setProperty('background', '#0d1456', 'important'); el.style.setProperty('background-image', 'none', 'important');
+            el.style.setProperty('color', '#67e8f9', 'important');
+            // krāsa tikai pašam svg (ceļi to manto); ceļus neaiztiek, jo ikonām ir caurspīdīgs fona kvadrāts (fill="none")
+            el.querySelectorAll('svg').forEach(function (s) { s.style.setProperty('color', '#67e8f9', 'important'); s.style.setProperty('fill', 'currentColor', 'important'); });
+          }
+        } else if (el.dataset.nhlBulta === '1') {
+          el.setAttribute('style', el.dataset.nhlOrig || ''); delete el.dataset.nhlOrig;
+          el.querySelectorAll('svg').forEach(function (s) { s.style.removeProperty('fill'); s.style.removeProperty('color'); });
+          delete el.dataset.nhlBulta;
+        }
+      });
+    });
+  }
+  function piemerot() { var t = tumss(), de = d.documentElement; de.classList.toggle('tumss', t); de.classList.toggle('gaiss', !t);
+    iframes(t); tabuBultas(t); tumsieLauki(t);
+    var sw = d.querySelector('.tema-poga'); if (sw) { sw.setAttribute('aria-pressed', t ? 'true' : 'false'); sw.title = t ? '__T_GAISS__' : '__T_TUMSS__'; } }
+  function sledzis(atjaunot) {             // motīva poga joslā (vietā .tema-vieta; telefonā – blakus ☰)
+    var vieta = d.querySelector('.st-key-topbar .tema-vieta'); if (!vieta) return;
+    var vecais_sw = vieta.querySelector('.tema-poga');
+    if (vecais_sw) { if (!atjaunot) return; vecais_sw.remove(); }       // jauns skripta kadrs: poga ar dzīvu klikšķa apstrādi
+    var sw = d.createElement('button'); sw.type = 'button'; sw.className = 'tema-poga'; sw.setAttribute('aria-label', '__T_MOTIVS__');
+    sw.innerHTML = '<svg class="m" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+      + '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>'
+      + '<svg class="s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/>'
+      + '<path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>';
+    sw.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation();
+      try { w.localStorage.setItem('nhl_motivs', tumss() ? 'gaiss' : 'tumss'); } catch (e2) {}
+      piemerot(); });
+    vieta.appendChild(sw); piemerot();
+  }
+  piemerot(); sledzis(true);
+  if (w.__nhlTemaMO) { try { w.__nhlTemaMO.disconnect(); } catch (e) {} }   // vecā kadra novērotāju aizstāj ar šī kadra
+  var __nhlTemaT = null;
+  w.__nhlTemaMO = new w.MutationObserver(function () {                 // apvienots: ne biežāk kā reizi 150 ms
+    if (__nhlTemaT) return;
+    __nhlTemaT = w.setTimeout(function () {
+      __nhlTemaT = null;
+      if (josla() && !d.querySelector('.tema-poga')) sledzis(false);
+      tbDer();
+      if (tumss()) { iframes(true); tabuBultas(true); tumsieLauki(true); }
+    }, 150);
+  });
+  if (w.__nhlTemaInt) { w.clearInterval(w.__nhlTemaInt); w.__nhlTemaInt = null; }    // automātiskā maiņa pēc laika vairs nav (kopš v1.1.57)
+  w.__nhlTemaMO.observe(d.body, { childList: true, subtree: true });
+  function tirit() {                       // kadrs tiek likvidēts: noņem savus klausītājus un iestrēgušo stāvokli
+    try { w.removeEventListener('resize', plan); reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); if (w.__nhlIzv && w.__nhlIzv.reg === reg) w.__nhlIzv = null; var b = josla(); if (b) { b.classList.remove('nav-aizvert'); b.classList.remove('izv-atv'); b.removeAttribute('data-izv'); } } catch (e) {}
+  }
+  window.addEventListener('pagehide', tirit);
+  window.addEventListener('unload', tirit);
+})();
+</script>
+"""
+
+if NAV_REZIMS == "pielagots":
+    augseja_josla(lapas)
+    with st.container(key="nav_skripts"):       # stabila pozīcija: skripta kadrs netiek pārbūvēts, mainoties citiem elementiem
+        try:
+            import streamlit.components.v1 as components
+            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__T_GAISS__", T("Light theme"))
+                            .replace("__T_TUMSS__", T("Dark theme")).replace("__T_MOTIVS__", T("Light / dark theme")), height=0)
+        except Exception:       # skripts ir tikai uzlabojums: bez tā izvēlne aizveras, nospiežot jebkur citur
+            pass

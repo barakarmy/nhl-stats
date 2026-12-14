@@ -1,0 +1,67 @@
+# NHL stats – kodols/palaisana.py: sezona RS / PO, josla, lapas palaišana.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+# ============================================================================
+# SEZONA UN RS / PO: statistika vienmēr tiek skaitīta atsevišķi regulārajai sezonai un play-off.
+# Pārslēdzējs "Regulārā sezona · Play-off" parādās tikai tad, kad datos ir play-off spēles.
+# Rezultāti, Kalendārs, Prognozes, Karstākie spēlētāji un Tiesneši izmanto visas šīs sezonas spēles; Līgas pārskats – tikai RS.
+# ============================================================================
+SEZ_DALAS = {da.TIPS_RS: "Regular season", da.TIPS_PO: "Play-off"}
+LAPAS_VISAS_SPELES = {"Rezultāti", "Kalendārs", "Prognozes", "Karstākie spēlētāji", "Tiesneši"}
+RAW_VISS, DF_VISS = RAW, DF
+if RAW_VISS is not None and not RAW_VISS.empty:
+    SEZONA = int(RAW_VISS["sezona"].max())
+    RAW_VISS = RAW_VISS[RAW_VISS["sezona"] == SEZONA]
+    DF_VISS = DF_VISS[DF_VISS["sezona"].fillna(SEZONA) == SEZONA] if DF_VISS is not None and not DF_VISS.empty else DF_VISS
+    PO_IR = bool((RAW_VISS["tips"] == da.TIPS_PO).any())
+else:
+    SEZONA, PO_IR = None, False
+_lapa_nos = LAPU_LV.get(getattr(lapas, "url_path", ""), getattr(lapas, "title", ""))
+if _lapa_nos in LAPAS_VISAS_SPELES:
+    SEZ_DALA = None
+elif _lapa_nos == "Līgas pārskats" or not PO_IR:
+    SEZ_DALA = da.TIPS_RS
+else:
+    SEZ_DALA = st.session_state.get("sez_dala", da.TIPS_RS) if st.session_state.get("sez_dala") in SEZ_DALAS else da.TIPS_RS
+if RAW_VISS is not None and not RAW_VISS.empty:
+    RAW = RAW_VISS if SEZ_DALA is None else RAW_VISS[RAW_VISS["tips"] == SEZ_DALA]
+    DF = DF_VISS if SEZ_DALA is None else DF_VISS[DF_VISS["tips"] == SEZ_DALA]
+    SPELU_ID = set(RAW["game_id"])
+if PO_IR and _lapa_nos not in LAPAS_VISAS_SPELES:
+    if _lapa_nos == "Līgas pārskats":
+        st.markdown('<div class="sez-piez">Līgas tabula: tikai regulārā sezona</div>', unsafe_allow_html=True)
+    else:
+        with st.container(key="pgr_sez_dala"):
+            for _k, _nos in SEZ_DALAS.items():
+                st.button(_nos, key=f"sezd_{_k}", type="primary" if SEZ_DALA == _k else "secondary",
+                          on_click=lambda k_=_k: st.session_state.__setitem__("sez_dala", k_))
+
+lapas.run()
+
+
+KANALA_SAITE = "https://www.youtube.com/@IceMathHockey"          # kājenē: Ice Math YouTube kanāls (atveras jaunā cilnē)
+YT_SVG = ('<svg class="kj-yt" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4'
+          'A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12'
+          'a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>')
+
+
+def kajene_html():
+    """Lapas apakšā (kopš v1.1.61 – centrēta): kanāla ripa ar nosaukumu, datu avoti un atjaunošanas laiks, īsa atruna,
+    YouTube kanāls un versija. Aprēķinu skaidrojumi ir pašās lapās (paraksti zem tabulām)."""
+    e = _html.escape
+    h_, m_ = DATU_ATJAUNINASANA_LV[0]
+    ripa = RIPA_SVG.replace('class="ripa"', 'class="kj-ripa"').replace('class="ripa-ena"', 'class="kj-ena"')
+    return (f'<div class="kj"><div class="kj-zim">{ripa}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>'
+            f'<div class="kj-l1">{e(T("Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}", f"{h_:02d}:{m_:02d}"))}</div>'
+            f'<div class="kj-l2"><span>{e(T("Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums"))}</span>'
+            f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a></span>'
+            f'<span class="kj-v">{e(APP_VERSIJA)}</span></div></div>')
+
+
+st.markdown(kajene_html(), unsafe_allow_html=True)
+if st.query_params.get("i18n") == "1" and i18n.en():       # tulkojumu pārbaude: teksti, kam vēl nav angļu tulkojuma
+    _tr_tr = i18n.trukstosie()
+    with st.expander(f"i18n: {len(_tr_tr)} untranslated", expanded=True):
+        st.code("\n".join(_tr_tr) or "–", language=None)
+
+# ===== app.py beigas (ja šī rinda redzama GitHub failā, fails ir augšupielādēts pilnīgi) =====
