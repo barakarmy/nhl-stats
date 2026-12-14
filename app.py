@@ -362,7 +362,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.69"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.70"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -3880,13 +3880,14 @@ def komandu_registis(atslega="kom_izv"):
     return st.session_state[atslega]
 
 
-def tabs_ar_adresi(skati, atsl, param="tab"):
+def tabs_ar_adresi(skati, atsl, param="tab", aizstat=None):
     """st.tabs, kura izvēlētā cilne ir adresē (?tab=player-stats); atverot adresi ar ?tab=… – atveras tā cilne.
     skati: [(slug, latviskais nosaukums)]. Vecākā Streamlit (bez key / on_change) – parastās cilnes."""
     slugi = [s_ for s_, _ in skati]
     lv = [l_ for _, l_ in skati]
     en = [T(l_) for l_ in lv]
     q_ = st.query_params.get(param)
+    q_ = (aizstat or {}).get(q_, q_)                                     # vecās adreses (piem. stats → overview)
     if q_ in slugi and st.session_state.get(f"_{atsl}_qp") != q_:        # adrese mainīta (saite, atpakaļ poga) → tā cilne
         st.session_state[f"_{atsl}_qp"] = q_
         st.session_state[atsl] = en[slugi.index(q_)]
@@ -3902,8 +3903,9 @@ def tabs_ar_adresi(skati, atsl, param="tab"):
     return cilnes
 
 
-KOM_SKATI = [("stats", "Statistika"), ("player-stats", "Spēlētāju statistika"), ("past-games", "Aizvadītās spēles"),
-             ("upcoming", "Nākamās spēles"), ("advanced", "Padziļināta statistika"), ("about", "Par komandu")]
+KOM_SKATI = [("overview", "Overview"), ("roster", "Roster & TOI"), ("goalies", "Goalies"), ("special-teams", "Special teams"),
+             ("luck", "Luck (xG)"), ("games", "Games"), ("advanced", "Advanced"), ("about", "About")]          # kopš v1.1.70
+KOM_SKATI_VECIE = {"stats": "overview", "player-stats": "roster", "past-games": "games", "upcoming": "games"}
 
 
 def _lapa_pec_nosaukuma(nosaukums):
@@ -3946,6 +3948,441 @@ KOMANDAS_DZ_GRUPAS = [   # padziļinātā statistika pa tēmām: (nosaukums, kol
 ]
 
 
+# ============================================================================
+# KOMANDAS LAPA – A IZKĀRTOJUMS (kopš v1.1.70; teksti angliski): galva virs cilnēm, Overview, Roster & TOI, Goalies,
+# Special teams, Luck (xG); vecās cilnes – Games, Advanced, About
+# ============================================================================
+DIV_EN = {"Atlantijas": "Atlantic", "Metropolitēna": "Metropolitan", "Centrālā": "Central", "Klusā okeāna": "Pacific"}
+KONF_EN = {"Austrumu": "Eastern", "Rietumu": "Western"}
+
+
+def _kt_ord(n):
+    n = int(n)
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _kt_rk(v, n=32, augsts=None):
+    """Vietas čips: #3 (zaļš – labākā ceturtdaļa, sarkans – sliktākā)."""
+    if v is None:
+        return ""
+    kl = "z" if v <= n // 4 else ("s" if v > n - n // 4 else "")
+    return f'<span class="kt-rk {kl}">#{int(v)} in the league</span>'
+
+
+def _kt_rez(r):
+    """W / L / O (zaudējums papildlaikā vai metienu sērijā)."""
+    if r.g_tot > r.z_tot:
+        return "W"
+    return "O" if str(r.beigas) in ("OT", "SO") else "L"
+
+
+def _kt_traumas(kom):
+    es = _pf_fails("fantasy_espn.csv", VERSIJA)
+    if es is None or es.empty:
+        return pd.DataFrame()
+    x = es[(es["komanda"] == kom) & es["trauma"].notna() & (es["trauma"] != "ACTIVE")].copy()
+    return x.sort_values("rostered", ascending=False)
+
+
+def _kt_speletaji(kom):
+    """Komandas laukuma spēlētāji šosezon (tikai tie, kas spēlējuši šajā komandā): kopsavilkums ar TOI un tendenci."""
+    sk = ielasit_papildu("speletaji", VERSIJA)
+    if sk is None or sk.empty:
+        return pd.DataFrame(), None
+    s = sk[sk["team"] == kom].copy()
+    if s.empty:
+        return pd.DataFrame(), None
+    s["tm"] = s["toi"].map(da.toi_minutes)
+    s = s.sort_values(["datums", "game_id"])
+    pedejas = s["game_id"].drop_duplicates().tail(5)
+    g = s.groupby("playerId").agg(vards=("vards", "last"), poz=("pozicija", "last"), GP=("game_id", "nunique"), G=("goals", "sum"),
+                                  A=("assists", "sum"), P=("points", "sum"), PM=("plusMinus", "sum"), SOG=("sog", "sum"),
+                                  PPG=("powerPlayGoals", "sum"), HIT=("hits", "sum"), BLK=("blockedShots", "sum"), TOI=("tm", "mean"),
+                                  pedeja=("game_id", "last"))
+    g["TOI5"] = s[s["game_id"].isin(pedejas)].groupby("playerId")["tm"].mean()
+    on = _pf_fails("onice.csv", VERSIJA)
+    if on is not None and not on.empty:
+        o = on[(on["team"] == kom) & on["game_id"].isin(set(s["game_id"]))]
+        if not o.empty:
+            p_ = o.pivot_table(index=["playerId", "game_id"], columns="sit", values="toi", aggfunc="sum").reset_index()
+            if "all" in p_.columns and "5v5" in p_.columns:
+                p_["cit"] = (p_["all"] - p_["5v5"]).clip(lower=0)
+                gg = p_.groupby("playerId")[["5v5", "cit"]].mean()
+                g = g.join(gg.rename(columns={"5v5": "TOI55", "cit": "TOIst"}), how="left")
+    return g.reset_index(), s
+
+
+def _kt_mmss(m):
+    return _pf_mmss(m)
+
+
+def _kt_galva(kom, tdf, kop, liga, vieta):
+    """Galva virs cilnēm: logo, divīzija un vieta, nosaukums, bilance, čipi (sērija, traumas, nākamā spēle)."""
+    e = _html.escape
+    konf, div = KOMANDU_DIVIZIJAS.get(kom, ("", ""))
+    div_en = DIV_EN.get(div, div)
+    div_kom = [k_ for k_, (_, d_) in KOMANDU_DIVIZIJAS.items() if d_ == div and k_ in liga.index]
+    div_v = int(liga.loc[div_kom, "PTS_pct"].rank(ascending=False, method="min").loc[kom]) if kom in div_kom else None
+    lv = vieta("PTS_pct")
+    t_ = tdf.sort_values(["datums", "game_id"])
+    rez = [_kt_rez(r) for r in t_.itertuples()]
+    cipi = []
+    if rez:
+        s0, n_ = rez[-1], 0
+        for x in rez[::-1]:
+            if x != s0:
+                break
+            n_ += 1
+        pts_ser = 0
+        for x in rez[::-1]:
+            if x == "L":
+                break
+            pts_ser += 1
+        if s0 == "W" and n_ >= 2:
+            cipi.append(f'<span class="kt-c z">{n_}-game win streak</span>')
+        elif pts_ser >= 4:
+            cipi.append(f'<span class="kt-c z">{pts_ser}-game point streak</span>')
+        elif s0 == "L" and n_ >= 2:
+            cipi.append(f'<span class="kt-c s">{n_} losses in a row</span>')
+    tr = _kt_traumas(kom)
+    if not tr.empty:
+        cipi.append(f'<span class="kt-c s">{len(tr)} injured</span>')
+    nn = _pf_nak(kom, 1)
+    if nn:
+        t0, o_, maj = nn[0]
+        pr_ = f"{kom}-{o_}" if maj else f"{o_}-{kom}"
+        cipi.append(f'<a class="nav-a kt-c cy" data-nav="c:{e(pr_)}" href="{e(iekseja_saite("compare", teams=pr_))}" target="_blank" rel="noopener">'
+                    f'Next: {"vs" if maj else "@"} {e(o_)} · {e(pd.Timestamp(t0).strftime("%a %b %d, %H:%M"))} ⇄</a>')
+    augsa = " · ".join(x for x in (f"{div_en} division" + (f" · {_kt_ord(div_v)}" if div_v else ""),
+                                   f"#{lv} in the league" if lv else "") if x)
+    bil = f"{int(kop['W'])}–{int(kop['L'])}–{int(kop['OTL'])} · {int(kop['PTS'])} pts · {kop['PTS_pct']:.0f}% · {int(kop['GP'])} games"
+    lg = e(da.logo_url(kom))
+    return (f'<div class="kt-hero"><img class="kt-bg" src="{lg}" alt=""><img class="kt-hlogo" src="{lg}" alt=""><div class="kt-ti">'
+            f'<div class="kt-u">{e(augsa)}</div><div class="kt-v">{e(da.pilns_nosaukums(kom))}</div><div class="kt-a">{e(bil)}</div>'
+            f'<div class="kt-cipi">{"".join(cipi)}</div></div></div>')
+
+
+def _kt_veiksme(kom, kop):
+    """Veiksme pēc xG: (vārti pret xG gūti, ielaisti), PDO, verdikts, josla 0–100. None, ja nav xG."""
+    try:
+        gx = komandu_xg(DF)
+    except Exception:
+        return None
+    if gx is None or gx.empty or kom not in gx.index:
+        return None
+    x_ = gx.loc[kom]
+    gf, ga = float(kop["G_sp"]), float(kop["Z_sp"])
+    try:                                                              # tie paši metieni, kas xG: pamatlaiks, bez tukšo vārtu vārtiem
+        m_ = metienu_xg_dati(VERSIJA)
+        ids_ = set(DF.loc[DF["komanda"] == kom, "game_id"]) & set(m_["game_id"])
+        if ids_:
+            mm_ = m_[m_["game_id"].isin(ids_)]
+            gf = float(mm_.loc[mm_["komanda"] == kom, "varti"].sum()) / len(ids_)
+            ga = float(mm_.loc[mm_["pretinieks"] == kom, "varti"].sum()) / len(ids_)
+    except Exception:
+        pass
+    dg, dz = gf - float(x_["xGF_sp"]), float(x_["xGA_sp"]) - ga
+    l_ = dg + dz
+    sog, sa = float(kop["SOG_sp"]), float(kop["SA_sp"])
+    sh = float(kop["G_sp"]) / sog * 100 if sog else None
+    sv = (1 - float(kop["Z_sp"]) / sa) * 100 if sa else None
+    pdo = (sh + sv) if sh is not None and sv is not None else None
+    if l_ >= 0.35:
+        verd, kl = "Lucky – results better than the chances", "karsts"
+    elif l_ >= 0.15:
+        verd, kl = "Slightly lucky", "karsts"
+    elif l_ <= -0.35:
+        verd, kl = "Unlucky – results worse than the chances", "auksts"
+    elif l_ <= -0.15:
+        verd, kl = "Slightly unlucky", "auksts"
+    else:
+        verd, kl = "Results match the chances", "vid"
+    poz = max(3.0, min(97.0, 50 + l_ / 0.8 * 50))
+    return {"l": l_, "dg": dg, "dz": dz, "pdo": pdo, "sh": sh, "sv": sv, "verd": verd, "kl": kl, "poz": poz,
+            "xgf": float(x_["xGF_sp"]), "xga": float(x_["xGA_sp"]), "gf": gf, "ga": ga, "xg_pct": float(x_["xG_pct"]), "gx": gx}
+
+
+def _kt_veiksme_html(v, liels=False):
+    e = _html.escape
+    if not v:
+        return ""
+    return (f'<div class="kt-luck{" liels" if liels else ""}"><div class="kt-lm"><span>Unlucky</span><div class="kt-lb"><b style="left:{v["poz"]:.0f}%"></b></div>'
+            f'<span>Lucky</span></div><div class="kt-lt"><div class="pf-verd {v["kl"]}">{e(v["verd"])}</div>'
+            f'<div class="kt-la">Scored {v["gf"]:.2f} vs {v["xgf"]:.2f} xG · allowed {v["ga"]:.2f} vs {v["xga"]:.2f} xG per game'
+            + (f' · PDO {v["pdo"]:.1f}' if v["pdo"] is not None else "") + "</div></div></div>")
+
+
+def _kt_parskats(kom, tdf, kop, liga, vieta):  # noqa: C901
+    e = _html.escape
+    v = _kt_veiksme(kom, kop)
+    pp = _pf_sk(kop["PP_pct"], "{:.1f}") if pd.notna(kop["PP_pct"]) else "–"
+    pk = _pf_sk(kop["PK_pct"], "{:.1f}") if pd.notna(kop["PK_pct"]) else "–"
+    t_ = tdf.sort_values(["datums", "game_id"]).tail(10)
+    rez = [_kt_rez(r) for r in t_.itertuples()]
+    fm = "".join(f'<i class="kt-{x}">{x}</i>' for x in rez)
+    xg_rk = (int(v["gx"]["xG_pct"].rank(ascending=False, method="min").loc[kom]) if v else None)
+    xgs = f"{v['xg_pct']:.1f}%" if v else "–"
+    lk_ = f"{v['l']:+.2f} goals / game vs xG (luck)" if v else "no xG data"
+    kk = [
+        f'<div class="kt-k"><div class="kt-ku">Goals for : against</div><div class="kt-kn">{kop["G_sp"]:.2f} : {kop["Z_sp"]:.2f}</div>'
+        f'<div class="kt-ka">{int(kop["Starpiba"]):+d} goal difference</div>{_kt_rk(vieta("Starpiba"))}</div>',
+        f'<div class="kt-k"><div class="kt-ku">xG share</div><div class="kt-kn">{xgs}</div>'
+        f'<div class="kt-ka">{lk_}</div>{_kt_rk(xg_rk)}</div>',
+        f'<div class="kt-k"><div class="kt-ku">Power play · Penalty kill</div><div class="kt-kn">{pp}% · {pk}%</div>'
+        f'<div class="kt-ka">PP #{vieta("PP_pct") or "–"} · PK #{vieta("PK_pct") or "–"}</div></div>',
+        f'<div class="kt-k"><div class="kt-ku">Form · last {len(rez)}</div><div class="kt-f">{fm}</div>'
+        f'<div class="kt-ka">{rez.count("W")}–{rez.count("L")}–{rez.count("O")} · {t_["g_tot"].mean():.1f} goals / game</div></div>']
+    st.markdown(f'<div class="kt-kk">{"".join(kk)}</div>', unsafe_allow_html=True)
+    if v:
+        with st.container(key="karte_kt_luck"):
+            _pf_sekcija("Luck check (xG)", "are the results real? full breakdown in the Luck (xG) tab")
+            st.markdown(_kt_veiksme_html(v), unsafe_allow_html=True)
+    g, _s = _kt_speletaji(kom)
+    tr = _kt_traumas(kom)
+    kol1, kol2 = st.columns([1.3, 1], gap="small")
+    with kol1:
+        with st.container(key="karte_kt_toi"):
+            _pf_sekcija("Who plays the most", "average ice time per game · tap a name for the player card")
+            if not g.empty:
+                t5 = g[g["GP"] >= max(1, int(g["GP"].max() * 0.3))].sort_values("TOI", ascending=False).head(6)
+                mx = float(t5["TOI"].max() or 1)
+                st.markdown('<div class="kt-toi">' + "".join(
+                    f'<div class="kt-tr"><span class="kt-tn">{nav_saite("p", int(r.playerId), r.vards)}<small>{e(POZ_IS.get(str(r.poz), str(r.poz)))}</small></span>'
+                    f'<span class="kt-tv">{_kt_mmss(r.TOI)}</span><span class="kt-tp">{int(r.P)} P</span>'
+                    f'<span class="kt-tb"><i style="width:{r.TOI / mx * 100:.0f}%"></i></span></div>' for r in t5.itertuples()) + "</div>",
+                    unsafe_allow_html=True)
+    with kol2:
+        with st.container(key="karte_kt_tr"):
+            _pf_sekcija("Injuries", "ESPN")
+            if tr.empty:
+                st.markdown('<div class="kt-tuks">No injured players listed</div>', unsafe_allow_html=True)
+            else:
+                st.markdown('<div class="kt-inj">' + "".join(
+                    f'<div><span>{(nav_saite("p", int(r.playerId), r.vards) if pd.notna(r.playerId) else e(r.vards))} · {e(str(r.poz))}</span>'
+                    f'<em>{e(TRAUMA_EN.get(str(r.trauma), str(r.trauma).replace("_", " ").capitalize()))}</em></div>'
+                    for r in tr.head(6).itertuples()) + "</div>", unsafe_allow_html=True)
+        vgs = _kt_vartsargi(kom)
+        if vgs is not None and not vgs.empty:
+            with st.container(key="karte_kt_vg"):
+                n10 = int(vgs["S10"].sum())
+                _pf_sekcija("Goalies", f"starts in the last {n10} games")
+                kr = ["#22d3ee", "#a78bfa", "#34d399", "#fb923c"]
+                josla = "".join(f'<i style="width:{r.S10 / max(n10, 1) * 100:.1f}%;background:{kr[i % 4]}"></i>'
+                                for i, r in enumerate(vgs.itertuples()) if r.S10 > 0)
+                st.markdown(f'<div class="kt-split">{josla}</div><div class="kt-vgl">' + "".join(
+                    f'<span><i style="background:{kr[i % 4]}"></i>{nav_saite("g", int(r.playerId), r.vards)} <b>{int(r.S10)}</b>'
+                    f'<small>SV% {_pf_sk(r.SVp, "{:.1f}")}</small></span>' for i, r in enumerate(vgs.itertuples()) if r.GP > 0 and (r.S10 > 0 or i < 2))
+                    + "</div>", unsafe_allow_html=True)
+
+
+def _kt_vartsargi(kom):
+    vg = ielasit_papildu("vartsargi", VERSIJA)
+    if vg is None or vg.empty:
+        return None
+    v = vg[vg["team"] == kom].copy()
+    v["tm"] = v["toi"].map(da.toi_minutes)
+    v = v[v["tm"] > 0].sort_values(["datums", "game_id"])
+    if v.empty:
+        return None
+    v["sak"] = v["starter"].astype(str).str.lower().eq("true")
+    ped = v["game_id"].drop_duplicates().tail(10)
+    g = v.groupby("playerId").agg(vards=("vards", "last"), GP=("game_id", "nunique"), GS=("sak", "sum"), SA=("shotsAgainst", "sum"),
+                                  SV=("saves", "sum"), GA=("goalsAgainst", "sum"), TOI=("tm", "sum"),
+                                  W=("decision", lambda x: int((x.astype(str) == "W").sum())),
+                                  L=("decision", lambda x: int((x.astype(str) == "L").sum())),
+                                  O=("decision", lambda x: int((x.astype(str) == "O").sum())))
+    g["S10"] = v[v["game_id"].isin(ped) & v["sak"]].groupby("playerId").size()
+    g["S10"] = g["S10"].fillna(0).astype(int)
+    g["SVp"] = g["SV"] / g["SA"].where(g["SA"] > 0) * 100
+    g["GAA"] = g["GA"] * 60 / g["TOI"].where(g["TOI"] > 0)
+    m = metienu_xg_dati(VERSIJA)
+    if m is not None and not m.empty:
+        mm = m[m["vartsargs"].isin(set(g.index.astype(float)))].groupby("vartsargs").agg(xga=("xg", "sum"), ga=("varti", "sum"))
+        g["GSAx"] = [(mm.loc[float(p_), "xga"] - mm.loc[float(p_), "ga"]) if float(p_) in mm.index else np.nan for p_ in g.index]
+    return g.sort_values(["S10", "GS"], ascending=False).reset_index()
+
+
+def _kt_sastavs(kom):
+    e = _html.escape
+    g, _s = _kt_speletaji(kom)
+    tr = _kt_traumas(kom)
+    if g.empty:
+        st.info("No player data for this team yet.")
+        return
+    tr_map = {int(p_): t_ for p_, t_ in zip(tr["playerId"], tr["trauma"]) if pd.notna(p_)} if not tr.empty else {}
+    g = g.sort_values("TOI", ascending=False)
+
+    def _vards(r):
+        z_ = tr_map.get(int(r.playerId))
+        return HtmlSuna(f'<span class="fb">{nav_saite("p", int(r.playerId), r.vards)}'
+                        + (f' <span class="kt-c s mini">{e(TRAUMA_EN.get(str(z_), str(z_)))}</span>' if z_ else "") + "</span>")
+
+    def _tend(r):
+        if pd.isna(r.TOI5) or pd.isna(r.TOI):
+            return "–"
+        d_ = r.TOI5 - r.TOI
+        return "▲ " + _kt_mmss(d_) if d_ >= 0.5 else ("▼ " + _kt_mmss(-d_) if d_ <= -0.5 else "=")
+    tab = pd.DataFrame({
+        "Player": [_vards(r) for r in g.itertuples()], "Pos": [POZ_IS.get(str(p_), str(p_)) for p_ in g["poz"]],
+        "GP": g["GP"].astype(int), "G": g["G"].astype(int), "A": g["A"].astype(int), "P": g["P"].astype(int),
+        "+/-": [f"{int(x_):+d}" for x_ in g["PM"]], "TOI": [_kt_mmss(x_) for x_ in g["TOI"]],
+        "Last 5": [_kt_mmss(x_) for x_ in g["TOI5"]], "Trend": [_tend(r) for r in g.itertuples()]})
+    if "TOI55" in g.columns:
+        tab["5v5"] = [_kt_mmss(x_) for x_ in g["TOI55"]]
+        tab["PP / PK"] = [_kt_mmss(x_) for x_ in g["TOIst"]]
+    tab["PPG"] = g["PPG"].astype(int).values
+    tab["SOG"] = g["SOG"].astype(int).values
+    tab["HIT"] = g["HIT"].astype(int).values
+    tab["BLK"] = g["BLK"].astype(int).values
+    with st.container(key="karte_kt_sast"):
+        _pf_sekcija("Roster & ice time", f"{len(g)} skaters this season · sorted by average TOI")
+        _pf_tabula(tab, paskaidr={"TOI": "Average ice time per game this season", "Last 5": "Average ice time in the team's last 5 games",
+                                  "Trend": "Last 5 games vs season average (▲ more ice time, ▼ less)",
+                                  "5v5": "Average 5-on-5 ice time per game",
+                                  "PP / PK": "Average ice time per game outside 5-on-5 (power play, penalty kill, 4-on-4, 3-on-3)",
+                                  "PPG": "Power-play goals"})
+    if not tr.empty:
+        with st.container(key="karte_kt_trs"):
+            _pf_sekcija("Injuries", "ESPN status")
+            st.markdown('<div class="kt-inj">' + "".join(
+                f'<div><span>{(nav_saite("p", int(r.playerId), r.vards) if pd.notna(r.playerId) else e(r.vards))} · {e(str(r.poz))}</span>'
+                f'<em>{e(TRAUMA_EN.get(str(r.trauma), str(r.trauma).replace("_", " ").capitalize()))}</em></div>'
+                for r in tr.itertuples()) + "</div>", unsafe_allow_html=True)
+
+
+def _kt_vartsargi_cilne(kom):
+    e = _html.escape
+    g = _kt_vartsargi(kom)
+    if g is None or g.empty:
+        st.info("No goalie data for this team yet.")
+        return
+    tab = pd.DataFrame({
+        "Goalie": [HtmlSuna(f'<span class="fb">{nav_saite("g", int(r.playerId), r.vards)}</span>') for r in g.itertuples()],
+        "GP": g["GP"].astype(int), "Starts": g["GS"].astype(int), "Last 10": g["S10"].astype(int),
+        "Record": [f"{int(r.W)}-{int(r.L)}-{int(r.O)}" for r in g.itertuples()],
+        "SV %": [_pf_sk(x_, "{:.1f}") for x_ in g["SVp"]], "GAA": [_pf_sk(x_, "{:.2f}") for x_ in g["GAA"]],
+        "GSAx": [S_minus(_pf_sk(x_, "{:+.1f}")) for x_ in (g["GSAx"] if "GSAx" in g.columns else [np.nan] * len(g))]})
+    with st.container(key="karte_kt_vgt"):
+        _pf_sekcija("Goalies", "tap a name for the goalie card · GSAx = goals saved above expected")
+        _pf_tabula(tab, paskaidr={"Last 10": "Starts in the team's last 10 games"})
+    vg = ielasit_papildu("vartsargi", VERSIJA)
+    v = vg[vg["team"] == kom].copy()
+    v["tm"] = v["toi"].map(da.toi_minutes)
+    v = v[(v["tm"] > 0) & v["starter"].astype(str).str.lower().eq("true")].sort_values(["datums", "game_id"], ascending=False).head(10)
+    if not v.empty:
+        log = pd.DataFrame({
+            "Date": [pd.Timestamp(d_).strftime("%b %d") for d_ in v["datums"]],
+            "Opponent": [("vs " if ha == "home" else "@ ") + _pf_pretinieks(gid, kom) for gid, ha in zip(v["game_id"], v["home_away"])],
+            "Result": [_pf_rezs(gid, kom) for gid in v["game_id"]], "Starter": v["vards"].values,
+            "SA": v["shotsAgainst"].astype(int).values, "GA": v["goalsAgainst"].astype(int).values,
+            "SV %": [f"{s_ / a_ * 100:.1f}" if a_ else "–" for s_, a_ in zip(v["saves"], v["shotsAgainst"])]})
+        with st.container(key="karte_kt_vgl"):
+            _pf_sekcija("Last 10 games · who started", "newest first")
+            _pf_tabula(log)
+
+
+def _kt_specialas(kom, tdf, kop, vieta):
+    e = _html.escape
+    t_ = tdf.sort_values(["datums", "game_id"])
+    gp = max(len(t_), 1)
+
+    def _pp(x):
+        o_ = x["pp_opp"].sum()
+        return (x["ppg"].sum() / o_ * 100) if o_ else None
+
+    def _pk(x):
+        o_ = x["pp_opp_pret"].sum()
+        return (100 - x["ppg_allowed"].sum() / o_ * 100) if o_ else None
+    kk = [("Power play", f'{_pf_sk(kop["PP_pct"], "{:.1f}")}%', f'{int(kop["PPG"])} goals on {int(kop["PP_opp"])} chances', vieta("PP_pct")),
+          ("Penalty kill", f'{_pf_sk(kop["PK_pct"], "{:.1f}")}%', f'{int(kop["PPG_pret"])} allowed on {int(kop["PP_opp_pret"])}', vieta("PK_pct")),
+          ("Special-teams index", _pf_sk((kop["PP_pct"] or 0) + (kop["PK_pct"] or 0), "{:.1f}"), "PP % + PK % · 100 = average", None),
+          ("Penalties / game", _pf_sk(kop["PEN_sp"], "{:.1f}"), f'drawn {_pf_sk(kop["DRAW_sp"], "{:.1f}")} per game', vieta("PEN_sp", False))]
+    st.markdown('<div class="kt-kk">' + "".join(
+        f'<div class="kt-k"><div class="kt-ku">{e(a_)}</div><div class="kt-kn">{e(b_)}</div><div class="kt-ka">{e(c_)}</div>{_kt_rk(r_)}</div>'
+        for a_, b_, c_, r_ in kk) + "</div>", unsafe_allow_html=True)
+    rows = []
+    for nos, x in (("Season", t_), ("Home", t_[t_["majas"] == 1]), ("Away", t_[t_["majas"] == 0]), ("Last 10", t_.tail(10)), ("Last 5", t_.tail(5))):
+        if x.empty:
+            continue
+        rows.append({"Split": nos, "GP": len(x), "PP %": _pf_sk(_pp(x), "{:.1f}"), "PP goals": int(x["ppg"].sum()),
+                     "PP chances / GP": f'{x["pp_opp"].sum() / len(x):.2f}', "PK %": _pf_sk(_pk(x), "{:.1f}"),
+                     "Times shorthanded / GP": f'{x["pp_opp_pret"].sum() / len(x):.2f}', "Penalties / GP": f'{x["pim_count"].mean():.2f}',
+                     "Drawn / GP": f'{x["pen_draw"].mean():.2f}'})
+    with st.container(key="karte_kt_st"):
+        _pf_sekcija("Power play & penalty kill by split")
+        _pf_tabula(pd.DataFrame(rows))
+    per = pd.DataFrame({"Period": ["1st", "2nd", "3rd"],
+                        "Penalties taken / GP": [f'{t_[f"pen_p{i}"].mean():.2f}' for i in (1, 2, 3)],
+                        "Penalties drawn / GP": [f'{t_[f"draw_p{i}"].mean():.2f}' if f"draw_p{i}" in t_.columns else "–" for i in (1, 2, 3)]})
+    g, _s = _kt_speletaji(kom)
+    with st.container(key="karte_kt_stp"):
+        _pf_sekcija("Penalties by period")
+        _pf_tabula(per)
+    if not g.empty and g["PPG"].sum() > 0:
+        t5 = g[g["PPG"] > 0].sort_values(["PPG", "G"], ascending=False).head(6)
+        with st.container(key="karte_kt_ppg"):
+            _pf_sekcija("Power-play goal scorers")
+            st.markdown('<div class="kt-toi">' + "".join(
+                f'<div class="kt-tr"><span class="kt-tn">{nav_saite("p", int(r.playerId), r.vards)}<small>{e(POZ_IS.get(str(r.poz), str(r.poz)))}</small></span>'
+                f'<span class="kt-tv">{int(r.PPG)} PPG</span><span class="kt-tp">{int(r.G)} G</span>'
+                f'<span class="kt-tb"><i style="width:{r.PPG / t5["PPG"].max() * 100:.0f}%"></i></span></div>' for r in t5.itertuples()) + "</div>",
+                unsafe_allow_html=True)
+
+
+def _kt_veiksme_cilne(kom, tdf, kop):
+    e = _html.escape
+    v = _kt_veiksme(kom, kop)
+    if not v:
+        st.info("No xG data available.")
+        return
+    with st.container(key="karte_kt_lk"):
+        _pf_sekcija("Luck check (xG)", "goals vs expected goals (xG) from shot quality · *regulation, no empty-net goals – same shots as xG")
+        sif = [("Goals for / game*", f'{v["gf"]:.2f}'), ("xG for / game", f'{v["xgf"]:.2f}'), ("Finishing vs xG", S_minus(f'{v["dg"]:+.2f}')),
+               ("Goals against / game*", f'{v["ga"]:.2f}'), ("xG against / game", f'{v["xga"]:.2f}'), ("Goaltending vs xG", S_minus(f'{v["dz"]:+.2f}')),
+               ("Shooting %", _pf_sk(v["sh"], "{:.1f}")), ("Save %", _pf_sk(v["sv"], "{:.1f}")), ("PDO", _pf_sk(v["pdo"], "{:.1f}")),
+               ("xG share", f'{v["xg_pct"]:.1f}%')]
+        st.markdown(_kt_veiksme_html(v, True) + '<div class="pf-grid">' + "".join(f'<div><small>{e(a_)}</small><b>{e(b_)}</b></div>' for a_, b_ in sif)
+                    + "</div>", unsafe_allow_html=True)
+    # pa spēlēm: vārti pret xG (pēdējās 15)
+    x = spelu_xg_dati(VERSIJA, SEZ_DALA)
+    if x is not None and not x.empty:
+        j = tdf[["game_id", "datums", "pretinieks", "majas", "g_reg", "z_reg"]].merge(x[x["komanda"] == kom], on="game_id", how="inner")
+        j = j.sort_values("datums").tail(15)
+        if not j.empty:
+            mx = float(max(j["xgf"].max(), j["xga"].max(), j["g_reg"].max(), j["z_reg"].max(), 1))
+            sv_ = ""
+            for i, r in enumerate(j.itertuples()):
+                cx = 30 + i * 46
+                h1, h2 = r.xgf / mx * 90, r.xga / mx * 90
+                sv_ += (f'<rect x="{cx}" y="{100 - h1:.1f}" width="14" height="{h1:.1f}" rx="3" class="xf"/>'
+                        f'<rect x="{cx + 16}" y="{100 - h2:.1f}" width="14" height="{h2:.1f}" rx="3" class="xa"/>'
+                        f'<circle cx="{cx + 7}" cy="{100 - r.g_reg / mx * 90:.1f}" r="3.4" class="gf"/>'
+                        f'<circle cx="{cx + 23}" cy="{100 - r.z_reg / mx * 90:.1f}" r="3.4" class="ga"/>'
+                        f'<text x="{cx + 15}" y="116" class="tl">{"" if r.majas == 1 else "@"}{e(str(r.pretinieks))}</text>')
+            with st.container(key="karte_kt_lkg"):
+                _pf_sekcija("Game by game · last 15", "bars = xG (cyan – for, purple – against) · dots = actual goals (regulation)")
+                st.markdown(f'<div class="kt-gr"><svg viewBox="0 0 {40 + len(j) * 46} 122" preserveAspectRatio="xMinYMid meet">'
+                            f'<line x1="20" y1="100" x2="{30 + len(j) * 46}" y2="100" class="ax"/>{sv_}</svg></div>', unsafe_allow_html=True)
+    # spēlētāji: G pret ixG
+    m = metienu_xg_dati(VERSIJA)
+    if m is not None and not m.empty:
+        mm = m[m["komanda"] == kom].groupby("metejs").agg(G=("varti", "sum"), ixG=("xg", "sum"), Shots=("xg", "size"))
+        g, _s = _kt_speletaji(kom)
+        if not g.empty:
+            vv = dict(zip(g["playerId"].astype(float), g["vards"]))
+            mm = mm[mm.index.isin(vv.keys()) & (mm["Shots"] >= 10)].copy()
+            mm["d"] = mm["G"] - mm["ixG"]
+            mm = mm.sort_values("d", ascending=False)
+            tab = pd.DataFrame({
+                "Player": [HtmlSuna(f'<span class="fb">{nav_saite("p", int(p_), vv[p_])}</span>') for p_ in mm.index],
+                "Shots": mm["Shots"].astype(int).values, "Goals": mm["G"].astype(int).values, "ixG": [f"{x_:.1f}" for x_ in mm["ixG"]],
+                "Goals − ixG": [S_minus(f"{x_:+.1f}") for x_ in mm["d"]],
+                "Verdict": ["Running hot" if d_ >= 2 else ("Due for goals" if d_ <= -2 else "As expected") for d_ in mm["d"]]})
+            with st.container(key="karte_kt_lkp"):
+                _pf_sekcija("Players · goals vs expected", "10+ unblocked shots in regulation · top = scoring above chances")
+                _pf_tabula(tab)
+
+
 def lapa_komanda():
     lapas_virsraksts("team")
     qk = st.query_params.get("team") or st.query_params.get("kom")     # adrese: /team?team=BUF&tab=stats (vecās saites – ?kom=BUF)
@@ -3962,9 +4399,6 @@ def lapa_komanda():
     if tdf.empty:
         st.warning("Šai komandai vēl nav datu.")
         return
-    st.markdown(f'<div class="kom-nos">{_html.escape(da.pilns_nosaukums(kom))}</div>', unsafe_allow_html=True)
-
-    t_gal, t_lid, t_sp, t_nak, t_dz, t_par = tabs_ar_adresi(KOM_SKATI, "kom_cilne")
     e = _html.escape
     liga = da.kopsavilkums(DF, "Visas", None)
     kop = liga.loc[kom] if kom in liga.index else da.kopsavilkums(tdf).iloc[0]
@@ -3974,6 +4408,24 @@ def lapa_komanda():
         if tab is None or k not in tab.columns or kom not in tab.index or pd.isna(tab.loc[kom, k]):
             return None
         return int(tab[k].rank(ascending=not augsts, method="min").loc[kom])
+
+    # kopš v1.1.70: galva virs cilnēm; cilnes pa tēmām (vecās saturs – Games / Advanced / Roster / About)
+    st.markdown(_kt_galva(kom, tdf, kop, liga, vieta), unsafe_allow_html=True)
+    t_ov, t_ros, t_vgc, t_spec, t_luck, t_games, t_dz, t_par = tabs_ar_adresi(KOM_SKATI, "kom_cilne", aizstat=KOM_SKATI_VECIE)
+    t_gal, t_lid, t_sp, t_nak = t_dz, t_ros, t_games, t_games
+    with t_ov:
+        _kt_parskats(kom, tdf, kop, liga, vieta)
+    with t_ros:
+        _kt_sastavs(kom)
+        st.markdown('<div class="kt-h2">Team leaders</div>', unsafe_allow_html=True)
+    with t_vgc:
+        _kt_vartsargi_cilne(kom)
+    with t_spec:
+        _kt_specialas(kom, tdf, kop, vieta)
+    with t_luck:
+        _kt_veiksme_cilne(kom, tdf, kop)
+    with t_games:
+        st.markdown('<div class="kt-h2">Past games</div>', unsafe_allow_html=True)
 
     def vieta_html(v, n=None):
         if v is None:
@@ -4143,6 +4595,7 @@ def lapa_komanda():
                     st.button("Visas", key=f"kom_sp_visas_{kom}", on_click=lambda: st.session_state.__setitem__(sk_key, len(visas)))
 
     with t_nak:                                           # nākamās spēles: tīrs saraksts (pretinieks = saite uz salīdzinājumu)
+        st.markdown('<div class="kt-h2">Upcoming games</div>', unsafe_allow_html=True)
         nak = da.nakamas_speles(KAL, 10, komanda=kom) if KAL is not None else None
         if nak is not None and not nak.empty:
             rn = ""
@@ -7198,6 +7651,76 @@ a.nav-a.pf-nk { text-decoration: none !important; border: 1px solid var(--d-b) !
   transition: border-color .15s ease, transform .15s ease, background .15s ease; }
 a.nav-a.pf-nk:hover { border-color: var(--d-c) !important; background: rgba(34,211,238,.08); transform: translateY(-2px); }
 [class*="st-key-karte_pf_"] { padding-bottom: 20px !important; }
+/* ===== (v1.1.70) komandas lapa – A izkārtojums ===== */
+.kt-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 22px; padding: 20px 24px; margin: 6px 0 4px;
+  border-radius: 22px; background: linear-gradient(135deg, var(--d-kart) 0%, var(--d-galva) 100%); border: 1px solid var(--d-b); box-shadow: var(--d-kart-ena); }
+.kt-bg { position: absolute; right: -30px; top: 50%; transform: translateY(-50%); width: 280px; height: 280px; object-fit: contain; opacity: .08; pointer-events: none; }
+.kt-hlogo { position: relative; width: 100px; height: 100px; object-fit: contain; flex: none; }
+.kt-ti { position: relative; min-width: 0; flex: 1; }
+.kt-u { font-size: 11px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: var(--d-c); }
+.kt-v { font: 800 38px 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -.03em; color: var(--d-t); line-height: 1.1; margin: 4px 0 4px; }
+.kt-a { font-size: 14.5px; color: var(--d-d); }
+.kt-cipi { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.kt-c { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 700; background: rgba(148,163,184,.14); color: var(--d-t); }
+.kt-c.z { background: rgba(52,211,153,.15); color: #34d399; } .kt-c.s { background: rgba(248,113,113,.15); color: #f87171; }
+a.kt-c.cy, .kt-c.cy { background: rgba(34,211,238,.14); color: var(--d-c) !important; border: 0 !important; }
+.kt-c.mini { padding: 2px 7px; font-size: 10.5px; margin-left: 6px; }
+.kt-kk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 4px 0 14px; }
+.kt-k { background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 16px; min-width: 0; box-shadow: var(--d-kart-ena); box-sizing: border-box; }
+.kt-ku { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); }
+.kt-kn { font: 800 25px 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -.02em; color: var(--d-t); margin-top: 6px; white-space: nowrap; }
+.kt-ka { font-size: 12.5px; color: var(--d-d); margin-top: 3px; }
+.kt-rk { display: inline-block; margin-top: 8px; font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 7px; background: rgba(148,163,184,.16); color: var(--d-t); }
+.kt-rk.z { background: rgba(52,211,153,.15); color: #34d399; } .kt-rk.s { background: rgba(248,113,113,.15); color: #f87171; }
+.kt-f { display: flex; gap: 4px; margin-top: 9px; flex-wrap: wrap; }
+.kt-f i { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font: 800 11px 'Inter', sans-serif; font-style: normal; color: #fff; }
+.kt-W { background: #16a34a; } .kt-L { background: #dc2626; } .kt-O { background: #d97706; }
+.kt-luck { display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; margin-bottom: 14px; }
+.kt-lm { display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); }
+.kt-lb { position: relative; width: 220px; height: 12px; border-radius: 99px; background: linear-gradient(90deg, #22d3ee, #94a3b8 50%, #fb923c); }
+.kt-lb b { position: absolute; top: -6px; width: 5px; height: 24px; margin-left: -2px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 3px rgba(0,0,0,.25); }
+.kt-luck.liels .kt-lb { width: 300px; }
+.kt-lt { flex: 1; min-width: 240px; } .kt-lt .pf-verd { margin-bottom: 6px; } .kt-la { font-size: 13px; color: var(--d-d); }
+.kt-toi { display: grid; gap: 2px; }
+.kt-tr { display: grid; grid-template-columns: minmax(0, 1fr) 66px 46px minmax(60px, 34%); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--d-b); }
+.kt-tr:last-child { border-bottom: 0; }
+.kt-tn { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.kt-tn small { margin-left: 6px; color: var(--d-d); font-weight: 600; font-size: 12px; }
+.kt-tv { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; } .kt-tp { color: var(--d-d); font-size: 13px; }
+.kt-tb { height: 8px; border-radius: 99px; background: rgba(148,163,184,.16); overflow: hidden; } .kt-tb i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #34d399); }
+.kt-inj > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--d-b); font-size: 13.5px; }
+.kt-inj > div:last-child { border-bottom: 0; } .kt-inj em { font-style: normal; color: #f87171; font-weight: 700; font-size: 12px; white-space: nowrap; }
+.kt-tuks { color: var(--d-d); font-size: 13.5px; }
+.kt-split { display: flex; gap: 3px; height: 12px; border-radius: 99px; overflow: hidden; margin: 2px 0 10px; } .kt-split i { display: block; }
+.kt-vgl { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13.5px; }
+.kt-vgl span { display: inline-flex; align-items: center; gap: 6px; } .kt-vgl span > i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.kt-vgl small { color: var(--d-d); }
+.kt-gr { overflow-x: auto; } .kt-gr svg { width: 100%; min-width: 560px; height: auto; display: block; }
+.kt-gr .xf { fill: rgba(34,211,238,.55); } .kt-gr .xa { fill: rgba(167,139,250,.55); } .kt-gr .ax { stroke: rgba(148,163,184,.35); stroke-width: 1; }
+.kt-gr .gf { fill: #fbbf24; stroke: #fff; stroke-width: .8; } .kt-gr .ga { fill: #f87171; stroke: #fff; stroke-width: .8; }
+.kt-gr .tl { fill: var(--d-d); font: 600 9px 'Inter', sans-serif; text-anchor: middle; }
+[class*="st-key-karte_kt_"] { padding-bottom: 18px !important; }
+.kt-h2 { font: 800 17px 'Plus Jakarta Sans', 'Inter', sans-serif; color: var(--d-t); margin: 10px 0 6px; }
+@media (max-width: 1100px) { .kt-kk { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .kt-hero { padding: 14px; gap: 12px; align-items: flex-start; border-radius: 18px; }
+  .kt-hlogo { width: 58px; height: 58px; } .kt-bg { width: 170px; height: 170px; right: -40px; }
+  .kt-v { font-size: 25px; } .kt-a { font-size: 13px; } .kt-u { font-size: 10px; letter-spacing: .1em; }
+  .kt-c { font-size: 11.5px; padding: 4px 9px; }
+  .kt-kk { gap: 8px; } .kt-k { padding: 11px 12px; border-radius: 14px; }
+  .kt-ku { font-size: 9.5px; letter-spacing: .08em; } .kt-kn { font-size: 19px; white-space: normal; } .kt-ka { font-size: 11.5px; }
+  .kt-f i { width: 18px; height: 18px; font-size: 10px; border-radius: 5px; }
+  .kt-lb, .kt-luck.liels .kt-lb { width: 100%; } .kt-lm { width: 100%; } .kt-lt { min-width: 0; }
+  .kt-tr { grid-template-columns: minmax(0, 1fr) 46px 38px 56px; gap: 8px; font-size: 13px; }
+}
+/* (v1.1.70) telefonā komandu izvēle kompakta – 8 kolonnas, 4 rindas */
+@media (max-width: 640px) {
+  .st-key-kom_registis { grid-template-columns: repeat(8, minmax(0, 1fr)) !important; gap: 2px !important; width: 100%; }
+  .st-key-kom_registis > div, [class*="st-key-kt_"] { width: 100% !important; height: 2.6rem !important; }
+  [class*="st-key-kt_"] .kt-logo { width: 1.9rem !important; height: 1.9rem !important; }
+  [class*="st-key-kt_"][class*="_akt"] .kt-logo, [class*="st-key-kt_"][class*="_akt"]:hover .kt-logo { transform: scale(1.35); }
+}
+
 .pf-cmp { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--d-c); margin-top: 2px; opacity: .85; }
 
 .tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
