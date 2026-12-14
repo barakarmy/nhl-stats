@@ -39,7 +39,8 @@ def lapa_fan_tirgus():
         return f'<span class="fn-pl {krasa}" style="font-size:13px">{r["dif"]:+.1f}</span>'
 
     def kol(krasa):
-        return [("Player", lambda r: fan_speletajs_suna(r, "trade-targets"), "l"),
+        return [("Player", lambda r: fan_speletajs_suna(r, "trade-targets", ar_rost=False), "l"),
+                ("Rost %", lambda r: fan_sk(r["rostered"], "{:.0f}"), ""),
                 ("G − xG", lambda r: dif(r, krasa), ""),
                 ("Goals", lambda r: fan_sk(r[f"{per}_g"], "{:.0f}"), "b"),
                 ("xG", lambda r: fan_sk(r[f"{per}_ixg"], "{:.1f}"), ""),
