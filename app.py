@@ -362,7 +362,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.67"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.68"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -5482,7 +5482,7 @@ def meklesana_josla():
         _mekl_iet(uz)
 
 
-MEKL_POGA_HTML = ('<span class="mekl"><span class="mekl-poga" role="button" tabindex="0" aria-label="Search" title="Search">'
+MEKL_POGA_HTML = ('<span class="mekl"><span class="mekl-poga" role="button" tabindex="0" aria-label="Search">'
                   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/>'
                   '<path d="m20 20-3.5-3.5"/></svg></span><span class="mekl-lauks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
                   'stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
@@ -7121,6 +7121,20 @@ a.nav-a.kal-gaida { animation: kalGaida .9s ease-in-out infinite; }
 .pf-xgr { max-width: 620px; width: 100%; justify-self: end; }
 .mekl.atv .mekl-lauks, .mekl.atv .mekl-sar { background: var(--d-galva-h, #0c1366) !important; backdrop-filter: none; }
 html.gaiss .mekl.atv .mekl-lauks, html.gaiss .mekl.atv .mekl-sar { background: #ffffff !important; }
+/* (v1.1.68) meklētājs – mazs lodziņš uzreiz zem navigācijas joslas, labā mala pie lupas (arī telefonā) */
+.mekl.atv .mekl-lauks { left: auto; right: var(--mekl-r, 12px); width: min(380px, calc(100vw - 20px)); top: calc(var(--nav-h, 64px) + 8px); height: 44px;
+  animation: meklNol .2s cubic-bezier(.2,.8,.2,1); }
+.mekl.atv .mekl-sar { left: auto; right: var(--mekl-r, 12px); width: min(380px, calc(100vw - 20px)); top: calc(var(--nav-h, 64px) + 8px + 44px + 6px);
+  max-height: min(60vh, 460px); }
+@keyframes meklNol { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
+@media (max-width: 768px) { .mekl.atv .mekl-lauks, .mekl.atv .mekl-sar { right: 10px; width: calc(100vw - 20px); } }
+/* (v1.1.68) profila sīkumi */
+.pf-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.pf-grid small { white-space: normal; line-height: 1.25; min-height: 2.5em; }
+.pf-nk img { width: 68px !important; height: 48px !important; max-width: none !important; object-fit: contain; }
+.pf-leg { margin: 10px 0 4px; justify-content: flex-end; }
+.pf-xgr { padding-bottom: 6px; }
+@media (max-width: 760px) { .pf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-grid small { min-height: 0; } }
 
 .tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
 .kal-a, .kal-rl { display: none; }
@@ -7835,7 +7849,7 @@ IZVELNES_SKRIPTS = """
   function meklAtvert() {
     var m = meklEl(); if (!m) return;
     var p = m.querySelector('.mekl-poga'), r = p.getBoundingClientRect(), W = w.innerWidth;
-    m.style.setProperty('--mekl-l', Math.max(10, Math.min(r.left, W - 10 - 360)) + 'px');
+    m.style.setProperty('--mekl-r', Math.max(10, W - r.right) + 'px');            // lodziņš zem joslas, labā mala pie lupas
     m.classList.add('atv'); izvAizvert();
     var inp = m.querySelector('.mekl-in'); meklZimet();
     w.setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 30);
