@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.65"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.66"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -5182,7 +5182,7 @@ def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, i
         return (f'<a class="rzb-tm {uzv}" href="{href}" target="_blank" rel="noopener" title="{e(T("Atvērt komandas statistiku"))}">'
                 f'<img class="rzb-logo" src="{e(da.logo_url(kods))}" alt="{e(kods)}"><b>{e(da.pilns_nosaukums(kods))}</b><small>{e(T(puse))}</small></a>')
     statuss = T("Beigusies") + (f" · {et}" if et else "")
-    return (f'<div class="rzb{" fok" if fokuss else ""}" id="spele_{uid}"><input type="checkbox" class="rzb-tg" id="det_{uid}"{" checked" if atverts else ""}>'
+    return (f'<div class="rzb{" fok" if fokuss else ""}" id="spele_{uid}"><input type="checkbox" class="rzb-tg" id="det_{uid}"{" checked data-fok=\"1\"" if atverts else ""}>'
             f'<div class="rzb-g"><div class="rzb-k"><div class="rzb-aug"><span class="rzb-st{" ot" if et else ""}">{e(statuss)}</span>'
             f'<span class="rzb-info">{e(info or "")}</span></div>'
             f'<div class="rzb-c"><div class="rzb-mt">{komanda(away, ka, "Viesi")}<div class="rzb-sc"><span class="{ka}">{at}</span><em>:</em><span class="{kh}">{ht}</span></div>'
@@ -6262,6 +6262,12 @@ a.kal-cmp svg { width: 13px; height: 13px; flex: none; color: var(--d-c); }
 a.kal-cmp:hover { background: rgba(34,211,238,.24); } html.gaiss a.kal-cmp:hover { background: rgba(8,145,178,.2); }
 .stApp [data-testid="stLayoutWrapper"]:has(> [class*="st-key-kal_slept_"]), .stApp [class*="st-key-kal_slept_"] { display: none !important; }
 a.kal-cmp.kal-gaida { animation: kalGaida .9s ease-in-out infinite; } @keyframes kalGaida { 50% { opacity: .4; } }
+/* (v1.1.66) tabula turpinās pa labi → labā mala izbalē (ēna); pielīpošās kolonnas telefonā – vilkšana ritina lapu */
+@media (max-width: 900px), (hover: none) {
+  .tb-wrap.tb-vel { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), rgba(0,0,0,.28));
+                    mask-image: linear-gradient(to right, #000 calc(100% - 44px), rgba(0,0,0,.28)); }
+  .tb-wrap:not(.der) .tb :is(td, th):is(.c0, .c1) { touch-action: none; }
+}
 .tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
 .kal-a, .kal-rl { display: none; }
 .fb.kal-r { gap: 5px; }
@@ -6809,6 +6815,7 @@ IZVELNES_SKRIPTS = """
       var t = wr.querySelector('table'); if (!t) return;
       var der = der_ok && t.scrollWidth <= wr.clientWidth + 2;
       if (wr.classList.contains('der') !== der) wr.classList.toggle('der', der);
+      tbVel(wr);
     });
   }
   function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); }); }
@@ -6831,11 +6838,93 @@ IZVELNES_SKRIPTS = """
     e.preventDefault(); e.stopPropagation();
     a.classList.add('kal-gaida'); bt.click();
   }
-  var reg = [['click', klik], ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
+  // ---- Results (kopš v1.1.66): vienlaikus atvērtas tikai vienas detaļas; React pārizmanto kartītes (citā dienā tajā pašā vietā
+  // paliktu atvērta cita spēle), tāpēc atvērta drīkst būt tikai lietotāja tikko atvērtā (id) vai servera atvērtā (data-fok) ----
+  function rzMaina(e) {
+    var t = e.target; if (!t || !t.classList || !t.classList.contains('rzb-tg')) return;
+    if (t.checked) { w.__rzAtv = t.id; d.querySelectorAll('input.rzb-tg:checked').forEach(function (x) { if (x !== t) x.checked = false; }); }
+    else if (w.__rzAtv === t.id) w.__rzAtv = null;
+  }
+  function rzSinh() {
+    d.querySelectorAll('input.rzb-tg:checked').forEach(function (x) {
+      if (x.id !== w.__rzAtv && !x.hasAttribute('data-fok')) x.checked = false;
+    });
+  }
+  // ---- tabulas telefonā (kopš v1.1.66): pa labi ir vēl kolonnas → ēna labajā malā (klase tb-vel) + vienreiz "pavelc" ----
+  var tel = function () { return w.matchMedia('(max-width: 900px), (hover: none)').matches; };
+  var mazakKust = function () { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  function tbVel(wr) {
+    var vel = !wr.classList.contains('der') && wr.scrollWidth > wr.clientWidth + 4 && wr.scrollLeft + wr.clientWidth < wr.scrollWidth - 4;
+    if (wr.classList.contains('tb-vel') !== vel) wr.classList.toggle('tb-vel', vel);
+  }
+  function pavelc(wr) {
+    if (wr.getAttribute('data-pav') || !tel() || mazakKust() || wr.scrollLeft > 0 || wr.scrollWidth <= wr.clientWidth + 4) return;
+    wr.setAttribute('data-pav', '1');
+    var t0 = 0, A = Math.min(56, wr.scrollWidth - wr.clientWidth), T = 900;
+    function solis(ts) {
+      if (!t0) t0 = ts;
+      var k = Math.min(1, (ts - t0) / T);
+      if (wr.__pirksts) return;                                    // lietotājs pieskārās – animāciju pārtrauc
+      wr.scrollLeft = Math.round(A * Math.sin(Math.PI * k));
+      if (k < 1) w.requestAnimationFrame(solis); else wr.scrollLeft = 0;
+    }
+    w.setTimeout(function () { w.requestAnimationFrame(solis); }, 350);
+  }
+  var io = w.IntersectionObserver ? new w.IntersectionObserver(function (ee) {
+    ee.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio >= 0.6) { pavelc(x.target); io.unobserve(x.target); } });
+  }, { threshold: [0.6] }) : null;
+  function tbSkats() {
+    d.querySelectorAll('.tb-wrap').forEach(function (wr) {
+      tbVel(wr);
+      if (io && !wr.__nov) { wr.__nov = 1; io.observe(wr); }
+    });
+  }
+  // ---- pielīpošās kolonnas (c0, c1) telefonā: vilkšana ritina LAPU (nevis tabulu); pa labi – tabulu, kā līdz šim ----
+  var vilk = null, inerc = 0;
+  function lapa() { return d.querySelector('[data-testid="stMain"]'); }
+  function pirkstsSak(e) {
+    var t = e.target, wr = t && t.closest && t.closest('.tb-wrap'); if (wr) wr.__pirksts = 1;
+    if (!tel() || !wr || wr.classList.contains('der') || e.touches.length !== 1) { vilk = null; return; }
+    if (!t.closest('.tb td.c0, .tb td.c1, .tb th.c0, .tb th.c1') || t.closest('a, button, input, .bubble')) { vilk = null; return; }
+    if (inerc) { w.cancelAnimationFrame(inerc); inerc = 0; }
+    vilk = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), v: 0, kust: false };
+  }
+  function pirkstsKust(e) {
+    if (!vilk || e.touches.length !== 1) return;
+    var y = e.touches[0].clientY, dy = vilk.y - y, now = Date.now(), m = lapa();
+    if (!vilk.kust && Math.abs(dy) < 4 && Math.abs(e.touches[0].clientX - vilk.x) < 4) return;
+    vilk.kust = true;
+    if (e.cancelable) e.preventDefault();
+    if (m) m.scrollTop += dy;
+    var dt = Math.max(1, now - vilk.t); vilk.v = 0.8 * (dy / dt) + 0.2 * vilk.v;
+    vilk.y = y; vilk.t = now;
+  }
+  function pirkstsBeig(e) {
+    var t = e.target, wr = t && t.closest && t.closest('.tb-wrap'); if (wr) wr.__pirksts = 0;
+    if (!vilk) return;
+    var v = vilk.kust ? vilk.v : 0, m = lapa(), pr = 0; vilk = null;
+    if (!m || Math.abs(v) < 0.05) return;
+    function ruls(ts) {                                            // inerce kā parastai ritināšanai
+      if (!pr) pr = ts; var dt = ts - pr; pr = ts;
+      m.scrollTop += v * dt; v *= Math.pow(0.95, dt / 16);
+      inerc = Math.abs(v) > 0.02 ? w.requestAnimationFrame(ruls) : 0;
+    }
+    inerc = w.requestAnimationFrame(ruls);
+  }
+  if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
+  if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
+  var mraf = 0;
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); }); });
+  mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
+  var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
+             ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
+  tch.forEach(function (n) { d.addEventListener(n[0], n[1], n[2]); });
+  var reg = [['change', rzMaina], ['click', klik], ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
   plan();
-  w.__nhlIzv = { reg: reg };
+  w.__nhlIzv = { reg: reg, mo: mo, tch: tch };
+  tbSkats();
   var b0 = josla(); if (b0) { b0.classList.remove('nav-aizvert'); b0.classList.remove('izv-atv'); b0.removeAttribute('data-izv'); }          // jauns kadrs = tīrs sākums
   // ---- motīvs (kopš v1.1.57): pēc noklusējuma tumšais; gaišais – ar pogu joslā (saule/mēness). Izvēle glabājas pārlūkā
   // (localStorage "nhl_motivs" = "gaiss" / "tumss"). CSS: tumšais = html:not(.gaiss), gaišais = html.gaiss; klase "tumss" paliek
