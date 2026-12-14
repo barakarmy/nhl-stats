@@ -235,17 +235,18 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.73"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.74"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
     # STATISTIKAS sadaļa (kopš v1.1.73: sākumlapa ir pamatlapa "/", Predictions un Fantasy – atsevišķas sadaļas, sk. zemāk)
     {"lapa": ("lapa_karstie", "Karstākie spēlētāji", "hot-players", "local_fire_department")},
     # grupas ar izvēlni (funkcija, nosaukums, url, Material ikona)
-    {"grupa": "Komandas", "lapas": [
-        ("lapa_parskats", "Līgas pārskats", "standings", "leaderboard"),
+    {"lapa": ("lapa_parskats", "Līgas pārskats", "standings", "leaderboard")},       # kopš v1.1.74 – atsevišķi joslā
+    {"grupa": "Teams & Players", "lapas": [
         ("lapa_salidzinat", "Salīdzināt komandas", "compare", "compare_arrows"),
         ("lapa_komanda", "Komandas statistika", "team", "groups"),
+        ("lapa_speletaji", "Player stats", "players", "person"),
     ]},
     {"grupa": "Statistika", "lapas": [
         ("lapa_periodi", "Periodi", "periods", "view_timeline"),
@@ -259,10 +260,7 @@ NAV = [
         ("lapa_b2b", "Back to Back", "back-to-back", "event_repeat"),
         ("lapa_fakti", "Fakti", "facts", "lightbulb"),
     ]},
-    {"grupa": "Spēlētāji un tiesneši", "lapas": [
-        ("lapa_speletaji", "Spēlētāji", "players", "person"),
-        ("lapa_tiesnesi", "Tiesneši", "referees", "sports"),
-    ]},
+    {"lapa": ("lapa_tiesnesi", "Tiesneši", "referees", "sports")},                  # kopš v1.1.74 – atsevišķi joslā
     # beigās atsevišķas sadaļas: Kalendārs (priekšpēdējais), Rezultāti (pēdējais)
     {"lapa": ("lapa_kalendars", "Kalendārs", "schedule", "calendar_month")},
     {"lapa": ("lapa_rezultati", "Rezultāti", "results", "sports_score")},
