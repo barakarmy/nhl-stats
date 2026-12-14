@@ -26,6 +26,8 @@ def lapa_fan_streamers():
         fan_punktu_poga()
         with fan_filtri(f'≤ {st.session_state.get("fan_s_rost", 40)}% rostered'):
             max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_s_rost")
+            if fan_ligas_aiznemtie() is not None:
+                st.toggle("Only free agents in my ESPN league", True, key="fan_ligas_fa")
     x = fan_streameri(df, nob, max_rost)
     if poz == "F":
         x = x[x["pos"].isin(["C", "L", "R"])]
