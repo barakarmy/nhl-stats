@@ -235,7 +235,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.82"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.83"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -338,6 +338,7 @@ NAV_FANTASY = [
         ("lapa_fan_maina", "Trade analyzer", "trade-analyzer", "compare_arrows"),
     ]},
     {"lapa": ("lapa_fan_grafiks", "Schedule", "weekly-schedule", "calendar_month")},
+    {"lapa": ("lapa_fan_celvedis", "How to start", "getting-started", "help")},                      # kopš v1.1.83 – ceļvedis
 ]
 STRUKTURA_FANTASY = []
 if FANTASY_LAPA is not None:
