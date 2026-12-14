@@ -54,10 +54,19 @@ def kajene_html():
     ripa = RIPA_SVG.replace('class="ripa"', 'class="kj-ripa"').replace('class="ripa-ena"', 'class="kj-ena"')
     return (f'<div class="kj"><div class="kj-zim">{ripa}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>'
             f'<div class="kj-l1">{e(T("Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}", f"{h_:02d}:{m_:02d}"))}</div>'
+            f'{_kajenes_laiks()}'
             f'<div class="kj-l2"><span>{e(T("Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums"))}</span>'
             f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a></span>'
             f'<span><a class="kj-skats" role="button" tabindex="0">Desktop site</a></span>'      # (v1.1.83) tikai skārienekrāniem; skripts
             f'<span class="kj-v">{e(APP_VERSIJA)}</span></div></div>')
+
+
+def _kajenes_laiks():
+    """(v1.1.84) Kājenē: visi laiki lietotnē ir Rīgas laikā + pulkstenis; ja ierīcei cita laika josla – arī tās laiks (skripts)."""
+    tagad_ = pd.Timestamp.now(tz=da.LV_TZ)
+    off = int(tagad_.utcoffset().total_seconds() // 60)
+    return (f'<div class="kj-l3"><span class="kj-tz" data-off="{off}">All times are Riga time (UTC{off // 60:+d}) · now '
+            f'<b class="kj-tagad">{tagad_:%H:%M}</b><span class="kj-jusu" hidden></span></span></div>')
 
 
 st.markdown(kajene_html(), unsafe_allow_html=True)
