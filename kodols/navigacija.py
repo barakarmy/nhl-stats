@@ -611,7 +611,7 @@ IZVELNES_SKRIPTS = """
   function pirkstsSak(e) {
     var t = e.target, wr = t && t.closest && t.closest('.tb-wrap'); if (wr) wr.__pirksts = 1;
     if (!tel() || !wr || wr.classList.contains('der') || e.touches.length !== 1) { vilk = null; return; }
-    if (!t.closest('.tb td.c0, .tb td.c1, .tb th.c0, .tb th.c1') || t.closest('button, input, .bubble')) { vilk = null; return; }
+    if (!t.closest('.tb td.c0, .tb td.c1, .tb th.c0, .tb th.c1, .fn-tb td.c0, .fn-tb th.c0') || t.closest('button, input, .bubble')) { vilk = null; return; }
     if (inerc) { w.cancelAnimationFrame(inerc); inerc = 0; }
     vilk = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: Date.now(), v: 0, kust: false };
   }
