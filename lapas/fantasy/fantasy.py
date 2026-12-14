@@ -68,6 +68,11 @@ def lapa_fantasy():
     if df.empty:
         st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
         return
+    if not fan_iest().get("avots"):                 # kopš v1.1.83: komanda vēl nav iestatīta → saite uz ceļvedi
+        lp_gd = fan_lapa_pec_url("getting-started")
+        if lp_gd is not None:
+            with st.container(key="fn_saite_gd_ov"):
+                st.page_link(lp_gd, label="New here? How to start ›")
     fan_tava_nedela_bloks()                         # kopš v1.1.79: mana komanda (ja iestatīta) – mana_komanda.py
     ned = fan_nedela(0)
     sod = ned["sodien"]
