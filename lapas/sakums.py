@@ -1,4 +1,5 @@
 # NHL stats – lapas/sakums.py: pamatlapa (kopš v1.1.73) – pēc pieteikšanās trīs sadaļas: Statistics, Predictions, Fantasy.
+# Kopš v1.1.75: kartītes tikai ieslēgtajām sadaļām (NHL_SADALAS) vai sadaļām citā lietotnē (NHL_SADALU_ADRESES); bez piekļuves – atzīme "Locked".
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 SAKUMS_CSS = """<style>
@@ -21,6 +22,10 @@ SAKUMS_CSS = """<style>
 .sk-a { color: var(--d-d); font-size: 14.5px; line-height: 1.5; min-height: 4.4em; }
 .sk-pr { margin-top: 16px; padding: 12px 14px; border-radius: 14px; background: var(--d-galva); border: 1px solid var(--d-b); font-size: 13.5px; color: var(--d-t); }
 .sk-pr small { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--d-d); margin-bottom: 3px; }
+.sk-jauns.sk-slegts { background: rgba(148,163,184,.16); color: var(--d-d); }
+.sk-ar { display: inline-flex; margin-top: 18px; padding: 9px 16px; border-radius: 12px; font-weight: 800; text-decoration: none !important;
+  color: var(--sk-kr) !important; background: color-mix(in srgb, var(--sk-kr) 18%, transparent); }
+.sk-ar::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 .sk-jauns { position: absolute; top: 22px; right: 22px; font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; padding: 5px 10px;
   border-radius: 99px; background: rgba(251,191,36,.16); color: #fbbf24; }
 [class*="st-key-sk_k_"] [data-testid="stPageLink"] { margin-top: 18px; }
@@ -51,7 +56,7 @@ def _sk_prieksskats():
     """Īsi fakti kartītēm (ja kaut kas neizdodas – tukši)."""
     out = {"stats": "", "pred": ""}
     try:
-        l_ = karsto_lideri(VERSIJA)
+        l_ = karsto_lideri(VERSIJA) if STATS_IR else None              # karsto_lideri – statistikas sadaļā (lapas/statistika/karstie.py)
         if l_ and l_.get("serija"):
             v_, k_, n_ = l_["serija"][:3]
             out["stats"] = f"Longest point streak: {v_} ({k_}) · {int(n_)} games"
@@ -79,11 +84,21 @@ def lapa_sakums():
                ("Schedule" if pr["pred"] else ""), pr["pred"], PROGNOZES_LAPA, "Open predictions", False),
               ("fan", "Fantasy", "Waiver pickups, streamers, goalie streams and buy-low / sell-high trade targets for your league.",
                "In progress", "First tools coming soon", FANTASY_LAPA, "Open fantasy", True)]
+    sadalas_ = {"stats": "statistics", "pred": "predictions", "fan": "fantasy"}
+    kartes = [k for k in kartes if k[5] is not None or sadalas_[k[0]] in SADALU_ADRESES]     # izslēgtās sadaļas bez adreses – nav
+    if not kartes:
+        st.info("No sections are enabled (NHL_SADALAS).")
+        return
+    st.markdown(f'<style>.st-key-sk_kartes {{ grid-template-columns: repeat({len(kartes)}, minmax(0, 1fr)); }}'
+                '@media (max-width: 900px) { .st-key-sk_kartes { grid-template-columns: 1fr; } }</style>', unsafe_allow_html=True)
     with st.container(key="sk_kartes"):
         for k_, v_, a_, pu_, pt_, lp_, poga, jauns in kartes:
+            slegts = not ir_piekluve(sadalas_[k_])
             with st.container(key=f"sk_k_{k_}"):
                 st.markdown(f'<div class="sk-ik">{SK_IK[k_]}</div><div class="sk-v">{e(v_)}</div>'
                             f'<div class="sk-a">{e(a_)}</div>' + (f'<div class="sk-pr"><small>{e(pu_)}</small>{e(pt_)}</div>' if pt_ else "")
-                            + ('<div class="sk-jauns">New</div>' if jauns else ""),
+                            + ('<div class="sk-jauns sk-slegts">Locked</div>' if slegts else '<div class="sk-jauns">New</div>' if jauns else "")
+                            + (f'<a class="sk-ar" href="{e(SADALU_ADRESES[sadalas_[k_]])}" target="_top">{e(poga)} ›</a>' if lp_ is None else ""),
                             unsafe_allow_html=True)
-                st.page_link(lp_, label=f"{poga} ›")
+                if lp_ is not None:
+                    st.page_link(lp_, label=f"{poga} ›")
