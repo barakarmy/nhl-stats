@@ -7,7 +7,7 @@
 # Rezultāti, Kalendārs, Prognozes, Karstākie spēlētāji un Tiesneši izmanto visas šīs sezonas spēles; Līgas pārskats – tikai RS.
 # ============================================================================
 SEZ_DALAS = {da.TIPS_RS: "Regular season", da.TIPS_PO: "Play-off"}
-LAPAS_VISAS_SPELES = {"Rezultāti", "Kalendārs", "Prognozes", "Karstākie spēlētāji", "Tiesneši", "Home", "Fantasy"}
+LAPAS_VISAS_SPELES = {"Rezultāti", "Kalendārs", "Prognozes", "Karstākie spēlētāji", "Tiesneši", "Home", "Fantasy", "Statistics"}
 RAW_VISS, DF_VISS = RAW, DF
 if RAW_VISS is not None and not RAW_VISS.empty:
     SEZONA = int(RAW_VISS["sezona"].max())
