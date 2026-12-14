@@ -44,6 +44,7 @@ SADALAS = {
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
         "lapas/fantasy/maina.py",                 # Trade analyzer (/trade-analyzer)
         "lapas/fantasy/grafiks.py",               # Schedule (/weekly-schedule)
+        "lapas/fantasy/celvedis.py",              # How to start (/getting-started) – kopš v1.1.83
     ]},
 }
 
