@@ -1,0 +1,95 @@
+# NHL stats – kodols/sadalas.py: lietotnes sadaļas (Statistics, Predictions, Fantasy) un piekļuves tiesības (kopš v1.1.75).
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+#
+# UZBŪVE (domāta, lai vēlāk bez pārrakstīšanas varētu pāriet no Streamlit Cloud uz savu VPS):
+#   kodols/            – kopīgais kods visām sadaļām (dati, stils, josla, tabulas, meklētājs, parole, tiesības)
+#   lapas/sakums.py    – pamatlapa "/" (pēc pieteikšanās – sadaļu kartītes)
+#   lapas/statistika/  – sadaļa Statistics  (/statistics + visas statistikas lapas)
+#   lapas/prognozes/   – sadaļa Predictions (/predictions)
+#   lapas/fantasy/     – sadaļa Fantasy     (/fantasy)
+# Sadaļas faili izmanto tikai kodols/ un savas mapes failus – nevis citu sadaļu failus. Tāpēc katru sadaļu var palaist arī vienu pašu:
+#   vides mainīgais NHL_SADALAS="statistics" (vai "predictions", "fantasy", vairākas ar komatu; tukšs = tikai pamatlapa).
+#   Uz VPS: tas pats repozitorijs, vairāki konteineri ar dažādu NHL_SADALAS un server.baseUrlPath (/statistics, /predictions, /fantasy),
+#   bet NHL_SADALU_ADRESES norāda, kur atrodas pārējās sadaļas (pamatlapas kartītēm), piem.:
+#   NHL_SADALU_ADRESES="predictions=/predictions/,fantasy=/fantasy/"
+# Streamlit Cloud: vides mainīgos var ielikt Secrets (augšējā līmeņa atslēgas Streamlit padara arī par vides mainīgajiem).
+
+SADALAS = {
+    "statistics": {"nosaukums": "Statistics", "url": "statistics", "faili": [
+        "lapas/statistika/liga.py",               # Standings (līgas tabula)
+        "lapas/statistika/salidzinat.py",         # Compare teams
+        "lapas/statistika/statistika.py",         # Periods, Form & goals, Over / Under, Power play, Penalties
+        "lapas/statistika/komanda.py",            # Team stats
+        "lapas/statistika/fakti_lapa.py",         # Facts
+        "lapas/statistika/mazakums_otso.py",      # Penalty kill, OT / SO
+        "lapas/statistika/xg_lapa.py",            # xG
+        "lapas/statistika/b2b.py",                # Back to Back
+        "lapas/statistika/kalendars.py",          # Schedule
+        "lapas/statistika/rezultati.py",          # Results
+        "lapas/statistika/speletaji.py",          # Player stats
+        "lapas/statistika/profili.py",            # spēlētāja / vārtsarga / tiesneša kartītes
+        "lapas/statistika/tiesnesi.py",           # Referees
+        "lapas/statistika/karstie.py",            # Hot players
+        "lapas/statistika/sadalas_sakums.py",     # /statistics – sadaļas sākums (visu statistikas lapu kartītes)
+    ]},
+    "predictions": {"nosaukums": "Predictions", "url": "predictions", "faili": [
+        "lapas/prognozes/prognozes.py",           # Predictions (prognozes, picks)
+    ]},
+    "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
+        "lapas/fantasy/fantasy.py",               # Fantasy (rīki tiks pievienoti)
+    ]},
+}
+
+
+def _vide_saraksts(nosaukums, noklusejums):
+    v = os.environ.get(nosaukums)
+    return noklusejums if v is None else [x.strip() for x in v.split(",") if x.strip()]
+
+
+AKTIVAS_SADALAS = [s for s in SADALAS if s in _vide_saraksts("NHL_SADALAS", list(SADALAS))]     # secība kā SADALAS
+SADALU_ADRESES = dict(x.split("=", 1) for x in _vide_saraksts("NHL_SADALU_ADRESES", []) if "=" in x)   # sadaļa → adrese citā lietotnē
+
+# ============================================================================
+# PIEKĻUVES TIESĪBAS (abonementi). Tagad: viena kopīga parole → visi pieteikušies saņem NOKLUSETAIS_PLANS ("full" = redz visu).
+# Vēlāk: lietotāju konti (st.login / savs) + abonementu tabula (Stripe webhook to atjaunina) → lietotaja_plans() atgriež lietotāja plānu.
+# Lapas pārbaude notiek vienā vietā – kodols/parole_navigacija.py (_lazy): ja plāns sadaļu neiekļauj, rāda abonementa_lapa().
+# ============================================================================
+PLANI = {                                    # plāna atslēga (glabāsies datubāzē) → sadaļas, ko tas atver (saturu var mainīt)
+    "full": {"statistics", "predictions", "fantasy"},
+    "stats": {"statistics"},
+    "predictions": {"statistics", "predictions"},
+    "fantasy": {"statistics", "fantasy"},
+    "free": set(),
+}
+PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free"}   # lietotājam redzamie
+BEZMAKSAS_LAPAS = set()                      # lapu url, ko redz visi pieteikušies neatkarīgi no plāna (piem., {"hot-players", "standings"})
+NOKLUSETAIS_PLANS = os.environ.get("NHL_PLANS", "full")        # NHL_PLANS – tikai testiem (piem., "stats"), parasti nav jāiestata
+
+
+def lietotaja_plans():
+    """Pieteikušā lietotāja abonementa plāns (pagaidām visiem viens – NOKLUSETAIS_PLANS)."""
+    p = st.session_state.get("abonements")
+    return p if p in PLANI else NOKLUSETAIS_PLANS
+
+
+def ir_piekluve(sadala, url=None):
+    """Vai lietotājs drīkst atvērt sadaļas lapu. sadala=None – kopīgā lapa (pamatlapa), to redz visi pieteikušies."""
+    if sadala is None or (url and url in BEZMAKSAS_LAPAS):
+        return True
+    return sadala in PLANI.get(lietotaja_plans(), set())
+
+
+def abonementa_lapa(sadala):
+    """Rāda lapas vietā, ja lietotāja plāns šo sadaļu neiekļauj."""
+    nos = SADALAS.get(sadala, {}).get("nosaukums", sadala)
+    st.markdown(lapas_galva(nos, "Not in your plan", f"The {nos} section is not included in your current subscription."), unsafe_allow_html=True)
+    plani = [PLANU_NOSAUKUMI.get(p, p) for p, s in PLANI.items() if sadala in s]
+    st.markdown('<div class="ab-k"><div class="ab-ik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
+                'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>'
+                f'<div><b>{_html.escape(nos)}</b> is included in the {_html.escape(" / ".join(plani) or "–")} plan{"s" if len(plani) > 1 else ""}.<br>'
+                'Subscriptions are coming soon – contact Ice Math to get access.</div></div>'
+                '<style>.ab-k { display: flex; gap: 16px; align-items: center; max-width: 640px; padding: 18px 20px; border-radius: 18px; '
+                'background: var(--d-galva); border: 1px solid var(--d-b); color: var(--d-t); font-size: 15px; line-height: 1.5; margin-bottom: 14px; }'
+                '.ab-ik { flex: none; width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; color: #fbbf24; '
+                'background: rgba(251,191,36,.14); } .ab-ik svg { width: 26px; height: 26px; }</style>', unsafe_allow_html=True)
+    st.page_link(SAKUMS, label="‹ Back to home")
