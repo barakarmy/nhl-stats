@@ -31,7 +31,11 @@ def lapa_fan_waivers():
             kart = st.selectbox("Sort by", list(FAN_KARTOT), key="fan_w_sort")
             top = st.selectbox("Show", [25, 50, 100, 200], key="fan_w_top")
             bez_tr = st.toggle("Hide injured", True, key="fan_w_tr")
-    x = df[(df["rostered"] <= max_rost) & (df[f"{per}_gp"] >= min_gp)].copy()
+            if fan_ligas_aiznemtie() is not None:
+                st.toggle("Only free agents in my ESPN league", True, key="fan_ligas_fa",
+                          help="Off – use ESPN rostered % instead (Max rostered %)")
+    x = fan_brivie_filtrs(df, max_rost)
+    x = x[x[f"{per}_gp"] >= min_gp].copy()
     if bez_tr:
         x = x[x["vesels"]]
     if poz == "F":
