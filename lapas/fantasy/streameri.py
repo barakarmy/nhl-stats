@@ -41,7 +41,8 @@ def lapa_fan_streamers():
     def gp(r):
         v = int(r["wk"])
         return f'<span class="fn-pl {"cy" if v >= 4 else ""}">{v}</span>'
-    kol = [("Player", lambda r: fan_speletajs_suna(r, "streamers"), "l"),
+    kol = [("Player", lambda r: fan_speletajs_suna(r, "streamers", ar_rost=False), "l"),
+           ("Rost %", lambda r: fan_sk(r["rostered"], "{:.0f}"), ""),
            ("Games", gp, "c"),
            ("Light", lambda r: str(int(r.get("wk_viegl") or 0)), "c"),
            ("Opponents", lambda r: fan_pretinieki_html(r["team"], ned), "l"),
@@ -79,12 +80,13 @@ def lapa_fan_vartsargi():
 
     def sp(r):
         return (f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><b>{e(r["name"])}</b>'
-                f'<small>{fan_logo(r["team"])}{e(r["team"])} · {fan_sk(r["rost"], "{:.0f}")}% rost</small></div></div>')
+                f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
 
     def proj(r):
         a = int(r["apst"])
         return f'{r["proj"]:.1f}' + (f' <span class="fn-pl z">{a} confirmed</span>' if a else "")
     kol = [("Goalie", sp, "l"),
+           ("Rost %", lambda r: fan_sk(r["rost"], "{:.0f}"), ""),
            ("Proj starts", proj, "b"),
            ("Team games", lambda r: str(int(r["wk"])), "c"),
            ("Start share", lambda r: f'{r["dala"] * 100:.0f}%', ""),
