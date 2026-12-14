@@ -2479,4 +2479,7 @@ EN = {
         'Game start time in Riga time. Tap the time (⇄) to compare the two teams',
     'Kritiski: {}':
         'Critical: {}',
+    # ----- salīdzinājuma koeficienti (v1.1.65) -----
+    'Koeficienti · {} · pamatlaiks · atjaunoti {}':
+        'Odds · {} · regulation · updated {}',
 }
