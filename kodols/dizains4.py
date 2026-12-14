@@ -264,6 +264,7 @@ html.gaiss .mekl-it.iz, html.gaiss .mekl-it:hover { background: rgba(8,145,178,.
 .mekl-it em.v-r { background: rgba(167,139,250,.16); color: #a78bfa; }
 .mekl-it em.v-t { background: rgba(251,191,36,.16); color: #f59e0b; }
 .mekl-tuks { padding: 14px 12px; font-size: 14px; color: var(--d-d); }
+.mekl.atv .mekl-sar:empty { display: none !important; }        /* (v1.1.83) tukšs lauks – bez burbuļa */
 @media (prefers-reduced-motion: reduce) { .mekl.atv .mekl-lauks, .mekl.atv .mekl-sar { animation: none; } }
 
 /* ===== (v1.1.67) saites uz profiliem tabulās ===== */
@@ -550,5 +551,3 @@ html .stApp .tb tr.tb-atv > td, html .stApp .tb tr.tb-det > td { background: var
   .st-key-karte_ks .ks-u { display: none; } .st-key-karte_ks .fb.kser { padding: 2px 8px !important; gap: 3px !important; font-size: 12px !important; }
 }
 </style>"""
-
-
