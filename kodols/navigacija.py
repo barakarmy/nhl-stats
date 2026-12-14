@@ -45,6 +45,7 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "goalie-streams": '<path d="M5 4h14v7.5a7 7 0 0 1-14 0z"/><path d="M5 9h14M9 4v13M15 4v13"/>',
     "my-team": '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.3 3.2-5.3 6.2-5.3s5.6 2 6.2 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.3c2.6-.3 4.6 1.4 5 4.2"/>',
     "player-card": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="11" r="2.4"/><path d="M5.8 16.6c.5-1.7 1.7-2.6 3.2-2.6s2.7.9 3.2 2.6M14 10h4M14 13.5h4"/>',
+    "trade-analyzer": '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
     "trade-targets": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     "weekly-schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
     "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
@@ -72,14 +73,17 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "goalie-streams": "Projected starts and confirmed starters",
     "my-team": "Lineup by day, open slots, best adds",
     "player-card": "Season, 30 and 14 days, trend, signals",
+    "trade-targets": "Goals vs expected goals – who is due",
+    "trade-analyzer": "Rest-of-season value of both sides",
 }
 NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Līgas pārskats": "t", "Teams & Players": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 # Fantasy sadaļa (kopš v1.1.78): apakšējā joslā Home · Overview · Pickups (izvēlne) · Buy/Sell · Schedule
 # kopš v1.1.79: Home · Overview · My team (izvēlne) · Pickups (izvēlne) · More (Buy low · Sell high, Schedule)
-NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "s", "Buy low · Sell high": "m", "Schedule": "m"}
+NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "s", "Trade": "m", "Schedule": "m"}
 NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule"}       # īsie nosaukumi apakšējā joslā
 NAV_GRUPU_IK["Pickups"] = "waivers"
 NAV_GRUPU_IK["My team"] = "_komandas"
+NAV_GRUPU_IK["Trade"] = "trade-targets"
 
 # Kanāla ripa (logo C variants: ciāna krāsās), tā pati, kas maketos
 RIPA_SVG = ('<svg class="ripa" viewBox="0 0 52 44" aria-hidden="true"><ellipse class="ripa-ena" cx="26" cy="31" rx="24" ry="9.5"/>'
@@ -450,7 +454,7 @@ def augseja_josla(aktiva):
                         rec, lp_ = saraksts[0]
                         with st.container(key=f"tbl-u{i}" + ("-akt" if lp_.title == aktiva.title else "")):
                             st.page_link(lp_, label=NAV_TB_FANTASY.get(rec[2], nosaukums))
-                    elif tips == "grupa":
+                    elif tips == "grupa" and fx != "m":
                         with st.container(key=f"tbg-{fx}"):
                             st.markdown(f'<div class="tbg tbg-{_html.escape(NAV_GRUPU_IK.get(nosaukums, ""))}{" akt" if apakssadala.get(fx) else ""}" '
                                         f'data-izv="{fx}" tabindex="0" role="button"><i></i><span>{_html.escape(nosaukums)}</span></div>',
