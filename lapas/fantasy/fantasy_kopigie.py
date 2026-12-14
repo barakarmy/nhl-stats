@@ -23,36 +23,130 @@ FAN_STATUSS = {"INJURY_RESERVE": ("IR", "s"), "OUT": ("OUT", "s"), "DAY_TO_DAY":
 DN_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
-# ---------------------------------------------------------------- punktu sistēma (lietotāja iestatījums)
+# ---------------------------------------------------------------- lietotāja iestatījumi (kopš v1.1.79 – saglabājas pārlūkā)
+# st.session_state["fan_iest"] = {"pts": {...}, "gpts": {...}, "avots": "espn" | "manual" | None, "liga": {"id": "...", "komanda": 3},
+#                                 "manual": [NHL id, ...], "vietas": {"C": 2, ...}, "fp_per": "l30"}
+# Glabājas pārlūka localStorage ("nhl_fantasy") – nolasa vienreiz sesijā (fan_kratuve_sinh), raksta pēc katras izmaiņas (fan_saglabat).
+# Vēlāk (lietotāju konti) – tas pats vārdnīcas formāts lietotāja ierakstā datubāzē.
+FAN_GPUNKTI_NOKL = {"w": 4.0, "ga": -2.0, "sv": 0.2, "so": 3.0, "otl": 1.0, "gs": 0.0}              # ESPN noklusējums vārtsargiem
+FAN_GPUNKTU_NOS = {"w": "Wins", "ga": "Goals against", "sv": "Saves", "so": "Shutouts", "otl": "OT losses", "gs": "Games started"}
+FAN_VIETAS_NOKL = {"C": 2, "LW": 2, "RW": 2, "F": 0, "D": 4, "UTIL": 1, "G": 2, "BE": 5}             # ESPN standarta līga
+_FAN_KR_HTML = """<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"><script>
+(function () {
+  var NOS = 'nhl_fantasy', atbildets = false;
+  function send(t, d) { window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: t }, d), '*'); }
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.type !== 'streamlit:render') return;
+    var a = ev.data.args || {};
+    try { if (a.rakstit) localStorage.setItem(NOS, a.rakstit); } catch (e) {}
+    if (a.lasit && !atbildets) {
+      atbildets = true;
+      var v = '';
+      try { v = localStorage.getItem(NOS) || ''; } catch (e) {}
+      send('streamlit:setComponentValue', { value: v, dataType: 'json' });
+    }
+    send('streamlit:setFrameHeight', { height: 0 });
+  });
+  send('streamlit:componentReady', { apiVersion: 1 });
+})();
+</script></body></html>"""
+
+
+@st.cache_resource(show_spinner=False)
+def _fan_kr_komponents():
+    """Pārlūka atmiņas komponents Fantasy iestatījumiem (tāpat kā pieteikšanās atcerēšanās komponents)."""
+    import streamlit.components.v1 as components
+    h = hashlib.md5(_FAN_KR_HTML.encode("utf-8")).hexdigest()[:10]
+    mape = os.path.join(tempfile.gettempdir(), f"nhl_fan_kr_{h}")
+    os.makedirs(mape, exist_ok=True)
+    fails = os.path.join(mape, "index.html")
+    if not os.path.exists(fails):
+        with open(fails, "w", encoding="utf-8") as f:
+            f.write(_FAN_KR_HTML)
+    return _deklaret_komponentu(f"nhl_fan_kr_{h}", path=mape)
+
+
+def fan_iest():
+    return st.session_state.setdefault("fan_iest", {})
+
+
+def fan_kratuve_sinh():
+    """Katras Fantasy lapas sākumā: pirmajā reizē sesijā nolasa iestatījumus no pārlūka; ja tie mainīti – ieraksta."""
+    if not st.session_state.get("_fan_kr_ok"):
+        try:
+            with st.container(key="fan_kr_l"):
+                v = _fan_kr_komponents()(lasit=True, key="fan_kr_lasit", default=None)
+        except Exception:
+            v = ""
+        if v is not None:                                # None – pārlūks vēl nav atbildējis (tad ar noklusējumu; pēc atbildes – pārlāde)
+            st.session_state["_fan_kr_ok"] = True
+            try:
+                d = json.loads(v) if v else {}
+                if isinstance(d, dict):
+                    d.update({k: v_ for k, v_ in fan_iest().items() if k not in d})
+                    st.session_state["fan_iest"] = d
+            except Exception:
+                pass
+    if st.session_state.pop("_fan_kr_rakstit", False):
+        try:
+            with st.container(key="fan_kr_r"):
+                _fan_kr_komponents()(rakstit=json.dumps(fan_iest(), separators=(",", ":")), key="fan_kr_rakstit", default=None)
+        except Exception:
+            pass
+
+
+def fan_saglabat(**kw):
+    """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā."""
+    fan_iest().update(kw)
+    st.session_state["_fan_kr_rakstit"] = True
+
+
 def fan_punkti():
     p = dict(FAN_PUNKTI_NOKL)
-    p.update(st.session_state.get("fan_pts") or {})
+    p.update({k: float(v) for k, v in (fan_iest().get("pts") or {}).items() if k in p})
     return p
 
 
-def _fan_pts_maina(k):
-    d = dict(st.session_state.get("fan_pts") or {})
-    d[k] = float(st.session_state.get(f"fan_pts_{k}") or 0)
-    st.session_state["fan_pts"] = d
+def fan_gpunkti():
+    p = dict(FAN_GPUNKTI_NOKL)
+    p.update({k: float(v) for k, v in (fan_iest().get("gpts") or {}).items() if k in p})
+    return p
+
+
+def _fan_pts_maina(k, vartsargs=False):
+    kl = "gpts" if vartsargs else "pts"
+    d = dict(fan_iest().get(kl) or {})
+    d[k] = float(st.session_state.get(f"fan_{kl}_{k}") or 0)
+    fan_saglabat(**{kl: d, "pts_avots": "custom"})
 
 
 def _fan_pts_atjaunot():
-    st.session_state["fan_pts"] = dict(FAN_PUNKTI_NOKL)
-    for k in FAN_PUNKTI_NOKL:
+    fan_saglabat(pts=dict(FAN_PUNKTI_NOKL), gpts=dict(FAN_GPUNKTI_NOKL), pts_avots=None)
+    for k in list(FAN_PUNKTI_NOKL) + list(FAN_GPUNKTI_NOKL):
         st.session_state.pop(f"fan_pts_{k}", None)
+        st.session_state.pop(f"fan_gpts_{k}", None)
 
 
 def fan_punktu_poga():
-    """Poga "Scoring" (uznirstošais logs): punkti par G, A, PPP, SHP, SOG, HIT, BLK, +/-, PIM. Der visām Fantasy lapām."""
-    p = fan_punkti()
-    with st.popover("Scoring" + ("" if p == FAN_PUNKTI_NOKL else " · custom"), icon=":material/tune:"):
-        st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy. Saved for this session '
-                    '(your ESPN league scoring will load automatically when league import is added).</div>', unsafe_allow_html=True)
+    """Poga "Scoring" (uznirstošais logs): punkti laukuma spēlētājiem un vārtsargiem. Der visām Fantasy lapām; saglabājas pārlūkā."""
+    p, gp = fan_punkti(), fan_gpunkti()
+    avots = fan_iest().get("pts_avots")
+    nos = "Scoring · ESPN league" if avots == "espn" else ("Scoring" if p == FAN_PUNKTI_NOKL and gp == FAN_GPUNKTI_NOKL else "Scoring · custom")
+    with st.popover(nos, icon=":material/tune:"):
+        st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy and saved in this browser. '
+                    + ("Loaded from your ESPN league; you can still change them." if avots == "espn" else
+                       "Connect your ESPN league on the My team page to load its scoring automatically.") + '</div>', unsafe_allow_html=True)
         c = st.columns(3)
         for i, k in enumerate(FAN_PUNKTI_NOKL):
             with c[i % 3]:
                 st.number_input(FAN_PUNKTU_NOS[k], value=float(p[k]), step=0.1, format="%.1f", key=f"fan_pts_{k}",
                                 on_change=_fan_pts_maina, args=(k,))
+        st.markdown('<div class="fn-pop" style="margin-top:6px"><b>Goalies</b></div>', unsafe_allow_html=True)
+        c = st.columns(3)
+        for i, k in enumerate(FAN_GPUNKTI_NOKL):
+            with c[i % 3]:
+                st.number_input(FAN_GPUNKTU_NOS[k], value=float(gp[k]), step=0.1, format="%.1f", key=f"fan_gpts_{k}",
+                                on_change=_fan_pts_maina, args=(k, True))
         st.button("Reset to ESPN default", on_click=_fan_pts_atjaunot, key="fan_pts_reset")
 
 
@@ -198,6 +292,7 @@ def _fan_vartsargi_bazi(versija):
         rows.append({"pid": int(pid), "name": str(g.iloc[-1]["vards"]), "team": t, "gs": st_, "gp": int(g["game_id"].nunique()),
                      "w": int((g["decision"].astype(str) == "W").sum()), "sv": (g["sv_"].sum() / sa) if sa else np.nan,
                      "gaa": g["ga_"].sum() / max(1, st_), "so": int(((g["ga_"] == 0) & g["st_"]).sum()),
+                     "svn": float(g["sv_"].sum()), "gan": float(g["ga_"].sum()), "otl": int((g["decision"].astype(str) == "O").sum()),
                      "dala": int((g["st_"] & g["game_id"].isin(ped10.get(t, set()))).sum()) / 10,
                      "rost": float(esg["rostered"].get(int(pid), np.nan)) if not esg.empty else np.nan,
                      "trauma": str(esg["trauma"].get(int(pid), "ACTIVE")) if not esg.empty else "ACTIVE"})
@@ -332,6 +427,7 @@ def fan_sk(x, f="{:.2f}", tuks="–"):
 
 def fan_galva(virsraksts, apraksts):
     st.markdown(FAN_CSS, unsafe_allow_html=True)
+    fan_kratuve_sinh()
     ned = fan_nedela(0)
     d0, d1 = ned["dienas"][0], ned["dienas"][-1]
     uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
@@ -529,6 +625,22 @@ html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 [class*="st-key-fn_bl_"] { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 18px 16px !important; box-shadow: var(--d-kart-ena); }
 [class*="st-key-fn_bl_"] [data-testid="stMarkdownContainer"], [class*="st-key-fn_bl_"] [data-testid="stMarkdown"] { margin-bottom: 0 !important; }
 .fn-blv { font-size: 16px; font-weight: 800; color: var(--d-t); }
+.fn-ro { display: inline-block; min-width: 44px; font-size: 11.5px; font-weight: 800; padding: 3px 5px; border-radius: 7px; text-align: center; }
+.fn-ro.st { background: rgba(34,211,238,.18); color: var(--d-c); } .fn-ro.bn { background: rgba(251,146,60,.2); color: #fb923c; }
+.fn-ro.out { background: rgba(248,113,113,.14); color: #f87171; text-decoration: line-through; } .fn-ro.ns { background: rgba(148,163,184,.13); color: var(--d-d); }
+.fn-ro.pg { background: transparent; color: var(--d-d); opacity: .5; } .fn-ro.vg { box-shadow: inset 0 -2px 0 #34d399; }
+html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626; }
+.fn-tb tr.fn-br td { background: rgba(251,191,36,.06); }
+.fn-mv { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px;
+  background: rgba(148,163,184,.07); margin-top: 8px; }
+.fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
+.fn-g4.fn-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+[class*="st-key-fn_karte_lapa"] .fn-kh { margin-top: 6px; }
+.st-key-fn_vietas [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 8px !important; }
+.st-key-fn_vietas [data-testid="stHorizontalBlock"] > div { min-width: calc(25% - 8px) !important; flex: 1 1 calc(25% - 8px) !important; width: auto !important; }
+.st-key-fn_vietas [data-testid="stNumberInputStepDown"], .st-key-fn_vietas [data-testid="stNumberInputStepUp"] { display: none !important; }
+.st-key-fan_kr_l, .st-key-fan_kr_r { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; padding: 0 !important; }
+.stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-fan_kr_l, .st-key-fan_kr_r)) { position: absolute !important; width: 0; height: 0; overflow: hidden; }
 /* logrīki Fantasy lapās (skaitļu lauki, izvēlnes, punktu poga, slēdzis) – lapas krāsās, abos motīvos */
 .stApp [data-testid="stNumberInput"] [data-baseweb="input"], .stApp [data-testid="stNumberInputContainer"], .stApp [data-baseweb="select"] > div {
   background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; color: var(--d-t) !important; }
@@ -566,6 +678,7 @@ div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[rol
   .fn-rw { grid-template-columns: minmax(0, 1fr) auto; } .fn-rw > .fn-mid { display: none; }
   .fn-tb { font-size: 12px; } .fn-tb .fn-pc { max-width: 170px; } .fn-ft-l { width: 60px; height: 60px; } .fn-kv { font-size: 22px; }
   .fn-kt td, .fn-kt th { padding: 6px 5px; } .fn-kt th:first-child, .fn-kt td:first-child { padding-left: 8px; white-space: normal; min-width: 92px; }
-  .fn-kh { margin-top: 0; gap: 12px; }
+  .fn-kh { margin-top: 0; gap: 12px; } .fn-g4.fn-g3 { grid-template-columns: 1fr 1fr; }
+  .fn-mv { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); } .fn-mv > .fn-pl { grid-column: 1 / -1; justify-self: start; }
 }
 </style>"""
