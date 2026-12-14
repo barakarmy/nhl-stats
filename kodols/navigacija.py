@@ -865,8 +865,22 @@ IZVELNES_SKRIPTS = """
   function lsGet(k, n) { try { var v = w.localStorage.getItem(k); return v === null ? n : v; } catch (e) { return n; } }
   function lsSet(k, v) { try { w.localStorage.setItem(k, v); } catch (e) {} }
   function skar() { return w.matchMedia('(hover: none) and (pointer: coarse)').matches; }
-  var SKATI = { tablet: 'width=1024', desktop: 'width=1280' };
+  var SKATI = { tablet: 'width=1024', desktop: 'width=1440' };     // (v1.1.84) 1440 – joslā redzams arī "Updated …" teksts
   function skatsDok() { var r = [d]; try { if (w.top && w.top !== w && w.top.document) r.push(w.top.document); } catch (e) {} return r; }
+  // (v1.1.84) lietotne no sākuma ekrāna ikonas (nhl-ikona, cita vietne): ārējā lapa nav pieejama → tai sūta ziņu (skats, adrese)
+  function arejaCita() { try { return w.top !== w && !w.top.document; } catch (e) { return true; } }
+  function arejai(z) { if (arejaCita()) { try { w.top.postMessage(z, '*'); } catch (e) {} } }
+  function adreseSutit() {               // pašreizējā lapa (bez /~/+ un embed parametriem) → ikonas lapa to atceras atsvaidzināšanai
+    if (!arejaCita()) return;
+    var p = w.location.pathname, q = new URLSearchParams(w.location.search);
+    if (p.indexOf('/~/+') === 0) p = p.slice(4);
+    p = p || '/';
+    q.delete('embed'); q.delete('embed_options');
+    var s = q.toString(), a = p + (s ? '?' + s : '');
+    if (w.__nhlAdrese !== a) { w.__nhlAdrese = a; arejai({ nhl: 'adrese', p: a }); }
+  }
+  if (w.__nhlAdrInt) w.clearInterval(w.__nhlAdrInt);
+  w.__nhlAdrese = null; w.__nhlAdrInt = w.setInterval(adreseSutit, 700); adreseSutit();
   function skatsPiem() {                   // "Desktop site": maina viewport (arī streamlit.app ārējā lapā), pārlūks parāda platāku lapu samazinātu
     var v = skar() ? lsGet('nhl_skats', 'auto') : 'auto';
     skatsDok().forEach(function (dd) {
@@ -877,6 +891,7 @@ IZVELNES_SKRIPTS = """
         var c = SKATI[v] || m.getAttribute('data-nhl-orig'); if (m.getAttribute('content') !== c) m.setAttribute('content', c);
       } catch (e) {}
     });
+    arejai({ nhl: 'skats', v: v });
     d.documentElement.classList.toggle('skar', skar());
     d.querySelectorAll('.kj-skats').forEach(function (a) { a.textContent = v === 'auto' ? 'Desktop site' : 'Mobile site'; });
   }
