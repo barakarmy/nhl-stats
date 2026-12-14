@@ -633,6 +633,9 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-tb tr.fn-br td { background: rgba(251,191,36,.06); }
 .fn-mv { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px;
   background: rgba(148,163,184,.07); margin-top: 8px; }
+.fn-bar { display: grid; grid-template-columns: 70px minmax(0, 1fr) 60px; gap: 10px; align-items: center; margin-top: 8px; font-size: 13px; color: var(--d-d); }
+.fn-bar > div { height: 12px; border-radius: 99px; background: rgba(148,163,184,.14); overflow: hidden; } .fn-bar i { display: block; height: 100%; border-radius: 99px; }
+.fn-bar b { color: var(--d-t); text-align: right; font-size: 15px; }
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-g4.fn-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 [class*="st-key-fn_karte_lapa"] .fn-kh { margin-top: 6px; }
