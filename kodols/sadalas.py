@@ -42,6 +42,7 @@ SADALAS = {
         "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
         "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
+        "lapas/fantasy/maina.py",                 # Trade analyzer (/trade-analyzer)
         "lapas/fantasy/grafiks.py",               # Schedule (/weekly-schedule)
     ]},
 }
