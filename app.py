@@ -361,7 +361,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.64"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.65"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -1330,7 +1330,9 @@ def koef_bloks_html(x, meta):
     laiks = ""
     if meta and meta.get("ielade"):
         laiks = i18n.datums(pd.Timestamp(meta["ielade"]).tz_convert(da.LV_TZ), "%d.%m. %H:%M")
-    galva = f'<div class="kf-g">Koeficienti · {e(avots or "–")} · pamatlaiks{f" · atjaunoti {laiks}" if laiks else ""}</div>'
+    av_ = T(avots) if avots else "–"                                   # kopš v1.1.65 tulko kodā – agrāk "atjaunoti" palika latviski
+    galva_t = (T("Koeficienti · {} · pamatlaiks · atjaunoti {}", av_, laiks) if laiks else T("Koeficienti · {} · pamatlaiks{}", av_, ""))
+    galva = f'<div class="kf-g">{e(galva_t)}</div>'
     if k1 and kx and k2:
         tv = modelis.tirgus_varbutibas({"1": k1, "X": kx, "2": k2}) or {}
         sk = lambda nos, k, i, izn: (f'<div class="kf-s"><span class="kf-n">{e(nos)}</span><b>{k:.2f}</b>{_bulta(k, i)}'   # noqa: E731
@@ -5050,12 +5052,16 @@ KAL_CMP_IK = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
               'aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>')
 
 
-def _kal_laiks(t, h, v):
-    """Kalendāra laika šūna (kopš v1.1.63): saite uz komandu salīdzinājumu (mājinieki pa kreisi) ar mazu ⇄ ikonu."""
+def _kal_laiks(t, h, v, gid):
+    """
+    Kalendāra laika šūna (kopš v1.1.63): saite uz komandu salīdzinājumu (mājinieki pa kreisi) ar mazu ⇄ ikonu.
+    Kopš v1.1.65 pieskārienu pārtver skripts (kalCmp) un nospiež slēpto pogu kals_<spēle> – salīdzinājums atveras tajā pašā cilnē
+    bez lapas pārlādes. Saite paliek kā rezerve (jaunā cilnē): target="_self" Streamlit Cloud iframe izraisīja pāradresācijas cilpu.
+    """
     e = _html.escape
     tit = e(T("Salīdzināt komandas: {} @ {}", da.pilns_nosaukums(v), da.pilns_nosaukums(h)))
-    return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", a=h, b=v))}" target="_self" title="{tit}">'
-                    f'<span>{t:%H:%M}</span>{KAL_CMP_IK}</a></span>')
+    return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", a=h, b=v))}" target="_blank" rel="noopener" '
+                    f'data-kal="{int(gid)}" title="{tit}"><span>{t:%H:%M}</span>{KAL_CMP_IK}</a></span>')
 
 
 def _kal_komanda(k):
@@ -5096,12 +5102,21 @@ def lapa_kalendars():
                 vardi = da.planotie_vardi(plan, gid)
                 ties_txt.append(", ".join(vardi) if vardi else "Tiesneši nav paziņoti")
             tab = pd.DataFrame({                              # kopš v1.1.63: uzspiežot uz laika – salīdzinājums (mājinieki pa kreisi), visām spēlēm
-                "Laiks (Rīga)": [_kal_laiks(t, h, v) for t, h, v in zip(grupa["sakums_lv"], grupa["majas_komanda"], grupa["viesu_komanda"])],
+                "Laiks (Rīga)": [_kal_laiks(t, h, v, g_) for t, h, v, g_ in zip(grupa["sakums_lv"], grupa["majas_komanda"], grupa["viesu_komanda"],
+                                                                                grupa["game_id"])],
                 "Viesi": [_kal_komanda(k) for k in grupa["viesu_komanda"]],
                 "Mājinieki": [_kal_komanda(k) for k in grupa["majas_komanda"]],
                 "Galvenie tiesneši": [HtmlSuna(f'<span class="fb kal-r"><span class="kal-rl">{_html.escape(T("Tiesneši"))}:</span>'
                                                f'<span>{_html.escape(T(x))}</span></span>') for x in ties_txt]})
             rtabula_bez_kartosanas(tab, hide_index=True, width="stretch")
+            salid = None
+            with st.container(key=f"kal_slept_{dat:%Y%m%d}"):      # kopš v1.1.65: neredzamas pogas – pieskāriens laikam tās nospiež (kalCmp)
+                for h, v, g_ in zip(grupa["majas_komanda"], grupa["viesu_komanda"], grupa["game_id"]):
+                    if st.button("⇄", key=f"kals_{int(g_)}"):
+                        salid = (h, v)
+            if salid and _lapa_pec_nosaukuma("Salīdzināt komandas") is not None:
+                _sl_salidzinat(*salid)
+                st.switch_page(_lapa_pec_nosaukuma("Salīdzināt komandas"))
 
 
 # ============================================================================
@@ -6245,6 +6260,8 @@ a.kal-cmp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8p
   box-shadow: inset 0 0 0 1px var(--d-seg-loks); transition: background .15s ease; }
 a.kal-cmp svg { width: 13px; height: 13px; flex: none; color: var(--d-c); }
 a.kal-cmp:hover { background: rgba(34,211,238,.24); } html.gaiss a.kal-cmp:hover { background: rgba(8,145,178,.2); }
+.stApp [data-testid="stLayoutWrapper"]:has(> [class*="st-key-kal_slept_"]), .stApp [class*="st-key-kal_slept_"] { display: none !important; }
+a.kal-cmp.kal-gaida { animation: kalGaida .9s ease-in-out infinite; } @keyframes kalGaida { 50% { opacity: .4; } }
 .tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
 .kal-a, .kal-rl { display: none; }
 .fb.kal-r { gap: 5px; }
@@ -6807,7 +6824,14 @@ IZVELNES_SKRIPTS = """
       if (sc && sc.scrollHeight > sc.clientHeight + 2 && getComputedStyle(sc).overflowY !== 'visible') { var s0 = sc.scrollTop; sc.scrollTop += dy; dy -= sc.scrollTop - s0; }
       if (Math.abs(dy) > 1 && m) m.scrollTop += dy; }
   }
-  var reg = [['click', klik], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
+  function kalCmp(e) {                    // kopš v1.1.65: Kalendāra laiks → salīdzinājums tajā pašā cilnē (nospiež slēpto pogu, bez pārlādes)
+    var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    var a = t.closest('a.kal-cmp[data-kal]'); if (!a) return;
+    var bt = d.querySelector('.st-key-kals_' + a.getAttribute('data-kal') + ' button'); if (!bt) return;     // nav pogas → jaunā cilnē
+    e.preventDefault(); e.stopPropagation();
+    a.classList.add('kal-gaida'); bt.click();
+  }
+  var reg = [['click', klik], ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
   plan();
