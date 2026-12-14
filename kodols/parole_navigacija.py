@@ -235,7 +235,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.79"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.80"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -333,7 +333,10 @@ NAV_FANTASY = [
         ("lapa_fan_streamers", "Streamers", "streamers", "bolt"),
         ("lapa_fan_vartsargi", "Goalie streams", "goalie-streams", "sports_hockey"),
     ]},
-    {"lapa": ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert")},
+    {"grupa": "Trade", "lapas": [                                                     # kopš v1.1.80 – izvēlne
+        ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert"),
+        ("lapa_fan_maina", "Trade analyzer", "trade-analyzer", "compare_arrows"),
+    ]},
     {"lapa": ("lapa_fan_grafiks", "Schedule", "weekly-schedule", "calendar_month")},
 ]
 STRUKTURA_FANTASY = []
