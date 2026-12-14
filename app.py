@@ -80,38 +80,30 @@ import modelis  # Puasona prognožu modelis
 
 
 # ============================================================================
-# KODS SADALĪTS PA FAILIEM (kopš v1.1.72): app.py tikai importē bibliotēkas un secīgi izpilda šos failus kopīgā vārdu telpā
-# (kā vienu lielu failu – visas funkcijas un mainīgie redzami visur). Secība ir svarīga: tā pati, kas agrāk vienā failā.
-# Jaunu lapu pievieno: failu lapas/<nosaukums>.py ar funkciju lapa_...(), ierakstu NAV (kodols/parole_navigacija.py) un šajā sarakstā.
+# KODS SADALĪTS PA FAILIEM (kopš v1.1.72; kopš v1.1.75 – lapas pa sadaļām): app.py tikai importē bibliotēkas un secīgi izpilda failus
+# kopīgā vārdu telpā (kā vienu lielu failu – visas funkcijas un mainīgie redzami visur).
+#   1) kodols/ (sākums) – iestatījumi, sadaļas un tiesības, parole un lapu saraksts, stils, dati, kopīgās palīgfunkcijas, dizains;
+#   2) ieslēgto sadaļu faili (saraksti – kodols/sadalas.py: SADALAS; ieslēgtās – AKTIVAS_SADALAS, vides mainīgais NHL_SADALAS);
+#   3) pamatlapa lapas/sakums.py; 4) kodols/ (beigas) – augšējā josla un lapas palaišana.
+# Jaunu lapu pievieno: failu lapas/<sadaļa>/<nosaukums>.py ar funkciju lapa_...(), ierakstu SADALAS (kodols/sadalas.py)
+# un ierakstu NAV (kodols/parole_navigacija.py; Predictions / Fantasy lapām – turpat zem NAV).
 # ============================================================================
-KODA_FAILI = [
+KODOLS_SAKUMS = [
     "kodols/iestatijumi.py",           # neobligātie moduļi, moduļu pārlāde, lapas iestatījumi, valoda
+    "kodols/sadalas.py",               # sadaļas (Statistics / Predictions / Fantasy), to faili un piekļuves tiesības (abonementi)
     "kodols/parole_navigacija.py",     # parole, pieteikšanās ekrāns, versija, lapu saraksts (NAV), navigācijas reģistrācija
     "kodols/stils.py",                 # galvenais CSS un lapas fons
     "kodols/dati.py",                  # datu ielāde un kešošana
-    "kodols/paligfunkcijas.py",        # palīgfunkcijas: tabulas (df_html, rtabula), saites, formatēšana
-    "lapas/prognozes.py",              # lapa Predictions (prognozes, picks)
-    "lapas/liga.py",                   # lapa Standings (līgas tabula)
-    "lapas/salidzinat.py",             # lapa Compare teams
-    "lapas/statistika.py",             # lapas Periods, Form & goals, Over / Under, Power play, Penalties
-    "lapas/komanda.py",                # lapa Team stats (A izkārtojums)
-    "lapas/fakti_lapa.py",             # lapa Facts
-    "lapas/mazakums_otso.py",          # lapas Penalty kill un OT / SO
-    "lapas/xg_lapa.py",                # lapa xG
-    "lapas/b2b.py",                    # lapa Back to Back
-    "lapas/kalendars.py",              # lapa Schedule
-    "lapas/rezultati.py",              # lapa Results
-    "lapas/speletaji.py",              # lapa Players
-    "lapas/profili.py",                # spēlētāja / vārtsarga / tiesneša kartītes un meklētājs
-    "lapas/tiesnesi.py",               # lapa Referees
+    "kodols/paligfunkcijas.py",        # palīgfunkcijas: tabulas (rtabula), saites, formatēšana
+    "kodols/kopigie.py",               # kopīgās palīgfunkcijas vairākām sadaļām (df_html, saites, PROGN_CSS ...)
+    "kodols/meklesana.py",             # meklētājs joslā (lupa)
     "kodols/dizains_kopigie.py",       # jaunā dizaina kopīgie elementi (lapas galva, KPI kartītes)
-    "lapas/karstie.py",                # lapa Hot players
     "kodols/dizains3.py",              # dizains, 3. solis (lapu galvas, tabulas kartītēs)
     "kodols/dizains4.py",              # dizains, 4. solis (tabulas, rezultātu kartītes, kājene, v1.1.6x CSS)
+]
+KODOLS_BEIGAS = [
     "kodols/navigacija.py",            # augšējā josla, izvēlne, skripti
-    "lapas/sakums.py",                 # pamatlapa: 3 sadaļas (Statistics, Predictions, Fantasy)
-    "lapas/fantasy.py",                # sadaļa Fantasy
-    "kodols/palaisana.py",             # sezona RS / PO, josla, lapas palaišana
+    "kodols/palaisana.py",             # sezona RS / PO, lapas palaišana, kājene
 ]
 
 
@@ -122,7 +114,19 @@ def _deklaret_komponentu(nosaukums, **kw):
 
 
 _SAKNE = os.path.dirname(os.path.abspath(__file__))
-for _fails in KODA_FAILI:
-    _cels = os.path.join(_SAKNE, _fails)
+
+
+def _izpildit(fails):
+    _cels = os.path.join(_SAKNE, fails)
     with open(_cels, encoding="utf-8") as _fh:
         exec(compile(_fh.read(), _cels, "exec"), globals())
+
+
+for _fails in KODOLS_SAKUMS:
+    _izpildit(_fails)
+for _sadala in AKTIVAS_SADALAS:                  # tikai ieslēgtās sadaļas (kodols/sadalas.py)
+    for _fails in SADALAS[_sadala]["faili"]:
+        _izpildit(_fails)
+_izpildit("lapas/sakums.py")                     # pamatlapa "/"
+for _fails in KODOLS_BEIGAS:
+    _izpildit(_fails)
