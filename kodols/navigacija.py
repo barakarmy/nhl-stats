@@ -375,6 +375,8 @@ def augseja_josla(aktiva):
     sadala = "stats" if lapas_sadala(aktiva) == "statistics" else "cits"
     sadalu_saites = [(i, lp_, nos_) for i, (s_, nos_) in enumerate((("statistics", "Statistics"), ("predictions", "Predictions"), ("fantasy", "Fantasy")))
                      if (lp_ := SADALU_LAPAS.get(s_)) is not None]
+    # kopš v1.1.76: meklētājs (lupa) – tikai sadaļās, kurām tas paredzēts (MEKLESANAS_SADALAS); pamatlapā un Predictions – nav
+    ar_meklesanu = STATS_IR and lapas_sadala(aktiva) in MEKLESANAS_SADALAS
     with st.container(key="topbar"):
         with st.container(key="brand"):
             st.markdown(f'<div class="zim">{RIPA_SVG}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>',
@@ -408,7 +410,7 @@ def augseja_josla(aktiva):
                                 st.page_link(p, label=rec[1])
             st.markdown(f'<div class="izv-atj">{_atjaunots_html(True)}</div>', unsafe_allow_html=True)
         with st.container(key="navlab"):
-            st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if STATS_IR else ""}<span class="tema-vieta"></span>'
+            st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}<span class="tema-vieta"></span>'
                         f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
@@ -429,7 +431,7 @@ def augseja_josla(aktiva):
                 for k_, lp_, nos_ in _tb:
                     with st.container(key=f"tbl-{k_}" + ("-akt" if lp_.title == aktiva.title else "")):
                         st.page_link(lp_, label=nos_)
-        if STATS_IR:
+        if ar_meklesanu:
             meklesana_josla()                         # kopš v1.1.67: meklētāja dati + slēptais lauks pārejām (ved uz statistikas lapām)
 
 
