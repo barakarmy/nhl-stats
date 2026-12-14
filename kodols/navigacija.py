@@ -38,6 +38,8 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "_speletaji": '<circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/>',
     "_citas": '<circle cx="5.5" cy="12" r="1.6" fill="black" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="black" stroke="none"/><circle cx="18.5" cy="12" r="1.6" fill="black" stroke="none"/>',
     "_chev": '<path d="M6 9l6 6 6-6"/>',
+    "home": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
+    "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
 }
 NAV_GRUPU_IK = {"Komandas": "_komandas", "Statistika": "_statistika", "Spēlētāji un tiesneši": "_speletaji"}
 NAV_ISIE = {"Spēlētāji un tiesneši": "Players & refs"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
@@ -350,6 +352,9 @@ def _nav_ikonu_css(struktura):
             if url in NAV_IK:
                 r.append(f'[class*="st-key-navs-{i}-"] {{ --ik: {_ik_url(url)}; }}')
     r.append(f'[class*="st-key-tbl-h0"] {{ --ik: {_ik_url("hot-players")}; }} [class*="st-key-tbl-h1"] {{ --ik: {_ik_url("predictions")}; }}')
+    r.append(f'[class*="st-key-tbl-home"] {{ --ik: {_ik_url("home")}; }} [class*="st-key-tbl-st"] {{ --ik: {_ik_url("_statistika")}; }} '
+             f'[class*="st-key-tbl-fan"] {{ --ik: {_ik_url("fantasy")}; }} [class*="st-key-navs-x0"] {{ --ik: {_ik_url("_statistika")}; }} '
+             f'[class*="st-key-navs-x1"] {{ --ik: {_ik_url("predictions")}; }} [class*="st-key-navs-x2"] {{ --ik: {_ik_url("fantasy")}; }}')
     r.append(f'.tbg[data-izv="t"] {{ --ik: {_ik_url("_komandas")}; }} .tbg[data-izv="s"] {{ --ik: {_ik_url("_statistika")}; }} '
              f'.tbg[data-izv="m"] {{ --ik: {_ik_url("_citas")}; }}')
     return "<style>\n" + "\n".join(r) + "\n</style>"
@@ -364,15 +369,22 @@ def augseja_josla(aktiva):
     pedejais = len(STRUKTURA) - 1
     st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(STRUKTURA) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
+    # kopš v1.1.73: sadaļa – pamatlapa / Predictions / Fantasy (josla: saites starp sadaļām) vai statistika (pilnā izvēlne)
+    sadala = "stats" if aktiva.title not in (SAKUMS.title, PROGNOZES_LAPA.title, FANTASY_LAPA.title) else "cits"
     with st.container(key="topbar"):
         with st.container(key="brand"):
             st.markdown(f'<div class="zim">{RIPA_SVG}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>',
                         unsafe_allow_html=True)
-            st.page_link(ZIMOLA_LAPA or VISAS_LAPAS[0], label="Fakti")
+            st.page_link(SAKUMS, label="Home")                # kopš v1.1.73 zīmols ved uz pamatlapu
         with st.container(key="navlinks"):            # datorā – saišu rinda; planšetē / telefonā – izvēlnes lapa (☰)
             st.markdown('<div class="izv-galva"><b>Izvēlne</b><span class="izv-x" role="button" aria-label="Aizvērt">×</span></div>',
                         unsafe_allow_html=True)
-            for i, (tips, nosaukums, saraksts) in enumerate(STRUKTURA):
+            for i, (lp_, nos_) in enumerate(((LAPA_STATS, "Statistics"), (PROGNOZES_LAPA, "Predictions"), (FANTASY_LAPA, "Fantasy"))):
+                if sadala == "stats":                     # statistikas sadaļā – tās izvēlnes (sadaļas maina zīmols → pamatlapa)
+                    break
+                with st.container(key=f"navs-x{i}-fm" + ("-akt" if lp_.title == aktiva.title else "")):
+                    st.page_link(lp_, label=nos_)
+            for i, (tips, nosaukums, saraksts) in enumerate(STRUKTURA if sadala == "stats" else []):
                 fx = NAV_APAKSA.get(nosaukums, "m")
                 if tips == "lapa":
                     akt = saraksts[0][1].title == aktiva.title
@@ -396,14 +408,20 @@ def augseja_josla(aktiva):
                         f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
-            lapas_h = [s[0][1] for t, n, s in STRUKTURA if t == "lapa" and NAV_APAKSA.get(n) == "h"]
-            for k, (p, nos) in enumerate(zip(lapas_h, ("Hot", "Prognozes"))):
-                with st.container(key=f"tbl-h{k}" + ("-akt" if p.title == aktiva.title else "")):
-                    st.page_link(p, label=nos)
-            for fx, nos in (("t", "Komandas"), ("s", "Statistika"), ("m", "More")):
-                with st.container(key=f"tbg-{fx}"):
-                    st.markdown(f'<div class="tbg{" akt" if apakssadala.get(fx) else ""}" data-izv="{fx}" tabindex="0" role="button">'
-                                f'<i></i><span>{nos}</span></div>', unsafe_allow_html=True)
+            with st.container(key="tbl-home" + ("-akt" if aktiva.title == SAKUMS.title else "")):
+                st.page_link(SAKUMS, label="Home")
+            if sadala == "stats":
+                with st.container(key="tbl-h0" + ("-akt" if LAPA_STATS.title == aktiva.title else "")):
+                    st.page_link(LAPA_STATS, label="Hot")
+                for fx, nos in (("t", "Komandas"), ("s", "Statistika"), ("m", "More")):
+                    with st.container(key=f"tbg-{fx}"):
+                        st.markdown(f'<div class="tbg{" akt" if apakssadala.get(fx) else ""}" data-izv="{fx}" tabindex="0" role="button">'
+                                    f'<i></i><span>{nos}</span></div>', unsafe_allow_html=True)
+            else:
+                st.markdown('<style>.st-key-tabbar { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }</style>', unsafe_allow_html=True)
+                for k_, lp_, nos_ in (("st", LAPA_STATS, "Stats"), ("h1", PROGNOZES_LAPA, "Predictions"), ("fan", FANTASY_LAPA, "Fantasy")):
+                    with st.container(key=f"tbl-{k_}" + ("-akt" if lp_.title == aktiva.title else "")):
+                        st.page_link(lp_, label=nos_)
         meklesana_josla()                             # kopš v1.1.67: meklētāja dati + slēptais lauks pārejām
 
 
