@@ -362,7 +362,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.70"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.71"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -379,9 +379,9 @@ NAV = [
     ]},
     {"grupa": "Statistika", "lapas": [
         ("lapa_periodi", "Periodi", "periods", "view_timeline"),
-        ("lapa_forma", "Forma un vārti", "form", "trending_up"),
+        ("lapa_forma", "Form & goals", "form", "trending_up"),
         ("lapa_xg", "xG", "xg", "scatter_plot"),
-        ("lapa_over_under", "Vairāk / Mazāk", "over-under", "swap_vert"),
+        ("lapa_over_under", "Over / Under", "over-under", "swap_vert"),
         ("lapa_powerplay", "Vairākums", "powerplay", "bolt"),
         ("lapa_mazakums", "Mazākums", "penalty-kill", "shield"),
         ("lapa_otso", "OT / SO", "ot-so", "timer"),
@@ -1335,7 +1335,7 @@ def koef_bloks_html(x, meta):
     if meta and meta.get("ielade"):
         laiks = i18n.datums(pd.Timestamp(meta["ielade"]).tz_convert(da.LV_TZ), "%d.%m. %H:%M")
     av_ = T(avots) if avots else "–"                                   # kopš v1.1.65 tulko kodā – agrāk "atjaunoti" palika latviski
-    galva_t = (T("Koeficienti · {} · pamatlaiks · atjaunoti {}", av_, laiks) if laiks else T("Koeficienti · {} · pamatlaiks{}", av_, ""))
+    galva_t = (T("Odds · {} · regulation · updated {}", av_, laiks) if laiks else T("Odds · {} · regulation{}", av_, ""))
     galva = f'<div class="kf-g">{e(galva_t)}</div>'
     if k1 and kx and k2:
         tv = modelis.tirgus_varbutibas({"1": k1, "X": kx, "2": k2}) or {}
@@ -1492,7 +1492,7 @@ def speles_tiesnesi(game_id):
     return vardi, da.tiesnesu_prognoze(tab, liga, vardi), liga["blend"]["kopa"]
 
 
-with st.spinner(T("Ielādēju datus…")):
+with st.spinner(T("Loading data…")):
     RAW, DF, KAL = ielasit_visu(VERSIJA)
 SPELU_ID = None            # spēļu atlase (sezona + RS/PO); tiek iestatīta pirms lapas palaišanas (sk. "SEZONA UN RS / PO")
 SEZ_DALA = da.TIPS_RS
@@ -1571,95 +1571,95 @@ def komandas_etikete(kods):
 
 POMOC = {
     # līgas / komandu tabulas
-    "Sp.": "Nospēlētās spēles",
-    "Z": "loss (pamatlaikā)",
-    "OTL": "OT loss vai SO loss (komanda saņem 1 punktu)",
-    "L": "loss (pamatlaikā)",
-    "Punkti": "Tabulas punkti: win 2, OT loss / SO loss 1, loss 0",
-    "Punkti %": "Iegūto punktu daļa no iespējamajiem: punkti / (2 × spēles)",
-    "Vārti/sp": "Vidēji gūtie vārti spēlē pamatlaikā (bez papildlaika un pēcspēles metieniem)",
-    "Ielaisti/sp": "Vidēji ielaistie vārti spēlē pamatlaikā",
-    "Starpība": "Gūto un ielaisto vārtu starpība pamatlaikā",
-    "Metieni/sp": "Vidēji metieni vārtos (SOG) spēlē pamatlaikā (bez papildlaika)",
-    "Metienu daļa %": "Komandas metienu daļa pamatlaikā: SOG par / (SOG par + SOG pret), bez papildlaika",
-    "PP %": "Vairākuma (Power Play) efektivitāte pamatlaikā: vārti vairākumā / vairākuma iespējas, bez papildlaika",
-    "PK %": "Mazākuma (Penalty Kill) efektivitāte pamatlaikā: neielaisto vārtu daļa, kad komanda spēlē mazākumā, bez papildlaika",
-    "Noraid./sp": "Vidēji noraidījumu skaits spēlē (tikai minor sodi pamatlaikā; dubultais minor = 2; bez major, 10 min disciplinārajiem un kautiņiem)",
-    "Forma (5)": "Pēdējās 5 spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku",
-    "Forma": "Pēdējās spēles (vecākā → jaunākā): W – win (arī OT / SO), L – loss, O – OT vai SO loss. Uzved uz burta, lai redzētu rezultātu un pretinieku",
-    "Gūti vārti": "Pēdējās izvēlētajās spēlēs gūtie vārti pamatlaikā (kopā)",
-    "Ielaisti vārti": "Pēdējās izvēlētajās spēlēs ielaistie vārti pamatlaikā (kopā)",
+    "Sp.": "Games played",
+    "Z": "loss (in regulation)",
+    "OTL": "OT loss or SO loss (team gets 1 point)",
+    "L": "loss (in regulation)",
+    "Punkti": "Standings points: win 2, OT loss / SO loss 1, loss 0",
+    "Punkti %": "Share of possible points earned: points / (2 × games)",
+    "Vārti/sp": "Average goals scored per game in regulation (excluding overtime and shootouts)",
+    "Ielaisti/sp": "Average goals allowed per game in regulation",
+    "Starpība": "Goal difference in regulation (scored minus allowed)",
+    "Metieni/sp": "Average shots on goal (SOG) per game in regulation (excluding overtime)",
+    "Metienu daļa %": "Team's share of shots in regulation: SOG for / (SOG for + SOG against), excluding overtime",
+    "PP %": "Power play efficiency in regulation: power-play goals / power-play opportunities, excluding overtime",
+    "PK %": "Penalty kill efficiency in regulation: share of penalty kills without a goal allowed, excluding overtime",
+    "Noraid./sp": "Average penalties per game (minor penalties in regulation only; double minor = 2; excluding majors, 10-min misconducts and fights)",
+    "Forma (5)": "Last 5 games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent",
+    "Forma": "Recent games (oldest → newest): W – win (incl. OT / SO), L – loss, O – OT or SO loss. Hover a letter to see the score and opponent",
+    "Gūti vārti": "Goals scored in regulation in the selected recent games (total)",
+    "Ielaisti vārti": "Goals allowed in regulation in the selected recent games (total)",
     # periodi
-    "Gūti": "Šajā periodā gūtie vārti (kopā)",
-    "Ielaisti": "Šajā periodā ielaistie vārti (kopā)",
+    "Gūti": "Goals scored in this period (total)",
+    "Ielaisti": "Goals allowed in this period (total)",
     # over / under, vairākums, noraidījumi
-    "Over %": "Spēļu daļa (%), kurās abu komandu vārtu summa pamatlaikā pārsniedza izvēlēto līniju",
-    "Under %": "Spēļu daļa (%), kurās abu komandu vārtu summa pamatlaikā bija zemāka par izvēlēto līniju",
-    "Vid. vārti spēlē": "Vidējā abu komandu vārtu summa spēlē pamatlaikā",
-    "PP vārti": "Vairākumā pamatlaikā gūtie vārti (bez papildlaika)",
-    "PP iespējas": "Vairākuma iespējas pamatlaikā (reizes, kad komanda spēlēja vairākumā), bez papildlaika",
-    "PP metieni": "Metieni vārtos vairākumā pamatlaikā (bez papildlaika)",
-    "Ielaisti PP": "Pretinieka vairākumā pamatlaikā gūtie vārti pret šo komandu",
-    "Izcīnīti − saņemti": "Izcīnīto un saņemto noraidījumu starpība spēlē; pozitīvs skaitlis = komanda izcīna vairāk, nekā saņem",
+    "Over %": "Share of games (%) where the combined goals of both teams in regulation exceeded the selected line",
+    "Under %": "Share of games (%) where the combined goals of both teams in regulation were below the selected line",
+    "Vid. vārti spēlē": "Average combined goals of both teams per game in regulation",
+    "PP vārti": "Power-play goals in regulation (excluding overtime)",
+    "PP iespējas": "Power-play opportunities in regulation (times the team played with the man advantage), excluding overtime",
+    "PP metieni": "Power-play shots on goal in regulation (excluding overtime)",
+    "Ielaisti PP": "Goals allowed to the opponent's power play in regulation",
+    "Izcīnīti − saņemti": "Penalties drawn minus penalties taken per game; positive = the team draws more than it takes",
     # komandas lapa
-    "Metieni": "Metieni vārtos visā spēlē (arī papildlaikā, tikai informācijai): komanda–pretinieks",
-    "Noraidījumi": "Komandas noraidījumu skaits spēlē (tikai minor sodi pamatlaikā; dubultais minor = 2; bez major, 10 min disciplinārajiem un kautiņiem)",
-    "PIM min": "Minor sodu minūtes spēlē (pamatlaikā; bez major, 10 min disciplinārajiem un kautiņiem)",
-    "Mājās": "Vārtu starpība šajā periodā mājas spēlēs",
-    "Viesos": "Vārtu starpība šajā periodā viesu spēlēs",
-    "Pēdējās 10": "Vārtu starpība šajā periodā pēdējās 10 spēlēs",
+    "Metieni": "Shots on goal for the whole game (incl. overtime, for information only): team–opponent",
+    "Noraidījumi": "Team penalties per game (minor penalties in regulation only; double minor = 2; excluding majors, 10-min misconducts and fights)",
+    "PIM min": "Minor penalty minutes per game (in regulation; excluding majors, 10-min misconducts and fights)",
+    "Mājās": "Goal difference in this period in home games",
+    "Viesos": "Goal difference in this period in away games",
+    "Pēdējās 10": "Goal difference in this period in the last 10 games",
     # ceļojums un atpūta
     # karstie spēlētāji
-    "Statuss": "🔥🔥 = ļoti karsts (indekss ≥ 3), 🔥 = karsts (indekss ≥ 2)",
-    "Sp. logā": "Spēļu skaits izvēlētajā logā (pēdējās N spēles; ja spēlētājs nospēlējis mazāk, visas viņa spēles)",
-    "Sērija": "Spēles pēc kārtas (skaitot no jaunākās), kurās spēlētājs guvis vismaz vienu izvēlēto rādītāju",
-    "Sezona īsumā": "Sezonas kopsavilkums: spēles, vārti (G), piespēles (A), punkti (P), metieni vārtos",
-    "Kāpēc karsts": "Automātisks īss paskaidrojums: rezultāts logā, sērija, metieni un šaušanas %, laiks laukumā",
+    "Statuss": "🔥🔥 = very hot (index ≥ 3), 🔥 = hot (index ≥ 2)",
+    "Sp. logā": "Games in the selected window (last N games; if the player has played fewer, all of his games)",
+    "Sērija": "Consecutive games (counting from the most recent) in which the player recorded at least one of the selected stat",
+    "Sezona īsumā": "Season summary: games, goals (G), assists (A), points (P), shots on goal",
+    "Kāpēc karsts": "Automatic short explanation: output in the window, streak, shots and shooting %, ice time",
     # kalendārs
-    "Laiks (Rīga)": "Spēles sākuma laiks pēc Rīgas laika. Uzspied uz laika (⇄), lai salīdzinātu abas komandas",
-    "Galvenie tiesneši": "Spēlei piešķirtie galvenie tiesneši (NHL tos paziņo dažas stundas pirms spēles)",
+    "Laiks (Rīga)": "Game start time in Riga time. Tap the time (⇄) to compare the two teams",
+    "Galvenie tiesneši": "Referees assigned to the game (the NHL announces them a few hours before the game)",
     # tiesneši
-    "Spēles šosezon": "Spēles, kurās tiesnesis šosezon ir strādājis",
-    "Kombinētais": "Kombinētais rādītājs: 60% iepriekšējās sezonas (DB) + 40% šī sezona (svarus var mainīt iestatījumos); katra daļa tiek pievilkta pie līgas vidējā, ja spēļu ir maz",
-    "Pret līgu": "Kombinētā rādītāja starpība pret kombinēto līgas vidējo; pozitīvs = tiesnesis soda vairāk par vidējo",
-    "Mājas komanda": "Kombinētie noraidījumi mājas komandai spēlē",
-    "Viesu komanda": "Kombinētie noraidījumi viesu komandai spēlē",
-    "Noraid. mājas": "Mājas komandas noraidījumi spēlē",
-    "Noraid. viesi": "Viesu komandas noraidījumi spēlē",
-    "Kopā": "Abu komandu noraidījumi kopā spēles pamatlaikā",
+    "Spēles šosezon": "Games the referee has worked this season",
+    "Kombinētais": "Combined rating: 60% previous seasons (DB) + 40% this season (weights can be changed in the settings); each part is pulled toward the league average when there are few games",
+    "Pret līgu": "Combined rating minus the combined league average; positive = the referee calls more than average",
+    "Mājas komanda": "Combined penalties per game for the home team",
+    "Viesu komanda": "Combined penalties per game for the away team",
+    "Noraid. mājas": "Home team penalties in the game",
+    "Noraid. viesi": "Away team penalties in the game",
+    "Kopā": "Penalties of both teams combined in regulation",
     # spēles detaļas
-    "Per.": "Periods (OT = papildlaiks, SO = pēcspēles metieni)",
-    "Laiks": "Laiks periodā, kad gūti vārti",
-    "Piespēles": "Piespēļu autori",
-    "Situācija": "EV = vienāds sastāvs, PP = vairākums, SH = mazākums",
-    "Rez. pēc vārtiem": "Rezultāts pēc šiem vārtiem (viesi–mājinieki)",
+    "Per.": "Period (OT = overtime, SO = shootout)",
+    "Laiks": "Time in the period when the goal was scored",
+    "Piespēles": "Assisted by",
+    "Situācija": "EV = even strength, PP = power play, SH = shorthanded",
+    "Rez. pēc vārtiem": "Score after this goal (away–home)",
     "G": "Vārti",
     "A": "Piespēles",
-    "P": "Punkti (vārti + piespēles)",
-    "TOI spēlē": "Laiks laukumā šajā spēlē (mm:ss)",
-    "Atvairīti": "Atvairītie metieni",
-    "Metieni pret": "Metieni pret vārtsargu šajā spēlē",
-    "SV %": "Atvairīto metienu procents: atvairītie / metieni pret",
+    "P": "Points (goals + assists)",
+    "TOI spēlē": "Time on ice in this game (mm:ss)",
+    "Atvairīti": "Shots saved",
+    "Metieni pret": "Shots against the goalie in this game",
+    "SV %": "Save percentage: saves / shots against",
     "Iznākums": "W = win, L = loss, O = OT loss / SO loss",
     # spēlētāju tabulas (kolonnu nosaukumi no datu moduļa)
-    "Poz": "Pozīcija: C centrs, L/R spārni, D aizsargs",
-    "GP": "Nospēlētās spēles",
-    "PM": "Plus/mīnus: komandas gūtie mīnus ielaistie vārti, kamēr spēlētājs bija laukumā vienāda sastāva spēlē",
+    "Poz": "Position: C center, L/R wings, D defenseman",
+    "GP": "Games played",
+    "PM": "Plus/minus: team goals for minus goals against while the player was on the ice at even strength",
     "PIM": "Sodu minūtes",
     "SOG": "Metieni vārtos",
-    "HIT": "Sitieni pretiniekam (hits)",
-    "BLK": "Bloķētie pretinieka metieni",
-    "PPG": "Vārti vairākumā",
-    "TOI": "Vidējais laiks laukumā spēlē (minūtes)",
-    "TOI_kopa": "Kopējais laiks laukumā (minūtes)",
-    "P_sp": "Punkti spēlē",
-    "GS": "Spēles sākuma sastāvā",
-    "W": "win (arī OT win un SO win)",
-    "SA": "Metieni pret vārtsargu",
-    "SV": "Atvairītie metieni",
-    "GA": "Ielaistie vārti",
-    "SVpct": "Atvairīto metienu procents: atvairītie / metieni pret",
-    "GAA": "Ielaisto vārtu vidējais skaits 60 minūtēs",
+    "HIT": "Hits on opponents",
+    "BLK": "Opponent shots blocked",
+    "PPG": "Power-play goals",
+    "TOI": "Average time on ice per game (minutes)",
+    "TOI_kopa": "Total time on ice (minutes)",
+    "P_sp": "Points per game",
+    "GS": "Games started",
+    "W": "win (incl. OT win and SO win)",
+    "SA": "Shots against the goalie",
+    "SV": "Shots saved",
+    "GA": "Goals allowed",
+    "SVpct": "Save percentage: saves / shots against",
+    "GAA": "Average goals allowed per 60 minutes",
 }
 
 
@@ -1721,7 +1721,7 @@ def tabula(res, kolonnas, sort_col, ascending=False, config=None, grafiks=False,
     kārto tikai pēc šīm kolonnām.
     burbuli: {komanda: HTML} spēļu saraksts burbulī uz kolonnas "Sp."; formati/prog: {iekšējais: formāts / (min, max)}. (Grafiki lietotnē vairs netiek rādīti.)"""
     if res is None or res.empty:
-        st.info("Nav datu šim skatam.")
+        st.info("No data for this view.")
         return
     sk = list(sort_col) if isinstance(sort_col, (list, tuple)) else [sort_col]
     asc = list(ascending) if isinstance(ascending, (list, tuple)) else [ascending] * len(sk)
@@ -1934,7 +1934,7 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     if nor and abs(nor["tiesnesu_koef"] - 1) > 0.005:
         cipi.append(_gk_cips(T(f"tiesneši: noraidījumi {nor['tiesnesu_koef'] - 1:+.0%}")))
 
-    tic = {"Augsta": ("", "Augsta ticamība"), "Vidēja": ("vid", "Vidēja ticamība"), "Zema": ("zem", "Zema ticamība")}[pr["ticamiba"]]
+    tic = {"Augsta": ("", "High confidence"), "Vidēja": ("vid", "Medium confidence"), "Zema": ("zem", "Low confidence")}[pr["ticamiba"]]
     sak = pd.Timestamp(sakums)
     galva = (f'<div class="gk-h"><span><b>{sak:%H:%M}</b> · {e(i18n.datums(sak, "%d.%m."))}</span>'
              f'<span class="gk-tic {tic[0]}" title="{e(T("Mazākais šīs sezonas spēļu skaits abām komandām: {}", pr["n_min"]))}"><i></i>{e(T(tic[1]))}</span></div>')
@@ -1974,11 +1974,11 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     if tirgus and tirgus.get("tot"):
         lin, tvo, mo = tirgus["tot"]
         v2 = (f'<b>{mo * 100:.0f}%</b><span>over {lin:g} · {e(T("tirgus"))} {tvo * 100:.0f}%</span>' + _starpiba_html((mo - tvo) * 100))
-        u2 = T("Kopā vārti (ar OT)")
+        u2 = T("Total goals (incl. OT)")
     else:
         t55 = pr["totali"][5.5]
         v2 = f'<b>{pr["lh"] + pr["la"]:.2f}</b><span>{e(T("gaidāmie vārti"))} · over 5.5 {t55["over"] * 100:.0f}%</span>'
-        u2 = T("Kopā vārti")
+        u2 = T("Total goals")
     fl2 = f'<div class="gk-fl"><div class="u">{e(u2)}</div><div class="v">{v2}</div></div>'
     flizes = f'<div class="gk-f">{fl1}{fl2}</div>'
     # visi tirgi (kā līdz šim)
@@ -2053,11 +2053,11 @@ def modelis_pret_tirgu_bloks():
             "CLV %": [x["clv"] * 100 for x in rindas], "Pārspēj noslēgumu %": [x["parspeja_noslegumu"] * 100 for x in rindas]}),
             hide_index=True, kartot=False,
             column_config={k: st.column_config.NumberColumn(format="%.1f") for k in ("Uzvaras %", "ROI Pinnacle %", "ROI labākais %", "CLV %", "Pārspēj noslēgumu %")},
-            paskaidr={"Starpība ≥": "Simulētā likme tiek “likta”, ja modeļa varbūtība × rīta koeficients − 1 ir vismaz tik liela",
-                      "ROI Pinnacle %": "Peļņa uz likmi (vienādas likmes) ar Pinnacle rīta koeficientiem (1X2 – labākie ES koeficienti, jo Pinnacle 1X2 nedod)",
-                      "ROI labākais %": "Tas pats ar labāko rīta koeficientu starp ES bukmeikeriem",
-                      "CLV %": "Cik rīta koeficients bija labāks par pēdējo zināmo pirms spēles: + nozīmē, ka tirgus pēc tam pagājās modeļa virzienā",
-                      "Pārspēj noslēgumu %": "Cik % likmju rīta koeficients bija augstāks par pēdējo pirms spēles"})
+            paskaidr={"Starpība ≥": "A simulated bet is “placed” if model probability × morning odds − 1 is at least this large",
+                      "ROI Pinnacle %": "Profit per bet (flat stakes) at Pinnacle morning odds (1X2 – best EU odds, as Pinnacle does not offer 1X2)",
+                      "ROI labākais %": "The same at the best morning odds among EU bookmakers",
+                      "CLV %": "How much better the morning odds were than the last known before the game: + means the market later moved in the model's direction",
+                      "Pārspēj noslēgumu %": "Share of bets (%) where the morning odds were higher than the last before the game"})
     st.caption("Svarīgākais rādītājs ir CLV: ja tas ilgtermiņā ir pozitīvs, modelis atrod informāciju, ko tirgus vēl nav ievērtējis. "
                "ROI uz maziem paraugiem ir ļoti nejaušs. Tā ir simulācija, nevis ieteikums likt likmes.")
 
@@ -2100,9 +2100,9 @@ def _modela_skaidrojums(p, meta):
                                   "Spēles": [k["speles"] for k in kal], "Vidēji prognoze": [k["prognoze"] * 100 for k in kal],
                                   "Notika": [k["fakts"] * 100 for k in kal]}), hide_index=True, kartot=False,
                     column_config={"Vidēji prognoze": st.column_config.NumberColumn(format="%.0f"), "Notika": st.column_config.NumberColumn(format="%.0f")},
-                    paskaidr={"Notika": "Cik % no šīm spēlēm mājinieki tiešām uzvarēja pamatlaikā – jo tuvāk prognozei, jo labāk kalibrēts modelis"})
+                    paskaidr={"Notika": "Share of these games (%) the home team actually won in regulation – the closer to the prediction, the better calibrated the model"})
     else:
-        st.caption("Modelis vēl nav kalibrēts pret vēsturi (python modelis.py --kalibret), tiek lietoti noklusējuma iestatījumi.")
+        st.caption("The model has not been calibrated against history yet (python modelis.py --kalibret), default settings are used.")
 
 
 def _prognozu_dienas():
@@ -2119,9 +2119,9 @@ def _prognozu_dienas():
     for dat in sorted(d_.dropna().unique())[:3]:
         g = nak[d_ == dat]
         if dat == sodien:
-            et = T("Šovakar · {}", len(g))
+            et = T("Tonight · {}", len(g))
         elif dat == sodien + timedelta(days=1):
-            et = T("Rītvakar · {}", len(g))
+            et = T("Tomorrow · {}", len(g))
         else:
             et = f"{i18n.datums(pd.Timestamp(dat), '%d.%m.')} · {len(g)}"
         out.append((str(dat), et, g))
@@ -2131,7 +2131,7 @@ def _prognozu_dienas():
 # ============================================================================
 # PROGNOZES → PICKS: likmes ar vērtību (picks.py) un vēsture "picks pret realitāti"
 # ============================================================================
-BK_NOS_PICKS = {"labakais": "labākais (ES)"}
+BK_NOS_PICKS = {"labakais": "best (EU)"}
 
 
 def _bk_nos(bk):
@@ -2145,31 +2145,31 @@ def picks_iestatijumi():
     mev0 = n["min_ev"] if not isinstance(n["min_ev"], dict) else float(n["min_ev"].get("ml", 0.04))
     w0 = float(n["modela_svars"].get("ml", 0.5))
     ml0 = max(n["max_likme"].values()) if isinstance(n["max_likme"], dict) else float(n["max_likme"])
-    with st.expander("Algoritma iestatījumi (tikai šim skatam)", expanded=False):
+    with st.expander("Algorithm settings (this view only)", expanded=False):
         c1, c2, c3 = st.columns(3)
         min_ev = c1.slider("Min. EV %", 1.0, 15.0, round(mev0 * 100, 1), 0.5, key="pk_min_ev",
                            help="Likme tiek ieteikta tikai, ja sagaidāmā vērtība ir vismaz tik liela (p × koef − 1). "
                                 "Ja nepārvieto – katram tirgum tiek lietots vēsturiskajā pārbaudē izvēlētais slieksnis")
-        min_p = c2.slider("Min. varbūtība %", 5, 50, int(n["min_p"] * 100), 1, key="pk_min_p",
-                          help="Izslēdz “brīnumus”: izvēles ar mazu modeļa varbūtību (liela dispersija)")
-        max_nov = c3.slider("Max. atšķirība no tirgus (pp)", 4, 25, int(n["max_novirze"] * 100), 1, key="pk_nov",
-                            help="Ja modelis ļoti nesaskan ar asāko tirgu (Pinnacle bez uzcenojuma), visticamāk modelis kaut ko nezina")
+        min_p = c2.slider("Min. probability %", 5, 50, int(n["min_p"] * 100), 1, key="pk_min_p",
+                          help="Excludes “miracles”: picks with a low model probability (high variance)")
+        max_nov = c3.slider("Max. difference from market (pp)", 4, 25, int(n["max_novirze"] * 100), 1, key="pk_nov",
+                            help="If the model strongly disagrees with the sharpest market (Pinnacle without margin), the model most likely does not know something")
         c4, c5, c6 = st.columns(3)
-        kd = c4.slider("Kelly daļa", 0.1, 1.0, n["kelly_dala"], 0.05, key="pk_kelly",
-                       help="Daļa no pilnā Kelly (¼ = 0.25 – profesionāļu standarts, mazina svārstības un modeļa kļūdu ietekmi)")
-        max_l = c5.slider("Max. likme % bankrola", 1.0, 5.0, round(ml0 * 100, 1), 0.5, key="pk_maxl",
-                          help="Ja nepārvieto – katram tirgum tiek lietots vēsturiskās pārbaudes limits (novērošanas režīmā 2 %)")
-        uz_sp = c6.slider("Max. picks vienā spēlē", 1, 3, int(n["max_uz_speli"]), 1, key="pk_uzsp",
-                          help="1X2, ar OT un ±1.5 uz to pašu komandu ir korelētas likmes – parasti tikai viena katrā spēlē")
+        kd = c4.slider("Kelly fraction", 0.1, 1.0, n["kelly_dala"], 0.05, key="pk_kelly",
+                       help="Fraction of full Kelly (¼ = 0.25 – the professional standard, reduces swings and the impact of model errors)")
+        max_l = c5.slider("Max. stake % of bankroll", 1.0, 5.0, round(ml0 * 100, 1), 0.5, key="pk_maxl",
+                          help="If not moved – each market uses the backtest limit (2 % in observation mode)")
+        uz_sp = c6.slider("Max. picks per game", 1, 3, int(n["max_uz_speli"]), 1, key="pk_uzsp",
+                          help="1X2, incl. OT and ±1.5 on the same team are correlated bets – usually only one per game")
         c7, c8 = st.columns([1, 2])
-        w_1x2 = c7.slider("Modeļa svars (uzvarētājs)", 0.0, 1.0, w0, 0.05, key="pk_w1x2",
+        w_1x2 = c7.slider("Model weight (winner)", 0.0, 1.0, w0, 0.05, key="pk_w1x2",
                           help="1X2, uzvarētājs ar OT un ±1.5: lēmuma varbūtība = svars × modelis + (1 − svars) × tirgus. 1.0 = tikai modelis, "
                                "0.5 = puse modelis, puse tirgus. Ja nepārvieto – tiek lietots vēsturiskajā pārbaudē izvēlētais svars katram tirgum")
         tirgi = c8.multiselect("Tirgi", list(picks.TIRGU_NOS), default=list(n["tirgi"]), key="pk_tirgi",
                                format_func=lambda t: picks.TIRGU_NOS[t],
-                               help="Noklusējumā – tirgi, kas vēsturiskajā pārbaudē bija pelnoši (ja pārbaude veikta)")
-        vg_ = st.checkbox("Tikai ar paziņotiem sākuma vārtsargiem", value=bool(n.get("prasit_vartsargus", True)), key="pk_vg",
-                          help="Pick tiek atlasīts tikai, kad abu komandu vārtsargi ir Confirmed / Expected (tā strādā arī vēsture)")
+                               help="By default – markets that were profitable in the historical backtest (if a backtest was run)")
+        vg_ = st.checkbox("Only with announced starting goalies", value=bool(n.get("prasit_vartsargus", True)), key="pk_vg",
+                          help="A pick is selected only when both teams' goalies are Confirmed / Expected (the history works the same way)")
     cfg = {"min_p": min_p / 100, "max_novirze": max_nov / 100, "kelly_dala": kd,
            "max_uz_speli": uz_sp, "tirgi": tuple(tirgi), "prasit_vartsargus": vg_}
     if abs(max_l / 100 - ml0) > 1e-9:
@@ -2245,10 +2245,10 @@ def pick_karte_html(r, arh_atsl):
 def picks_aktualie(md):
     cfg = picks_iestatijumi()
     if picks.PARBAUDE and not picks.NOKLUSETIE["tirgi"]:
-        st.warning("Vēsturiskajā pārbaudē neviens tirgus nebija pelnošs – algoritms šobrīd picks neiesaka (skat. Vēsture → Vēsturiskā pārbaude).")
+        st.warning("No market was profitable in the historical backtest – the algorithm does not suggest picks right now (see History → Historical backtest).")
     visi, meta, n_sp = aktualie_kandidati(md, cfg)
     if not n_sp:
-        st.info("Šobrīd nav nesāktu spēļu ar koeficientiem. Koeficienti tiek ielādēti 3× dienā (~09:00, ~16:30, ~23:00) 3 dienas uz priekšu.")
+        st.info("There are currently no upcoming games with odds. Odds are loaded 3× a day (~09:00, ~16:30, ~23:00) for 3 days ahead.")
         return
     pk = picks.atlasit(visi, cfg)
     der = sum(1 for x in visi if x["der"])
@@ -2279,7 +2279,7 @@ def picks_aktualie(md):
         if visi:
             d = pd.DataFrame(visi).sort_values("ev", ascending=False)
             atl = set(zip(pk["game_id"], pk["tirgus"], pk["iznakums"], pk["linija"].map(picks._lin))) if not pk.empty else set()
-            d["Statuss"] = [("✓ pick" if (g_, t_, i_, picks._lin(l_)) in atl else ("der (cits pick šajā spēlē)" if d_ else iem))
+            d["Statuss"] = [("✓ pick" if (g_, t_, i_, picks._lin(l_)) in atl else ("qualifies (another pick in this game)" if d_ else iem))
                             for g_, t_, i_, l_, d_, iem in zip(d["game_id"], d["tirgus"], d["iznakums"], d["linija"], d["der"], d["iemesls"])]
             rtabula(pd.DataFrame({
                 "Spēle": d["viesi"] + " @ " + d["majas"], "Izvēle": d["izvele"], "Koef.": d["koef"], "Bukmeikers": d["bukmeikers"].map(_bk_nos),
@@ -2287,11 +2287,11 @@ def picks_aktualie(md):
                 "Statuss": d["Statuss"]}),
                 hide_index=True, column_config={"Koef.": st.column_config.NumberColumn(format="%.2f"),
                                                 **{k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Modelis %", "Lēmums %", "Tirgus %", "EV %")}},
-                paskaidr={"Tirgus %": "Taisnīgā varbūtība no Pinnacle (vai vidējiem) koeficientiem bez uzcenojuma",
-                          "Statuss": "✓ pick – ieteiktā likme; citādi – kāpēc izvēle netika ieteikta",
-                          "Lēmums %": "Varbūtība, pēc kuras rēķināts EV: 1X2, ar OT un ±1.5 – modelis pievilkts pie tirgus (svars iestatījumos), totāliem – modelis",
-                          "EV %": "Sagaidāmā vērtība ar labāko derīgo koeficientu: p × (koef − 1) − (1 − p), p – lēmuma varbūtība"})
-    with st.expander("Kā tiek atlasīti picks"):
+                paskaidr={"Tirgus %": "Fair probability from Pinnacle (or average) odds without the margin",
+                          "Statuss": "✓ pick – suggested bet; otherwise – why the pick was not suggested",
+                          "Lēmums %": "Probability used for EV: 1X2, incl. OT and ±1.5 – model pulled toward the market (weight in settings), totals – model",
+                          "EV %": "Expected value at the best available odds: p × (odds − 1) − (1 − p), p – decision probability"})
+    with st.expander("How picks are selected"):
         n = picks.NOKLUSETIE
         ml_txt = f"{(max(n['max_likme'].values()) if isinstance(n['max_likme'], dict) else n['max_likme']) * 100:.0f}"
         ev_txt = (" / ".join(f"{T(picks.TIRGU_NOS.get(t_, t_))} {v_ * 100:.0f}%" for t_, v_ in n["min_ev"].items())
@@ -2356,7 +2356,7 @@ def _bankrola_svg(a):
             bij.append(ypc(v))
             ylab += f'<span class="bk-y" style="top:{ypc(v):.1f}%">{t}</span>'
     sak = pd.to_datetime(x["sakums_utc"], utc=True).dt.tz_convert(da.LV_TZ).to_list()
-    rk = {"W": ("#16a34a", "Uzvara"), "L": ("#dc2626", "Zaudējums"), "P": ("#64748b", "Atgriezta")}
+    rk = {"W": ("#16a34a", "Uzvara"), "L": ("#dc2626", "Loss"), "P": ("#64748b", "Push")}
     solis = 100 / (n - 1)
     joslas = []
     for i in range(n):
@@ -2393,10 +2393,10 @@ def picks_vesture():
     if k.get("likmes", 0):
         bank = picks.BANKROLLS + k["pelna_bank"]
         kartes = [
-            ("Picks (izšķirti)", f"{k['likmes']}", f"{k['uzvaras']}-{k['zaud']}-{k['atgriezti']} (W-L-P) · gaida {k['gaida']}"),
-            ("Trāpījumi", f"{k['uzvaras'] / max(1, k['uzvaras'] + k['zaud']) * 100:.0f}%", f"vidēji lēmuma varbūtība {k['vid_p'] * 100:.0f}% · koef. {k['vid_koef']:.2f}"),
+            ("Picks (settled)", f"{k['likmes']}", f"{k['uzvaras']}-{k['zaud']}-{k['atgriezti']} (W-L-P) · gaida {k['gaida']}"),
+            ("Hits", f"{k['uzvaras'] / max(1, k['uzvaras'] + k['zaud']) * 100:.0f}%", f"vidēji lēmuma varbūtība {k['vid_p'] * 100:.0f}% · koef. {k['vid_koef']:.2f}"),
             ("ROI (vienādas likmes)", f"{k['roi_vien'] * 100:+.1f}%", f"{k['pelna_vien']:+.2f} vien. · vidējais EV {k['vid_ev'] * 100:+.1f}%"),
-            ("Bankrols (Kelly)", f"{bank:.0f}", f"no {picks.BANKROLLS:.0f} · {k['pelna_bank']:+.0f} vien. ({k['roi_bank'] * 100:+.1f}% no likmēm)"),
+            ("Bankroll (Kelly)", f"{bank:.0f}", f"no {picks.BANKROLLS:.0f} · {k['pelna_bank']:+.0f} vien. ({k['roi_bank'] * 100:+.1f}% no likmēm)"),
             ("CLV", "–" if pd.isna(k["clv"]) else f"{k['clv'] * 100:+.1f}%",
              "–" if pd.isna(k["clv_poz"]) else f"pozitīvs {k['clv_poz'] * 100:.0f}% picks · koef. pret tirgu pirms spēles"),
         ]
@@ -2425,7 +2425,7 @@ def picks_vesture():
     elif stat_f == "Gaida":
         y = y[y["rezultats"].isna()]
     if y.empty:
-        st.info("Šajā atlasē picks nav.")
+        st.info("No picks in this selection.")
         return
     y = y.sort_values(["sakums_utc", "game_id"], ascending=False)
     sak = pd.to_datetime(y["sakums_utc"], utc=True).dt.tz_convert(da.LV_TZ)
@@ -2448,15 +2448,15 @@ def picks_vesture():
             column_config={"Koef.": st.column_config.NumberColumn(format="%.2f"), "Modelis %": st.column_config.NumberColumn(format="%.0f"),
                            "Lēmums %": st.column_config.NumberColumn(format="%.0f"), "EV %": st.column_config.NumberColumn(format="%+.1f"), "Likme %": st.column_config.NumberColumn(format="%.1f"),
                            "Peļņa (vien.)": st.column_config.NumberColumn(format="%+.1f"), "CLV %": st.column_config.NumberColumn(format="%+.1f")},
-            paskaidr={"Izvēle": "Likme, ko algoritms atlasīja (saglabāta pirms spēles, vēlāk netiek mainīta)",
-                      "Koef.": "Koeficients atlases brīdī (labākais derīgais ES bukmeikeru koeficients)",
-                      "Lēmums %": "Varbūtība, pēc kuras tika rēķināts EV un likme (1X2, ar OT, ±1.5 – modelis pievilkts pie tirgus)",
-                      "EV %": "Sagaidāmā vērtība atlases brīdī", "Likme %": "Bankrola daļa (¼ Kelly × ticamība, 1–5 %)",
-                      "Rezultāts": "W – uzvara, L – zaudējums, P – naudas atgriešana; totāli un ±1.5 – pilnā spēle ar OT/SO, 1X2 – pamatlaiks",
-                      "Gala": "Spēles gala rezultāts (mājinieki:viesi); saite uz protokolu",
+            paskaidr={"Izvēle": "The bet the algorithm selected (saved before the game, not changed later)",
+                      "Koef.": "Odds at the time of selection (best available EU bookmaker odds)",
+                      "Lēmums %": "Probability used for EV and stake (1X2, incl. OT, ±1.5 – model pulled toward the market)",
+                      "EV %": "Expected value at the time of selection", "Likme %": "Share of bankroll (¼ Kelly × confidence, 1–5 %)",
+                      "Rezultāts": "W – win, L – loss, P – push (stake returned); totals and ±1.5 – full game incl. OT/SO, 1X2 – regulation",
+                      "Gala": "Final score (home:away); link to the game summary",
                       "Peļņa (vien.)": f"Peļņa vienībās ar Kelly likmi (bankrols {picks.BANKROLLS:.0f})",
-                      "CLV %": "Mūsu koeficients pret tirgus taisnīgo koeficientu pēdējā ielādē pirms spēles: + = pārspējām noslēguma līniju"})
-    st.download_button("Lejupielādēt vēsturi (CSV)", data=a.to_csv(index=False).encode("utf-8"), file_name="nhl_picks_vesture.csv",
+                      "CLV %": "Our odds vs the market's fair odds at the last load before the game: + = we beat the closing line"})
+    st.download_button("Download history (CSV)", data=a.to_csv(index=False).encode("utf-8"), file_name="nhl_picks_vesture.csv",
                        mime="text/csv", key="picks_csv")
 
 
@@ -2481,7 +2481,7 @@ def picks_parbaudes_bloks():
     for t, x in (d.get("tirgi") or {}).items():
         a_, b_ = x.get("apmaciba") or {}, x.get("parbaude") or {}
         lim = x.get("limenis") or ("pilns" if x.get("iesl") else "izslēgts")
-        statuss = {"pilns": "✓ ieslēgts", "novērošana": "◐ novērošana (max 2 % likme)"}.get(lim, f"izslēgts – {x.get('iemesls', '')}")
+        statuss = {"pilns": "✓ on", "novērošana": "◐ observation (max 2 % stake)"}.get(lim, f"izslēgts – {x.get('iemesls', '')}")
         k_ = x.get("kopa") or {}
         rindas.append({"Tirgus": picks.TIRGU_NOS.get(t, t), "Statuss": statuss,
                        "Modeļa svars": x.get("svars"), "Min. EV %": (x["min_ev"] * 100) if x.get("min_ev") is not None else None,
@@ -2492,12 +2492,12 @@ def picks_parbaudes_bloks():
     if rindas:
         rtabula(pd.DataFrame(rindas), hide_index=True, kartot=False,
                 column_config={k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Min. EV %", "Apmācība: ROI %", "Pārbaude: ROI %", "± (1 SE) %", "Kopā: ROI %")},
-                paskaidr={"Modeļa svars": "Lēmuma varbūtība = svars × modelis + (1 − svars) × tirgus",
-                          "Apmācība: ROI %": "Vienādas likmes ar noslēguma koeficientiem sezonās, uz kurām izvēlēti parametri",
-                          "Pārbaude: ROI %": "Tas pats jaunākajā sezonā, kas parametru izvēlē netika izmantota (godīgais rezultāts)",
-                          "± (1 SE) %": "Standartkļūda: ROI nejaušības robeža – ja ROI ir mazāks par to, rezultāts var būt nejaušs",
-                          "Kopā: ROI %": "Visas sezonas kopā (informācijai; optimistisks, jo apmācības daļā iestatījumi izvēlēti kā labākie)",
-                          "Statuss": "✓ ieslēgts – pelnošs abos posmos un pārbaudes sezonā ROI > 1 standartkļūda; ◐ novērošana – pelnošs abos posmos, bet vēl ne drošs, likmes max 2 %"})
+                paskaidr={"Modeļa svars": "Decision probability = weight × model + (1 − weight) × market",
+                          "Apmācība: ROI %": "Flat stakes at closing odds in the seasons used to choose the parameters",
+                          "Pārbaude: ROI %": "The same in the latest season, which was not used for parameter selection (the honest result)",
+                          "± (1 SE) %": "Standard error: the ROI randomness margin – if ROI is smaller than this, the result may be random",
+                          "Kopā: ROI %": "All seasons together (for information; optimistic, because the settings were chosen as the best on the training part)",
+                          "Statuss": "✓ on – profitable in both stages and test-season ROI > 1 standard error; ◐ observation – profitable in both stages but not yet reliable, stakes max 2 %"})
     b = d.get("bankrols_parbaudes_sezona") or {}
     tirgi = (d.get("parametri") or {}).get("tirgi") or []
     if tirgi:
@@ -2511,13 +2511,13 @@ def picks_parbaudes_bloks():
 
 def lapa_picks(md):
     if picks is None:
-        st.info("Šai sadaļai vajag failu picks.py.")
+        st.info("This section needs the file picks.py.")
         return
     with st.container(key="frinda_pks"):
         skats = izvele("Picks", ["Aktuālie", "Vēsture"], key="pk_skats")
     if skats == "Vēsture":
         picks_vesture()
-        with st.expander("Vēsturiskā pārbaude (iepriekšējās sezonas)"):
+        with st.expander("Historical backtest (previous seasons)"):
             picks_parbaudes_bloks()
     else:
         picks_aktualie(md)
@@ -2553,7 +2553,7 @@ def lapa_prognozes():
                 diena = None
             izvele("", SADALAS, key="prog_sad2")
     if md[1] is None:
-        st.info("Modelim vēl nav datu (ne šīs sezonas, ne DB).")
+        st.info("The model has no data yet (neither this season nor DB).")
         return
     g, mod, (p, meta), rindas, vr, vu = md
     if sadala == "Picks":
@@ -2565,10 +2565,10 @@ def lapa_prognozes():
             modelis_pret_tirgu_bloks()
         return
     if KAL is None or KAL.empty:
-        st.warning("Nav atrasts kalendārs (sezonas/nhl_kalendars.csv).")
+        st.warning("Schedule not found (sezonas/nhl_kalendars.csv).")
         return
     if not dienas:
-        st.info("Kalendārā šobrīd nav nākamo spēļu.")
+        st.info("There are no upcoming games in the schedule right now.")
         return
     speles = next((gg for d, _, gg in dienas if d == diena), dienas[0][2])
 
@@ -2581,7 +2581,7 @@ def lapa_prognozes():
         vardi, ref_pr, liga_kopa = speles_tiesnesi(r["game_id"])
         tk = (ref_pr["kopa"] / liga_kopa) if (vardi and ref_pr is not None and liga_kopa and pd.notna(ref_pr["kopa"])) else 1.0
         nor = modelis.noraidijumi(rindas, home, away, p=p, tiesnesu_koef=tk, tips="PO" if po else "RS")
-        tiesn_txt = ("Tiesneši: " + ", ".join(vardi)) if vardi else "tiesneši vēl nav paziņoti"
+        tiesn_txt = ("Tiesneši: " + ", ".join(vardi)) if vardi else "referees not announced yet"
         tirg = _tirgus_dati(home, away, pr)
         kartites.append(prognozes_karte_html(home, away, sak, tiesn_txt, pr, nor, mod, [(away, vs_a, st_a), (home, vs_h, st_h)], tirg))
         sast = pr["faktori"].get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
@@ -2600,23 +2600,23 @@ def lapa_prognozes():
     kk = []
     if v_mpt and v_mpt.get("speles"):
         lg = v_mpt["logloss"]
-        kk.append(kpi_kartite(T("Precizitāte šosezon"), f'<span class="s">{lg["modelis"]:.3f}</span>',
-                              T("log loss 1X2 · tirgus {} · {} spēles", f'{lg["tirgus_rits"]:.3f}', v_mpt["speles"])))
+        kk.append(kpi_kartite(T("Season accuracy"), f'<span class="s">{lg["modelis"]:.3f}</span>',
+                              T("log loss 1X2 · market {} · {} games", f'{lg["tirgus_rits"]:.3f}', v_mpt["speles"])))
     else:
-        kk.append(kpi_kartite(T("Precizitāte šosezon"), '<span class="s">–</span>', T("arhīvs vēl krājas")))
+        kk.append(kpi_kartite(T("Season accuracy"), '<span class="s">–</span>', T("archive still building")))
     if starpibas:
         d, kom_, pret, pm_, pt_ = max(starpibas, key=lambda z: abs(z[0]))
-        kk.append(kpi_kartite(T("Lielākā atšķirība no tirgus"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
-                              T("ar OT: modelis {}% · tirgus {}% · {} pp", f"{pm_ * 100:.0f}", f"{pt_ * 100:.0f}", f"{d:+.0f}")))
+        kk.append(kpi_kartite(T("Biggest gap vs market"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
+                              T("incl. OT: model {}% · market {}% · {} pp", f"{pm_ * 100:.0f}", f"{pt_ * 100:.0f}", f"{d:+.0f}")))
     else:
-        kk.append(kpi_kartite(T("Lielākā atšķirība no tirgus"), '<span class="s">–</span>', T("koeficientu šīm spēlēm vēl nav")))
-    kk.append(kpi_kartite(T("Sastāva brīdinājumi"), f'<span class="s">{brid_kom}</span>',
-                          T("komandām trūkst svarīgu spēlētāju") if brid_kom else T("svarīgi spēlētāji netrūkst")))
-    kk.append(kpi_kartite(T("Apstiprināti vārtsargi"), f'<span class="s">{vg_apst} / {vg_kopa}</span>', T("pārbaude ik 30 min vakarā")))
+        kk.append(kpi_kartite(T("Biggest gap vs market"), '<span class="s">–</span>', T("no odds for these games yet")))
+    kk.append(kpi_kartite(T("Lineup alerts"), f'<span class="s">{brid_kom}</span>',
+                          T("teams missing key players") if brid_kom else T("no key players missing")))
+    kk.append(kpi_kartite(T("Goalies confirmed"), f'<span class="s">{vg_apst} / {vg_kopa}</span>', T("checked every 30 min in the evening")))
     st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="gk-r">{"".join(kartites)}</div>', unsafe_allow_html=True)
-    st.caption("Prognozes ir matemātisks novērtējums no pieejamajiem datiem (pamatlaiks), nevis garantija.")
-    with st.expander("Kā modelis strādā un cik tas precīzs", expanded=False):
+    st.caption("Predictions are a mathematical estimate from the available data (regulation), not a guarantee.")
+    with st.expander("How the model works and how accurate it is", expanded=False):
         _modela_skaidrojums(p, meta)
 
 
@@ -2639,15 +2639,15 @@ def _liga_dif_suna(v):
 
 
 LIGA_PASK = {
-    "Komanda": "Klikšķis uz komandas atver tās statistiku jaunā cilnē",
-    "PTS": "Punkti: 2 par uzvaru (arī OT un SO), 1 par OT vai SO zaudējumu",
-    "PTS %": "Punkti % – iegūtie punkti no iespējamajiem (2 punkti spēlē)",
-    "GF/GP": "Gūtie vārti spēlē (pamatlaikā)",
-    "GA/GP": "Ielaistie vārti spēlē (pamatlaikā)",
-    "Starp.": "Vārtu starpība (pamatlaikā): gūtie mīnus ielaistie",
-    "PP %": "Vairākuma realizācija: vairākumā gūtie vārti / vairākuma iespējas",
-    "PK %": "Mazākuma nosargāšana: nosargātās reizes / pretinieka vairākuma iespējas",
-    "Pēdējās 5": "Pēdējās 5 spēles (vecākā → jaunākā): W – win, L – loss, O – OT vai SO loss. Uzvedot peli – datums, pretinieks un rezultāts",
+    "Komanda": "Click a team to open its stats in a new tab",
+    "PTS": "Points: 2 for a win (incl. OT and SO), 1 for an OT or SO loss",
+    "PTS %": "Points % – points earned out of possible (2 points per game)",
+    "GF/GP": "Goals for per game (regulation)",
+    "GA/GP": "Goals against per game (regulation)",
+    "Starp.": "Goal differential (regulation): goals for minus goals against",
+    "PP %": "Power play: power-play goals / power-play opportunities",
+    "PK %": "Penalty kill: kills / opponent power-play opportunities",
+    "Pēdējās 5": "Last 5 games (oldest → newest): W – win, L – loss, O – OT or SO loss. Hover for date, opponent and score",
 }
 
 
@@ -2658,28 +2658,28 @@ def lapa_parskats():
     with st.container(key="galva_liga"):
         lapas_virsraksts("standings")
         with st.container(key="gdala_liga"):
-            scope = izvele("", MAK, key="pk_sc", etiketes={"Visas": "Visas spēles", "Izbraukumā": "Viesos"})
+            scope = izvele("", MAK, key="pk_sc", etiketes={"Visas": "All games", "Izbraukumā": "Viesos"})
             logs = izvele("", LOG, key="pk_lg", etiketes={"Visa sezona": "Sezona"})
     konf = _izv_vertiba("pk_konf", KONF, "Līga")
     res = da.kopsavilkums(DF, scope, LOGI[logs])
     if res is not None and not res.empty and konf != "Līga":
         res = res[[KOMANDU_DIVIZIJAS.get(k, ("", ""))[0] == konf for k in res.index]]
     sez = f"{SEZONA // 10000}/{str(SEZONA % 10000)[2:]}" if SEZONA else ""
-    dalas = [T("{} komandas", 0 if res is None else len(res))]
+    dalas = [T("{} teams", 0 if res is None else len(res))]
     if LOGI[logs]:
-        dalas.append(T("pēdējās {} spēles", LOGI[logs]))
+        dalas.append(T("last {} games", LOGI[logs]))
     if scope != "Visas":
-        dalas.append(T("tikai mājas spēles") if scope == "Mājās" else T("tikai izbraukuma spēles"))
-    dalas.append(T("kārtots pēc punktiem"))
+        dalas.append(T("home games only") if scope == "Mājās" else T("tikai izbraukuma spēles"))
+    dalas.append(T("sorted by points"))
     with st.container(key="karte_liga"):
         with st.container(key="kgalva_liga"):
             st.markdown(f'<div class="kg-v">{e(T("{} regulārā sezona", sez))}</div><div class="kg-a">{e(" · ".join(dalas))}</div>',
                         unsafe_allow_html=True)
             kf = st.container(key="kfiltri_liga")
             with kf:
-                izvele("", KONF, key="pk_konf", etiketes={"Austrumu": "Austrumi", "Rietumu": "Rietumi"})
+                izvele("", KONF, key="pk_konf", etiketes={"Austrumu": "Eastern", "Rietumu": "Western"})
         if res is None or res.empty:
-            st.info("Nav datu šim skatam.")
+            st.info("No data for this view.")
             return
         t = res.sort_index().sort_values(["PTS", "GP", "W", "Starpiba", "G"], ascending=[False, True, False, False, False], kind="stable")
         forma = forma_bumbas(DF, 5)
@@ -2713,28 +2713,28 @@ def lapa_parskats():
 # LAPA: SALĪDZINĀT KOMANDAS
 # ============================================================================
 SALIDZ_METRIKAS = [      # (nosaukums, paskaidrojums uzejot ar peli, kolonna, kam labāk ("augsts"/"zems"/"neitrals"), zīmes aiz komata)
-    ("Rezultativitāte", [
-        ("Vārti spēlē", "Vidēji spēlē (pamatlaikā)", "G_sp", "augsts", 2),
-        ("Ielaisti spēlē", "Vidēji spēlē (pamatlaikā)", "Z_sp", "zems", 2),
-        ("Over 6.5", "% – spēļu daļa, kurās abu komandu vārtu summa pamatlaikā ir lielāka par 6.5", "Over65", "neitrals", 0),
-        ("Over 5.5", "% – spēļu daļa, kurās abu komandu vārtu summa pamatlaikā ir lielāka par 5.5", "Over55", "neitrals", 0),
+    ("Scoring", [
+        ("Goals per game", "Average per game (regulation)", "G_sp", "augsts", 2),
+        ("Allowed per game", "Average per game (regulation)", "Z_sp", "zems", 2),
+        ("Over 6.5", "% – share of games where the combined goals of both teams in regulation exceed 6.5", "Over65", "neitrals", 0),
+        ("Over 5.5", "% – share of games where the combined goals of both teams in regulation exceed 5.5", "Over55", "neitrals", 0),
     ]),
     ("Metieni", [
-        ("Metieni vārtos spēlē", "Vidēji spēlē (pamatlaikā)", "SOG_sp", "augsts", 1),
-        ("Pretinieka metieni spēlē", "Vidēji spēlē (pamatlaikā)", "SA_sp", "zems", 1),
+        ("Shots on goal per game", "Average per game (regulation)", "SOG_sp", "augsts", 1),
+        ("Opponent shots per game", "Average per game (regulation)", "SA_sp", "zems", 1),
     ]),
-    ("Vairākums un noraidījumi", [
-        ("Vairākums PP", "% – kopā izvēlētajās spēlēs: vairākumā gūtie vārti / vairākuma iespējas", "PP_pct", "augsts", 1),
-        ("Mazākums PK", "% – kopā izvēlētajās spēlēs: mazākumā nosargātās reizes", "PK_pct", "augsts", 1),
-        ("Noraidījumi spēlē", "Vidēji spēlē (saņemtie, pamatlaikā)", "PEN_sp", "zems", 1),
-        ("Izcīnītie noraidījumi spēlē", "Vidēji spēlē (pretinieka noraidījumi)", "DRAW_sp", "augsts", 1),
+    ("Power play and penalties", [
+        ("Power play PP", "% – total in the selected games: power-play goals / power-play opportunities", "PP_pct", "augsts", 1),
+        ("Penalty kill PK", "% – total in the selected games: share of penalties killed", "PK_pct", "augsts", 1),
+        ("Penalties per game", "Average per game (taken, regulation)", "PEN_sp", "zems", 1),
+        ("Penalties drawn per game", "Average per game (opponent penalties)", "DRAW_sp", "augsts", 1),
     ]),
-    ("Gūtie vārti pa periodiem", [
+    ("Goals scored by period", [
         ("1. periods", "Vidēji spēlē", "G_p1", "augsts", 2),
         ("2. periods", "Vidēji spēlē", "G_p2", "augsts", 2),
         ("3. periods", "Vidēji spēlē", "G_p3", "augsts", 2),
     ]),
-    ("Ielaistie vārti pa periodiem", [
+    ("Goals allowed by period", [
         ("1. periods", "Vidēji spēlē", "Z_p1", "zems", 2),
         ("2. periods", "Vidēji spēlē", "Z_p2", "zems", 2),
         ("3. periods", "Vidēji spēlē", "Z_p3", "zems", 2),
@@ -2834,7 +2834,7 @@ def sez_nos(s):
     return f"{s[:4]}/{s[6:]}"
 
 
-SL_H2H_APJOMI = {"sezona": "Šī sezona", "visas": "Visas sezonas"}
+SL_H2H_APJOMI = {"sezona": "This season", "visas": "All seasons"}
 
 
 def sl_kopsavilkums_no(sub_df):
@@ -2875,7 +2875,7 @@ def sl_h2h_kopsavilkums_html(kreisa, laba, sezona_r, visas_r, filtretas, apjoms)
     """
     e = _html.escape
     nak = _nakama_txt(sl_nakama_savstarpeja(kreisa, laba))
-    rindas = [f"Šī sezona: {_serijas_txt(kreisa, laba, sezona_r)}" if not sezona_r.empty else "Šī sezona: vēl nav spēlējušas"]
+    rindas = [f"Šī sezona: {_serijas_txt(kreisa, laba, sezona_r)}" if not sezona_r.empty else "This season: have not played yet"]
     if apjoms == "visas" and not visas_r.empty:
         sez = sorted(visas_r["sezona"].dropna().astype(int).unique())
         diap = sez_nos(sez[0]) if sez[0] == sez[-1] else f"{sez_nos(sez[0])}–{sez_nos(sez[-1])}"
@@ -3058,7 +3058,7 @@ def sl_celojums_html(kreisa, laba):
             spele = x.sort_values("sakums_lv").iloc[0]
     if spele is None:                                      # nav savstarpējas spēles tuvākajās 2 dienās: tikai attālums starp pilsētām
         c = lokacijas.celojums(kreisa, laba)
-        ikona = "🚌 autobuss" if c["veids"] == "autobuss" else "✈️ lidojums"
+        ikona = "🚌 bus" if c["veids"] == "autobuss" else "✈️ flight"
         tz = c["laika_joslu_starpiba_h"]
         tz_t = f" · laika joslu starpība {abs(tz):g} h" if tz else ""
         return (f'<div class="cel"><div class="cel-h">CEĻOJUMS</div>'
@@ -3098,12 +3098,12 @@ def sl_celojums_html(kreisa, laba):
         if sp7 >= 3:
             brid.append(f"{sp7 + 1}. spēle 7 dienās")
         if km == 0:
-            galv, apaksa = "Nav jāceļo", ("mājās" if no_majam else "pēdējā spēle šeit pat")
+            galv, apaksa = "No travel", ("mājās" if no_majam else "last game here as well")
         else:
             ikona = "🚌" if km <= lokacijas.AUTOBUSA_LIMITS_KM else "✈️"
             galv, apaksa = f"{km:,} km".replace(",", " "), (f"{ikona} {_cel_laiks(laiks)} · {e(_cel_pilseta(no))} → {e(_cel_pilseta(majas))}"
                                                              + (" (no mājām)" if no_majam and fk.get("iepriekspeja_vieta") else ""))
-        atp = ("spēle otro dienu pēc kārtas" if b2b else (f"atpūta {dienas - 1} d." if dienas else "pirmā spēle"))
+        atp = ("game on the second day in a row" if b2b else (f"atpūta {dienas - 1} d." if dienas else "first game"))
         tz_t = f" · laika josla {'+' if tz > 0 else '−'}{abs(tz):g} h" if tz else ""
         cls = "krit" if krit else ("brid" if brid else "")
         pared = ""
@@ -3182,15 +3182,15 @@ def lapa_salidzinat():
                 kom_a, kom_b = rulli.izvele(komandas, (a0, b0), key="sl_rulli")
         else:                                                # rezerves variants, ja rulli.py nav augšupielādēts
             c1, c2 = st.columns(2)
-            kom_a = c1.selectbox("Pirmā komanda", kodi, index=kodi.index(a0), format_func=komandas_etikete, key="sl_sel_a")
-            kom_b = c2.selectbox("Otrā komanda", kodi, index=kodi.index(b0), format_func=komandas_etikete, key="sl_sel_b")
+            kom_a = c1.selectbox("First team", kodi, index=kodi.index(a0), format_func=komandas_etikete, key="sl_sel_a")
+            kom_b = c2.selectbox("Second team", kodi, index=kodi.index(b0), format_func=komandas_etikete, key="sl_sel_b")
         if kom_a == kom_b:
-            st.caption("Izvēlies divas dažādas komandas.")
+            st.caption("Choose two different teams.")
         for k_ in ("teams", "a", "b"):                      # izvēles skatā adresē komandu nav: /compare
             if k_ in st.query_params:
                 del st.query_params[k_]
         with st.container(key="sl_poga_josla"):          # moderna tumša poga lapas vidū (nevis pa visu platumu)
-            st.button("Salīdzināt", disabled=(kom_a == kom_b), on_click=_sl_salidzinat, args=(kom_a, kom_b), key="sl_poga")
+            st.button("Compare", disabled=(kom_a == kom_b), on_click=_sl_salidzinat, args=(kom_a, kom_b), key="sl_poga")
         return
 
     # 2) salīdzinājums: rullīši pazūd; virsraksts [mājinieki] [VS + maiņas poga] [viesi], zem nosaukumiem katrai komandai Mājās/Izbraukumā
@@ -3243,7 +3243,7 @@ def lapa_salidzinat():
             st.markdown('<div class="cmp-vs">VS</div>', unsafe_allow_html=True)
             with st.container(key="sl_maina"):
                 st.markdown(f'<img class="maina-ik" src="{MAINA_IKONA}" alt="Salīdzināt citas komandas">', unsafe_allow_html=True)
-                st.button("Salīdzināt citas komandas", key="sl_maina_poga", on_click=_sl_citas)
+                st.button("Compare other teams", key="sl_maina_poga", on_click=_sl_citas)
         with st.container(key="cmp_ca"):
             st.markdown(sl_komanda_html(away, "b", gp(away), int(b["GP"]) if b is not None else 0, False), unsafe_allow_html=True)
             if not h2h:
@@ -3435,7 +3435,7 @@ def _tk_set(key, k, dilst, atslegt=False):
 def _kartosanas_izvele(key, opcijas, izv):
     """Moderna kārtošanas izvēlne virs tabulas: neliela tumša poga "⇅ Kārtot: Kolonna ↓", kas atver izvēlni ar kolonnām un virzienu."""
     k0, d0 = izv if izv else (None, True)
-    etik = f"⇅  {opcijas[k0]}  {'↓' if d0 else '↑'}" if k0 in opcijas else "⇅  Kārtot"
+    etik = f"⇅  {opcijas[k0]}  {'↓' if d0 else '↑'}" if k0 in opcijas else "⇅  Sort"
     with st.container(key=f"tbs_{key}"):
         try:
             pop = st.popover(etik)
@@ -3450,10 +3450,10 @@ def _kartosanas_izvele(key, opcijas, izv):
                                   args=(key, k, d0, k == k0))              # atkārtots klikšķis uz aktīvās kolonnas – atpakaļ uz noklusējumu
                 st.markdown('<div class="tbm-lab">Secība</div>', unsafe_allow_html=True)
                 with st.container(key=f"tbmd_{key}"):
-                    st.button("↓ No lielākā", key=f"{key}__dl", type="primary" if (k0 and d0) else "secondary", on_click=_tk_set, args=(key, k0 or next(iter(opcijas)), True))
-                    st.button("↑ No mazākā", key=f"{key}__dm", type="primary" if (k0 and not d0) else "secondary", on_click=_tk_set, args=(key, k0 or next(iter(opcijas)), False))
+                    st.button("↓ Highest first", key=f"{key}__dl", type="primary" if (k0 and d0) else "secondary", on_click=_tk_set, args=(key, k0 or next(iter(opcijas)), True))
+                    st.button("↑ Lowest first", key=f"{key}__dm", type="primary" if (k0 and not d0) else "secondary", on_click=_tk_set, args=(key, k0 or next(iter(opcijas)), False))
                     if k0:
-                        st.button("✕ Noklusējums", key=f"{key}__dr", on_click=_tk_set, args=(key, None, True))
+                        st.button("✕ Default", key=f"{key}__dr", on_click=_tk_set, args=(key, None, True))
 
 
 def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=(), burbuli=None, bur_kol=None, platas=(), indekss=False, kartot=True,
@@ -3474,7 +3474,7 @@ def df_html(df, config=None, formati=None, prog=None, paskaidr=None, logo_kol=()
     if df is None or df.empty:
         if atgriezt:
             return ""
-        st.info("Nav datu šim skatam.")
+        st.info("No data for this view.")
         return
     e = _html.escape
     config, formati, prog, paskaidr = config or {}, formati or {}, prog or {}, paskaidr or {}
@@ -3623,16 +3623,16 @@ def lapa_periodi():
     lapas_virsraksts("periods")
     augsa = st.container()
     with st.container(key="frinda_per"):
-        p = int(izvele("Hokeja periods", ["1. periods", "2. periods", "3. periods"], key="per_p")[0])
+        p = int(izvele("Hockey period", ["1. periods", "2. periods", "3. periods"], key="per_p")[0])
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="per_scope")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="per_logs")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="per_logs")
     kolonna = ["Starpiba", "G"]                            # noklusējuma secība (vienādai starpībai – vairāk gūto); citu – tabulas izvēlnē "Kārtot"
     kartes_p = []
     for pp in (1, 2, 3):                                   # labākās komandas katrā periodā pēc vidēji gūtajiem vārtiem
         tp_ = da.periodu_tabula(DF, pp, scope, LOGI[logs])
         kartes_p.append(kom_kartes(tp_, "G_sp", f"{pp}. periods – vidēji gūti", lambda v: _sk(v, 2), seciba=[("Starpiba", True)]))
     kp_ = da.kopsavilkums(DF, scope, LOGI[logs])
-    kartes_p.append(kom_kartes(kp_, "G_sp", "Pamatlaikā kopā – vidēji gūti", lambda v: _sk(v, 2), seciba=[("Starpiba", True)]))
+    kartes_p.append(kom_kartes(kp_, "G_sp", "Regulation total – average scored", lambda v: _sk(v, 2), seciba=[("Starpiba", True)]))
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes_p), unsafe_allow_html=True)
     res = da.periodu_tabula(DF, p, scope, LOGI[logs])
@@ -3688,9 +3688,9 @@ def lapa_forma():
 def lapa_over_under():
     lapas_virsraksts("over-under")
     with st.container(key="frinda_ou"):
-        linija = float(izvele("Līnija", ["5.5", "6.5", "7.5"], default="6.5", key="ou_l"))
+        linija = float(izvele("Line", ["5.5", "6.5", "7.5"], default="6.5", key="ou_l"))
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="ou_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", default="Pēdējās 10", key="ou_n")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", default="Pēdējās 10", key="ou_n")
     res = da.over_under(DF, linija, scope, LOGI[logs])
     kol = ["Over_pct", "Over", "Vid_kopa"]                 # noklusējums: Over % (vienādiem – vairāk vidēji vārtu spēlē augstāk); citu – izvēlnē "Kārtot"
     n_ = LOGI[logs]
@@ -3717,21 +3717,21 @@ def lapa_powerplay():
     augsa = st.container()
     with st.container(key="frinda_pp"):
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="pp_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="pp_n")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="pp_n")
     kol = ["PP_pct", "PPG"]                                # noklusējums: PP % (vienādiem – vairāk vārtu); citu secību – izvēlnē "Kārtot"
     n_ = LOGI[logs]
     res = da.kopsavilkums(DF, scope, n_)
     if res.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     pari, _ = _apakskopa_pari(scope, n_)
     tp = spelētaju_situacijas_topi("pp", pari)
-    kartes = [spel_kartes(tp, "P", "Punkti vairākumā", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
-              spel_kartes(tp, "G", "Vārti vairākumā"), spel_kartes(tp, "A", "Piespēles vairākumā"),
-              kom_kartes(res, "PP_pct", "PP % (komandas)", lambda v: f"{v:.1f}%", lambda k: f" · {int(res.loc[k, 'PPG'])}/{int(res.loc[k, 'PP_opp'])}",
+    kartes = [spel_kartes(tp, "P", "Power-play points", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
+              spel_kartes(tp, "G", "Power-play goals"), spel_kartes(tp, "A", "Power-play assists"),
+              kom_kartes(res, "PP_pct", "PP % (teams)", lambda v: f"{v:.1f}%", lambda k: f" · {int(res.loc[k, 'PPG'])}/{int(res.loc[k, 'PP_opp'])}",
                          filtrs=lambda x: x["PP_opp"] > 0, seciba=[("PPG", True)],
                          tip_f=lambda k: f"{int(res.loc[k, 'PPG'])} vārti no {int(res.loc[k, 'PP_opp'])} vairākumiem"),
-              kom_kartes(res, "PPG", "PP vārti (komandas)", lambda v: f"{int(v)}", seciba=[("PP_pct", True)])]
+              kom_kartes(res, "PPG", "PP goals (teams)", lambda v: f"{int(v)}", seciba=[("PP_pct", True)])]
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
     burbuli = None
@@ -3755,10 +3755,10 @@ def noraidijumu_topi_html(scope, n):
     kartes = []
     if t is not None and not t.empty:
         f2 = lambda v: _sk(v, 2)                                                                  # noqa: E731
-        kartes += [kom_kartes(t, "s_kopa", "Noraidījumi spēlē (komandas)", f2),
-                   kom_kartes(t, "s_1", "1. periodā (komandas, vidēji)", f2),
-                   kom_kartes(t, "s_2", "2. periodā (komandas, vidēji)", f2),
-                   kom_kartes(t, "s_3", "3. periodā (komandas, vidēji)", f2)]
+        kartes += [kom_kartes(t, "s_kopa", "Penalties per game (teams)", f2),
+                   kom_kartes(t, "s_1", "1st period (teams, average)", f2),
+                   kom_kartes(t, "s_2", "2nd period (teams, average)", f2),
+                   kom_kartes(t, "s_3", "3rd period (teams, average)", f2)]
     sk_ = ielasit_papildu("speletaji", VERSIJA)
     if sk_ is not None and not sk_.empty:
         pari, _ = _apakskopa_pari(scope, n)
@@ -3776,10 +3776,10 @@ def noraidijumu_topi_html(scope, n):
             if "N" in g.columns:
                 g["N_sp"] = g["N"] / g["GP"]
                 min_gp = 3 if g["GP"].max() >= 5 else 1
-                kartes += [spl("N_sp", "Noraidījumi vidēji spēlē (spēlētājs)", lambda v: _sk(v, 2), filtrs=lambda y: y["GP"] >= min_gp,
+                kartes += [spl("N_sp", "Penalties per game (player)", lambda v: _sk(v, 2), filtrs=lambda y: y["GP"] >= min_gp,
                                tip=lambda r: f"{int(r.N)} noraidījumi {int(r.GP)} spēlēs"),
-                           spl("N", "Visvairāk noraidījumu (spēlētājs)", lambda v: f"{int(v)}")]
-            kartes.append(spl("PIM", "Visvairāk sodu minūšu (spēlētājs)", lambda v: f"{int(v)}"))
+                           spl("N", "Most penalties (player)", lambda v: f"{int(v)}")]
+            kartes.append(spl("PIM", "Most penalty minutes (player)", lambda v: f"{int(v)}"))
     return top_kartes_html(kartes)
 
 
@@ -3788,11 +3788,11 @@ def lapa_noraidijumi():
     augsa = st.container()
     with st.container(key="frinda_nr"):
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="nr_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="nr_n")
-        perioda = sledzis("Hokeja periods", ["1. periods", "2. periods", "3. periods"], "Visi periodi", key="nr_p")
-        metrika = izvele("Rādītājs", ["Noraidījumu skaits", "Sodu minūtes"], key="nr_m")
-        vertiba = sledzis("Vērtība", ["Vidēji spēlē"], "Kopā", default="Vidēji spēlē", key="nr_v")
-        veids = izvele("Veids", ["Saņemtie", "Izcīnītie"], key="nr_k")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="nr_n")
+        perioda = sledzis("Hockey period", ["1. periods", "2. periods", "3. periods"], "Visi periodi", key="nr_p")
+        metrika = izvele("Stat", ["Noraidījumu skaits", "Sodu minūtes"], key="nr_m")
+        vertiba = sledzis("Value", ["Vidēji spēlē"], "Kopā", default="Vidēji spēlē", key="nr_v")
+        veids = izvele("Type", ["Saņemtie", "Izcīnītie"], key="nr_k")
 
     mkods = "skaits" if metrika == "Noraidījumu skaits" else "minutes"
     videji = vertiba == "Vidēji spēlē"
@@ -3801,12 +3801,12 @@ def lapa_noraidijumi():
     res = da.noraidijumu_tabula(DF, scope, LOGI[logs], mkods, videji)
 
     mtxt = "noraidījumu skaits" if mkods == "skaits" else "sodu minūtes"
-    vtxt = "vidēji vienā spēlē" if videji else "kopā izvēlētajās spēlēs"
-    ptxt = {"kopa": "pamatlaikā (1.–3. periods kopā, bez papildlaika)", 1: "1. periodā", 2: "2. periodā", 3: "3. periodā"}
+    vtxt = "average per game" if videji else "total in the selected games"
+    ptxt = {"kopa": "in regulation (periods 1–3 combined, excluding overtime)", 1: "in the 1st period", 2: "in the 2nd period", 3: "in the 3rd period"}
     pkarte = {"Kopā": "kopa", "1. periods": 1, "2. periods": 2, "3. periods": 3}
 
     def apraksts(k, p):
-        v = "komandas saņemtie (paša sodi)" if k == "s" else "komandas izcīnītie (pretinieka sodi pret šo komandu)"
+        v = "taken by the team (own penalties)" if k == "s" else "drawn by the team (opponent penalties against this team)"
         return f"{T(mtxt[0].upper() + mtxt[1:])} {T(ptxt[p])}: {T(v)}, {T(vtxt)}"
 
     if perioda == "Visi periodi":
@@ -3932,19 +3932,19 @@ KOMANDU_DIVIZIJAS = {**{k: ("Austrumu", "Atlantijas") for k in ("BOS", "BUF", "D
 KOMANDAS_DZ_GRUPAS = [   # padziļinātā statistika pa tēmām: (nosaukums, kolonna, zīmes aiz komata, vai labāk augsts (None = bez vietas))
     ("Rezultāti", [("Spēles", "GP", 0, None), ("Win", "W", 0, True), ("Loss", "L", 0, False), ("OT loss / SO loss", "OTL", 0, None),
                    ("Punkti", "PTS", 0, True), ("Punkti %", "PTS_pct", 1, True)]),
-    ("Vārti", [("Gūtie vārti", "G", 0, True), ("Ielaistie vārti", "Z", 0, False), ("Vārtu starpība", "Starpiba", 0, True),
-               ("Vārti spēlē", "G_sp", 2, True), ("Ielaisti spēlē", "Z_sp", 2, False), ("Over 6.5 %", "Over65", 0, None), ("Over 5.5 %", "Over55", 0, None)]),
-    ("Vārti pa periodiem (vidēji spēlē)", [("Gūti 1. periodā", "G_p1", 2, True), ("Gūti 2. periodā", "G_p2", 2, True), ("Gūti 3. periodā", "G_p3", 2, True),
-                                           ("Ielaisti 1. periodā", "Z_p1", 2, False), ("Ielaisti 2. periodā", "Z_p2", 2, False), ("Ielaisti 3. periodā", "Z_p3", 2, False)]),
-    ("Metieni", [("Metieni spēlē", "SOG_sp", 1, True), ("Pretinieka metieni spēlē", "SA_sp", 1, False), ("Metienu daļa %", "SOG_dala", 1, True)]),
-    ("xG (paredzamie vārti, vidēji spēlē)", [("xG spēlē", "xGF_sp", 2, True), ("xG pret spēlē", "xGA_sp", 2, False), ("xG daļa %", "xG_pct", 1, True)]),
-    ("Vairākums un mazākums", [("Vairākums PP %", "PP_pct", 1, True), ("Vairākuma vārti", "PPG", 0, True), ("Vairākuma iespējas", "PP_opp", 0, None),
-                               ("Vairākuma metieni", "PP_sog", 0, True), ("Mazākums PK %", "PK_pct", 1, True), ("Ielaisti mazākumā", "PPG_pret", 0, False),
+    ("Vārti", [("Goals scored", "G", 0, True), ("Goals allowed", "Z", 0, False), ("Goal difference", "Starpiba", 0, True),
+               ("Goals per game", "G_sp", 2, True), ("Allowed per game", "Z_sp", 2, False), ("Over 6.5 %", "Over65", 0, None), ("Over 5.5 %", "Over55", 0, None)]),
+    ("Goals by period (average per game)", [("Scored in 1st period", "G_p1", 2, True), ("Scored in 2nd period", "G_p2", 2, True), ("Scored in 3rd period", "G_p3", 2, True),
+                                           ("Allowed in 1st period", "Z_p1", 2, False), ("Allowed in 2nd period", "Z_p2", 2, False), ("Allowed in 3rd period", "Z_p3", 2, False)]),
+    ("Metieni", [("Shots per game", "SOG_sp", 1, True), ("Opponent shots per game", "SA_sp", 1, False), ("Metienu daļa %", "SOG_dala", 1, True)]),
+    ("xG (expected goals, average per game)", [("xG per game", "xGF_sp", 2, True), ("xG against per game", "xGA_sp", 2, False), ("xG share %", "xG_pct", 1, True)]),
+    ("Power play and penalty kill", [("Power play PP %", "PP_pct", 1, True), ("Power-play goals", "PPG", 0, True), ("Power-play opportunities", "PP_opp", 0, None),
+                               ("Power-play shots", "PP_sog", 0, True), ("Penalty kill PK %", "PK_pct", 1, True), ("Shorthanded goals allowed", "PPG_pret", 0, False),
                                ("Mazākuma reizes", "PP_opp_pret", 0, None)]),
-    ("Noraidījumi", [("Noraidījumi spēlē", "PEN_sp", 1, False), ("Sodu minūtes spēlē", "PIM_sp", 1, False),
-                     ("Izcīnītie noraidījumi spēlē", "DRAW_sp", 1, True), ("Noraidījumu starpība spēlē", "PEN_starpiba", 2, False)]),
-    ("Spēles stils (vidēji spēlē)", [("Sitieni", "hits", 1, None), ("Bloķētie metieni", "blocked", 1, None), ("Ripas zaudējumi", "giveaways", 1, False),
-                                    ("Ripas atņemšanas", "takeaways", 1, True), ("Iemetieni %", "fo_pct", 1, True)]),
+    ("Noraidījumi", [("Penalties per game", "PEN_sp", 1, False), ("Penalty minutes per game", "PIM_sp", 1, False),
+                     ("Penalties drawn per game", "DRAW_sp", 1, True), ("Penalty difference per game", "PEN_starpiba", 2, False)]),
+    ("Playing style (average per game)", [("Hits", "hits", 1, None), ("Blocked shots", "blocked", 1, None), ("Giveaways", "giveaways", 1, False),
+                                    ("Takeaways", "takeaways", 1, True), ("Faceoffs %", "fo_pct", 1, True)]),
 ]
 
 
@@ -4397,7 +4397,7 @@ def lapa_komanda():
         st.query_params["team"] = kom
     tdf = DF[DF["komanda"] == kom]
     if tdf.empty:
-        st.warning("Šai komandai vēl nav datu.")
+        st.warning("No data for this team yet.")
         return
     e = _html.escape
     liga = da.kopsavilkums(DF, "Visas", None)
@@ -4436,11 +4436,11 @@ def lapa_komanda():
 
     with t_gal:                                           # svarīgākie rādītāji
         kartes = [
-            ("Bilance (W-L-OTL)", f"{int(kop['W'])}-{int(kop['L'])}-{int(kop['OTL'])}", f"{int(kop['PTS'])} punkti · {kop['PTS_pct']:.0f}%", vieta("PTS_pct")),
-            ("Vārti spēlē", _sk(kop["G_sp"], 2), f"kopā {int(kop['G'])}", vieta("G_sp")),
-            ("Ielaisti spēlē", _sk(kop["Z_sp"], 2), f"kopā {int(kop['Z'])}", vieta("Z_sp", False)),
-            ("Vārtu starpība", f"{int(kop['Starpiba']):+d}", f"{int(kop['GP'])} spēlēs", vieta("Starpiba")),
-            ("Metieni spēlē", _sk(kop["SOG_sp"], 1), f"pretinieki {_sk(kop['SA_sp'], 1)}", vieta("SOG_sp")),
+            ("Record (W-L-OTL)", f"{int(kop['W'])}-{int(kop['L'])}-{int(kop['OTL'])}", f"{int(kop['PTS'])} punkti · {kop['PTS_pct']:.0f}%", vieta("PTS_pct")),
+            ("Goals per game", _sk(kop["G_sp"], 2), f"kopā {int(kop['G'])}", vieta("G_sp")),
+            ("Allowed per game", _sk(kop["Z_sp"], 2), f"kopā {int(kop['Z'])}", vieta("Z_sp", False)),
+            ("Goal difference", f"{int(kop['Starpiba']):+d}", f"{int(kop['GP'])} spēlēs", vieta("Starpiba")),
+            ("Shots per game", _sk(kop["SOG_sp"], 1), f"pretinieki {_sk(kop['SA_sp'], 1)}", vieta("SOG_sp")),
         ]
         try:                                              # xG (paredzamie vārti) no metienu datiem; bez metieniem / modeļa – kartītes netiek rādītas
             gx = komandu_xg(DF)
@@ -4448,19 +4448,19 @@ def lapa_komanda():
                 x_ = gx.loc[kom]
                 vx = lambda kol, aug=True: int(gx[kol].rank(ascending=not aug, method="min").loc[kom])     # noqa: E731
                 d_g, d_z = kop["G_sp"] - x_["xGF_sp"], kop["Z_sp"] - x_["xGA_sp"]
-                kartes += [("xG spēlē", _sk(x_["xGF_sp"], 2), f"gūti {_sk(kop['G_sp'], 2)} ({d_g:+.2f} pret xG)", vx("xGF_sp"),
+                kartes += [("xG per game", _sk(x_["xGF_sp"], 2), f"gūti {_sk(kop['G_sp'], 2)} ({d_g:+.2f} pret xG)", vx("xGF_sp"),
                             "Paredzamie vārti (expected goals) vidēji spēlē: cik vārtus komanda “būtu pelnījusi” gūt pēc savu metienu kvalitātes "
                             "(attālums, leņķis, metiena veids, atlēciens). Gūti vairāk nekā xG = laba realizācija vai veiksme"),
-                           ("xG pret spēlē", _sk(x_["xGA_sp"], 2), f"ielaisti {_sk(kop['Z_sp'], 2)} ({d_z:+.2f} pret xG)", vx("xGA_sp", False),
-                            "Paredzamie vārti, ko komanda pieļauj pretiniekam vidēji spēlē (mazāk = labāka aizsardzība). Ielaisti mazāk nekā xG = labs vārtsargs vai veiksme"),
-                           ("xG daļa %", _sk(x_["xG_pct"], 1), f"xG {x_['xGF']:.1f} : {x_['xGA']:.1f} kopā", vx("xG_pct"),
-                            "Komandas xG / (komandas xG + pretinieku xG). Virs 50% = komanda rada bīstamākas iespējas nekā pieļauj – labs ilgtermiņa formas rādītājs")]
+                           ("xG against per game", _sk(x_["xGA_sp"], 2), f"ielaisti {_sk(kop['Z_sp'], 2)} ({d_z:+.2f} pret xG)", vx("xGA_sp", False),
+                            "Expected goals the team allows the opponent per game (lower = better defense). Allowing fewer than xG = a good goalie or luck"),
+                           ("xG share %", _sk(x_["xG_pct"], 1), f"xG {x_['xGF']:.1f} : {x_['xGA']:.1f} kopā", vx("xG_pct"),
+                            "Team xG / (team xG + opponent xG). Above 50% = the team creates more dangerous chances than it allows – a good long-term indicator of form")]
         except Exception:
             pass
         kartes += [
-            ("Vairākums PP %", _sk(kop["PP_pct"], 1) if pd.notna(kop["PP_pct"]) else "–", f"{int(kop['PPG'])}/{int(kop['PP_opp'])} vārti", vieta("PP_pct")),
-            ("Mazākums PK %", _sk(kop["PK_pct"], 1) if pd.notna(kop["PK_pct"]) else "–", f"ielaisti {int(kop['PPG_pret'])}", vieta("PK_pct")),
-            ("Noraidījumi spēlē", _sk(kop["PEN_sp"], 1), f"izcīnīti {_sk(kop['DRAW_sp'], 1)}", vieta("PEN_sp", False)),
+            ("Power play PP %", _sk(kop["PP_pct"], 1) if pd.notna(kop["PP_pct"]) else "–", f"{int(kop['PPG'])}/{int(kop['PP_opp'])} vārti", vieta("PP_pct")),
+            ("Penalty kill PK %", _sk(kop["PK_pct"], 1) if pd.notna(kop["PK_pct"]) else "–", f"ielaisti {int(kop['PPG_pret'])}", vieta("PK_pct")),
+            ("Penalties per game", _sk(kop["PEN_sp"], 1), f"izcīnīti {_sk(kop['DRAW_sp'], 1)}", vieta("PEN_sp", False)),
         ]
         try:                                              # papildlaika un metienu sēriju bilances (no sadaļas OT / SO)
             go = otso_kopsavilkums("Visas", None)
@@ -4505,7 +4505,7 @@ def lapa_komanda():
         Lp = da.speletaju_lideri(sk_k) if sk_k is not None and not sk_k.empty else pd.DataFrame()
         Lg = da.vartsargu_lideri(vg_k) if vg_k is not None and not vg_k.empty else pd.DataFrame()
         if Lp.empty and Lg.empty:
-            st.info("Šai komandai spēlētāju datu vēl nav.")
+            st.info("No player data for this team yet.")
         else:
             def toi_t(m):
                 return f"{int(m)}:{int(round((m - int(m)) * 60)):02d}" if pd.notna(m) else "–"
@@ -4530,16 +4530,16 @@ def lapa_komanda():
             ar_zimi = lambda v: f"{int(v):+d}"                                                # noqa: E731
             kartes_p = [lideru_karte("Punkti", Lp, "P", "Speletajs", vesels), lideru_karte("Vārti", Lp, "G", "Speletajs", vesels),
                         lideru_karte("Piespēles", Lp, "A", "Speletajs", vesels), lideru_karte("+/-", Lp, "PM", "Speletajs", ar_zimi),
-                        lideru_karte("Metieni vārtos", Lp, "SOG", "Speletajs", vesels), lideru_karte("Vairākuma vārti", Lp, "PPG", "Speletajs", vesels),
-                        lideru_karte("Sitieni", Lp, "HIT", "Speletajs", vesels), lideru_karte("Bloķētie metieni", Lp, "BLK", "Speletajs", vesels),
-                        lideru_karte("Laiks laukumā (vidēji)", Lp, "TOI", "Speletajs", toi_t), lideru_karte("Sodu minūtes", Lp, "PIM", "Speletajs", vesels)]
+                        lideru_karte("Metieni vārtos", Lp, "SOG", "Speletajs", vesels), lideru_karte("Power-play goals", Lp, "PPG", "Speletajs", vesels),
+                        lideru_karte("Hits", Lp, "HIT", "Speletajs", vesels), lideru_karte("Blocked shots", Lp, "BLK", "Speletajs", vesels),
+                        lideru_karte("Time on ice (average)", Lp, "TOI", "Speletajs", toi_t), lideru_karte("Sodu minūtes", Lp, "PIM", "Speletajs", vesels)]
             st.markdown('<p class="ld-h">Laukuma spēlētāji</p><div class="kpi-grid">' + "".join(x for x in kartes_p if x) + "</div>", unsafe_allow_html=True)
             if not Lg.empty:
                 min_v = 1 if Lg["GP"].max() < 3 else 2                         # atvairīto % un GAA: vārtsargi ar vismaz 2 spēlēm (sezonas sākumā 1)
-                kartes_g = [lideru_karte("Atvairīto metienu %", Lg, "SVpct", "Vartsargs", lambda v: f"{v:.1f}%", True, min_v),
-                            lideru_karte("Ielaisti vidēji (GAA)", Lg, "GAA", "Vartsargs", lambda v: f"{v:.2f}", False, min_v),
+                kartes_g = [lideru_karte("Save %", Lg, "SVpct", "Vartsargs", lambda v: f"{v:.1f}%", True, min_v),
+                            lideru_karte("Goals against average (GAA)", Lg, "GAA", "Vartsargs", lambda v: f"{v:.2f}", False, min_v),
                             lideru_karte("Win", Lg, "W", "Vartsargs", vesels),
-                            lideru_karte("Atvairītie metieni", Lg, "SV", "Vartsargs", vesels)]
+                            lideru_karte("Shots saved", Lg, "SV", "Vartsargs", vesels)]
                 st.markdown('<p class="ld-h">Vārtsargi</p><div class="kpi-grid">' + "".join(x for x in kartes_g if x) + "</div>", unsafe_allow_html=True)
 
     with t_par:                                           # komandas informācija
@@ -4557,10 +4557,10 @@ def lapa_komanda():
         km = da.kopsavilkums(tdf, "Mājās").iloc[0] if not tdf[tdf["majas"] == 1].empty else None
         kv = da.kopsavilkums(tdf, "Izbraukumā").iloc[0] if not tdf[tdf["majas"] == 0].empty else None
         bil = lambda k: f"{int(k['W'])}-{int(k['L'])}-{int(k['OTL'])}" if k is not None else "–"     # noqa: E731
-        info = [("Nosaukums", da.pilns_nosaukums(kom)), ("Saīsinājums", kom), ("Konference", konf), ("Divīzija", div),
-                ("Pilsēta", ", ".join(T(x) for x in (lok.get("pilseta"), lok.get("valsts")) if x)), ("Arēna", lok.get("arena", "")),
-                ("Laika josla", tz_t), ("Sezonā aizvadītas", f"{int(kop['GP'])} spēles"),
-                ("Bilance mājās", bil(km)), ("Bilance viesos", bil(kv))]
+        info = [("Nosaukums", da.pilns_nosaukums(kom)), ("Abbreviation", kom), ("Conference", konf), ("Division", div),
+                ("City", ", ".join(T(x) for x in (lok.get("pilseta"), lok.get("valsts")) if x)), ("Arena", lok.get("arena", "")),
+                ("Time zone", tz_t), ("Games played this season", f"{int(kop['GP'])} spēles"),
+                ("Home record", bil(km)), ("Away record", bil(kv))]
         st.markdown('<div class="ki">' + "".join(f'<div class="ki-r"><span>{e(l)}</span><b>{e(str(v))}</b></div>' for l, v in info if v) + "</div>",
                     unsafe_allow_html=True)
 
@@ -4590,7 +4590,7 @@ def lapa_komanda():
         st.markdown(f'<div class="ks">{rindas}</div><div class="ks-c">Parādītas {min(n_rad, len(visas))} no {len(visas)} spēlēm</div>', unsafe_allow_html=True)
         if n_rad < len(visas):
             with st.container(key="pgr_kom_sp"):
-                st.button("Ielādēt vēl", key=f"kom_sp_vel_{kom}", on_click=lambda: st.session_state.__setitem__(sk_key, n_rad + 10))
+                st.button("Load more", key=f"kom_sp_vel_{kom}", on_click=lambda: st.session_state.__setitem__(sk_key, n_rad + 10))
                 if n_rad > 10:
                     st.button("Visas", key=f"kom_sp_visas_{kom}", on_click=lambda: st.session_state.__setitem__(sk_key, len(visas)))
 
@@ -4610,12 +4610,12 @@ def lapa_komanda():
                        f'<span class="ks-vieta">{e(", ".join(T(x) for x in (lok_.get("arena"), lok_.get("pilseta")) if x))}</span></div>')
             st.markdown(f'<div class="ks">{rn}</div>', unsafe_allow_html=True)
         else:
-            st.info("Kalendārā nav atrastu nākamo spēļu.")
+            st.info("No upcoming games found in the schedule.")
 
     with t_dz:                                            # padziļinātā statistika: visa pieejamā informācija tabulā ar atlasēm
         with st.container(key="frinda_kdz"):
             scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="kdz_s")
-            logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="kdz_n")
+            logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="kdz_n")
         n = LOGI[logs]
         L = da.kopsavilkums(DF, scope, n)
         sub_ = da.filtret(DF, scope, n)
@@ -4628,7 +4628,7 @@ def lapa_komanda():
         except Exception:
             pass
         if L.empty or kom not in L.index:
-            st.info("Šim skatam datu nav.")
+            st.info("No data for this view.")
         else:
             nL = len(L)
             st.markdown(f'<div class="dz-leg">Komandas vērtība · līgas vidējais · vieta starp {nL} komandām '
@@ -4715,7 +4715,7 @@ def lapa_fakti():
     lapas_virsraksts("facts")
     gaita, kops, js, ier = fakti_dati(VERSIJA, SEZ_DALA)
     if gaita is None:
-        st.info("Šai sadaļai vajag failu fakti.py un vārtu datus (sezonas/varti.csv).")
+        st.info("This section needs the file fakti.py and goal data (sezonas/varti.csv).")
         return
     e = _html.escape
     cb = fakti.comebacks(gaita)
@@ -4732,28 +4732,28 @@ def lapa_fakti():
                           tip_f=lambda kk: f"{int(t.loc[kk, 'W'])} win, {int(t.loc[kk, 'OTL'])} OT/SO loss, {int(t.loc[kk, 'L'])} loss {kontekts}")
     # --- topi: tikai dominējošās komandas katrā rādītājā ---
     kartes = [
-        ("Lielākie comebacks", [(f"{da.pilns_nosaukums(r['komanda'])} pret {r['pretinieks']}", f"−{r['max_deficits']}",
+        ("Biggest comebacks", [(f"{da.pilns_nosaukums(r['komanda'])} pret {r['pretinieks']}", f"−{r['max_deficits']}",
                                 f" · {pd.Timestamp(r['datums']):%d.%m.} · {r['gala'].replace(':', '–')}{' ' + r['beigas'] if r['beigas'] != 'REG' else ''}",
                                 komandas_logo_foto(r["komanda"]) if i_ == 0 else "",
                                 f"Uzvara pēc {r['max_deficits']} vārtu deficīta ({r['deficita_brids'][0]}. periodā {r['deficita_brids'][1]})")
                                for i_, r in enumerate(cb[:10])]),
-        pct_karte(pv, "Gūst pirmie → win %", "spēlēs, kurās guva pirmos vārtus", min_sp),
-        pct_karte(pi, "Ielaiž pirmie → win %", "spēlēs, kurās ielaida pirmos vārtus", min_sp),
-        kom_kartes(k, "iedz_pct", "3. perioda karaļi (win %)", lambda v: f"{v:.0f}%", filtrs=lambda x: x["iedz_sp"] >= min_sp,
+        pct_karte(pv, "Scores first → win %", "in games where they scored first", min_sp),
+        pct_karte(pi, "Allows first → win %", "in games where they allowed the first goal", min_sp),
+        kom_kartes(k, "iedz_pct", "3rd period kings (win %)", lambda v: f"{v:.0f}%", filtrs=lambda x: x["iedz_sp"] >= min_sp,
                    seciba=[("iedz_W", True), ("iedz_OTL", True)],
                    piez_f=lambda kk: f" · {int(k.loc[kk, 'iedz_W'])} no {int(k.loc[kk, 'iedz_sp'])}",
                    tip_f=lambda kk: f"{int(k.loc[kk, 'iedz_W'])} win no {int(k.loc[kk, 'iedz_sp'])} spēlēm, kurās pēc 2. perioda bija iedzinējos"),
-        kom_kartes(k, "vad_pct", "Noturīgākie līderi (win %)", lambda v: f"{v:.0f}%", filtrs=lambda x: x["vad_sp"] >= min_sp,
+        kom_kartes(k, "vad_pct", "Most reliable leaders (win %)", lambda v: f"{v:.0f}%", filtrs=lambda x: x["vad_sp"] >= min_sp,
                    seciba=[("vad_W", True), ("vad_OTL", True)],
                    piez_f=lambda kk: f" · {int(k.loc[kk, 'vad_W'])} no {int(k.loc[kk, 'vad_sp'])}",
                    tip_f=lambda kk: f"{int(k.loc[kk, 'vad_W'])} win no {int(k.loc[kk, 'vad_sp'])} spēlēm, kurās pēc 2. perioda vadīja"),
         kom_kartes(vel, "izlidzinaja", "Izlīdzinājumi beigās", lambda v: f"{int(v)}", filtrs=lambda x: x["izlidzinaja"] > 0,
                    seciba=[("izl_W", True), ("pret_izlidzinaja", False)],
                    piez_f=lambda kk: f" · {int(vel.loc[kk, 'izl_W'])} no tām win"),
-        kom_kartes(k, "comebacks", "Visvairāk comebacks", lambda v: f"{int(v)}", filtrs=lambda x: x["comebacks"] > 0,
+        kom_kartes(k, "comebacks", "Most comebacks", lambda v: f"{int(v)}", filtrs=lambda x: x["comebacks"] > 0,
                    seciba=[("lielakais_cb", True), ("izlaistas_vadibas", False)],
                    piez_f=lambda kk: f" · lielākais −{int(k.loc[kk, 'lielakais_cb'])}"),
-        kom_kartes(k, "izlaistas_vadibas", "Izlaistas 2+ vārtu vadības", lambda v: f"{int(v)}", filtrs=lambda x: x["izlaistas_vadibas"] > 0,
+        kom_kartes(k, "izlaistas_vadibas", "Blown 2+ goal leads", lambda v: f"{int(v)}", filtrs=lambda x: x["izlaistas_vadibas"] > 0,
                    seciba=[("comebacks", False)]),
     ]
     st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
@@ -4761,12 +4761,12 @@ def lapa_fakti():
     # --- situāciju pārlūks: izvēlies, ko tieši skatīties ---
     st.markdown('<p class="ld-h">Situācijas</p>', unsafe_allow_html=True)
     with st.container(key="frinda_fk"):
-        brids = izvele("Brīdis", ["Pirmie vārti", "Pēc 1. perioda", "Pēc 2. perioda", "Izlīdzinājumi beigās"], key="fk_br")
+        brids = izvele("Moment", ["Pirmie vārti", "Pēc 1. perioda", "Pēc 2. perioda", "Izlīdzinājumi beigās"], key="fk_br")
         stav, starp = None, None
         if brids == "Pirmie vārti":
-            stav = {"Gūst pirmie": "vad", "Ielaiž pirmie": "iedz"}[izvele("Kurš guva pirmos", ["Gūst pirmie", "Ielaiž pirmie"], key="fk_pv")]
+            stav = {"Gūst pirmie": "vad", "Ielaiž pirmie": "iedz"}[izvele("Who scored first", ["Gūst pirmie", "Ielaiž pirmie"], key="fk_pv")]
         elif brids in ("Pēc 1. perioda", "Pēc 2. perioda"):
-            stav = {"Vadībā": "vad", "Iedzinējos": "iedz", "Neizšķirts": "neizs"}[izvele("Stāvoklis", ["Vadībā", "Iedzinējos", "Neizšķirts"], key="fk_st")]
+            stav = {"Vadībā": "vad", "Iedzinējos": "iedz", "Neizšķirts": "neizs"}[izvele("State", ["Vadībā", "Iedzinējos", "Neizšķirts"], key="fk_st")]
             if stav != "neizs":
                 starp = {"1 vārts": 1, "2 vārti": 2, "3+ vārti": 3}.get(
                     sledzis("Starpība", ["1 vārts", "2 vārti", "3+ vārti"], "Jebkura", key="fk_sp"))
@@ -4778,9 +4778,9 @@ def lapa_fakti():
             tabula(t, {"izlidzinaja": "Izlīdzināja", "izl_W": "No tām win", "pret_izlidzinaja": "Pret to izlīdzināja"},
                    sort_col=["izlidzinaja", "izl_W", "pret_izlidzinaja"], ascending=[False, False, True],
                    vienadiem={"izlidzinaja": [("izl_W", True)], "izl_W": [("izlidzinaja", True)], "pret_izlidzinaja": [("izlidzinaja", False)]},
-                   paskaidr={"Izlīdzināja": "Vārti 3. perioda pēdējās 2 minūtēs, kas izlīdzināja rezultātu",
-                             "No tām win": "Spēles, kuras pēc izlīdzinājuma komanda arī uzvarēja (OT/SO)",
-                             "Pret to izlīdzināja": "Reizes, kad pretinieks izlīdzināja pēdējās 2 minūtēs"})
+                   paskaidr={"Izlīdzināja": "Goals in the last 2 minutes of the 3rd period that tied the game",
+                             "No tām win": "Games the team also won after the equalizer (OT/SO)",
+                             "Pret to izlīdzināja": "Times the opponent equalized in the last 2 minutes"})
         rn = "".join(
             f'<div class="fk-r"><span class="ks-d">{dt_html(SAKUMI.get(r["game_id"]) if SAKUMI else None, r["datums"])}</span>'
             f'<span class="ks-o"><img src="{e(da.logo_url(r["komanda"]))}" alt="">{e(da.pilns_nosaukums(r["komanda"]))}'
@@ -4799,14 +4799,14 @@ def lapa_fakti():
         if starp:
             starp_t = " ar " + str(starp) + ("+" if starp == 3 else "") + " vārtu"
         if br_kods == "pirmie":
-            apr = {"vad": "guva pirmos vārtus", "iedz": "ielaida pirmos vārtus"}
+            apr = {"vad": "guva pirmos vārtus", "iedz": "allowed the first goal"}
         else:
             apr = {"vad": brids.lower() + " vadīja" + (starp_t + " pārsvaru" if starp_t else ""),
                    "iedz": brids.lower() + " bija iedzinējos" + (starp_t + " deficītu" if starp_t else ""),
                    "neizs": brids.lower() + " bija neizšķirts"}
         apraksts = apr[stav]
         if t.empty:
-            st.info("Šādā situācijā vēl nav nevienas spēles.")
+            st.info("No games in this situation yet.")
         else:
             st.markdown(f'<div class="fk-liga">Spēles, kurās komanda {e(apraksts)}: kopā {int(t["sp"].sum())} · '
                         f'līgā vidēji <b>{liga:.0f}%</b> win</div>', unsafe_allow_html=True)
@@ -4815,8 +4815,8 @@ def lapa_fakti():
                    vienadiem={"win_pct": [("W", True), ("pts_pct", True)], "pts_pct": [("win_pct", True), ("W", True)],
                               "W": [("win_pct", True)], "sp": [("W", True)], "L": [("win_pct", False)], "OTL": [("pts_pct", False)]},
                    prog={"win_pct": (0, 100), "pts_pct": (0, 100)}, formati={"win_pct": "{:.0f}", "pts_pct": "{:.0f}"},
-                   paskaidr={"Sp.": f"Spēles, kurās komanda {apraksts}", "W": "win (arī OT win un SO win)", "L": "loss",
-                             "OTL": "OT loss vai SO loss", "Win %": "Uzvaru daļa šajās spēlēs", "Punkti %": "Izcīnīto punktu daļa (win 2, OT/SO loss 1)"})
+                   paskaidr={"Sp.": f"Spēles, kurās komanda {apraksts}", "W": "win (incl. OT win and SO win)", "L": "loss",
+                             "OTL": "OT loss or SO loss", "Win %": "Win share in these games", "Punkti %": "Share of points earned (win 2, OT/SO loss 1)"})
 
     # --- comebacks: atverams saraksts ar visām spēlēm un atlasi pēc komandas ---
     if cb:
@@ -4888,7 +4888,7 @@ def lapa_fakti():
     else:
         st.markdown(f'<div class="fk-liga">Pagaidām neviena komanda būtiski neizceļas. Signālam vajag vismaz {fakti.IZCELUMA_MIN_SP} spēles situācijā '
                     f'un vismaz {int(fakti.IZCELUMA_MIN_STARP * 100)} procentpunktu atšķirību no līgas vidējā.</div>', unsafe_allow_html=True)
-    st.download_button("Lejupielādēt datus (JSON)", data=js, file_name="nhl_fakti.json", mime="application/json", key="fakti_json")
+    st.download_button("Download data (JSON)", data=js, file_name="nhl_fakti.json", mime="application/json", key="fakti_json")
 
 
 CB_LAPA = 10        # comebacks sarakstā spēles vienā lapā
@@ -5044,23 +5044,23 @@ def lapa_otso():
     augsa = st.container()                                 # topi (aizpildās pēc filtru nolasīšanas, bet tiek rādīti virs tiem)
     with st.container(key="frinda_otso"):
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="otso_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="otso_n")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="otso_n")
     n = LOGI[logs]
     g = otso_kopsavilkums(scope, n)
     if g.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     # topi (komandas ar logo, spēlētāji ar foto)
     kartes = [kom_kartes(g, "W_kopa", "OT win + SO win", lambda v: f"{int(v)}", lambda k: f" · bilance {g.loc[k, 'Kopa_bil']}",
                          seciba=[("L_kopa", False), ("OT_W", True)]),
-              kom_kartes(g, "OTG", "Visbiežāk līdz papildlaikam", lambda v: f"{int(v)}", lambda k: f" · {g.loc[k, 'OT_pct']:.0f}% spēļu",
+              kom_kartes(g, "OTG", "Most often to overtime", lambda v: f"{int(v)}", lambda k: f" · {g.loc[k, 'OT_pct']:.0f}% spēļu",
                          seciba=[("OT_pct", True)]),
               kom_kartes(g, "W_pct", "Win % OT/SO", lambda v: f"{v:.0f}%", lambda k: f" · {int(g.loc[k, 'OTG'])} sp.", filtrs=lambda x: x["OTG"] > 0,
                          seciba=[("W_kopa", True), ("OT_W", True)],
                          tip_f=lambda k: f"{int(g.loc[k, 'W_kopa'])} win no {int(g.loc[k, 'OTG'])} spēlēm līdz papildlaikam")]
     pari, _ = _apakskopa_pari(scope, n)
     to = spelētaju_situacijas_topi(None, pari, "OT")
-    kartes += [spel_kartes(to, "G", "Vārti papildlaikā"), spel_kartes(to, "P", "Punkti papildlaikā")]
+    kartes += [spel_kartes(to, "G", "Overtime goals"), spel_kartes(to, "P", "Overtime points")]
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
     tabula(g, {"GP": "Sp.", "OTG": "Līdz papildl.", "OT_pct": "Papildl. %", "OT_bil": "OT W-L", "SO_bil": "SO W-L", "Kopa_bil": "Kopā W-L",
@@ -5071,11 +5071,11 @@ def lapa_otso():
                       "OTG": [("W_kopa", True)], "OT_pct": [("OTG", True)], "GP": [("W_kopa", True)],
                       "G_OT": [("Z_OT", False)], "Z_OT": [("G_OT", False)], "S_OT": [("G_OT", True)], "SA_OT": [("Z_OT", True)]},
            config={"Papildl. %": st.column_config.NumberColumn(format="%.0f"), "Win %": st.column_config.NumberColumn(format="%.0f")},
-           paskaidr={"Līdz papildl.": "Spēles, kas pēc pamatlaika bija neizšķirtas (papildlaiks un/vai metienu sērija)",
-                     "Papildl. %": "Cik % spēļu aizgāja līdz papildlaikam", "OT W-L": "OT win – OT loss (spēles, kas izšķīrās papildlaikā)",
-                     "SO W-L": "SO win – SO loss (pēcspēles metienu sērijas)", "Kopā W-L": "(OT win + SO win) – (OT loss + SO loss)",
-                     "Win %": "OT win un SO win daļa spēlēs, kas aizgāja līdz papildlaikam", "Gūti OT": "Papildlaikā gūtie vārti",
-                     "Ielaisti OT": "Papildlaikā ielaistie vārti", "Metieni OT": "Metieni vārtos papildlaikā", "Pret. metieni OT": "Pretinieka metieni papildlaikā"})
+           paskaidr={"Līdz papildl.": "Games tied after regulation (overtime and/or shootout)",
+                     "Papildl. %": "Share of games (%) that went to overtime", "OT W-L": "OT win – OT loss (games decided in overtime)",
+                     "SO W-L": "SO win – SO loss (shootouts)", "Kopā W-L": "(OT win + SO win) – (OT loss + SO loss)",
+                     "Win %": "Share of OT wins and SO wins in games that went to overtime", "Gūti OT": "Goals scored in overtime",
+                     "Ielaisti OT": "Goals allowed in overtime", "Metieni OT": "Shots on goal in overtime", "Pret. metieni OT": "Opponent shots in overtime"})
 
 
 # ============================================================================
@@ -5183,33 +5183,33 @@ def lapa_xg():
     lapas_virsraksts("xg")
     m = metienu_xg_dati(VERSIJA, SEZ_DALA)
     if m is None or m.empty:
-        st.info("xG datiem vajag metienu datus (sezonas/metieni.csv) un xG modeli (sezonas/vesture/xg_modelis.json).")
+        st.info("xG needs shot data (sezonas/metieni.csv) and the xG model (sezonas/vesture/xg_modelis.json).")
         return
     augsa = st.container()
-    with st.expander("Kas ir xG un kā lasīt šo sadaļu", expanded=False):
+    with st.expander("What is xG and how to read this section", expanded=False):
         st.markdown(XG_PASKAIDROJUMS)
     with st.container(key="frinda_xg"):
-        skats = izvele("Skats", ["Komandas", "Spēlētāji", "Vārtsargi"], key="xg_skats")
+        skats = izvele("View", ["Komandas", "Spēlētāji", "Vārtsargi"], key="xg_skats")
         sastavs = izvele("Sastāvs", list(XG_SASTAVI), key="xg_sast")
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="xg_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="xg_n")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="xg_n")
     n = LOGI[logs]
     t = xg_komandu_tabula(m, scope, n, sastavs)
     if t.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     f2 = lambda v: _sk(v, 2)                                                                       # noqa: E731
-    kartes = [kom_kartes(t, "xG_pct", "Labākā xG %", lambda v: f"{v:.1f}%", lambda k: f" · {t.loc[k, 'xGF']:.1f} : {t.loc[k, 'xGA']:.1f}",
+    kartes = [kom_kartes(t, "xG_pct", "Best xG %", lambda v: f"{v:.1f}%", lambda k: f" · {t.loc[k, 'xGF']:.1f} : {t.loc[k, 'xGA']:.1f}",
                          seciba=[("xGd_sp", True), ("sez_PTS", True)],
                          tip_f=lambda k: f"xG {t.loc[k, 'xGF']:.1f} radīti, {t.loc[k, 'xGA']:.1f} pieļauti {int(t.loc[k, 'GP'])} spēlēs"),
-              kom_kartes(t, "xGF_sp", "Bīstamākais uzbrukums (xG/sp)", f2, lambda k: f" · gūti {_sk(t.loc[k, 'G_sp'], 2)}/sp", seciba=[("xG_pct", True)]),
-              kom_kartes(t, "xGA_sp", "Labākā aizsardzība (xG pret/sp)", f2, lambda k: f" · ielaisti {_sk(t.loc[k, 'GA_sp'], 2)}/sp", aug=False,
+              kom_kartes(t, "xGF_sp", "Most dangerous attack (xG/gm)", f2, lambda k: f" · gūti {_sk(t.loc[k, 'G_sp'], 2)}/sp", seciba=[("xG_pct", True)]),
+              kom_kartes(t, "xGA_sp", "Best defense (xGA/gm)", f2, lambda k: f" · ielaisti {_sk(t.loc[k, 'GA_sp'], 2)}/sp", aug=False,
                          seciba=[("xG_pct", True)]),
-              kom_kartes(t, "real", "Realizē virs xG", lambda v: f"{v:+.1f}", lambda k: f" · {int(t.loc[k, 'GF'])} vārti no {t.loc[k, 'xGF']:.1f} xG",
+              kom_kartes(t, "real", "Finishing above xG", lambda v: f"{v:+.1f}", lambda k: f" · {int(t.loc[k, 'GF'])} vārti no {t.loc[k, 'xGF']:.1f} xG",
                          seciba=[("xG_pct", True)], tip_f=lambda k: "Gūti vairāk nekā paredzēts – labi metēji vai veiksme (bieži izlīdzinās)"),
-              kom_kartes(t, "real", "Realizē zem xG (var uzlaboties)", lambda v: f"{v:+.1f}", lambda k: f" · {int(t.loc[k, 'GF'])} vārti no {t.loc[k, 'xGF']:.1f} xG",
+              kom_kartes(t, "real", "Finishing below xG (may improve)", lambda v: f"{v:+.1f}", lambda k: f" · {int(t.loc[k, 'GF'])} vārti no {t.loc[k, 'xGF']:.1f} xG",
                          aug=False, seciba=[("xG_pct", True)], tip_f=lambda k: "Gūti mazāk nekā paredzēts – nākotnē parasti tuvojas xG"),
-              kom_kartes(t, "PDO", "Visvairāk “veicas” (PDO)", lambda v: f"{v:.1f}", lambda k: f" · {int(t.loc[k, 'GP'])} sp.", seciba=[("xG_pct", False)],
+              kom_kartes(t, "PDO", "Luckiest (PDO)", lambda v: f"{v:.1f}", lambda k: f" · {int(t.loc[k, 'GP'])} sp.", seciba=[("xG_pct", False)],
                          tip_f=lambda k: "Realizācija % + atvairīto metienu %. Virs ~102 – rezultāti labāki par spēli, visticamāk kritīsies")]
     if sastavs == "Vairākums":                 # speciālās situācijas: xG % un PDO nav jēgpilni – tikai uzbrukums vairākumā
         kartes = [kartes[1], kartes[3], kartes[4]]
@@ -5232,18 +5232,18 @@ def lapa_xg():
                vienadiem={"xG_pct": [("xGd_sp", True), ("sez_PTS", True)], "xGF_sp": [("xG_pct", True)], "xGA_sp": [("xG_pct", False)],
                           "xGd_sp": [("xG_pct", True)], "real": [("xG_pct", True)], "gsax": [("xG_pct", True)], "PDO": [("xG_pct", False)],
                           "HD_sp": [("xGF_sp", True)], "HDA_sp": [("xGA_sp", True)], "kval": [("xGF_sp", True)], "GP": [("sez_PTS", True)]},
-               paskaidr={"Sp.": "Spēles ar metienu datiem izvēlētajā atlasē",
-                         "xG/sp": "Paredzamie vārti vidēji spēlē – cik bīstamas iespējas komanda rada (vairāk = labāk)",
-                         "xG pret/sp": "Pretinieku paredzamie vārti vidēji spēlē – cik bīstamas iespējas komanda pieļauj (mazāk = labāk)",
-                         "xG %": "Komandas xG daļa no visiem xG tās spēlēs. Virs 50% – komanda kontrolē spēli",
-                         "xG ±/sp": "xG/sp mīnus xG pret/sp",
-                         "Vārti/sp": "Faktiski gūtie vārti vidēji spēlē (no metieniem, bez tukšajiem vārtiem)",
-                         "Vārti − xG": "Gūti mīnus paredzētie (kopā): + realizē virs gaidītā (labi metēji vai veiksme), − zem gaidītā",
-                         "Vārtsargi (xG − ielaisti)": "Pretinieku xG mīnus ielaistie vārti (kopā): + vārtsargi ielaiž mazāk nekā gaidāms",
-                         "xG/metiens": "Vidējā metiena kvalitāte (xG uz vienu neblokētu metienu)",
+               paskaidr={"Sp.": "Games with shot data in the selected filter",
+                         "xG/sp": "Expected goals per game – how dangerous the chances the team creates are (more = better)",
+                         "xG pret/sp": "Opponents' expected goals per game – how dangerous the chances the team allows are (less = better)",
+                         "xG %": "Team's share of all xG in its games. Above 50% – the team controls the game",
+                         "xG ±/sp": "xG/gm minus xGA/gm",
+                         "Vārti/sp": "Actual goals scored per game (from shots, excluding empty-net goals)",
+                         "Vārti − xG": "Scored minus expected (total): + finishing above expectation (good shooters or luck), − below expectation",
+                         "Vārtsargi (xG − ielaisti)": "Opponent xG minus goals allowed (total): + the goalies allow fewer than expected",
+                         "xG/metiens": "Average shot quality (xG per unblocked shot)",
                          "Bīstami/sp": f"Metieni ar xG ≥ {XG_BISTAMS:.2f} vidēji spēlē – īstas vārtu iespējas",
                          "Bīstami pret/sp": f"Pretinieka metieni ar xG ≥ {XG_BISTAMS:.2f} vidēji spēlē",
-                         "PDO": "Realizācija % + atvairīto metienu % (vārtos). Līgā ≈ 100; virs ~102 – veicas, zem ~98 – neveicas"})
+                         "PDO": "Shooting % + save % (on goal). League ≈ 100; above ~102 – lucky, below ~98 – unlucky"})
         st.caption({"Vairākums": "Secība: xG/sp vairākumā (bīstamākais vairākums augšā). xG % un PDO speciālajās situācijās nav jēgpilni.",
                     "Mazākums": "Secība: xG pret/sp mazākumā (mazāk = labāk). xG % un PDO speciālajās situācijās nav jēgpilni."}.get(
             sastavs, "Secība: xG %; vienādiem – xG ±/sp, tad komandas punkti sezonā.") + " Vairāk paskaidrojumu – “Kas ir xG un kā lasīt šo sadaļu”.")
@@ -5255,7 +5255,7 @@ def lapa_xg():
     if skats == "Spēlētāji":
         x = savi if kom == "Visas komandas" else savi[savi["komanda"] == kom]
         if x.empty:
-            st.info("Šim skatam datu nav.")
+            st.info("No data for this view.")
             return
         g = x.groupby("metejs").agg(Komanda=("komanda", "last"), Metieni=("xg", "size"), Vartos=("uz_vartiem", "sum"), G=("varti", "sum"),
                                     ixG=("xg", "sum"), Bistami=("bistams", "sum"), GP=("game_id", "nunique"))
@@ -5274,13 +5274,13 @@ def lapa_xg():
                                "ixG": st.column_config.NumberColumn("ixG", format="%.2f"), "G_ixG": st.column_config.NumberColumn("Vārti − ixG", format="%+.2f"),
                                "ixG_sp": st.column_config.NumberColumn("ixG/sp", format="%.2f"), "kval": st.column_config.NumberColumn("xG/metiens", format="%.3f"),
                                "Bistami": st.column_config.NumberColumn("Bīstami")},
-                paskaidr={"Sp.": "Spēles, kurās spēlētājs izdarījis vismaz vienu metienu (izvēlētajā atlasē)",
-                          "Metieni": "Neblokētie metieni (vārtos, garām un vārti), pamatlaikā", "Vārtos": "Metieni vārtos (ieskaitot vārtus)",
-                          "ixG": "Spēlētāja paša metienu paredzamie vārti – cik vārtus viņš “būtu pelnījis” gūt",
-                          "Vārti − ixG": "+ realizē labāk nekā vidējs spēlētājs no tām pašām pozīcijām (snaiperis vai veiksme), − sliktāk",
-                          "ixG/sp": "ixG vidēji spēlē", "xG/metiens": "Vidējā metiena kvalitāte – augstāks = met no bīstamākām vietām",
+                paskaidr={"Sp.": "Games in which the player took at least one shot (in the selected filter)",
+                          "Metieni": "Unblocked shots (on goal, missed and goals), regulation", "Vārtos": "Shots on goal (including goals)",
+                          "ixG": "Expected goals from the player's own shots – how many goals he “deserved” to score",
+                          "Vārti − ixG": "+ finishes better than an average player from the same positions (sniper or luck), − worse",
+                          "ixG/sp": "ixG per game", "xG/metiens": "Average shot quality – higher = shoots from more dangerous areas",
                           "Bīstami": f"Metieni ar xG ≥ {XG_BISTAMS:.2f}"})
-        st.caption("Top 60 pēc ixG. Kārtot var ar pogu “Kārtot”.")
+        st.caption("Top 60 by ixG. Sort with the “Sort” button.")
         return
 
     # vārtsargi: GSAx
@@ -5288,7 +5288,7 @@ def lapa_xg():
     if kom != "Visas komandas":
         x = x[x["pretinieks"] == kom]
     if x.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     g = x.groupby("vartsargs").agg(Komanda=("pretinieks", "last"), Metieni=("xg", "size"), SA=("uz_vartiem", "sum"), GA=("varti", "sum"),
                                    xGA=("xg", "sum"), Bistami=("bistams", "sum"), GP=("game_id", "nunique"))
@@ -5307,11 +5307,11 @@ def lapa_xg():
                            "xGA": st.column_config.NumberColumn("xG pret", format="%.2f"), "GSAx": st.column_config.NumberColumn("GSAx", format="%+.2f"),
                            "GSAx_sp": st.column_config.NumberColumn("GSAx/sp", format="%+.2f"), "sv": st.column_config.NumberColumn("Atvairīti %", format="%.1f"),
                            "Bistami": st.column_config.NumberColumn("Bīstami pret")},
-            paskaidr={"xG pret": "Paredzamie vārti no visiem metieniem pret šo vārtsargu",
-                      "GSAx": "Goals saved above expected = xG pret − ielaisti. + atvairījis vairāk nekā vidējs vārtsargs tādos pašos metienos",
-                      "GSAx/sp": "GSAx vidēji spēlē", "Atvairīti %": "Faktiskais atvairīto metienu % (metieni vārtos)",
+            paskaidr={"xG pret": "Expected goals from all shots against this goalie",
+                      "GSAx": "Goals saved above expected = xG against − goals allowed. + saved more than an average goalie on the same shots",
+                      "GSAx/sp": "GSAx per game", "Atvairīti %": "Actual save % (shots on goal)",
                       "Bīstami pret": f"Metieni pret vārtsargu ar xG ≥ {XG_BISTAMS:.2f}"})
-    st.caption("Secība: GSAx (vārtsargs, kas atvairījis visvairāk virs gaidītā, augšā).")
+    st.caption("Order: GSAx (the goalie who saved the most above expectation on top).")
 
 
 # ============================================================================
@@ -5381,10 +5381,10 @@ def lapa_b2b():
     with st.container(key="frinda_b2b"):
         spele = izvele("Spēle", ["2. spēle (bez atpūtas)", "1. spēle"], key="b2b_sp")
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="b2b_s")
-        pret_f = sledzis("Pretinieks", ["Atpūties", "Arī B2B"], "Jebkurš", key="b2b_p")
+        pret_f = sledzis("Opponent", ["Atpūties", "Arī B2B"], "Jebkurš", key="b2b_p")
     atp = b2b_atputa()
     if atp.empty or DF.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     x = da.filtret(DF, scope, None)
     x = x.join(atp[["atputa", "b2b1", "b2b2", "pret_atputa", "pret_b2b2"]], on=["game_id", "komanda"])
@@ -5397,7 +5397,7 @@ def lapa_b2b():
     citas = x[~x[kolonna].fillna(False).astype(bool)]
     t = _b2b_bilance(b2b)
     c = _b2b_bilance(citas)
-    sp_txt = "2. spēlē (bez atpūtas dienas)" if kolonna == "b2b2" else "1. spēlē (nākamajā dienā vēl spēle)"
+    sp_txt = "in the 2nd game (no day of rest)" if kolonna == "b2b2" else "in the 1st game (another game the next day)"
     with augsa:
         if not t.empty:
             vid_b = (2 * t["W"].sum() + t["OTL"].sum()) / (2 * t["sp"].sum()) * 100
@@ -5405,22 +5405,22 @@ def lapa_b2b():
             st.markdown(f'<div class="fk-liga">B2B {sp_txt}: kopā {int(t["sp"].sum())} spēles · līgā <b>{vid_b:.0f}%</b> punktu '
                         f'(citās spēlēs {vid_c:.0f}%) · win {t["W"].sum() / t["sp"].sum() * 100:.0f}%</div>', unsafe_allow_html=True)
     if t.empty:
-        st.info("Šādu spēļu vēl nav.")
+        st.info("No such games yet.")
     else:
         t["pts_citas"] = c["pts_pct"].reindex(t.index)
         t["pts_starp"] = t["pts_pct"] - t["pts_citas"]
         sez = da.kopsavilkums(DF, "Visas", None)                  # visas sezonas bilance – vienādu B2B rādītāju secībai
         t["sez_PTS"] = sez["PTS"].reindex(t.index)
         t["sez_W"] = sez["W"].reindex(t.index)
-        kartes = [kom_kartes(t, "pts_pct", "Punkti % B2B spēlēs", lambda v: f"{v:.0f}%", lambda k: f" · {int(t.loc[k, 'W'])}-{int(t.loc[k, 'L'])}-{int(t.loc[k, 'OTL'])}",
+        kartes = [kom_kartes(t, "pts_pct", "Points % in B2B games", lambda v: f"{v:.0f}%", lambda k: f" · {int(t.loc[k, 'W'])}-{int(t.loc[k, 'L'])}-{int(t.loc[k, 'OTL'])}",
                              seciba=[("W", True), ("Starpiba", True), ("sez_PTS", True), ("sez_W", True)],
                              tip_f=lambda k: f"{int(t.loc[k, 'W'])} win, {int(t.loc[k, 'L'])} loss, {int(t.loc[k, 'OTL'])} OT/SO loss {int(t.loc[k, 'sp'])} B2B spēlēs"),
-                  kom_kartes(t, "sp", "Visvairāk B2B spēļu", lambda v: f"{int(v)}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% punktu",
+                  kom_kartes(t, "sp", "Most B2B games", lambda v: f"{int(v)}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% punktu",
                              seciba=[("pts_pct", True), ("sez_PTS", True)]),
-                  kom_kartes(t, "pts_starp", "Vislabāk tiek galā (pret citām spēlēm)", lambda v: f"{v:+.0f}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% pret {t.loc[k, 'pts_citas']:.0f}%",
+                  kom_kartes(t, "pts_starp", "Handles it best (vs other games)", lambda v: f"{v:+.0f}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% pret {t.loc[k, 'pts_citas']:.0f}%",
                              seciba=[("sp", True), ("sez_PTS", True)], filtrs=lambda y: y["pts_starp"].notna(),
                              tip_f=lambda k: f"Punkti % B2B spēlēs mīnus punkti % citās spēlēs (procentpunkti)"),
-                  kom_kartes(t, "pts_starp", "Lielākais kritums (pret citām spēlēm)", lambda v: f"{v:+.0f}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% pret {t.loc[k, 'pts_citas']:.0f}%",
+                  kom_kartes(t, "pts_starp", "Biggest drop (vs other games)", lambda v: f"{v:+.0f}", lambda k: f" · {t.loc[k, 'pts_pct']:.0f}% pret {t.loc[k, 'pts_citas']:.0f}%",
                              aug=False, seciba=[("sp", True), ("sez_PTS", True)], filtrs=lambda y: y["pts_starp"].notna(),
                              tip_f=lambda k: f"Punkti % B2B spēlēs mīnus punkti % citās spēlēs (procentpunkti)")]
         with augsa:
@@ -5444,15 +5444,15 @@ def lapa_b2b():
                           "G_sp": [("Starpiba", True)], "Z_sp": [("Starpiba", False)], "Starpiba": [("G_sp", True), ("sez_PTS", True)],
                           "SOG_sp": [("G_sp", True)], "SA_sp": [("Z_sp", True)]},
                paskaidr={"Sp.": f"Cik B2B spēles komanda aizvadījusi ({sp_txt}); uzved, lai redzētu spēles",
-                         "W": "Uzvaras šajās B2B spēlēs (arī OT win un SO win)", "L": "Zaudējumi pamatlaikā šajās B2B spēlēs",
-                         "OTL": "Zaudējumi papildlaikā vai metienu sērijā (dod 1 punktu)",
-                         "Punkti %": "Cik % no iespējamajiem punktiem komanda izcīnīja B2B spēlēs (win = 2, OT/SO loss = 1). Piem., 1-1-0 = 50%",
-                         "Punkti % citās": "Tas pats rādītājs visās pārējās šīs sezonas spēlēs (ne B2B) – ar ko salīdzināt",
+                         "W": "Wins in these B2B games (incl. OT win and SO win)", "L": "Regulation losses in these B2B games",
+                         "OTL": "Losses in overtime or a shootout (worth 1 point)",
+                         "Punkti %": "Share of possible points (%) the team earned in B2B games (win = 2, OT/SO loss = 1). E.g. 1-1-0 = 50%",
+                         "Punkti % citās": "The same stat in all other games this season (not B2B) – for comparison",
                          "B2B pret citām": "Punkti % B2B spēlēs mīnus Punkti % citās (procentpunkti). +20 = B2B spēlēs komanda spēlē labāk nekā parasti; "
                                            "−30 = B2B spēlēs ievērojami sliktāk (nogurums)",
-                         "Gūti/sp": "Vidēji gūtie vārti B2B spēlē (pamatlaikā)", "Ielaisti/sp": "Vidēji ielaistie vārti B2B spēlē (pamatlaikā)",
-                         "Vārtu ±": "Gūto un ielaisto vārtu starpība visās šīs B2B spēlēs kopā (pamatlaikā)",
-                         "Metieni/sp": "Vidēji metieni vārtos B2B spēlē (pamatlaikā)", "Pret. metieni/sp": "Pretinieka vidējie metieni vārtos B2B spēlē"})
+                         "Gūti/sp": "Average goals scored per B2B game (regulation)", "Ielaisti/sp": "Average goals allowed per B2B game (regulation)",
+                         "Vārtu ±": "Goal difference in all these B2B games combined (regulation)",
+                         "Metieni/sp": "Average shots on goal per B2B game (regulation)", "Pret. metieni/sp": "Average opponent shots on goal per B2B game"})
         st.caption("Secība: Punkti % B2B spēlēs; ja vienāds – vairāk uzvaru, labāka vārtu starpība, tad komandas punkti un uzvaras visā sezonā. "
                    "Mazs spēļu skaits (1–2) ir nejaušs – skaties uz “Sp.” un “B2B pret citām”.")
 
@@ -5488,7 +5488,7 @@ def lapa_b2b():
                     maj1, pret1, sak1 = r1["home_team"] == kods, (r1["away_team"] if r1["home_team"] == kods else r1["home_team"]), r1["sakums_lv"]
                 pret2 = r.viesu_komanda if majas else r.majas_komanda
                 pa = a_["pret_atputa"]
-                pret_txt = "arī B2B" if pd.notna(pa) and pa == 0 else (f"atpūties {int(pa)} d." if pd.notna(pa) else "–")
+                pret_txt = "also B2B" if pd.notna(pa) and pa == 0 else (f"atpūties {int(pa)} d." if pd.notna(pa) else "–")
                 nak.append({"_s": r.sakums_lv, "Logo": da.logo_url(kods), "Komanda": da.pilns_nosaukums(kods),
                             "1. spēle": f"{i18n.datums(pd.Timestamp(sak1), '%d.%m %H:%M')} {'vs' if maj1 else '@'} {da.pilns_nosaukums(pret1)}",
                             "2. spēle": f"{i18n.datums(pd.Timestamp(r.sakums_lv), '%d.%m %H:%M')} {'vs' if majas else '@'} {da.pilns_nosaukums(pret2)}",
@@ -5496,8 +5496,8 @@ def lapa_b2b():
     if nak:
         nd = pd.DataFrame(nak).sort_values(["_s", "Komanda"]).drop(columns="_s").reset_index(drop=True)
         df_html(nd, config={"Logo": st.column_config.ImageColumn("", width="small")}, kartot=False,
-                paskaidr={"1. spēle": "Pirmā spēle (laiks pēc Rīgas)", "2. spēle": "Otrā spēle nākamajā dienā (pēc ASV laika) – bez atpūtas",
-                          "Pretinieks 2. spēlē": "Vai pretinieks pirms šīs spēles ir atpūties (dienas bez spēles) vai arī spēlē B2B"})
+                paskaidr={"1. spēle": "First game (Riga time)", "2. spēle": "Second game the next day (US time) – no rest",
+                          "Pretinieks 2. spēlē": "Whether the opponent is rested before this game (days without a game) or also playing a B2B"})
     else:
         st.markdown('<div class="fk-liga">Tuvāko 7 dienu kalendārā B2B spēļu nav.</div>', unsafe_allow_html=True)
     st.caption("B2B (back to back) – komanda spēlē divās dienās pēc kārtas (pēc ASV austrumu laika, kā to skaita NHL). "
@@ -5509,11 +5509,11 @@ def lapa_mazakums():
     augsa = st.container()
     with st.container(key="frinda_mz"):
         scope = sledzis("Spēles", ["Mājās", "Izbraukumā"], "Visas", key="mz_s")
-        logs = sledzis("Laika posms", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="mz_n")
+        logs = sledzis("Period", ["Pēdējās 5", "Pēdējās 10"], "Visa sezona", key="mz_n")
     n = LOGI[logs]
     res = da.kopsavilkums(DF, scope, n)
     if res.empty:
-        st.info("Šim skatam datu nav.")
+        st.info("No data for this view.")
         return
     pari, _ = _apakskopa_pari(scope, n)
     v = _varti_df()
@@ -5527,16 +5527,16 @@ def lapa_mazakums():
     kol = {"PP_opp_pret": "Mazākuma reizes", "PK_nosargati": "Nosargāti", "PPG_pret": "Ielaisti",
            "SHG": "Gūti mazākumā", "PEN_sp": "Noraid/v.", "PK_pct": "PK %"}
     cfg = {"PK %": st.column_config.NumberColumn(format="%.1f"), "Noraid/v.": st.column_config.NumberColumn(format="%.1f")}
-    pask = {"PK %": "Nosargāto mazākumu daļa (pamatlaikā)", "Mazākuma reizes": "Cik reizes komanda spēlēja mazākumā (pamatlaikā)",
-            "Nosargāti": "Mazākumi bez ielaistiem vārtiem", "Ielaisti": "Mazākumā ielaistie vārti", "Gūti mazākumā": "Mazākumā gūtie vārti (pamatlaikā)",
-            "Noraid/v.": "Vidēji saņemtie noraidījumi spēlē (pamatlaikā)"}
+    pask = {"PK %": "Share of penalties killed (regulation)", "Mazākuma reizes": "Times the team played shorthanded (regulation)",
+            "Nosargāti": "Penalty kills without a goal allowed", "Ielaisti": "Goals allowed while shorthanded", "Gūti mazākumā": "Goals scored while shorthanded (regulation)",
+            "Noraid/v.": "Average penalties taken per game (regulation)"}
     tsh = spelētaju_situacijas_topi("sh", pari)
-    kartes = [kom_kartes(res, "PK_pct", "PK % (komandas)", lambda v: f"{v:.1f}%", lambda k: f" · {int(res.loc[k, 'PK_nosargati'])}/{int(res.loc[k, 'PP_opp_pret'])}",
+    kartes = [kom_kartes(res, "PK_pct", "PK % (teams)", lambda v: f"{v:.1f}%", lambda k: f" · {int(res.loc[k, 'PK_nosargati'])}/{int(res.loc[k, 'PP_opp_pret'])}",
                          filtrs=lambda x: x["PP_opp_pret"] > 0, seciba=[("PK_nosargati", True)],
                          tip_f=lambda k: f"{int(res.loc[k, 'PK_nosargati'])} no {int(res.loc[k, 'PP_opp_pret'])} mazākumiem izturēti"),
-              kom_kartes(res, "SHG", "Gūti mazākumā (komandas)", lambda v: f"{int(v)}", filtrs=lambda x: x["SHG"] > 0, seciba=[("PK_pct", True)]),
-              spel_kartes(tsh, "P", "Punkti mazākumā", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
-              spel_kartes(tsh, "G", "Vārti mazākumā")]
+              kom_kartes(res, "SHG", "Shorthanded goals (teams)", lambda v: f"{int(v)}", filtrs=lambda x: x["SHG"] > 0, seciba=[("PK_pct", True)]),
+              spel_kartes(tsh, "P", "Shorthanded points", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
+              spel_kartes(tsh, "G", "Shorthanded goals")]
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
     tabula(res, kol, sort_col=["PK_pct", "PK_nosargati"], config=cfg, paskaidr=pask,
@@ -5558,7 +5558,7 @@ def _kal_laiks(t, h, v, gid):
     bez lapas pārlādes. Saite paliek kā rezerve (jaunā cilnē): target="_self" Streamlit Cloud iframe izraisīja pāradresācijas cilpu.
     """
     e = _html.escape
-    tit = e(T("Salīdzināt komandas: {} @ {}", da.pilns_nosaukums(v), da.pilns_nosaukums(h)))
+    tit = e(T("Compare teams: {} @ {}", da.pilns_nosaukums(v), da.pilns_nosaukums(h)))
     return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", teams=f"{h}-{v}"))}" target="_blank" rel="noopener" '
                     f'data-kal="{int(gid)}" title="{tit}"><span>{t:%H:%M}</span>{KAL_CMP_IK}</a></span>')
 
@@ -5573,7 +5573,7 @@ def _kal_komanda(k):
 def lapa_kalendars():
     lapas_virsraksts("schedule")
     if KAL is None:
-        st.warning("Kalendāra fails 'sezonas/nhl_kalendars.csv' nav atrasts (palaid kalendars.py).")
+        st.warning("Schedule file 'sezonas/nhl_kalendars.csv' not found (run kalendars.py).")
         return
     try:
         _ts = _planotie_ar_statusu(VERSIJA)[1]
@@ -5584,13 +5584,13 @@ def lapa_kalendars():
     except Exception:
         pass
     c1, _ = st.columns([1, 2])
-    dienas = c1.slider("Cik dienas uz priekšu", 1, 14, 5, key="kal_dienas")
+    dienas = c1.slider("How many days ahead", 1, 14, 5, key="kal_dienas")
     sodien = da.sodien_lv()
     d = KAL["datums_lv"].dt.date
     x = KAL[(d >= sodien) & (d <= sodien + timedelta(days=dienas))]
     x = x[x["sakums_lv"] > pd.Timestamp.now(tz=da.LV_TZ) - pd.Timedelta(hours=2, minutes=30)]      # 2 h 30 min pēc sākuma spēle pazūd
     if x.empty:
-        st.info("Šajā periodā spēļu nav.")
+        st.info("No games in this period.")
         return
     for n_dienas, (dat, grupa) in enumerate(x.groupby(x["datums_lv"].dt.date)):
         with st.container(border=True, key=f"rmb_kal_{dat:%Y%m%d}"):
@@ -5599,7 +5599,7 @@ def lapa_kalendars():
             ties_txt = []
             for gid in grupa["game_id"]:
                 vardi = da.planotie_vardi(plan, gid)
-                ties_txt.append(", ".join(vardi) if vardi else "Tiesneši nav paziņoti")
+                ties_txt.append(", ".join(vardi) if vardi else "Referees not announced")
             tab = pd.DataFrame({                              # kopš v1.1.63: uzspiežot uz laika – salīdzinājums (mājinieki pa kreisi), visām spēlēm
                 "Laiks (Rīga)": [_kal_laiks(t, h, v, g_) for t, h, v, g_ in zip(grupa["sakums_lv"], grupa["majas_komanda"], grupa["viesu_komanda"],
                                                                                 grupa["game_id"])],
@@ -5668,9 +5668,9 @@ def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, i
         _rz_josla(T("Metieni"), sk("away_sog_total"), sk("home_sog_total")),
         _rz_josla(T("Vairākums"), sk("away_ppg"), sk("home_ppg"), pp("away"), pp("home")),
         _rz_josla(T("Noraidījumi"), pen_a, pen_h, vairak_labak=False),
-        _rz_josla(T("Sitieni"), sk("away_hits"), sk("home_hits")),
-        _rz_josla(T("Iemetieni %"), sk("away_faceoff_pct"), sk("home_faceoff_pct")),
-        _rz_josla(T("Bloķētie metieni"), sk("away_blocked_shots"), sk("home_blocked_shots"))))
+        _rz_josla(T("Hits"), sk("away_hits"), sk("home_hits")),
+        _rz_josla(T("Faceoffs %"), sk("away_faceoff_pct"), sk("home_faceoff_pct")),
+        _rz_josla(T("Blocked shots"), sk("away_blocked_shots"), sk("home_blocked_shots"))))
     zv = [r.get(f"star{i}") for i in (1, 2, 3)]
     zv = " · ".join(e(z) for z in zv if isinstance(z, str) and z)
     zv_html = (f'<span class="rzb-zv" title="{e(T("Spēles zvaigznes"))}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
@@ -5732,12 +5732,12 @@ def lapa_rezultati():
         lapas_virsraksts("results")
         with st.container(key="gdala_rez"):
             with st.container(key="datums_josla"):
-                st.button("❮ Iepriekšējā diena", on_click=nobide, args=(-1,))
+                st.button("❮ Previous day", on_click=nobide, args=(-1,))
                 # datums: redzamo izskatu zīmē CSS (::after), pats Streamlit lauks ir neredzams un aizpilda rāmīti, tāpēc kalendārs atveras uzreiz
                 with st.container(key="datums_lauks"):
                     st.date_input("Datums", min_value=mind, max_value=maxd, key="rez_datums", format="DD.MM.YYYY",
                                   label_visibility="collapsed")
-                st.button("Nākamā diena ❯", on_click=nobide, args=(1,))
+                st.button("Next day ❯", on_click=nobide, args=(1,))
 
     dat = st.session_state["rez_datums"]
     st.markdown(f"<style>.st-key-datums_lauks::after {{ content: '{dat:%d.%m.%Y}'; }}</style>", unsafe_allow_html=True)
@@ -5750,7 +5750,7 @@ def lapa_rezultati():
     st.markdown(f'<div class="rz-dj"><div class="rz-dv">{e(dv)}' + (f'<small>{e(T("{} spēles", len(dienas_speles)))}</small>' if len(dienas_speles) else "")
                 + f'</div><div class="rz-ds">{e(T(statuss))}</div></div>', unsafe_allow_html=True)
     if dienas_speles.empty:
-        st.info("Šajā datumā nav noslēgušos spēļu.")
+        st.info("No completed games on this date.")
         return
     fokuss = st.session_state.get("rez_fokuss")
     if fokuss is not None and (dienas_speles["game_id"] == fokuss).any():        # izvēlētā spēle ir pirmā, izcelta un ar atvērtām detaļām
@@ -5814,7 +5814,7 @@ def lapa_speletaji():  # noqa: C901
     sk = ielasit_papildu("speletaji", VERSIJA)
     vg = ielasit_papildu("vartsargi", VERSIJA)
     if sk is None and vg is None:
-        st.info("Spēlētāju dati (sezonas/speletaji.csv un sezonas/vartsargi.csv) vēl nav pieejami.")
+        st.info("Player data (sezonas/speletaji.csv and sezonas/vartsargi.csv) is not available yet.")
         return
     t_lauk, t_vart = st.tabs(["Laukuma spēlētāji", "Vārtsargi"])
     komandas = ["Visas komandas"] + sorted(da.KOMANDAS)
@@ -5826,9 +5826,9 @@ def lapa_speletaji():  # noqa: C901
             c1, c2, c3 = st.columns(3)
             kom = c1.selectbox("Komanda", komandas, key="sp_kom",
                                format_func=lambda x: x if x == "Visas komandas" else komandas_etikete(x))
-            kartot = c2.selectbox("Kārtot pēc", ["P", "G", "A", "SOG", "PM", "PIM", "HIT", "BLK", "PPG", "TOI", "P_sp"],
+            kartot = c2.selectbox("Sort by", ["P", "G", "A", "SOG", "PM", "PIM", "HIT", "BLK", "PPG", "TOI", "P_sp"],
                                   key="sp_kart")
-            poz = c3.selectbox("Pozīcija", ["Visas", "Uzbrucēji", "Aizsargi"], key="sp_poz")
+            poz = c3.selectbox("Position", ["Visas", "Uzbrucēji", "Aizsargi"], key="sp_poz")
             if kom != "Visas komandas":
                 L = L[L["Komanda"] == kom]
             if poz == "Uzbrucēji":
@@ -5857,7 +5857,7 @@ def lapa_speletaji():  # noqa: C901
                                format_func=lambda x: x if x == "Visas komandas" else komandas_etikete(x))
             kart_opc = {"SV %": ("SVpct", False), "GAA": ("GAA", True), "W": ("W", False), "SHUTOUT": ("SHUT", False), "GP": ("GP", False),
                         "SA": ("SA", False), "SV": ("SV", False), "GA": ("GA", True), "TOI": ("TOI", False)}
-            kart_v = c2.selectbox("Kārtot pēc", list(kart_opc), key="vg_kart")
+            kart_v = c2.selectbox("Sort by", list(kart_opc), key="vg_kart")
             if kom != "Visas komandas":
                 G = G[G["Komanda"] == kom]
             G = G.copy()
@@ -5868,7 +5868,7 @@ def lapa_speletaji():  # noqa: C901
             G["Vartsargs"] = [HtmlSuna(f'<span class="fb">{nav_saite("g", int(p_), n_)}</span>') for p_, n_ in zip(G["playerId"], G["Vartsargs"])]
             G = G[[c for c in ["playerId", "Vartsargs", "Komanda", "GP", "GS", "W", "SA", "SV", "GA", "GAA", "SVpct", "SHUT", "TOI_kopa"] if c in G.columns]]
             rtabula(G, hide_index=True, width="stretch", kartot=False,
-                         paskaidr={"SHUTOUT": "Sausās spēles: uzvaras bez ielaistiem vārtiem, nostāvot visu spēli vienam"},
+                         paskaidr={"SHUTOUT": "Shutouts: wins without a goal allowed, playing the whole game alone"},
                          column_config={"playerId": None, "Komanda": st.column_config.ImageColumn("TEAM", width="small"),
                                         "SVpct": st.column_config.NumberColumn("SV %", format="%.1f"),
                                         "GAA": st.column_config.NumberColumn("GAA", format="%.2f"),
@@ -6599,33 +6599,33 @@ def lapa_tiesnesi():
     db_sez = da.vestures_sezonas()
     db_txt = ", ".join(f"{s_[:4]}/{s_[6:]}" for s_ in db_sez) if db_sez else "nav"
 
-    with st.expander("Aprēķina iestatījumi", expanded=False):
+    with st.expander("Calculation settings", expanded=False):
         c1, c2 = st.columns(2)
         w_prev = c1.slider("DB svars (%)", 0, 100, 60, 5, key="ti_w",
                            help=f"DB = iepriekšējās sezonas kopā ({db_txt})") / 100
-        k = c2.slider("Līgas vidējā korekcija K (spēles)", 0, 30, 10, key="ti_k")
+        k = c2.slider("League average adjustment K (games)", 0, 30, 10, key="ti_k")
         st.caption(f"Kombinētais rādītājs = {w_prev:.0%} × DB ({db_txt}) + {1 - w_prev:.0%} × šī sezona. "
                    f"Katra sezonas komponente tiek pievilkta pie līgas vidējā, kas vienāds ar {k} spēlēm: "
                    "jaunam tiesnesim vai ar maz spēlēm rādītājs ir tuvu līgas vidējam.")
 
     tab, liga = da.tiesnesu_apkopojums(cur, prev, w_prev=w_prev, k=k)
     if tab.empty:
-        st.info("Nav tiesnešu datu.")
+        st.info("No referee data.")
         return
     if prev is None:
         st.caption("Iepriekšējo sezonu dati (sezonas/vesture/<sezona>/tiesnesi.csv) nav atrasti, tāpēc tiek lietota tikai šī sezona.")
 
     m = st.columns(4)
-    m[0].metric("Līgas vidējais šosezon", fmt(liga["t"]["kopa"]), border=True)
-    m[1].metric("Līgas vidējais DB", f"{liga['p']['kopa']:.2f}" if pd.notna(liga["p"]["kopa"]) else "–", border=True,
+    m[0].metric("League average this season", fmt(liga["t"]["kopa"]), border=True)
+    m[1].metric("League average DB", f"{liga['p']['kopa']:.2f}" if pd.notna(liga["p"]["kopa"]) else "–", border=True,
                 help=f"Iepriekšējās sezonas kopā: {db_txt}")
-    m[2].metric("Tiesneši datubāzē", len(tab), border=True)
-    m[3].metric("Spēles ar tiesnešiem šosezon",
+    m[2].metric("Referees in the database", len(tab), border=True)
+    m[3].metric("Games with referees this season",
                 0 if cur is None else int(cur.loc[cur["loma"] == "referee", "game_id"].nunique()), border=True)
 
     t_tab, t_rez, t_spele = st.tabs(["Tiesnešu tabula", "Gaidāmie noraidījumi spēlei", "Tiesneša spēles"])
     with t_tab:
-        min_sp = st.slider("Rādīt tiesnešus ar vismaz tik spēlēm (šī sezona + DB kopā)", 0, 150, 0, key="ti_min")
+        min_sp = st.slider("Show referees with at least this many games (this season + DB combined)", 0, 150, 0, key="ti_min")
         t = tab[(tab["GP_t"] + tab["GP_p"]) >= min_sp].sort_values("kopa", ascending=False).reset_index(drop=True)
         vis = pd.DataFrame({
             "Tiesnesis": [HtmlSuna(f'<span class="fb">{nav_saite("r", v_, v_)}</span>') for v_ in t["vards"]], "Spēles šosezon": t["GP_t"], "Spēles DB": t["GP_p"],
@@ -6639,35 +6639,35 @@ def lapa_tiesnesi():
                                     "Mājas komanda": fm, "Viesu komanda": fm,
                                     "Pret līgu": st.column_config.NumberColumn(format="%+.2f")},
                      paskaidr={"Spēles DB": f"Spēles iepriekšējās sezonās kopā ({db_txt})",
-                               "Noraid. vid. šosezon": "Vidēji noraidījumi spēlē šosezon (abām komandām kopā)",
+                               "Noraid. vid. šosezon": "Average penalties per game this season (both teams combined)",
                                "Noraid. vid. DB": f"Vidēji noraidījumi spēlē iepriekšējās sezonās kopā ({db_txt})",
-                               "Kombinētais": "Šīs sezonas un DB vidējais, pievilkts pie līgas vidējā (sk. Aprēķina iestatījumi)",
-                               "Pret līgu": "Kombinētais mīnus līgas vidējais: + = vairāk noraidījumu nekā vidēji",
-                               "Mājas komanda": "Kombinētie noraidījumi mājas komandai spēlē",
-                               "Viesu komanda": "Kombinētie noraidījumi viesu komandai spēlē",
-                               "Dati": "Spēļu skaits (šī sezona + DB): Maz < 8 spēles, Vidēji 8–19, OK 20+"})
+                               "Kombinētais": "Average of this season and DB, pulled toward the league average (see Calculation settings)",
+                               "Pret līgu": "Combined minus league average: + = more penalties than average",
+                               "Mājas komanda": "Combined penalties per game for the home team",
+                               "Viesu komanda": "Combined penalties per game for the away team",
+                               "Dati": "Number of games (this season + DB): Low < 8 games, Medium 8–19, OK 20+"})
         st.caption("Noraidījumi = abu komandu minor sodu skaits spēles pamatlaikā (dubultais minor = 2; bez major, 10 min disciplinārajiem un kautiņiem), "
                    f"ko pieskaita katram spēles tiesnesim. DB = iepriekšējās sezonas kopā ({db_txt}).")
 
     with t_rez:
         vardi = tab["vards"].dropna().sort_values().tolist()
-        izv = st.multiselect("Spēles tiesneši (parasti divi)", vardi, max_selections=3, key="ti_izv")
+        izv = st.multiselect("Game referees (usually two)", vardi, max_selections=3, key="ti_izv")
         pr = da.tiesnesu_prognoze(tab, liga, izv)
         if not izv:
-            st.caption("Nav izvēlēts neviens tiesnesis, tāpēc rādīts līgas kombinētais vidējais.")
+            st.caption("No referee selected, so the league combined average is shown.")
         c = st.columns(3)
-        c[0].metric("Noraidījumi spēlē kopā", f"{pr['kopa']:.2f}", f"{pr['kopa'] - liga['blend']['kopa']:+.2f} pret līgu",
+        c[0].metric("Total penalties per game", f"{pr['kopa']:.2f}", f"{pr['kopa'] - liga['blend']['kopa']:+.2f} pret līgu",
                     border=True)
-        c[1].metric("Mājas komandai", f"{pr['majas']:.2f}", border=True)
-        c[2].metric("Viesu komandai", f"{pr['viesi']:.2f}", border=True)
+        c[1].metric("Home team", f"{pr['majas']:.2f}", border=True)
+        c[2].metric("Away team", f"{pr['viesi']:.2f}", border=True)
         c = st.columns(3)
         for i, per in enumerate(("p1", "p2", "p3")):
             c[i].metric(f"{i + 1}. periodā", f"{pr[per]:.2f}", f"{pr[per] - liga['blend'][per]:+.2f} pret līgu", border=True)
-        st.caption("Šo vērtību vēlāk var padot modelim (da.tiesnesu_prognoze), lai koriģētu noraidījumu prognozi.")
+        st.caption("This value can later be fed to the model (da.tiesnesu_prognoze) to adjust the penalty prediction.")
 
     with t_spele:
         if cur is None:
-            st.info("Šosezon vēl nav tiesnešu spēļu.")
+            st.info("No referee games this season yet.")
         else:
             vards = st.selectbox("Tiesnesis", sorted(cur.loc[cur["loma"] == "referee", "vards"].unique()), key="ti_sel")
             sp = da.tiesnesu_speles(cur, vards)
@@ -6854,7 +6854,7 @@ KARST_IK = {                                                 # B variants: vienk
     "m": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3 2 12h3v8h5v-6h4v6h5v-8h3z"/></svg>',
     "v": '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>',
 }
-POZ_NOS = {"C": "Centrs", "L": "Kreisais malējais", "R": "Labais malējais", "D": "Aizsargs"}
+POZ_NOS = {"C": "Center", "L": "Left wing", "R": "Right wing", "D": "Defense"}
 POZ_IS = {"C": "C", "L": "LW", "R": "RW", "D": "D"}            # telefonā (kopš v1.1.64) – īsi, lai zem vārda ietilptu arī ikonas
 
 
@@ -6896,7 +6896,7 @@ def karsto_lideri(versija, logs=5):
 def lapa_karstie():
     sk = ielasit_papildu("speletaji", VERSIJA)
     if sk is None:
-        st.info("Spēlētāju dati (sezonas/speletaji.csv) vēl nav pieejami.")
+        st.info("Player data (sezonas/speletaji.csv) is not available yet.")
         return
     e = _html.escape
     max_gp = int(sk.groupby("playerId").size().max())
@@ -6909,7 +6909,7 @@ def lapa_karstie():
 
     with st.container(key="galva_ks"):
         st.markdown(lapas_galva("Spēlētāji", "Karstākie spēlētāji",
-                                "Kurš tieši tagad spēlē virs sava līmeņa – atjaunots katru rītu pēc spēlēm."), unsafe_allow_html=True)
+                                "Who is producing above his level right now – updated every morning after the games."), unsafe_allow_html=True)
         with st.container(key="gdala_ks"):
             kart = izvele("", ["Karstākie kopā", "Virs savas normas"], key="ks_kart")
 
@@ -6930,21 +6930,21 @@ def lapa_karstie():
     if not res.empty:
         r0 = res.iloc[0]
         if norma:
-            apr = T("{} {} pēdējās {} · virs normas {}σ", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['z']:+.1f}") if pd.notna(r0["z"]) else ""
+            apr = T("{} {} in last {} · above norm {}σ", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['z']:+.1f}") if pd.notna(r0["z"]) else ""
         else:
-            apr = T("{} {} pēdējās {} · karstums {}/100", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['karstums']:.0f}") if pd.notna(r0["karstums"]) else ""
-        kk.append(kpi_kartite(T("Visvairāk virs normas") if norma else T("Karstākais šobrīd"),
+            apr = T("{} {} in last {} · heat {}/100", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['karstums']:.0f}") if pd.notna(r0["karstums"]) else ""
+        kk.append(kpi_kartite(T("Most above his norm") if norma else T("Hottest right now"),
                               f'<img src="{e(da.logo_url(r0["Komanda"]))}" alt=""><span class="n liels">{e(r0["Speletajs"])}</span>', apr, "hot-players"))
     lid = karsto_lideri(VERSIJA, logs)
     if lid:
         v_, k_, n_, vert = lid["varti"]
-        kk.append(kpi_kartite(T("Visvairāk vārtu · pēdējās 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
+        kk.append(kpi_kartite(T("Most goals · last 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
                               da.pilns_nosaukums(k_), "xg", likne_svg(vert, "#22d3ee")))
         v_, k_, n_ = lid["serija"]
-        kk.append(kpi_kartite(T("Garākā punktu sērija"), f'<span class="s">{e(T("{} sp.", n_))}</span><span class="n">{e(v_)}</span>',
+        kk.append(kpi_kartite(T("Longest point streak"), f'<span class="s">{e(T("{} sp.", n_))}</span><span class="n">{e(v_)}</span>',
                               da.pilns_nosaukums(k_), "ot-so"))
         v_, k_, n_, vert = lid["metieni"]
-        kk.append(kpi_kartite(T("Visvairāk metienu · pēdējās 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
+        kk.append(kpi_kartite(T("Most shots · last 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
                               da.pilns_nosaukums(k_), "predictions", likne_svg(vert, "#a78bfa")))
     if kk:
         st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
@@ -6966,7 +6966,7 @@ def lapa_karstie():
                     "Pamēģini samazināt minimālo spēļu skaitu vai izvēlēties garāku logu.")
         else:
             _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs)
-    with st.expander("Kā tiek noteikts, ka spēlētājs ir karsts?"):
+    with st.expander("How do we decide that a player is hot?"):
         _karsto_skaidrojums()
 
 
@@ -7007,7 +7007,7 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
         else:
             v = r.karstums
             txt, pl = (f"{v:.0f}" if pd.notna(v) else "–"), (0 if pd.isna(v) else max(0, min(100, v)))
-        sez = T("{} sp · {}G {}A {}P · {} metieni", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
+        sez = T("{} GP · {}G {}A {}P · {} shots", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
         return (f'<span class="fb kh spw" tabindex="0"><b>{txt}</b><span class="kh-j"><span class="kh-f" style="width:{pl:.0f}%"></span></span>'
                 f'<span class="bubble"><span class="bt">{e(T("Kāpēc karsts"))}</span>{e(da.karstuma_teksts(r_, mkods))}'
                 f'<span class="bl">{e(T("Sezonā"))}: {e(sez)}</span></span></span>')
@@ -7044,7 +7044,7 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
         g = speles_df[speles_df["playerId"] == pid]
         spel = "".join(f'<span class="tbd-s"><b>{e(i18n.datums(pd.Timestamp(x.datums), "%d.%m"))}</b> {"vs" if x.vieta == "Mājās" else "@"} '
                        f'{e(str(x.pretinieks))} · {int(x.goals)}G {int(x.assists)}A</span>' for x in g.itertuples())
-        sez = T("{} sp · {}G {}A {}P · {} metieni", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
+        sez = T("{} GP · {}G {}A {}P · {} shots", int(r.GP), int(r.G_sez), int(r.A_sez), int(r.P_sez), int(r.SOG_sez))
         return ('<div class="tbd-g">' + "".join(f'<span class="tbd-p">{_uzr(l_)}<b>{e(str(v_))}</b></span>' for l_, v_ in pari) + "</div>"
                 + f'<div class="tbd-t"><small>{e(T("Kāpēc karsts"))}</small>{e(da.karstuma_teksts(r_, mkods))}</div>'
                 + f'<div class="tbd-t"><small>{e(T("Sezonā"))}</small>{e(sez)}</div>'
@@ -7067,21 +7067,21 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
         "Spēlētājs": f"Zem vārda: divas sarkanas liesmas – ļoti karsts, oranža liesma – karsts; zila māja / violeta lidmašīna ar skaitli – rādītājs tik mājas / izbraukuma spēlēs pēc kārtas (no {da.VIETAS_SERIJAS_SLIEKSNIS})",
         "Karstums": "Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts. "
                     "Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā",
-        "Virs normas": "Indekss virs savas normas (z): 1+ silts, 2+ karsts, 3+ ļoti karsts. Uzvedot peli (telefonā – pieskaroties): kāpēc spēlētājs ir karsts un sezona īsumā",
+        "Virs normas": "Index above his own norm (z): 1+ warm, 2+ hot, 3+ very hot. Hover (on a phone – tap): why the player is hot and the season at a glance",
         f"Forma · {nos}": f"Stabiņi – {nos} katrā loga spēlē (vecākā → jaunākā; ciāns = mājās, violets = izbraukumā; uzvedot peli – spēle)",
         "G": f"Vārti pēdējās {logs} spēlēs", "A": f"Piespēles pēdējās {logs} spēlēs", "P": f"Punkti pēdējās {logs} spēlēs",
         "Metieni": f"Metieni pēdējās {logs} spēlēs",
         "Sērija": f"Spēles pēc kārtas ar {'punktu' if mkods == 'punkti' else ('vārtiem' if mkods == 'vardi' else 'piespēli')}",
         "Sezonā": f"Vidēji {nos} spēlē visā sezonā",
         "Nāk. sp.": f"Gaidāmie {nos} nākamajā spēlē: 75% sezonas vidējais + 25% pēdējo spēļu vidējais (abi pievilkti pie līgas vidējā)",
-        "Pret normu": "Indekss z: cik spēlētājs logā pārspēj savu līdzšinējo līmeni (0 = parasts līmenis, 2+ karsts)",
-        "Karstums kopā": "Kopējais karstums 0–100 (forma pret līgu 40 %, virs savas normas 30 %, sērija 20 %, metieni 10 %): 30+ silts, 50+ karsts, 70+ ļoti karsts",
+        "Pret normu": "Index z: how much the player outperforms his own previous level in the window (0 = usual level, 2+ hot)",
+        "Karstums kopā": "Overall heat score 0–100 (form vs league 40 %, above own norm 30 %, streak 20 %, shots 10 %): 30+ warm, 50+ hot, 70+ very hot",
     }
     vis["_kar"] = (res["z"] if norma else res["karstums"]).values           # paslēptas kolonnas – tikai kārtošanai
     vis["_ser"] = res["serija"].values
     df_html(vis, config={"_kar": None, "_ser": None},
             formati={"Sezonā": "{:.2f}", "Nāk. sp.": "{:.2f}", "Pret normu": "{:+.1f}σ", "Karstums kopā": "{:.0f}"}, paskaidr=pask,
-            kart_papildus={"_kar": "Virs normas (z)" if norma else "Karstums", "_ser": "Sērija"},
+            kart_papildus={"_kar": "Above norm (z)" if norma else "Karstums", "_ser": "Sērija"},
             kart_bez=("#",), pielip_kol=2,
             rindu_detalas=[_detalas(r, r_, pid) for r, (pid, r_) in zip(res.itertuples(), res.iterrows())])
     st.caption(("Kārtots pēc kopējā karstuma (forma, sērija, virs savas normas, metieni). " if not norma else
@@ -7132,13 +7132,13 @@ def _karsto_skaidrojums():
 # JAUNAIS DIZAINS, 3. SOLIS (kopš v1.1.59): lapu galvas visām lapām, tabulas kartītēs, Streamlit logrīki jaunajā stilā
 # ============================================================================
 LAPU_GALVAS = {        # url → (uzraksts virs, virsraksts, apraksts); None – no navigācijas (grupas nosaukums / NAV_APRAKSTI)
-    "standings": (None, "Līgas tabula", "Pamatlaika statistika · W ietver OT un SO uzvaras · klikšķini uz komandas, lai atvērtu tās lapu"),
+    "standings": (None, "League standings", "Regulation-time stats · W includes OT and SO wins · click a team for its page"),
     "compare": (None, "Salīdzināt komandas", None),
     "team": (None, "Komandas statistika", None),
     "periods": (None, "Periodi", None),
-    "form": (None, "Forma un vārti", None),
-    "xg": (None, "xG – paredzamie vārti", None),
-    "over-under": (None, "Vairāk / Mazāk", None),
+    "form": (None, "Form & goals", None),
+    "xg": (None, "xG – expected goals", None),
+    "over-under": (None, "Over / Under", None),
     "powerplay": (None, "Vairākums", None),
     "penalty-kill": (None, "Mazākums", None),
     "ot-so": (None, "OT / SO", None),
@@ -7146,9 +7146,9 @@ LAPU_GALVAS = {        # url → (uzraksts virs, virsraksts, apraksts); None –
     "back-to-back": (None, "Back to Back", None),
     "players": (None, "Spēlētāji", None),
     "referees": (None, "Tiesneši", None),
-    "schedule": ("Spēles", "Spēļu kalendārs", "Nākamās spēles Rīgas laikā, tiesneši un ātrā salīdzināšana"),
-    "results": ("Spēles", "Spēļu rezultāti", "Rezultāti pa dienām ar periodiem un spēles statistiku"),
-    "facts": ("NHL", "Fakti", "Comebacks, pirmie vārti, trešā perioda karaļi un citi fakti"),
+    "schedule": ("Spēles", "Game schedule", "Upcoming games in Riga time, referees and quick comparison"),
+    "results": ("Spēles", "Game results", "Results by day with periods and game stats"),
+    "facts": ("NHL", "Fakti", "Comebacks, first goals, third-period kings and other facts"),
 }
 
 
@@ -7846,22 +7846,22 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "_chev": '<path d="M6 9l6 6 6-6"/>',
 }
 NAV_GRUPU_IK = {"Komandas": "_komandas", "Statistika": "_statistika", "Spēlētāji un tiesneši": "_speletaji"}
-NAV_ISIE = {"Spēlētāji un tiesneši": "Spēlētāji, tiesneši"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
+NAV_ISIE = {"Spēlētāji un tiesneši": "Players & refs"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
 NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (datorā)
-    "standings": "Turnīra tabula un komandu rādītāji",
-    "compare": "Divas komandas blakus",
-    "team": "Vienas komandas detalizēti dati",
-    "periods": "Vārti un metieni pa periodiem",
-    "form": "Pēdējās 5 / 10 spēles, tendences",
-    "xg": "Gaidāmie vārti, metienu kvalitāte, GSAx",
-    "over-under": "Kopējie vārti 4.5 · 5.5 · 6.5 pa komandām",
-    "powerplay": "PP %, iespējas, vārti",
-    "penalty-kill": "PK %, vārti mazākumā",
-    "ot-so": "Papildlaika un metienu sērijas rezultāti",
-    "penalties": "Izprovocētie un saņemtie sodi",
-    "back-to-back": "Atpūtas dienas un ceļošana",
-    "players": "Spēlētāju statistika un līderi",
-    "referees": "Tiesneši un viņu tendences",
+    "standings": "Standings and team metrics",
+    "compare": "Two teams side by side",
+    "team": "One team in detail",
+    "periods": "Goals and shots by period",
+    "form": "Last 5 / 10 games, trends",
+    "xg": "Expected goals, shot quality, GSAx",
+    "over-under": "Totals 4.5 · 5.5 · 6.5 by team",
+    "powerplay": "PP %, chances, goals",
+    "penalty-kill": "PK %, shorthanded goals against",
+    "ot-so": "Overtime and shootout records",
+    "penalties": "Minors drawn and taken",
+    "back-to-back": "Rest days and travel",
+    "players": "Player stats and leaders",
+    "referees": "Referees and their tendencies",
 }
 NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Komandas": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 
@@ -8134,8 +8134,8 @@ def _atjaunots_html(ar_nakamo=False):
     sodien = atjaun.date() == datetime.datetime.now(da.LV_TZ).date()
     laiks = atjaun.strftime("%H:%M") if sodien else i18n.datums(atjaun, "%d.%m. %H:%M")
     nak_t = nak.strftime("%H:%M") if nak.date() == datetime.datetime.now(da.LV_TZ).date() else i18n.datums(nak, "%d.%m. %H:%M")
-    virsr = _html.escape(T("Dati atjaunoti {} · nākamā atjaunošana {}", i18n.datums(atjaun, "%d.%m. %H:%M"), i18n.datums(nak, "%d.%m. %H:%M")), quote=True)
-    teksts = T("Atjaunots {} · nākamā {}", laiks, nak_t) if ar_nakamo else T("Atjaunots {}", laiks)
+    virsr = _html.escape(T("Data updated {} · next update {}", i18n.datums(atjaun, "%d.%m. %H:%M"), i18n.datums(nak, "%d.%m. %H:%M")), quote=True)
+    teksts = T("Updated {} · next {}", laiks, nak_t) if ar_nakamo else T("Updated {}", laiks)
     return f'<span class="cips" title="{virsr}"><i class="dot"></i><span class="cips-t">{_html.escape(teksts)}</span></span>'
 
 
@@ -8203,10 +8203,10 @@ def augseja_josla(aktiva):
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
             lapas_h = [s[0][1] for t, n, s in STRUKTURA if t == "lapa" and NAV_APAKSA.get(n) == "h"]
-            for k, (p, nos) in enumerate(zip(lapas_h, ("Karstie", "Prognozes"))):
+            for k, (p, nos) in enumerate(zip(lapas_h, ("Hot", "Prognozes"))):
                 with st.container(key=f"tbl-h{k}" + ("-akt" if p.title == aktiva.title else "")):
                     st.page_link(p, label=nos)
-            for fx, nos in (("t", "Komandas"), ("s", "Statistika"), ("m", "Citas")):
+            for fx, nos in (("t", "Komandas"), ("s", "Statistika"), ("m", "More")):
                 with st.container(key=f"tbg-{fx}"):
                     st.markdown(f'<div class="tbg{" akt" if apakssadala.get(fx) else ""}" data-izv="{fx}" tabindex="0" role="button">'
                                 f'<i></i><span>{nos}</span></div>', unsafe_allow_html=True)
@@ -8592,8 +8592,8 @@ if NAV_REZIMS == "pielagots":
     with st.container(key="nav_skripts"):       # stabila pozīcija: skripta kadrs netiek pārbūvēts, mainoties citiem elementiem
         try:
             import streamlit.components.v1 as components
-            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__T_GAISS__", T("Gaišais motīvs"))
-                            .replace("__T_TUMSS__", T("Tumšais motīvs")).replace("__T_MOTIVS__", T("Gaišais / tumšais motīvs")), height=0)
+            components.html(IZVELNES_SKRIPTS.replace("__VALODA__", i18n.valoda()).replace("__T_GAISS__", T("Light theme"))
+                            .replace("__T_TUMSS__", T("Dark theme")).replace("__T_MOTIVS__", T("Light / dark theme")), height=0)
         except Exception:       # skripts ir tikai uzlabojums: bez tā izvēlne aizveras, nospiežot jebkur citur
             pass
 # ============================================================================
@@ -8601,7 +8601,7 @@ if NAV_REZIMS == "pielagots":
 # Pārslēdzējs "Regulārā sezona · Play-off" parādās tikai tad, kad datos ir play-off spēles.
 # Rezultāti, Kalendārs, Prognozes, Karstākie spēlētāji un Tiesneši izmanto visas šīs sezonas spēles; Līgas pārskats – tikai RS.
 # ============================================================================
-SEZ_DALAS = {da.TIPS_RS: "Regulārā sezona", da.TIPS_PO: "Play-off"}
+SEZ_DALAS = {da.TIPS_RS: "Regular season", da.TIPS_PO: "Play-off"}
 LAPAS_VISAS_SPELES = {"Rezultāti", "Kalendārs", "Prognozes", "Karstākie spēlētāji", "Tiesneši"}
 RAW_VISS, DF_VISS = RAW, DF
 if RAW_VISS is not None and not RAW_VISS.empty:
