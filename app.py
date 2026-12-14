@@ -109,6 +109,8 @@ KODA_FAILI = [
     "kodols/dizains3.py",              # dizains, 3. solis (lapu galvas, tabulas kartītēs)
     "kodols/dizains4.py",              # dizains, 4. solis (tabulas, rezultātu kartītes, kājene, v1.1.6x CSS)
     "kodols/navigacija.py",            # augšējā josla, izvēlne, skripti
+    "lapas/sakums.py",                 # pamatlapa: 3 sadaļas (Statistics, Predictions, Fantasy)
+    "lapas/fantasy.py",                # sadaļa Fantasy
     "kodols/palaisana.py",             # sezona RS / PO, josla, lapas palaišana
 ]
 
