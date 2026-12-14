@@ -20,6 +20,47 @@ FAN_PERIODI = {"Season": "s", "30 days": "l30", "14 days": "l14"}
 FAN_POZ = {"C": "C", "L": "LW", "R": "RW", "D": "D", "G": "G"}
 FAN_VIEGLA_NAKTS = 7          # dienā ≤ 7 spēles (≤ 14 komandas) = "light night": lielākajai daļai līgas dalībnieku ir brīvas vietas sastāvā
 FAN_STATUSS = {"INJURY_RESERVE": ("IR", "s"), "OUT": ("OUT", "s"), "DAY_TO_DAY": ("DTD", "o"), "SUSPENSION": ("SUSP", "s")}
+FAN_STATUSA_PASK = {"IR": "Injured reserve – out long term; can sit in an IR slot of your fantasy roster.",
+                    "OUT": "Out – injured and not expected to play the next game(s).",
+                    "DTD": "Day-to-day – minor injury; may play or miss the next game. Check before lineups lock.",
+                    "SUSP": "Suspended by the NHL – will miss games."}
+# kolonnu paskaidrojumi (kopš v1.1.82) – uzvedot peli uz virsraksta (datorā) vai pieskaroties (telefonā – apakšā, kā statistikā)
+FAN_KOL_PASK = {
+    "Rost %": "Share of ESPN fantasy leagues where the player is on a roster.",
+    "7d": "Change in ESPN rostered % over the last 7 days (percentage points) – rising = others are picking him up.",
+    "FP/G": "Fantasy points per game with your scoring (Scoring button).",
+    "GP": "Games played in the selected period.", "G": "Goals.", "A": "Assists.", "PPP": "Power-play points.", "SOG": "Shots on goal.",
+    "HIT": "Hits.", "BLK": "Blocked shots.", "TOI": "Average ice time per game, minutes.",
+    "ixG/60": "Individual expected goals per 60 minutes – how dangerous his own shots are.",
+    "This week": "Games left this week. Green dot – light night (≤ 7 NHL games), when most fantasy teams have open slots.",
+    "Proj": "Projected fantasy points: FP/G (30 days) × games.",
+    "Games": "Games left this week (next week: all games).",
+    "Light": "Games on light nights (≤ 7 NHL games) – most fantasy teams have open lineup slots.",
+    "Opponents": "Green – opponent allows many goals (easy matchup), red – allows few (tough). Green underline – light night.",
+    "FP/G 30d": "Fantasy points per game over the last 30 days.", "FP/G 14d": "Fantasy points per game over the last 14 days.",
+    "Proj pts": "Projected fantasy points: FP/G (30 days) × games.",
+    "Proj starts": "Expected starts: confirmed starter (Daily Faceoff) = 1, another confirmed goalie = 0, otherwise his share of the team's last 10 starts.",
+    "Team games": "Team games in the selected week.", "Start share": "Share of the team's last 10 games he started.",
+    "GS": "Games started.", "W": "Wins.", "SV %": "Save percentage.", "GAA": "Goals against average.", "SO": "Shutouts.",
+    "G − xG": "Goals minus expected goals. Below zero – unlucky, goals should come (buy low); above zero – lucky, likely to cool off (sell high).",
+    "Goals": "Goals in the selected period.", "xG": "Expected goals from his own shots.", "Shots": "Shots on goal.",
+    "Sh %": "Shooting percentage – goals ÷ shots on goal.",
+    "PDO": "5v5 on-ice shooting % + save %. About 100 is average; far above – lucky, far below – unlucky.",
+    "Left": "Games left this week.", "Slots": "Lineup slots the player can fill.", "Starts": "Games where he fits an open lineup slot.",
+    "Bench": "Games he plays but sits on your bench – no open slot.",
+    "FP/G season": "Fantasy points per game this season.", "30 d": "Fantasy points per game, last 30 days.", "14 d": "Fantasy points per game, last 14 days.",
+    "Luck adj.": "Correction for shooting luck: half of his goals above (or below) expected × your points per goal.",
+    "ROS FP/G": "Rest-of-season FP/G = 50% season + 30% last 30 days + 20% last 14 days, corrected for luck.",
+    "Games left": "Team regular-season games left (goalies: expected starts).", "ROS pts": "Rest-of-season points = ROS FP/G × games left.",
+}
+
+
+def fan_th(virsraksts, klase=""):
+    """Tabulas virsraksts ar paskaidrojumu (ja tāds ir FAN_KOL_PASK)."""
+    e = _html.escape
+    pask = FAN_KOL_PASK.get(virsraksts)
+    sat = f'<span class="tip" tabindex="0">{e(virsraksts)}<span class="bubble">{e(pask)}</span></span>' if pask else e(virsraksts)
+    return f'<th class="{klase}">{sat}</th>'
 DN_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
@@ -368,15 +409,17 @@ def fan_karte_saite(pid, teksts, lapa_url):
 
 def fan_statuss_html(statuss):
     s_ = FAN_STATUSS.get(str(statuss))
-    return f' <span class="fn-pl {s_[1]}">{s_[0]}</span>' if s_ else ""
+    if not s_:
+        return ""
+    return (f' <span class="tip fn-pl fn-st {s_[1]}" tabindex="0">{s_[0]}<span class="bubble">{_html.escape(FAN_STATUSA_PASK.get(s_[0], ""))}</span></span>')
 
 
 def fan_speletajs_suna(r, lapa_url, ar_rost=True):
     """Spēlētāja šūna: foto, vārds (saite uz kartīti), komanda · pozīcija · rostered %."""
     e = _html.escape
     rost = f' · {r["rostered"]:.0f}% rost' if ar_rost and pd.notna(r.get("rostered")) else ""
-    return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
-            f'{fan_statuss_html(r.get("status"))}</b><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
+    return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
+            f'</b>{fan_statuss_html(r.get("status"))}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
 
 
 def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
@@ -411,7 +454,7 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
 def fan_tabula(rindas, kolonnas, klase=""):
     """Vienkārša HTML tabula: kolonnas = [(virsraksts, funkcija(rinda) → HTML, klase)]; pirmā kolonna pielīp pie kreisās malas."""
     e = _html.escape
-    gal = "".join(f'<th class="{c}{" c0" if i == 0 else ""}">{e(v)}</th>' for i, (v, _f, c) in enumerate(kolonnas))
+    gal = "".join(fan_th(v, f'{c}{" c0" if i == 0 else ""}') for i, (v, _f, c) in enumerate(kolonnas))
     rr = "".join("<tr>" + "".join(f'<td class="{c}{" c0" if i == 0 else ""}">{f(r)}</td>' for i, (_v, f, c) in enumerate(kolonnas)) + "</tr>"
                  for r in rindas)
     return fan_tabulas_ietvars(f'<thead><tr>{gal}</tr></thead><tbody>{rr}</tbody>', klase)
@@ -604,6 +647,35 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
 .fn-tw.tb-wrap { padding: 0 !important; margin: 0 0 .6rem; }
+/* (v1.1.82) pielīpošā pirmā kolonna: necaurspīdīga, ar malu un ēnu – pārējās kolonnas neplūst kopā ar to; vārda šūna fiksētā platumā */
+.fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(0,0,0,.45), -3px 0 0 var(--d-galva); padding-right: 12px; }
+html.gaiss .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(11,31,74,.18), -3px 0 0 var(--d-galva); }
+.fn-tb td:first-child .fn-pc:has(.fn-ft) { width: 210px; max-width: 210px; }
+/* ēna labajā malā – bez mask-image (tā padara tabulu par "fixed" paskaidrojumu konteineru, un paskaidrojumi telefonā nonāk tabulas vidū) */
+.fn-tw.tb-wrap.tb-vel { -webkit-mask-image: none !important; mask-image: none !important;
+  box-shadow: inset -30px 0 20px -20px rgba(0,0,0,.6), var(--d-kart-ena) !important; }
+html.gaiss .fn-tw.tb-wrap.tb-vel { box-shadow: inset -30px 0 20px -20px rgba(11,31,74,.22), var(--d-kart-ena) !important; }
+.fn-tb .tip .bubble { z-index: 2000; }
+.fn-tb thead th { z-index: 3; } .fn-tb thead th:first-child { z-index: 4; }     /* virsraksts (ar paskaidrojumiem) virs pielīpošās kolonnas */
+.fn-tb td:has(.tip:focus, .tip:focus-within, .tip:hover) { z-index: 5; position: relative; }   /* atvērts statusa paskaidrojums – virs citām šūnām */
+.fn-tb td.c0:has(.tip:focus, .tip:focus-within, .tip:hover) { position: sticky; }
+@media (hover: hover) and (min-width: 901px) { .fn-st .bubble { bottom: auto; top: 100%; margin: 6px 0 0; } }
+.fn-nm small { overflow: hidden; text-overflow: ellipsis; }
+.fn-tb td:first-child .fn-pc:not(:has(.fn-ft)) { min-width: 64px; }        /* komandas šūna (Schedule) – pretinieki nesaplūst ar komandu */
+.fn-nr { display: flex; align-items: center; gap: 6px; min-width: 0; } .fn-nr > b { min-width: 0; flex: 0 1 auto; }
+.fn-nr > .fn-st { flex: none; margin-left: 0; }
+.fn-tb th .tip { text-decoration: none; border-bottom: 1px dotted currentColor; padding-bottom: 1px; }
+.fn-tb th .tip .bubble, .fn-st .bubble { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12.5px; white-space: normal; text-align: left; }
+@media (hover: hover) and (min-width: 901px) {
+  .fn-tb th .tip .bubble { bottom: auto; top: 100%; margin: 6px 0 0; left: auto; right: 0; transform: none; }
+  .fn-tb th:first-child .tip .bubble { left: 0; right: auto; }
+}
+.fn-st { text-decoration: none; cursor: help; }
+html:not(.gaiss) .fn-tb .tip .bubble, html:not(.gaiss) .fn-st .bubble { background: #05093a; color: var(--d-t); border-color: rgba(255,255,255,.14); }
+/* (v1.1.82) izvēlētie spēlētāji multiselect laukā – vairākās rindās (nevis viena rinda, kur pirmie pazūd) */
+[data-testid="stMultiSelectTagsContainer"], [data-testid="stMultiSelectTagsContainer"] > span[role="group"] {
+  flex-wrap: wrap !important; overflow: visible !important; max-height: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
+[data-testid="stMultiSelect"] [role="group"] { height: auto !important; max-height: none !important; }
 .fn-tw.tb-wrap.der .fn-tb th { top: var(--tb-top, 0px); z-index: 2; }
 .fn-tw.tb-wrap.der .fn-tb th:first-child { z-index: 3; }
 @media (max-width: 900px), (hover: none) { .fn-tw.tb-wrap:not(.der) .fn-tb :is(td, th).c0 { touch-action: none; } }
@@ -699,7 +771,7 @@ div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[rol
   .fn-wk { gap: 3px; } .fn-wd { padding: 6px 1px 5px; border-radius: 10px; } .fn-wd > span { font-size: 16px; } .fn-wd b { font-size: 10.5px; }
   .fn-wd small { font-size: 9px; } .fn-wd > span.fn-op { font-size: 10px; padding: 2px 3px; }
   .fn-rw { grid-template-columns: minmax(0, 1fr) auto; } .fn-rw > .fn-mid { display: none; }
-  .fn-tb { font-size: 12px; } .fn-tb .fn-pc { max-width: 170px; } .fn-ft-l { width: 60px; height: 60px; } .fn-kv { font-size: 22px; }
+  .fn-tb { font-size: 12px; } .fn-tb td:first-child .fn-pc:has(.fn-ft) { width: 150px; max-width: 150px; } .fn-tb .fn-ft { width: 30px; height: 30px; } .fn-ft-l { width: 60px; height: 60px; } .fn-kv { font-size: 22px; }
   .fn-kt td, .fn-kt th { padding: 6px 5px; } .fn-kt th:first-child, .fn-kt td:first-child { padding-left: 8px; white-space: normal; min-width: 92px; }
   .fn-kh { margin-top: 0; gap: 12px; } .fn-g4.fn-g3 { grid-template-columns: 1fr 1fr; }
   .fn-mv { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); } .fn-mv > .fn-pl { grid-column: 1 / -1; justify-self: start; }
