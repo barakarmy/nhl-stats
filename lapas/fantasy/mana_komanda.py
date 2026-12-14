@@ -1,0 +1,612 @@
+# NHL stats – lapas/fantasy/mana_komanda.py: Fantasy "My team" (kopš v1.1.79) – ESPN līgas imports, sastāvs ar roku,
+# Roster optimizer (/my-team), bloks "Your week" Overview augšā, Player card (/player-card).
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi. Visi nosaukumi – fan_ / FAN_.
+#
+# ESPN: publiska līga (League settings → "Make league viewable to public") – lm-api-reads.fantasy.espn.com …/leagues/<ID>?view=mTeam&view=mRoster&view=mSettings
+#   sastāvi (playerId = ESPN id → NHL id caur fantasy_espn.csv), vietas sastāvā (lineupSlotCounts), punktu sistēma (scoringItems).
+#   Slotu id: 0 C, 1 LW, 2 RW, 3 F, 4 D, 5 G, 6 UTIL, 7 Bench, 8 IR. Statistikas id: 13 G, 14 A, 15 +/-, 17 PIM, 29 SOG, 31 HIT,
+#   32 BLK, 38 PPP, 39 SHP; vārtsargi 0 GS, 1 W, 4 GA, 6 SV, 7 SO, 9 OTL (kā espn-api bibliotēkā).
+#   Privātai līgai vajag ESPN sīkdatnes (espn_s2, SWID) – netiek atbalstīts (tās ir piekļuves dati); tad – sastāvs ar roku.
+# Optimizer (kā Google Sheet Roster Optimizer): katrā dienā spēlētāji ar spēli (bez OUT / IR) pēc FP/G aizņem savas vietas
+#   (pozīcija → F → UTIL), pārējie – soliņā; vārtsargi – G vietās, ja sāks (apstiprināts vai startu daļa ≥ 50 %).
+
+FAN_SLOTI = {0: "C", 1: "LW", 2: "RW", 3: "F", 4: "D", 5: "G", 6: "UTIL", 7: "BE", 8: "IR"}
+FAN_SLOTU_SECIBA = ["C", "LW", "RW", "D", "F", "UTIL"]                    # laukuma spēlētāju vietas (G – atsevišķi)
+FAN_ESPN_STATI = {13: ("pts", "g"), 14: ("pts", "a"), 15: ("pts", "pm"), 17: ("pts", "pim"), 29: ("pts", "sog"), 31: ("pts", "hit"),
+                  32: ("pts", "blk"), 38: ("pts", "ppp"), 39: ("pts", "shp"),
+                  0: ("gpts", "gs"), 1: ("gpts", "w"), 4: ("gpts", "ga"), 6: ("gpts", "sv"), 7: ("gpts", "so"), 9: ("gpts", "otl")}
+FAN_ESPN_POZ = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
+
+
+def fan_elig_no_poz(poz):
+    poz = {"L": "LW", "R": "RW"}.get(str(poz), str(poz))
+    if poz == "G":
+        return {"G"}
+    if poz == "D":
+        return {"D", "UTIL"}
+    return {poz, "F", "UTIL"}
+
+
+# ---------------------------------------------------------------- ESPN līga
+def fan_espn_sezona():
+    try:
+        return int(str(SEZONA)[4:8])                          # 20262027 → 2027 (ESPN sezonu sauc pēc beigu gada)
+    except Exception:
+        d = datetime.date.today()
+        return d.year + (1 if d.month >= 8 else 0)
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def fan_espn_liga(liga_id, sezona):
+    """Nolasa publisku ESPN līgu. Atgriež {"nos", "komandas": [{"id", "nos", "abbr", "sastavs": [...]}], "vietas", "pts", "gpts"} vai {"kluda": ...}."""
+    import requests
+    parauga = os.environ.get("NHL_ESPN_PARAUGS")              # tikai testiem: JSON fails ESPN atbildes vietā
+    try:
+        if parauga:
+            with open(parauga, encoding="utf-8") as f:
+                d = json.load(f)
+        else:
+            r = requests.get(f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{int(sezona)}/segments/0/leagues/{int(liga_id)}",
+                             params=[("view", "mTeam"), ("view", "mRoster"), ("view", "mSettings")],
+                             headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}, timeout=15)
+            if r.status_code in (401, 403):
+                return {"kluda": "private"}
+            if r.status_code == 404:
+                return {"kluda": "notfound"}
+            r.raise_for_status()
+            d = r.json()
+    except Exception as ex:
+        return {"kluda": f"error: {type(ex).__name__}"}
+    if isinstance(d, list):
+        d = d[0] if d else {}
+    sett = d.get("settings") or {}
+    vietas = {}
+    for k, n in ((sett.get("rosterSettings") or {}).get("lineupSlotCounts") or {}).items():
+        try:
+            nos = FAN_SLOTI.get(int(k))
+        except Exception:
+            nos = None
+        if nos and int(n or 0) > 0:
+            vietas[nos] = int(n)
+    pts, gpts = {}, {}
+    for it in (sett.get("scoringSettings") or {}).get("scoringItems") or []:
+        m = FAN_ESPN_STATI.get(int(it.get("statId", -1)))
+        if m:
+            (pts if m[0] == "pts" else gpts)[m[1]] = float(it.get("points") or 0)
+    kom = []
+    for t in d.get("teams") or []:
+        nos = (t.get("name") or f'{t.get("location", "")} {t.get("nickname", "")}'.strip() or t.get("abbrev") or f'Team {t.get("id")}')
+        sast = []
+        for en in ((t.get("roster") or {}).get("entries") or []):
+            pl = ((en.get("playerPoolEntry") or {}).get("player") or {})
+            elig = {FAN_SLOTI[s] for s in (pl.get("eligibleSlots") or []) if s in FAN_SLOTI and FAN_SLOTI[s] not in ("BE", "IR")}
+            sast.append({"espn_id": int(en.get("playerId") or pl.get("id") or 0), "vards": pl.get("fullName", ""),
+                         "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
+                         "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or ""})
+        kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast})
+    if not kom:
+        return {"kluda": "empty"}
+    return {"nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts}
+
+
+def fan_espn_uz_nhl():
+    es = _fan_espn(VERSIJA)
+    if es.empty:
+        return {}
+    return {int(e): int(n) for e, n in zip(es["espn_id"], es["playerId"]) if pd.notna(e) and pd.notna(n)}
+
+
+def fan_liga():
+    """Ielādētā ESPN līga (no kešatmiņas) vai None."""
+    li = fan_iest().get("liga") or {}
+    if fan_iest().get("avots") != "espn" or not li.get("id"):
+        return None
+    d = fan_espn_liga(str(li["id"]), fan_espn_sezona())
+    return None if d.get("kluda") else d
+
+
+def fan_ligas_aiznemtie():
+    """NHL id visiem spēlētājiem, kas ir kādā līgas komandā (brīvie aģenti līgā = pārējie), vai None, ja līgas nav."""
+    d = fan_liga()
+    if not d:
+        return None
+    m = fan_espn_uz_nhl()
+    return {m[p["espn_id"]] for t in d["komandas"] for p in t["sastavs"] if p["espn_id"] in m}
+
+
+# ---------------------------------------------------------------- sastāvs un optimizētājs
+def fan_fp_kol(df):
+    """FP/G optimizētājam: izvēlētais periods (noklusējums 30 dienas); ja tajā < 3 spēles – sezona."""
+    per = fan_iest().get("fp_per") or "l30"
+    v = df[f"{per}_fp"].where(df[f"{per}_gp"] >= 3, df["s_fp"]) if per != "s" else df["s_fp"]
+    return v.fillna(df["s_fp"]).fillna(0)
+
+
+def fan_vartsarga_fp(g):
+    gp = fan_gpunkti()
+    if not g.get("gs"):
+        return 0.0
+    return (g["w"] * gp["w"] + g["gan"] * gp["ga"] + g["svn"] * gp["sv"] + g["so"] * gp["so"] + g["otl"] * gp["otl"] + g["gs"] * gp["gs"]) / g["gs"]
+
+
+def fan_sastava_rindas(nhl_ids, elig_karte=None, sloti=None):
+    """Sastāva spēlētāji optimizētājam: [{pid, name, team, pos, elig, fp, out, ir, varts, row}] (vārtsargi – ar startu varbūtībām)."""
+    df = fan_speletaji()
+    fp = fan_fp_kol(df) if not df.empty else pd.Series(dtype=float)
+    sk = {int(r.player_id): (r, float(fp.loc[i])) for i, r in zip(df.index, df.itertuples())} if not df.empty else {}
+    gb = _fan_vartsargi_bazi(VERSIJA)
+    gk = {int(g["pid"]): g for g in gb.to_dict("records")} if not gb.empty else {}
+    es = _fan_espn(VERSIJA)
+    es_k = es.set_index("playerId") if not es.empty else pd.DataFrame()
+    out = []
+    for pid in nhl_ids:
+        pid = int(pid)
+        slots = (sloti or {}).get(pid)
+        if pid in sk:
+            r, f_ = sk[pid]
+            st_ = str(r.status)
+            out.append({"pid": pid, "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos),
+                        "elig": set((elig_karte or {}).get(pid) or fan_elig_no_poz(r.pos)), "fp": f_, "varts": False,
+                        "out": st_ in ("INJURY_RESERVE", "OUT", "SUSPENSION") or slots == "IR", "statuss": st_, "slots": slots})
+        elif pid in gk:
+            g = gk[pid]
+            out.append({"pid": pid, "name": g["name"], "team": g["team"], "pos": "G", "elig": {"G"}, "fp": fan_vartsarga_fp(g),
+                        "varts": True, "dala": g["dala"], "out": g["trauma"] not in ("ACTIVE", "nan", "") or slots == "IR",
+                        "statuss": g["trauma"], "slots": slots})
+        elif not es_k.empty and pid in es_k.index:                         # spēlētājs bez šīs sezonas statistikas
+            e_ = es_k.loc[pid]
+            if isinstance(e_, pd.DataFrame):
+                e_ = e_.iloc[0]
+            poz = str(e_["poz"])
+            out.append({"pid": pid, "name": str(e_["vards"]), "team": str(e_["komanda"]), "pos": poz, "elig": fan_elig_no_poz(poz),
+                        "fp": 0.0, "varts": poz == "G", "dala": 0.0, "out": str(e_["trauma"]) != "ACTIVE" or slots == "IR",
+                        "statuss": str(e_["trauma"]), "slots": slots})
+    return out
+
+
+def fan_vartsarga_varb(r, d, ned, sak):
+    """Varbūtība, ka vārtsargs sāks spēli dienā d (apstiprināts – 1 / 0, citādi startu daļa)."""
+    info = sak.get((d, r["team"]))
+    if info and info[1].lower().startswith("confirm"):
+        return 1.0 if info[0] == r["name"] else 0.0
+    return float(r.get("dala") or 0)
+
+
+def fan_optimizet(rindas, vietas, nobide=0):
+    """Optimizē sastāvu pa dienām. Atgriež {"sunas": {pid: {d: ("S"|"B"|"OUT"|"NS", pretinieks)}}, "brivas": {d: n}, "brivas_poz": {d: {slots: n}},
+    "starti", "spele", "soli", "proj", "proj_sp": {pid: punkti}, "dienas"}."""
+    ned = fan_nedela(nobide)
+    dienas = ned["atlikusas"] if nobide == 0 else ned["dienas"]
+    sak = _fan_sakuma_vartsargi(VERSIJA)
+    sunas = {r["pid"]: {} for r in rindas}
+    brivas, brivas_poz = {}, {}
+    starti = spele = soli = 0
+    proj_sp = {r["pid"]: 0.0 for r in rindas}
+    for d in ned["dienas"]:
+        cap = {k: int(vietas.get(k, 0)) for k in FAN_SLOTU_SECIBA + ["G"]}
+        sp = [r for r in rindas if d in ned["kom"].get(r["team"], {})]
+        for r in sorted(sp, key=lambda r: -r["fp"]):
+            pret, majas = ned["kom"][r["team"]][d]
+            pr = ("" if majas else "@") + pret
+            if d not in dienas:                                        # aizvadītā diena – tikai pretinieks
+                sunas[r["pid"]][d] = ("P", pr)
+                continue
+            if r["out"]:
+                sunas[r["pid"]][d] = ("OUT", pr)
+                continue
+            if r["varts"]:
+                p_ = fan_vartsarga_varb(r, d, ned, sak)
+                if p_ < 0.5:
+                    sunas[r["pid"]][d] = ("NS", pr)
+                    continue
+                if cap["G"] > 0:
+                    cap["G"] -= 1
+                    sunas[r["pid"]][d] = ("S", pr)
+                    proj_sp[r["pid"]] += p_ * r["fp"]
+                    starti += 1
+                else:
+                    sunas[r["pid"]][d] = ("B", pr)
+                    soli += 1
+                spele += 1
+                continue
+            spele += 1
+            s_ = next((k for k in FAN_SLOTU_SECIBA if k in r["elig"] and cap.get(k, 0) > 0), None)
+            if s_:
+                cap[s_] -= 1
+                sunas[r["pid"]][d] = ("S", pr)
+                proj_sp[r["pid"]] += r["fp"]
+                starti += 1
+            else:
+                sunas[r["pid"]][d] = ("B", pr)
+                soli += 1
+        if d in dienas:
+            brivas_poz[d] = {k: v for k, v in cap.items() if v > 0}
+            brivas[d] = sum(v for k, v in cap.items() if k != "G")
+    return {"sunas": sunas, "brivas": brivas, "brivas_poz": brivas_poz, "starti": starti, "spele": spele, "soli": soli,
+            "proj": sum(proj_sp.values()), "proj_sp": proj_sp, "dienas": dienas, "ned": ned}
+
+
+def fan_brivie_kandidati(aiznemtie, n=60):
+    """Brīvie aģenti: līgā – kas nav nevienā komandā; bez līgas – ESPN rostered ≤ 40 %. Veseli, ar spēlēm sezonā."""
+    df = fan_speletaji()
+    if df.empty:
+        return df
+    x = df[df["vesels"] & (df["s_gp"] >= 5)]
+    x = x[~x["player_id"].isin(aiznemtie)] if aiznemtie is not None else x[x["rostered"] <= 40]
+    x = x.assign(fpx=fan_fp_kol(x))
+    return x.sort_values("fpx", ascending=False).head(n)
+
+
+def fan_labakie_papildinajumi(rez, kandidati, nobide=0, n=8):
+    """Brīvais aģents → spēles, kas iekrīt dienās ar brīvu vietu viņa pozīcijā → pievienotie punkti."""
+    ned = rez["ned"]
+    out = []
+    for r in kandidati.itertuples():
+        elig = fan_elig_no_poz(r.pos)
+        kd = ned["kom"].get(r.team, {})
+        der = [d for d in rez["dienas"] if d in kd and any(rez["brivas_poz"].get(d, {}).get(k, 0) > 0 for k in elig if k != "G")]
+        if der:
+            out.append((r, len(der), len(der) * r.fpx, der))
+    return sorted(out, key=lambda x: -x[2])[:n]
+
+
+def fan_mainas_idejas(rindas, vietas, rez, kandidati, nobide=0, n=3):
+    """Drop → Add: 3 laukuma spēlētāji ar mazākajiem prognozētajiem punktiem pret labākajiem brīvajiem aģentiem (pārrēķins ar optimizētāju)."""
+    sk = [r for r in rindas if not r["varts"] and r.get("slots") != "IR"]
+    meti = sorted(sk, key=lambda r: rez["proj_sp"].get(r["pid"], 0))[:n * 2]       # kandidāti izmešanai (mazākie punkti šonedēļ)
+    kand = fan_labakie_papildinajumi(rez, kandidati, nobide, 12)
+    jau = set()
+    idejas = []
+    for m in meti:
+        lab = None
+        if len(idejas) >= n:
+            break
+        for r, _n, _p, _d in kand:
+            if r.player_id in jau or float(r.fpx) < m["fp"]:      # neiesaka izmest spēlētāju, kurš kopumā ir labāks (FP/G) par pievienojamo
+                continue
+            jauns = {"pid": int(r.player_id), "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos), "elig": fan_elig_no_poz(r.pos),
+                     "fp": float(r.fpx), "varts": False, "out": False, "statuss": "ACTIVE", "slots": None}
+            rez2 = fan_optimizet([x for x in rindas if x["pid"] != m["pid"]] + [jauns], vietas, nobide)
+            ieg = rez2["proj"] - rez["proj"]
+            if lab is None or ieg > lab[1]:
+                lab = (r, ieg, rez2["proj_sp"].get(int(r.player_id), 0))
+        if lab and lab[1] > 0.5:
+            jau.add(lab[0].player_id)
+            idejas.append((m, lab[0], lab[1]))
+    return idejas
+
+
+def fan_mans_sastavs():
+    """(rindas, vietas, avota apraksts) – no ESPN līgas vai ievadīts ar roku; None, ja sastāva nav."""
+    ie = fan_iest()
+    if ie.get("avots") == "espn":
+        d = fan_liga()
+        li = ie.get("liga") or {}
+        if not d:
+            return None
+        t = next((t for t in d["komandas"] if t["id"] == li.get("komanda")), None)
+        if t is None:
+            return None
+        m = fan_espn_uz_nhl()
+        ids, elig, sloti = [], {}, {}
+        for p in t["sastavs"]:
+            if p["espn_id"] in m:
+                n_ = m[p["espn_id"]]
+                ids.append(n_)
+                if p["elig"]:
+                    elig[n_] = set(p["elig"])
+                sloti[n_] = p["slots"]
+        vietas = dict(FAN_VIETAS_NOKL)
+        if d["vietas"]:
+            vietas = {k: d["vietas"].get(k, 0) for k in set(FAN_VIETAS_NOKL) | set(d["vietas"])}
+        return fan_sastava_rindas(ids, elig, sloti), vietas, f'{d["nos"]} · {t["nos"]}'
+    if ie.get("avots") == "manual" and ie.get("manual"):
+        vietas = dict(FAN_VIETAS_NOKL)
+        vietas.update(ie.get("vietas") or {})
+        return fan_sastava_rindas(ie["manual"]), vietas, "Your roster (entered by hand)"
+    return None
+
+
+def fan_ligas_vieta(nobide=0):
+    """Prognozētie punkti visām līgas komandām šonedēļ → (mana vieta, komandu skaits) vai None."""
+    d = fan_liga()
+    li = fan_iest().get("liga") or {}
+    if not d:
+        return None
+    m = fan_espn_uz_nhl()
+    vietas = {k: d["vietas"].get(k, 0) for k in set(FAN_VIETAS_NOKL) | set(d["vietas"])} if d["vietas"] else dict(FAN_VIETAS_NOKL)
+    pr = []
+    for t in d["komandas"]:
+        ids = [m[p["espn_id"]] for p in t["sastavs"] if p["espn_id"] in m]
+        sloti = {m[p["espn_id"]]: p["slots"] for p in t["sastavs"] if p["espn_id"] in m}
+        elig = {m[p["espn_id"]]: set(p["elig"]) for p in t["sastavs"] if p["espn_id"] in m and p["elig"]}
+        pr.append((t["id"], fan_optimizet(fan_sastava_rindas(ids, elig, sloti), vietas, nobide)["proj"]))
+    pr.sort(key=lambda x: -x[1])
+    vieta = next((i + 1 for i, (k, _p) in enumerate(pr) if k == li.get("komanda")), None)
+    vid = sum(p for _k, p in pr) / len(pr) if pr else 0
+    return (vieta, len(pr), vid) if vieta else None
+
+
+# ---------------------------------------------------------------- iestatīšana (ESPN / ar roku)
+def _fan_ielade_liga():
+    st.session_state["_fan_iest_atv"] = True
+    lid = "".join(ch for ch in str(st.session_state.get("fan_liga_id") or "") if ch.isdigit())
+    if not lid:
+        st.session_state["_fan_liga_kl"] = "Enter your ESPN League ID (the number after leagueId= in your league's address)."
+        return
+    fan_espn_liga.clear()
+    d = fan_espn_liga(lid, fan_espn_sezona())
+    if d.get("kluda"):
+        st.session_state["_fan_liga_kl"] = {
+            "private": "This league is private. In ESPN: League → Settings → Basic settings → \"Make league viewable to public\" → Yes, "
+                       "then load again – or enter your roster by hand.",
+            "notfound": "League not found – check the League ID (the number after leagueId= in your ESPN league address).",
+            "empty": "The league has no teams yet."}.get(d["kluda"], f"Could not load the league ({d['kluda']}). Try again in a minute.")
+        return
+    st.session_state.pop("_fan_liga_kl", None)
+    upd = {"avots": "espn", "liga": {"id": lid, "komanda": (fan_iest().get("liga") or {}).get("komanda") if (fan_iest().get("liga") or {}).get("id") == lid else None}}
+    if d["pts"]:
+        p = dict(FAN_PUNKTI_NOKL)
+        p.update({k: 0.0 for k in p})
+        p.update(d["pts"])
+        upd["pts"] = p
+        upd["pts_avots"] = "espn"
+    if d["gpts"]:
+        g = dict(FAN_GPUNKTI_NOKL)
+        g.update({k: 0.0 for k in g})
+        g.update(d["gpts"])
+        upd["gpts"] = g
+    for k in list(FAN_PUNKTI_NOKL) + list(FAN_GPUNKTI_NOKL):
+        st.session_state.pop(f"fan_pts_{k}", None)
+        st.session_state.pop(f"fan_gpts_{k}", None)
+    fan_saglabat(**upd)
+
+
+def _fan_izvele_komandu():
+    st.session_state["_fan_iest_atv"] = True
+    li = dict(fan_iest().get("liga") or {})
+    li["komanda"] = st.session_state.get("fan_liga_kom")
+    fan_saglabat(liga=li)
+
+
+def _fan_manual_maina():
+    st.session_state["_fan_iest_atv"] = True
+    fan_saglabat(avots="manual", manual=[int(x) for x in st.session_state.get("fan_man_sar") or []])
+
+
+def _fan_vietas_maina(k):
+    st.session_state["_fan_iest_atv"] = True
+    v = dict(fan_iest().get("vietas") or FAN_VIETAS_NOKL)
+    v[k] = int(st.session_state.get(f"fan_v_{k}") or 0)
+    fan_saglabat(vietas=v)
+
+
+def _fan_atvienot():
+    fan_saglabat(avots=None, liga={}, pts_avots=None)
+
+
+@st.cache_data(show_spinner=False)
+def _fan_visi_speletaji(versija):
+    """Saraksts manuālai sastāva ievadei: NHL id → "Vārds (KOM · POZ)" (laukuma spēlētāji un vārtsargi)."""
+    out = {}
+    df = _fan_adv(versija)
+    for r in df.itertuples():
+        out[int(r.player_id)] = f"{r.name} ({r.team} · {FAN_POZ.get(r.pos, r.pos)})"
+    g = _fan_vartsargi_bazi(versija)
+    for r in (g.itertuples() if not g.empty else []):
+        out.setdefault(int(r.pid), f"{r.name} ({r.team} · G)")
+    return dict(sorted(out.items(), key=lambda kv: kv[1]))
+
+
+def fan_iestatisana(atverts=False):
+    """Komandas iestatīšana: ESPN līga (League ID → komanda) vai sastāvs ar roku; vietas sastāvā; FP/G periods."""
+    ie = fan_iest()
+    atverts = atverts or st.session_state.get("_fan_iest_atv", False)        # paliek atvērts, kamēr šajā sesijā rediģē
+    with st.expander("Set up your team" if not ie.get("avots") else "Team settings", expanded=atverts, icon=":material/settings:",
+                     key="fan_iest_exp", on_change="rerun"):          # ar atslēgu – paliek atvērts, kamēr lietotājs ievada sastāvu
+        cilnes = st.tabs(["ESPN league", "Enter roster by hand"], key="fan_iest_tabs", on_change="rerun",
+                         default="Enter roster by hand" if ie.get("avots") == "manual" else "ESPN league")
+        with cilnes[0]:
+            st.markdown('<div class="fn-pop">Public ESPN leagues load automatically: roster, lineup slots, scoring and which players are '
+                        'free agents in <b>your</b> league. League ID – the number after <code>leagueId=</code> in your league\'s address. '
+                        'Private league: League → Settings → "Make league viewable to public".</div>', unsafe_allow_html=True)
+            c = st.columns([2, 1])
+            with c[0]:
+                st.text_input("ESPN League ID", value=str((ie.get("liga") or {}).get("id") or ""), key="fan_liga_id", placeholder="e.g. 1048213")
+            with c[1]:
+                st.button("Load league", on_click=_fan_ielade_liga, key="fan_liga_btn", type="primary", width="stretch")
+            if st.session_state.get("_fan_liga_kl"):
+                st.markdown(f'<div class="fn-k fn-tuks" style="margin:6px 0">{_html.escape(st.session_state["_fan_liga_kl"])}</div>', unsafe_allow_html=True)
+            d = fan_liga() if ie.get("avots") == "espn" else None
+            if d:
+                kom = {t["id"]: t["nos"] for t in d["komandas"]}
+                li = ie.get("liga") or {}
+                st.selectbox(f'Your team in "{d["nos"]}"', list(kom), format_func=lambda k: kom.get(k, str(k)),
+                             index=list(kom).index(li["komanda"]) if li.get("komanda") in kom else None, placeholder="Choose your team",
+                             key="fan_liga_kom", on_change=_fan_izvele_komandu)
+                st.button("Disconnect league", on_click=_fan_atvienot, key="fan_liga_x")
+        with cilnes[1]:
+            vis = _fan_visi_speletaji(VERSIJA)
+            if "fan_man_sar" not in st.session_state:              # sākuma vērtība vienreiz (default mainot, Streamlit logrīku pārveido)
+                st.session_state["fan_man_sar"] = [p for p in (ie.get("manual") or []) if p in vis]
+            st.multiselect("Your players (type a name)", list(vis),
+                           format_func=lambda k: vis.get(k, str(k)), key="fan_man_sar", on_change=_fan_manual_maina,
+                           placeholder="Start typing a player's name")
+            st.markdown('<div class="fn-pop">Lineup slots</div>', unsafe_allow_html=True)
+            v = dict(FAN_VIETAS_NOKL)
+            v.update(ie.get("vietas") or {})
+            with st.container(key="fn_vietas"):
+                c = st.columns(8)
+                for i, k in enumerate(["C", "LW", "RW", "F", "D", "UTIL", "G", "BE"]):
+                    with c[i]:
+                        st.number_input(k, 0, 10, int(v.get(k, 0)), 1, key=f"fan_v_{k}", on_change=_fan_vietas_maina, args=(k,))
+            if ie.get("avots") == "espn":
+                st.markdown('<div class="fn-pop">Your ESPN league is connected – adding players here switches the team to this hand-entered roster.</div>',
+                            unsafe_allow_html=True)
+        st.radio("FP/G for projections", ["Season", "30 days", "14 days"], horizontal=True, key="fan_fp_per_r",
+                 index={"s": 0, "l30": 1, "l14": 2}.get(ie.get("fp_per") or "l30", 1),
+                 on_change=lambda: fan_saglabat(fp_per=FAN_PERIODI[st.session_state["fan_fp_per_r"]]))
+
+
+# ---------------------------------------------------------------- lapa: Roster optimizer
+def _fan_suna_html(st_, pr, d, ned):
+    e = _html.escape
+    vg = " vg" if d in ned["vieglas"] else ""
+    if st_ == "S":
+        return f'<span class="fn-ro st{vg}">{e(pr)}</span>'
+    if st_ == "B":
+        return f'<span class="fn-ro bn{vg}" title="Bench – no open slot">{e(pr)}</span>'
+    if st_ == "OUT":
+        return f'<span class="fn-ro out" title="Injured / out">{e(pr)}</span>'
+    if st_ == "NS":
+        return f'<span class="fn-ro ns" title="Not expected to start">{e(pr)}</span>'
+    if st_ == "P":
+        return f'<span class="fn-ro pg">{e(pr)}</span>'
+    return '<span class="fn-tuks">·</span>'
+
+
+def lapa_fan_komanda():
+    e = _html.escape
+    fan_galva("My team", "Who actually fits your lineup each day – open slots, bench games and the best adds for your league.")
+    fan_karte_no_adreses()
+    ms = fan_mans_sastavs()
+    fan_iestatisana(atverts=ms is None)
+    if ms is None:
+        st.markdown('<div class="fn-k" style="margin-top:10px"><b>No team yet.</b><div class="fn-ka">Load your ESPN league or enter your roster by hand '
+                    'above – it is saved in this browser.</div></div>', unsafe_allow_html=True)
+        return
+    rindas, vietas, avots = ms
+    c = st.columns([1.2, 1.3, 1.5], gap="small")
+    with c[0]:
+        nob = 0 if izvele("Week", ["This week", "Next week"], default="This week", key="fan_k_ned") == "This week" else 1
+    with c[2], st.container(horizontal=True, gap="small", key="fn_popi"):
+        fan_punktu_poga()
+    rez = fan_optimizet(rindas, vietas, nob)
+    ned = rez["ned"]
+    aizn = fan_ligas_aiznemtie()
+    kand = fan_brivie_kandidati(aizn)
+    viet = fan_ligas_vieta(nob)
+    brivas = rez["brivas"]
+    br_dienas = " · ".join(f"{DN_EN[d.weekday()]} {n}" for d, n in brivas.items() if n > 0)
+    kp = [("Usable starts", f'{rez["starti"]} <small style="font-size:15px;color:var(--d-d)">/ {rez["spele"]}</small>',
+           f'{rez["soli"]} games stuck on the bench' if rez["soli"] else "no games lost to the bench"),
+          ("Open slots", str(sum(brivas.values())), br_dienas or "lineup full every day"),
+          ("Projected points", f'{rez["proj"]:.1f}', (f"#{viet[0]} of {viet[1]} in your league · avg {viet[2]:.1f}" if viet else avots)),
+          ("Roster", str(len(rindas)), f'{sum(1 for r in rindas if r["out"])} injured / IR · {sum(1 for r in rindas if r["varts"])} goalies')]
+    st.markdown(f'<div class="fn-ka" style="margin:4px 0 10px">{e(avots)}</div><div class="fn-g4">' + "".join(
+        f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{n_}</div><div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp)
+        + "</div>", unsafe_allow_html=True)
+
+    def sp(r):
+        rr = {"player_id": r["pid"], "name": r["name"], "team": r["team"], "pos": {"LW": "L", "RW": "R"}.get(r["pos"], r["pos"]),
+              "status": r["statuss"], "rostered": np.nan}
+        h = fan_speletajs_suna(rr, "my-team", ar_rost=False) if not r["varts"] else (
+            f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><b>{e(r["name"])}{fan_statuss_html(r["statuss"])}</b>'
+            f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
+        return h
+    kol = [("Player", sp, "l"), ("Slots", lambda r: e("/".join(k for k in ["C", "LW", "RW", "D", "G"] if k in r["elig"])), "c"),
+           ("FP/G", lambda r: fan_sk(r["fp"]), "fp")]
+    for d in ned["dienas"]:
+        kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""),
+                    (lambda d_: lambda r: _fan_suna_html(*rez["sunas"][r["pid"]].get(d_, ("", "")), d_, ned))(d), "c"))
+    kol += [("Starts", lambda r: str(sum(1 for v in rez["sunas"][r["pid"]].values() if v[0] == "S")), "c"),
+            ("Bench", lambda r: str(sum(1 for v in rez["sunas"][r["pid"]].values() if v[0] == "B")) or "0", "c"),
+            ("Proj", lambda r: fan_sk(rez["proj_sp"].get(r["pid"], 0), "{:.1f}"), "b")]
+    rk = sorted(rindas, key=lambda r: (r["varts"], -rez["proj_sp"].get(r["pid"], 0), -r["fp"]))
+    tab = fan_tabula(rk, kol)
+    sunas_br = []
+    for d in ned["dienas"]:
+        if brivas.get(d):
+            sunas_br.append('<td class="c"><span class="fn-pl o">' + str(brivas[d]) + '</span></td>')
+        else:
+            sunas_br.append('<td class="c">' + ("0" if d in brivas else "") + '</td>')
+    brivas_rinda = ('<tr class="fn-br"><td><b style="color:#fbbf24">Open slots</b></td><td></td><td></td>' + "".join(sunas_br)
+                    + "<td></td><td></td><td></td></tr>")
+    tab = tab.replace("</tbody>", brivas_rinda + "</tbody>")
+    st.markdown(tab, unsafe_allow_html=True)
+    st.markdown('<div class="fn-piez"><span class="fn-ro st">BOS</span> starts · <span class="fn-ro bn">BOS</span> bench (no open slot) · '
+                '<span class="fn-ro ns">BOS</span> goalie not expected to start · <span class="fn-ro out">BOS</span> injured · ● light night. '
+                'Best players by FP/G fill their slots first (position → F → UTIL). Goalies start when confirmed or when they start ≥ 50% of games.</div>',
+                unsafe_allow_html=True)
+
+    c1, c2 = st.columns(2, gap="medium")
+    with c1:
+        lab = fan_labakie_papildinajumi(rez, kand, nob)
+        h = "".join(f'<div class="fn-rw">{fan_speletajs_suna(r._asdict(), "my-team")}<div class="fn-mid">{fan_nedelas_punkti(r.team, ned)}</div>'
+                    f'<div class="fn-vl">+{p_:.1f}<small>{n_} game{"s" if n_ != 1 else ""} fit</small></div></div>' for r, n_, p_, _d in lab)
+        nos = "Best adds for your open slots" + (" · free agents in your league" if aizn is not None else "")
+        st.markdown(f'<div class="fn-k"><div class="fn-kh2"><b>{e(nos)}</b></div>{h or "<div class=fn-tuks>No open slots to fill.</div>"}</div>',
+                    unsafe_allow_html=True)
+    with c2:
+        idejas = fan_mainas_idejas(rindas, vietas, rez, kand, nob)
+        h = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {e(m["name"])}</b><small>{e(m["team"])} · '
+                    f'{rez["proj_sp"].get(m["pid"], 0):.1f} proj pts</small></div><div class="fn-ar">→</div>'
+                    f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "my-team")}</b><small>{e(a.team)} · '
+                    f'{e(FAN_POZ.get(a.pos, a.pos))} · {a.fpx:.2f} FP/G</small></div><span class="fn-pl z">+{g_:.1f}</span></div>' for m, a, g_ in idejas)
+        st.markdown(f'<div class="fn-k"><div class="fn-kh2"><b>Swap ideas</b></div>{h or "<div class=fn-tuks>No swap gains more than 0.5 points this week.</div>"}</div>',
+                    unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------- Overview bloks "Your week"
+def fan_tava_nedela_bloks():
+    """Overview augšā, ja komanda iestatīta: starti, brīvās vietas, prognoze (+ vieta līgā), labākās 3 izmaiņas."""
+    e = _html.escape
+    ms = fan_mans_sastavs()
+    if ms is None:
+        with st.container(key="fn_bl_tuks"):
+            with st.container(key="fn_kh_tuks"):
+                st.markdown('<div class="fn-blv">Make it yours</div>', unsafe_allow_html=True)
+                lp_ = fan_lapa_pec_url("my-team")
+                if lp_ is not None:
+                    with st.container(key="fn_saite_tuks"):
+                        st.page_link(lp_, label="Set up my team ›")
+            st.markdown('<div class="fn-ka">Load your ESPN league (or enter your roster by hand) – open slots, bench games and moves '
+                        'for your team appear here, and free agents are taken from your league.</div>', unsafe_allow_html=True)
+        st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
+        return
+    rindas, vietas, avots = ms
+    rez = fan_optimizet(rindas, vietas, 0)
+    aizn = fan_ligas_aiznemtie()
+    kand = fan_brivie_kandidati(aizn)
+    idejas = fan_mainas_idejas(rindas, vietas, rez, kand, 0, 3)
+    viet = fan_ligas_vieta(0)
+    br = rez["brivas"]
+    kp = [("Usable starts", f'{rez["starti"]} / {rez["spele"]}', f'{rez["soli"]} bench games'),
+          ("Open slots", str(sum(br.values())), " · ".join(f"{DN_EN[d.weekday()]} {n}" for d, n in br.items() if n) or "full"),
+          ("Projected points", f'{rez["proj"]:.1f}', f"#{viet[0]} of {viet[1]} in your league" if viet else "rest of this week")]
+    mv = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {e(m["name"])}</b></div><div class="fn-ar">→</div>'
+                 f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "fantasy")}</b><small>{e(a.team)} · '
+                 f'{e(FAN_POZ.get(a.pos, a.pos))}</small></div><span class="fn-pl z">+{g_:.1f}</span></div>' for m, a, g_ in idejas)
+    with st.container(key="fn_bl_tava"):
+        with st.container(key="fn_kh_tava"):
+            st.markdown(f'<div class="fn-blv">Your week <span class="fn-ka" style="font-weight:600">· {e(avots)}</span></div>', unsafe_allow_html=True)
+            lp_ = fan_lapa_pec_url("my-team")
+            if lp_ is not None:
+                with st.container(key="fn_saite_tava"):
+                    st.page_link(lp_, label="Roster optimizer ›")
+        st.markdown('<div class="fn-g4 fn-g3">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{e(n_)}</div>'
+                    f'<div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp) + "</div>"
+                    + (f'<div class="fn-sar-v">Moves for you</div>{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
+                    unsafe_allow_html=True)
+    st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------- lapa: Player card
+def lapa_fan_karte():
+    fan_galva("Player card", "Any skater – season, last 30 and 14 days, trend, this week's games and signals.")
+    df = fan_speletaji()
+    if df.empty:
+        st.info("Fantasy data is not available yet.")
+        return
+    vis = {int(r.player_id): f"{r.name} ({r.team} · {FAN_POZ.get(r.pos, r.pos)})" for r in df.sort_values("name").itertuples()}
+    p = str(st.query_params.get("p") or "")
+    nokl = int(p) if p.isdigit() and int(p) in vis else st.session_state.get("fan_karte_pid")
+    c = st.columns([2, 1])
+    with c[0]:
+        pid = st.selectbox("Player", list(vis), index=list(vis).index(nokl) if nokl in vis else None, format_func=lambda k: vis.get(k, str(k)),
+                           placeholder="Type a player's name", key="fan_karte_sel")
+    if pid is None:
+        return
+    st.session_state["fan_karte_pid"] = pid
+    with st.container(key="fn_karte_lapa"):
+        fan_speletaja_karte(pid)
