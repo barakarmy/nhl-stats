@@ -154,6 +154,16 @@ def minus(s):
     return s.replace("-", "−")
 
 
+def sk1(x, zime=False):
+    """Skaitlis ar vienu decimāldaļu, bet vesels – bez ".0": 4.0 → "4", 2.2 → "2.2", zime=True: 6.0 → "+6", -3.4 → "-3.4".
+    Kopš 14.12.2026 vārtsargu streameros un pirkt/pārdot video (kā fantasy video, kur skaiti vienmēr ir veseli)."""
+    v = round(float(x), 1)
+    if abs(v) < 0.05:
+        v = 0.0
+    t = f"{v:+.1f}" if zime else f"{v:.1f}"
+    return t[:-2] if t.endswith(".0") else t
+
+
 def sk(v):
     """numpy → python skaitlis JSON failam."""
     if isinstance(v, (np.integer,)):
@@ -1191,7 +1201,7 @@ def xg_viz_speletaji(kartes, ids, mm, lg_sh, n_laim, g=None):
                          {"tips": "skaitlis", "lab": "SHOOTING %", "val": f"{sh:.0f}%", "sub": f"league {lg_sh:.1f}%",
                           "gauge": {"frac": min(1.0, sh / 30), "mark": min(1.0, lg_sh / 30), "txt": "scale 0–30%"}}),
                 ("full", {"tips": "joslas", "lab": "GOALS VS EXPECTED (xG)",
-                          "rind": [("GOALS", G, f"{G}", "prim"), ("EXPECTED", xG, f"{xG:.1f}", "pel")], "chip": (minus(f"{d_:+.1f}"), c["akc"])}),
+                          "rind": [("GOALS", G, f"{G}", "prim"), ("EXPECTED", xG, sk1(xG), "pel")], "chip": (minus(sk1(d_, True)), c["akc"])}),
                 ("full", {"tips": "speles", "lab": f"GAME BY GAME  ·  LAST {len(last)} GP",
                           "speles": [{"aug": _dd(x.datums), "vid": f"{int(x.G)}G", "apa": f"{x.xG:.1f} xG", "kr": ZALS if x.G > 0 else None}
                                      for x in last.itertuples(index=False)]}),
@@ -1199,10 +1209,10 @@ def xg_viz_speletaji(kartes, ids, mm, lg_sh, n_laim, g=None):
             "poz": POZ_GARA.get(str(c.get("_poz", "")), ""), "grupa": "laim" if lucky else "nelaim",
             "zimogs": "LUCKY" if lucky else "UNLUCKY", "tablo_lab": "LUCKY" if lucky else "UNLUCKY",
             "tablo_txt": str(c.get("augsa", "")).split("·")[-1].strip(),
-            "kart": {"liels": minus(f"{d_:+.1f}"), "maz": f"{G} G · {xG:.1f} xG"},
+            "kart": {"liels": minus(sk1(d_, True)), "maz": f"{G} G · {sk1(xG)} xG"},
             "aki": {"liels": f"{G} GOAL{'' if G == 1 else 'S'}", "apli": [f"+{int(x)}" if x else "0" for x in pg.tail(6)["G"]],
                     "izcelt": [int(np.argmax(pg.tail(6)["G"].to_numpy()))] if len(pg) else [],
-                    "zem": f"ON {xG:.1f} EXPECTED (xG)", "josla": "...AND IT WON'T LAST" if lucky else "...AND HE'S DUE"},
+                    "zem": f"ON {sk1(xG)} EXPECTED (xG)", "josla": "...AND IT WON'T LAST" if lucky else "...AND HE'S DUE"},
             "xy": (xG, G)}
         # papildu balss: fakts + fantasy
         pl = pg.tail(min(10, len(pg)))
@@ -1218,7 +1228,7 @@ def xg_viz_speletaji(kartes, ids, mm, lg_sh, n_laim, g=None):
         elif sausais >= 3:
             fakts = _xg_frase(XG_FAKTI["sp_sausais"], "speletaji", k=sausais)
         elif sog / max(gp, 1) >= 2.8:
-            fakts = _xg_frase(XG_FAKTI["sp_metieni"], "speletaji", s=f"{sog / max(gp, 1):.1f}")
+            fakts = _xg_frase(XG_FAKTI["sp_metieni"], "speletaji", s=sk1(sog / max(gp, 1)))
         else:
             fakts = _xg_frase(XG_FAKTI["sp_sh"], "speletaji", sh=f"{sh:.0f}", lg=f"{lg_sh:.0f}")
         r_ = _rost_now(e_now, pid)
