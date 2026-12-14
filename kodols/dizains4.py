@@ -175,6 +175,7 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
 .kj-zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
 .kj-l2 { margin-top: 6px; color: var(--d-d); font-size: 11.5px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 4px; }
 .kj-l2 > span { display: inline-flex; align-items: center; }
+.kj-l3 { margin: 4px 0 2px; color: var(--d-d); font-size: 11.5px; } .kj-l3 b { color: var(--d-t); font-weight: 700; }
 .kj-l2 > span + span::before { content: "·"; margin: 0 8px; color: var(--d-d); }
 .kj a { color: var(--d-c2) !important; text-decoration: none !important; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .kj a:hover { text-decoration: underline !important; text-underline-offset: 3px; }
