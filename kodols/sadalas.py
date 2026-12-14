@@ -36,7 +36,12 @@ SADALAS = {
         "lapas/prognozes/prognozes.py",           # Predictions (prognozes, picks)
     ]},
     "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
-        "lapas/fantasy/fantasy.py",               # Fantasy (rīki tiks pievienoti)
+        "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
+        "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
+        "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
+        "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
+        "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
+        "lapas/fantasy/grafiks.py",               # Schedule (/weekly-schedule)
     ]},
 }
 
