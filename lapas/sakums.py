@@ -83,7 +83,7 @@ def lapa_sakums():
               ("pred", "Predictions", "Game-by-game model predictions, picks with value against the market and the model's track record.",
                ("Schedule" if pr["pred"] else ""), pr["pred"], PROGNOZES_LAPA, "Open predictions", False),
               ("fan", "Fantasy", "Waiver pickups, streamers, goalie streams and buy-low / sell-high trade targets for your league.",
-               "In progress", "First tools coming soon", FANTASY_LAPA, "Open fantasy", True)]
+               "Tools", "Waiver wire · streamers · goalie streams · trade targets · schedule", FANTASY_LAPA, "Open fantasy", True)]
     sadalas_ = {"stats": "statistics", "pred": "predictions", "fan": "fantasy"}
     kartes = [k for k in kartes if k[5] is not None or sadalas_[k[0]] in SADALU_ADRESES]     # izslēgtās sadaļas bez adreses – nav
     if not kartes:
