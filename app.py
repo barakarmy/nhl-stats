@@ -362,7 +362,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.68"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.69"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -2777,7 +2777,7 @@ def sl_komanda_html(kods, kl, gp_kopa, gp_skata, majas_puse):
     """Logo, komandas krāsa (zem logo, tā platumā) un nosaukums; nospēlēto spēļu skaits mājiniekiem pirms nosaukuma, viesiem aiz tā."""
     sk = tip_html(f"(GP. {gp_kopa})", f"Nospēlētās spēles kopā: {gp_kopa}" + (f" · šajā skatā: {gp_skata}" if gp_skata is not None and gp_skata != gp_kopa else ""))
     nos = _html.escape(da.pilns_nosaukums(kods))
-    href = _html.escape(iekseja_saite("team", kom=kods))
+    href = _html.escape(iekseja_saite("team", team=kods))
     return (f'<div class="cmp-col"><a class="cmp-logo-a" href="{href}" target="_blank" rel="noopener" title="Atvērt komandas statistiku">'
             f'<img class="cmp-logo" src="{_html.escape(da.logo_url(kods))}" alt="{_html.escape(kods)}"></a>'
             f'<div class="cmp-krasa {kl}"></div><div class="cmp-nos">{nos}</div><div class="cmp-gp">{sk}</div></div>')
@@ -3154,7 +3154,10 @@ def _sl_tog(atslega, v):          # pārslēdzējs: klikšķis ieslēdz, atkārt
 
 def lapa_salidzinat():
     lapas_virsraksts("compare")
-    qa, qb = st.query_params.get("a"), st.query_params.get("b")    # saite no kalendāra: /salidzinat?a=DET&b=WPG
+    qa, qb = st.query_params.get("a"), st.query_params.get("b")    # vecās saites: ?a=DET&b=WPG; kopš v1.1.69 – ?teams=DET-WPG
+    qt = str(st.query_params.get("teams") or "")
+    if qt.count("-") == 1:
+        qa, qb = qt.split("-")
     if qa in da.KOMANDAS and qb in da.KOMANDAS and qa != qb and st.session_state.get("sl_qp_apstradats") != (qa, qb):
         st.session_state["sl_qp_apstradats"] = (qa, qb)
         _sl_salidzinat(qa, qb)
@@ -3183,12 +3186,21 @@ def lapa_salidzinat():
             kom_b = c2.selectbox("Otrā komanda", kodi, index=kodi.index(b0), format_func=komandas_etikete, key="sl_sel_b")
         if kom_a == kom_b:
             st.caption("Izvēlies divas dažādas komandas.")
+        for k_ in ("teams", "a", "b"):                      # izvēles skatā adresē komandu nav: /compare
+            if k_ in st.query_params:
+                del st.query_params[k_]
         with st.container(key="sl_poga_josla"):          # moderna tumša poga lapas vidū (nevis pa visu platumu)
             st.button("Salīdzināt", disabled=(kom_a == kom_b), on_click=_sl_salidzinat, args=(kom_a, kom_b), key="sl_poga")
         return
 
     # 2) salīdzinājums: rullīši pazūd; virsraksts [mājinieki] [VS + maiņas poga] [viesi], zem nosaukumiem katrai komandai Mājās/Izbraukumā
     home, away = st.session_state["sl_a"], st.session_state["sl_b"]
+    st.session_state["sl_qp_apstradats"] = (home, away)               # adrese seko salīdzinājumam (arī pēc maiņas pogas)
+    for k_ in ("a", "b"):
+        if k_ in st.query_params:
+            del st.query_params[k_]
+    if st.query_params.get("teams") != f"{home}-{away}":
+        st.query_params["teams"] = f"{home}-{away}"
     vh = st.session_state.setdefault("sl_vh", "Mājās")
     va = st.session_state.setdefault("sl_va", "Izbraukumā")
     logs = st.session_state.get("sl_logs")
@@ -3868,6 +3880,32 @@ def komandu_registis(atslega="kom_izv"):
     return st.session_state[atslega]
 
 
+def tabs_ar_adresi(skati, atsl, param="tab"):
+    """st.tabs, kura izvēlētā cilne ir adresē (?tab=player-stats); atverot adresi ar ?tab=… – atveras tā cilne.
+    skati: [(slug, latviskais nosaukums)]. Vecākā Streamlit (bez key / on_change) – parastās cilnes."""
+    slugi = [s_ for s_, _ in skati]
+    lv = [l_ for _, l_ in skati]
+    en = [T(l_) for l_ in lv]
+    q_ = st.query_params.get(param)
+    if q_ in slugi and st.session_state.get(f"_{atsl}_qp") != q_:        # adrese mainīta (saite, atpakaļ poga) → tā cilne
+        st.session_state[f"_{atsl}_qp"] = q_
+        st.session_state[atsl] = en[slugi.index(q_)]
+    try:
+        cilnes = st.tabs(lv, key=atsl, on_change="rerun")
+    except TypeError:
+        return st.tabs(lv)
+    v_ = st.session_state.get(atsl)
+    slug = next((s_ for s_, l_, e_ in zip(slugi, lv, en) if v_ in (l_, e_)), slugi[0])
+    st.session_state[f"_{atsl}_qp"] = slug
+    if st.query_params.get(param) != slug:
+        st.query_params[param] = slug
+    return cilnes
+
+
+KOM_SKATI = [("stats", "Statistika"), ("player-stats", "Spēlētāju statistika"), ("past-games", "Aizvadītās spēles"),
+             ("upcoming", "Nākamās spēles"), ("advanced", "Padziļināta statistika"), ("about", "Par komandu")]
+
+
 def _lapa_pec_nosaukuma(nosaukums):
     return next((p for p in VISAS_LAPAS if LAPU_LV.get(p.url_path) == nosaukums), None)
 
@@ -3910,19 +3948,23 @@ KOMANDAS_DZ_GRUPAS = [   # padziļinātā statistika pa tēmām: (nosaukums, kol
 
 def lapa_komanda():
     lapas_virsraksts("team")
-    qk = st.query_params.get("kom")                               # saite no salīdzinājuma: /komanda?kom=BUF
+    qk = st.query_params.get("team") or st.query_params.get("kom")     # adrese: /team?team=BUF&tab=stats (vecās saites – ?kom=BUF)
     if qk in da.KOMANDAS and st.session_state.get("kom_qp_apstradats") != qk:
         st.session_state["kom_qp_apstradats"] = qk
         st.session_state["kom_izv"] = qk
     kom = komandu_registis()
+    st.session_state["kom_qp_apstradats"] = kom                    # kopš v1.1.69 adrese seko izvēlētajai komandai
+    if "kom" in st.query_params:
+        del st.query_params["kom"]
+    if st.query_params.get("team") != kom:
+        st.query_params["team"] = kom
     tdf = DF[DF["komanda"] == kom]
     if tdf.empty:
         st.warning("Šai komandai vēl nav datu.")
         return
     st.markdown(f'<div class="kom-nos">{_html.escape(da.pilns_nosaukums(kom))}</div>', unsafe_allow_html=True)
 
-    t_gal, t_lid, t_sp, t_nak, t_dz, t_par = st.tabs(["Statistika", "Spēlētāju statistika", "Aizvadītās spēles", "Nākamās spēles",
-                                                      "Padziļināta statistika", "Par komandu"])
+    t_gal, t_lid, t_sp, t_nak, t_dz, t_par = tabs_ar_adresi(KOM_SKATI, "kom_cilne")
     e = _html.escape
     liga = da.kopsavilkums(DF, "Visas", None)
     kop = liga.loc[kom] if kom in liga.index else da.kopsavilkums(tdf).iloc[0]
@@ -3992,7 +4034,7 @@ def lapa_komanda():
         if nak is not None and not nak.empty:
             n0 = nak.iloc[0]
             pret = n0["viesu_komanda"] if n0["majas_komanda"] == kom else n0["majas_komanda"]
-            href_ = e(iekseja_saite("compare", a=n0["majas_komanda"], b=n0["viesu_komanda"]))
+            href_ = e(iekseja_saite("compare", teams=f'{n0["majas_komanda"]}-{n0["viesu_komanda"]}'))
             nak_html = (f'<div class="kn"><div class="kpi-l">Nākamā spēle</div><div class="kn-r">'
                         f'<a class="kn-a" href="{href_}" target="_blank" rel="noopener" data-tip="Salīdzināt komandas" title="Salīdzināt komandas">'
                         f'<img src="{e(da.logo_url(pret))}" alt=""></a>'
@@ -4107,7 +4149,7 @@ def lapa_komanda():
             for s_ in nak.itertuples():
                 maj = s_.majas_komanda == kom
                 pret = s_.viesu_komanda if maj else s_.majas_komanda
-                href_ = e(iekseja_saite("compare", a=s_.majas_komanda, b=s_.viesu_komanda))
+                href_ = e(iekseja_saite("compare", teams=f"{s_.majas_komanda}-{s_.viesu_komanda}"))
                 lok_ = lokacijas.LOKACIJAS.get(s_.majas_komanda, {}) if lokacijas is not None else {}      # spēles vieta = mājinieku arēna
                 rn += (f'<div class="ks-r"><span class="ks-d">{dt_html(s_.sakums_lv, s_.datums_lv)}</span>'
                        f'<a class="ks-o kn-a" href="{href_}" target="_blank" rel="noopener" title="Salīdzināt komandas"><span class="ks-v">{"vs" if maj else "@"}</span>'
@@ -5064,7 +5106,7 @@ def _kal_laiks(t, h, v, gid):
     """
     e = _html.escape
     tit = e(T("Salīdzināt komandas: {} @ {}", da.pilns_nosaukums(v), da.pilns_nosaukums(h)))
-    return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", a=h, b=v))}" target="_blank" rel="noopener" '
+    return HtmlSuna(f'<span class="fb kal-t"><a class="kal-cmp" href="{e(iekseja_saite("compare", teams=f"{h}-{v}"))}" target="_blank" rel="noopener" '
                     f'data-kal="{int(gid)}" title="{tit}"><span>{t:%H:%M}</span>{KAL_CMP_IK}</a></span>')
 
 
@@ -5182,7 +5224,7 @@ def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, i
                f'<path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>{zv}</span>') if zv else "<span></span>"
 
     def komanda(kods, uzv, puse):
-        href = e(iekseja_saite("team", kom=kods))
+        href = e(iekseja_saite("team", team=kods))
         return (f'<a class="rzb-tm {uzv}" href="{href}" target="_blank" rel="noopener" title="{e(T("Atvērt komandas statistiku"))}">'
                 f'<img class="rzb-logo" src="{e(da.logo_url(kods))}" alt="{e(kods)}"><b>{e(da.pilns_nosaukums(kods))}</b><small>{e(T(puse))}</small></a>')
     statuss = T("Beigusies") + (f" · {et}" if et else "")
@@ -5406,8 +5448,10 @@ def nav_saite(veids, k, teksts, cls=""):
         href = iekseja_saite("player", id=k)
     elif veids == "r":
         href = iekseja_saite("referee", n=k)
+    elif veids == "c":
+        href = iekseja_saite("compare", teams=k)
     else:
-        href = iekseja_saite("team", kom=k)
+        href = iekseja_saite("team", team=k)
     return (f'<a class="nav-a {cls}" data-nav="{e(veids)}:{e(str(k))}" href="{e(href)}" target="_blank" rel="noopener">'
             f'{e(teksts)}</a>')
 
@@ -5465,7 +5509,12 @@ def _mekl_iet(v):
         st.session_state.pop("kom_qp_apstradats", None)
         lp_ = _lapa_pec_nosaukuma("Komandas statistika")
         if lp_ is not None:
-            st.switch_page(lp_, query_params={"kom": k})
+            st.switch_page(lp_, query_params={"team": k})
+    elif t_ == "c" and k.count("-") == 1:
+        st.session_state.pop("sl_qp_apstradats", None)
+        lp_ = _lapa_pec_nosaukuma("Salīdzināt komandas")
+        if lp_ is not None:
+            st.switch_page(lp_, query_params={"teams": k})
 
 
 def meklesana_josla():
@@ -5588,9 +5637,12 @@ def _pf_nak_html(kom):
     nn = _pf_nak(kom, 5)
     if not nn:
         return ""
-    return ('<div class="pf-nak">' + "".join(
-        f'<div class="pf-nk"><small>{e(pd.Timestamp(t_).strftime("%a %b %d"))}</small><img src="{e(da.logo_url(o_))}" alt="">'
-        f'<b>{"vs" if maj else "@"} {e(o_)}</b><small>{e(pd.Timestamp(t_).strftime("%H:%M"))}</small></div>' for t_, o_, maj in nn) + "</div>")
+    def _a(t_, o_, maj):
+        pr_ = f"{kom}-{o_}" if maj else f"{o_}-{kom}"                    # mājinieki pa kreisi
+        return (f'<a class="nav-a pf-nk" data-nav="c:{e(pr_)}" href="{e(iekseja_saite("compare", teams=pr_))}" target="_blank" rel="noopener" '
+                f'title="Compare {e(pr_.replace("-", " vs "))}"><small>{e(pd.Timestamp(t_).strftime("%a %b %d"))}</small><img src="{e(da.logo_url(o_))}" alt="">'
+                f'<b>{"vs" if maj else "@"} {e(o_)}</b><small>{e(pd.Timestamp(t_).strftime("%H:%M"))}</small><i class="pf-cmp">Compare ⇄</i></a>')
+    return '<div class="pf-nak">' + "".join(_a(t_, o_, maj) for t_, o_, maj in nn) + "</div>"
 
 
 def _pf_ripa_svg(sh):
@@ -6071,9 +6123,12 @@ def lapa_tiesnesis_profils():  # noqa: C901
         with _pf_karte("nak"):
             _pf_sekcija("Upcoming assignments", "announced referees")
             st.markdown('<div class="pf-nak">' + "".join(
-                f'<div class="pf-nk"><small>{e(x_.t.strftime("%a %b %d"))}</small><span class="pf-2l"><img src="{e(da.logo_url(x_.away_team))}" alt="">'
+                f'<a class="nav-a pf-nk" data-nav="c:{e(x_.home_team)}-{e(x_.away_team)}" '
+                f'href="{e(iekseja_saite("compare", teams=f"{x_.home_team}-{x_.away_team}"))}" target="_blank" rel="noopener">'
+                f'<small>{e(x_.t.strftime("%a %b %d"))}</small><span class="pf-2l"><img src="{e(da.logo_url(x_.away_team))}" alt="">'
                 f'<img src="{e(da.logo_url(x_.home_team))}" alt=""></span><b>{e(x_.away_team)} @ {e(x_.home_team)}</b>'
-                f'<small>{e(x_.t.strftime("%H:%M"))}</small></div>' for x_ in nak.head(6).itertuples()) + "</div>", unsafe_allow_html=True)
+                f'<small>{e(x_.t.strftime("%H:%M"))}</small><i class="pf-cmp">Compare ⇄</i></a>' for x_ in nak.head(6).itertuples()) + "</div>",
+                unsafe_allow_html=True)
 
 
 # ============================================================================
@@ -6757,7 +6812,7 @@ def komandas_suna(kods, saite=True):
     sat = (f'<img class="tb-logo" width="32" height="32" src="{e(da.logo_url(kods))}" alt="">'
            f'<span class="tkm-n">{e(da.pilns_nosaukums(kods))}</span><span class="tkm-a">{e(str(kods))}</span>')
     if saite:
-        sat = (f'<a class="tkm-l" href="{e(iekseja_saite("team", kom=kods))}" target="_blank" rel="noopener" '
+        sat = (f'<a class="tkm-l" href="{e(iekseja_saite("team", team=kods))}" target="_blank" rel="noopener" '
                f'title="Atvērt komandas statistiku">{sat}</a>')
     return HtmlSuna(f'<span class="fb tkm">{sat}</span>')
 
@@ -7135,6 +7190,15 @@ html.gaiss .mekl.atv .mekl-lauks, html.gaiss .mekl.atv .mekl-sar { background: #
 .pf-leg { margin: 10px 0 4px; justify-content: flex-end; }
 .pf-xgr { padding-bottom: 6px; }
 @media (max-width: 760px) { .pf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pf-grid small { min-height: 0; } }
+/* (v1.1.69) kvadrātiņi vairs neiziet ārpus kartītes; nākamo spēļu kartītes – spiežamas (salīdzinājums) */
+.pf-grid, .pf-grid > div, .pf-nak, .pf-nk, .pf-js, .pf-xg { box-sizing: border-box; }
+.pf-grid { width: 100%; margin-bottom: 4px; }
+.pf-nak { width: 100%; padding: 2px 2px 8px; margin: 0; }
+a.nav-a.pf-nk { text-decoration: none !important; border: 1px solid var(--d-b) !important; color: inherit !important; cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease, background .15s ease; }
+a.nav-a.pf-nk:hover { border-color: var(--d-c) !important; background: rgba(34,211,238,.08); transform: translateY(-2px); }
+[class*="st-key-karte_pf_"] { padding-bottom: 20px !important; }
+.pf-cmp { font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--d-c); margin-top: 2px; opacity: .85; }
 
 .tb .kal-k img.tb-logo { display: none !important; width: 26px !important; height: 22px !important; margin: 0 !important; flex: none; }
 .kal-a, .kal-rl { display: none; }
