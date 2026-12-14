@@ -1,0 +1,193 @@
+# NHL stats – lapas/fantasy/maina.py: Trade analyzer /trade-analyzer (kopš v1.1.80).
+# Divas puses (atdod / saņem) → vērtība līdz sezonas beigām (ROS):
+#   FP/G = 50 % sezona + 30 % pēdējās 30 dienas + 20 % pēdējās 14 dienas (ja periodā < 3 spēles – sezona),
+#   korekcija pēc veiksmes: puse no (vārti − xG) par spēli × punkti par vārtu (veiksmīgajiem samazina, neveiksmīgajiem palielina),
+#   × komandas atlikušās regulārās sezonas spēles (82 − aizvadītās). Vārtsargi: FP par startu × startu daļa × atlikušās spēles.
+#   Ja atdod vairāk spēlētāju nekā saņem – brīvā vieta sastāvā tiek aizpildīta ar labāko brīvo aģentu (un otrādi).
+#   Ja iestatīta mana komanda – arī ietekme uz šīs un nākamās nedēļas sastāvu (Roster optimizer).
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+FAN_MAINA_SVARI = (0.5, 0.3, 0.2)      # sezona, 30 dienas, 14 dienas
+FAN_VEIKSMES_DALA = 0.5                # cik daudz no (G − xG) uzskata par veiksmi, kas izlīdzināsies
+
+
+@st.cache_data(show_spinner=False)
+def _fan_kom_aizvaditas(versija):
+    """Komanda → aizvadītās šīs regulārās sezonas spēles."""
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    if raw is None or raw.empty:
+        return {}
+    r = raw[raw["tips"] == da.TIPS_RS] if "tips" in raw.columns else raw
+    n = pd.concat([r["home_team"], r["away_team"]]).value_counts()
+    return {str(k): int(v) for k, v in n.items()}
+
+
+def fan_ros_tabula():
+    """Visi spēlētāji ar ROS vērtību: {pid: {...}} (laukuma spēlētāji un vārtsargi)."""
+    out = {}
+    aizv = _fan_kom_aizvaditas(VERSIJA)
+    df = fan_speletaji()
+    p = fan_punkti()
+    ned = fan_nedela(0)
+    for r in (df.itertuples() if not df.empty else []):
+        fs = r.s_fp if pd.notna(r.s_fp) else 0.0
+        f30 = r.l30_fp if (pd.notna(r.l30_fp) and r.l30_gp >= 3) else fs
+        f14 = r.l14_fp if (pd.notna(r.l14_fp) and r.l14_gp >= 3) else fs
+        bl = FAN_MAINA_SVARI[0] * fs + FAN_MAINA_SVARI[1] * f30 + FAN_MAINA_SVARI[2] * f14
+        veiks = 0.0
+        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg):
+            veiks = FAN_VEIKSMES_DALA * (r.s_g - r.s_ixg) / r.s_gp * p["g"]
+        adj = bl - veiks
+        atl = max(0, 82 - aizv.get(str(r.team), 0))
+        out[int(r.player_id)] = {"pid": int(r.player_id), "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos), "status": str(r.status),
+                                 "fs": fs, "f30": f30, "f14": f14, "bl": bl, "veiks": veiks, "adj": adj, "atl": atl, "ros": adj * atl,
+                                 "wk": int(r.wk), "rost": r.rostered, "d7": r.delta7, "varts": False}
+    g = _fan_vartsargi_bazi(VERSIJA)
+    for x in (g.to_dict("records") if not g.empty else []):
+        f_ = fan_vartsarga_fp(x)
+        atl = max(0, 82 - aizv.get(str(x["team"]), 0))
+        st_ = atl * float(x["dala"] or 0)
+        out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "status": x["trauma"],
+                                       "fs": f_, "f30": f_, "f14": f_, "bl": f_, "veiks": 0.0, "adj": f_, "atl": st_, "ros": f_ * st_,
+                                       "wk": len([d for d in ned["atlikusas"] if d in ned["kom"].get(x["team"], {})]), "rost": x["rost"],
+                                       "d7": np.nan, "varts": True})
+    return out
+
+
+def _fan_maina_partneris():
+    st.session_state["fan_tr_b"] = []
+
+
+def lapa_fan_maina():
+    e = _html.escape
+    fan_galva("Trade analyzer", "Compare both sides of a trade by rest-of-season value – form, luck and games left – and see what it does to your lineup.")
+    fan_karte_no_adreses()
+    ros = fan_ros_tabula()
+    if not ros:
+        st.info("Fantasy data is not available yet.")
+        return
+    nosauk = {k: f'{v["name"]} ({v["team"]} · {v["pos"]})' for k, v in sorted(ros.items(), key=lambda kv: kv[1]["name"])}
+    ms = fan_mans_sastavs()
+    d = fan_liga()
+    mani = [r["pid"] for r in ms[0]] if ms else []
+    c = st.columns([1, 1], gap="medium")
+    with c[0]:
+        st.markdown('<div class="fn-sar-v" style="color:#f87171">You give</div>', unsafe_allow_html=True)
+        opc_a = [k for k in mani if k in nosauk] or list(nosauk)
+        if "fan_tr_a" in st.session_state:
+            st.session_state["fan_tr_a"] = [k for k in st.session_state["fan_tr_a"] if k in opc_a]
+        a_ids = st.multiselect("Players you give", opc_a, format_func=lambda k: nosauk.get(k, str(k)), key="fan_tr_a",
+                               placeholder="Your players" if mani else "Type a name", label_visibility="collapsed")
+    with c[1]:
+        st.markdown('<div class="fn-sar-v" style="color:#34d399">You get</div>', unsafe_allow_html=True)
+        opc_b = list(nosauk)
+        if d:
+            m_ = fan_espn_uz_nhl()
+            li = fan_iest().get("liga") or {}
+            kom = {t["id"]: t["nos"] for t in d["komandas"] if t["id"] != li.get("komanda")}
+            part = st.selectbox("Trade partner", list(kom), format_func=lambda k: kom.get(k, str(k)), index=None, placeholder="Any team in your league",
+                                key="fan_tr_partn", on_change=_fan_maina_partneris)
+            if part is not None:
+                t = next(t for t in d["komandas"] if t["id"] == part)
+                opc_b = [m_[p_["espn_id"]] for p_ in t["sastavs"] if p_["espn_id"] in m_ and m_[p_["espn_id"]] in nosauk]
+        if "fan_tr_b" in st.session_state:
+            st.session_state["fan_tr_b"] = [k for k in st.session_state["fan_tr_b"] if k in opc_b]
+        b_ids = st.multiselect("Players you get", opc_b, format_func=lambda k: nosauk.get(k, str(k)), key="fan_tr_b",
+                               placeholder="Players you get", label_visibility="collapsed")
+    with st.container(horizontal=True, gap="small", key="fn_popi"):
+        fan_punktu_poga()
+    if not a_ids or not b_ids:
+        st.markdown('<div class="fn-k" style="margin-top:10px"><b>Pick players on both sides.</b><div class="fn-ka">'
+                    + ("Your roster is on the left; choose a trade partner to see their players on the right."
+                       if d else "Set up your team on My team to see your roster here and the effect on your weekly lineup.")
+                    + '</div></div>', unsafe_allow_html=True)
+        return
+
+    # brīvā vieta sastāvā → labākais brīvais aģents (ROS)
+    aizn = fan_ligas_aiznemtie()
+    kand = fan_brivie_kandidati(aizn, 30)
+    fa = None
+    for r in kand.itertuples():
+        v = ros.get(int(r.player_id))
+        if v and int(r.player_id) not in a_ids + b_ids:
+            if fa is None or v["ros"] > fa["ros"]:
+                fa = v
+    starpiba_n = len(a_ids) - len(b_ids)
+    a_ros = sum(ros[k]["ros"] for k in a_ids)
+    b_ros = sum(ros[k]["ros"] for k in b_ids)
+    izmet = []                                # saņem vairāk, nekā atdod – jāizmet vājākie (pēc ROS) no mana sastāva
+    if starpiba_n < 0 and mani:
+        ir_ = {r["pid"] for r in ms[0] if r.get("slots") == "IR" or r.get("statuss") == "INJURY_RESERVE"}    # IR vietā – nav jāizmet
+        izmet = sorted([k for k in mani if k not in a_ids and k not in ir_ and k in ros and not ros[k]["varts"]], key=lambda k: ros[k]["ros"])[:-starpiba_n]
+    fa_ros = sum(ros[k]["ros"] for k in izmet) if izmet else (fa["ros"] if fa else 0.0) * abs(starpiba_n)
+    if starpiba_n > 0:
+        b_ros += fa_ros                       # atdod vairāk – brīvā vieta → labākais brīvais aģents
+    elif starpiba_n < 0:
+        a_ros += fa_ros                       # saņem vairāk – zaudē izmetamo spēlētāju (vai brīvā aģenta līmeņa) vērtību
+    dif = b_ros - a_ros
+    pc = dif / a_ros * 100 if a_ros else 0.0
+    if abs(pc) < 5:
+        verd, kr = "Fair trade", "cy"
+    elif dif > 0:
+        verd, kr = "You win this trade", "z"
+    else:
+        verd, kr = "You lose this trade", "s"
+
+    def puse(ids, kl):
+        rr = ""
+        for k in ids:
+            v = ros[k]
+            rr += (f'<tr><td><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><b>'
+                   + (fan_karte_saite(v["pid"], v["name"], "trade-analyzer") if not v["varts"] else e(v["name"])) + fan_statuss_html(v["status"])
+                   + f'</b><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
+                   f'<td>{fan_sk(v["fs"])}</td><td>{fan_sk(v["f30"])}</td><td>{fan_sk(v["f14"])}</td>'
+                   f'<td>{("<span class=fn-pl " + ("o" if v["veiks"] > 0 else "z") + ">" + format(-v["veiks"], "+.2f") + "</span>") if abs(v["veiks"]) >= 0.05 else "–"}</td>'
+                   f'<td class="fp">{fan_sk(v["adj"])}</td><td>{fan_sk(v["atl"], "{:.0f}")}</td><td class="b">{fan_sk(v["ros"], "{:.0f}")}</td></tr>')
+        return rr
+    gal = ('<thead><tr><th>Player</th><th>FP/G season</th><th>30 d</th><th>14 d</th><th>Luck adj.</th><th>ROS FP/G</th>'
+           '<th>Games left</th><th>ROS pts</th></tr></thead>')
+    fa_rinda = ""
+    if starpiba_n > 0 and fa:
+        fa_rinda = (f'<tr class="fn-br"><td><b>+ {starpiba_n} open roster spot{"s" if starpiba_n > 1 else ""}</b>'
+                    f'<small style="display:block;color:var(--d-d)">filled with the best free agent: {e(fa["name"])} ({e(fa["team"])})</small></td>'
+                    f'<td></td><td></td><td></td><td></td><td class="fp">{fan_sk(fa["adj"])}</td><td>{fan_sk(fa["atl"], "{:.0f}")}</td>'
+                    f'<td class="b">{fan_sk(fa_ros, "{:.0f}")}</td></tr>')
+    elif starpiba_n < 0:
+        kas = ", ".join(e(ros[k]["name"]) for k in izmet) if izmet else (f'a free-agent-level player ({e(fa["name"])})' if fa else "a player")
+        fa_rinda = (f'<tr class="fn-br"><td><b>− {-starpiba_n} roster spot{"s" if starpiba_n < -1 else ""}</b>'
+                    f'<small style="display:block;color:var(--d-d)">you drop your lowest-value player: {kas}</small></td>'
+                    f'<td></td><td></td><td></td><td></td><td></td><td></td><td class="b">{fan_sk(fa_ros, "{:.0f}")}</td></tr>')
+    maxv = max(a_ros, b_ros, 1)
+    st.markdown(
+        f'<div class="fn-k" style="margin:12px 0 14px"><div class="fn-kh2"><b>{e(verd)}</b><span class="fn-pl {kr}" style="font-size:14px">'
+        f'{dif:+.0f} ROS pts · {pc:+.0f}%</span></div>'
+        f'<div class="fn-bar"><span>You give</span><div><i style="width:{a_ros / maxv * 100:.1f}%;background:#f87171"></i></div><b>{a_ros:.0f}</b></div>'
+        f'<div class="fn-bar"><span>You get</span><div><i style="width:{b_ros / maxv * 100:.1f}%;background:#34d399"></i></div><b>{b_ros:.0f}</b></div>'
+        '</div>', unsafe_allow_html=True)
+    st.markdown('<div class="fn-sar-v" style="color:#f87171">You give</div>'
+                f'<div class="fn-tw"><table class="fn-tb">{gal}<tbody>{puse(a_ids, "s")}{fa_rinda if starpiba_n < 0 else ""}</tbody></table></div>'
+                '<div class="fn-sar-v" style="color:#34d399">You get</div>'
+                f'<div class="fn-tw"><table class="fn-tb">{gal}<tbody>{puse(b_ids, "z")}{fa_rinda if starpiba_n > 0 else ""}</tbody></table></div>',
+                unsafe_allow_html=True)
+
+    # ietekme uz manu sastāvu (šī un nākamā nedēļa)
+    if ms:
+        rindas, vietas, avots = ms
+        jaunas = [r for r in rindas if r["pid"] not in a_ids and r["pid"] not in izmet] + fan_sastava_rindas([k for k in b_ids if k not in mani])
+        h = ""
+        for nob, nos in ((0, "This week (rest)"), (1, "Next week")):
+            r0 = fan_optimizet(rindas, vietas, nob)
+            r1 = fan_optimizet(jaunas, vietas, nob)
+            dd = r1["proj"] - r0["proj"]
+            h += (f'<div class="fn-k fn-kp"><div class="l">{e(nos)}</div><div class="n" style="color:{"#34d399" if dd > 0.05 else ("#f87171" if dd < -0.05 else "var(--d-t)")}">'
+                  f'{dd:+.1f}</div><div class="a">{r0["proj"]:.1f} → {r1["proj"]:.1f} projected · starts {r0["starti"]} → {r1["starti"]}</div></div>')
+        if izmet:
+            h += ('<div class="fn-k fn-kp"><div class="l">You also drop</div><div class="n" style="font-size:19px;color:#fb923c">'
+                  + ", ".join(e(ros[k]["name"]) for k in izmet) + '</div><div class="a">lowest rest-of-season value on your roster</div></div>')
+        st.markdown(f'<div class="fn-sar-v">Your lineup · {e(avots)}</div><div class="fn-g4 fn-g3">{h}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. ROS FP/G = 50% season + 30% last 30 days + 20% last 14 days, minus half of the '
+                'goals above expected (lucky shooters drift down, unlucky ones up) × your points per goal. ROS pts = ROS FP/G × team games left '
+                '(goalies: FP per start × share of starts × games left). Uneven trades: an open roster spot is filled with the best free agent'
+                + (" in your league" if aizn is not None else " (≤ 40% rostered)") + '; getting more players than you give means dropping your '
+                'lowest-value player. Injured players are valued as if healthy – check the status.</div>',
+                unsafe_allow_html=True)
