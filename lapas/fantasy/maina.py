@@ -137,7 +137,7 @@ def lapa_fan_maina():
         rr = ""
         for k in ids:
             v = ros[k]
-            rr += (f'<tr><td><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><b>'
+            rr += (f'<tr><td class="c0"><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><b>'
                    + (fan_karte_saite(v["pid"], v["name"], "trade-analyzer") if not v["varts"] else e(v["name"])) + fan_statuss_html(v["status"])
                    + f'</b><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
                    f'<td>{fan_sk(v["fs"])}</td><td>{fan_sk(v["f30"])}</td><td>{fan_sk(v["f14"])}</td>'
@@ -165,9 +165,9 @@ def lapa_fan_maina():
         f'<div class="fn-bar"><span>You get</span><div><i style="width:{b_ros / maxv * 100:.1f}%;background:#34d399"></i></div><b>{b_ros:.0f}</b></div>'
         '</div>', unsafe_allow_html=True)
     st.markdown('<div class="fn-sar-v" style="color:#f87171">You give</div>'
-                f'<div class="fn-tw"><table class="fn-tb">{gal}<tbody>{puse(a_ids, "s")}{fa_rinda if starpiba_n < 0 else ""}</tbody></table></div>'
-                '<div class="fn-sar-v" style="color:#34d399">You get</div>'
-                f'<div class="fn-tw"><table class="fn-tb">{gal}<tbody>{puse(b_ids, "z")}{fa_rinda if starpiba_n > 0 else ""}</tbody></table></div>',
+                + fan_tabulas_ietvars(f'{gal}<tbody>{puse(a_ids, "s")}{fa_rinda if starpiba_n < 0 else ""}</tbody>')
+                + '<div class="fn-sar-v" style="color:#34d399">You get</div>'
+                + fan_tabulas_ietvars(f'{gal}<tbody>{puse(b_ids, "z")}{fa_rinda if starpiba_n > 0 else ""}</tbody>'),
                 unsafe_allow_html=True)
 
     # ietekme uz manu sastāvu (šī un nākamā nedēļa)
