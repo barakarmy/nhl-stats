@@ -41,8 +41,8 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "home": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
     "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
 }
-NAV_GRUPU_IK = {"Komandas": "_komandas", "Statistika": "_statistika", "Spēlētāji un tiesneši": "_speletaji"}
-NAV_ISIE = {"Spēlētāji un tiesneši": "Players & refs"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
+NAV_GRUPU_IK = {"Teams & Players": "_komandas", "Statistika": "_statistika"}
+NAV_ISIE = {}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
 NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (datorā)
     "standings": "Standings and team metrics",
     "compare": "Two teams side by side",
@@ -58,8 +58,9 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "back-to-back": "Rest days and travel",
     "players": "Player stats and leaders",
     "referees": "Referees and their tendencies",
+    "facts": "Comebacks, first goals and more",
 }
-NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Komandas": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
+NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Līgas pārskats": "t", "Teams & Players": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 
 # Kanāla ripa (logo C variants: ciāna krāsās), tā pati, kas maketos
 RIPA_SVG = ('<svg class="ripa" viewBox="0 0 52 44" aria-hidden="true"><ellipse class="ripa-ena" cx="26" cy="31" rx="24" ry="9.5"/>'
