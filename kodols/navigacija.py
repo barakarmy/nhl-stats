@@ -879,6 +879,19 @@ IZVELNES_SKRIPTS = """
     var s = q.toString(), a = p + (s ? '?' + s : '');
     if (w.__nhlAdrese !== a) { w.__nhlAdrese = a; arejai({ nhl: 'adrese', p: a }); }
   }
+  function kjLaiks() {                   // (v1.1.84) kājenes pulkstenis (Rīgas laiks) + ierīces laiks, ja tā ir citā laika joslā
+    d.querySelectorAll('.kj-tz').forEach(function (el) {
+      var n = new Date(), b = el.querySelector('.kj-tagad'), y = el.querySelector('.kj-jusu');
+      try { if (b) b.textContent = n.toLocaleTimeString('en-GB', { timeZone: 'Europe/Riga', hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+      var rOff = parseInt(el.getAttribute('data-off'), 10), jOff = -n.getTimezoneOffset();
+      if (y && isFinite(rOff) && jOff !== rOff) {
+        y.textContent = ' · your device ' + n.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' (UTC' + (jOff >= 0 ? '+' : '−') + Math.abs(jOff / 60) + ')';
+        y.hidden = false;
+      }
+    });
+  }
+  if (w.__nhlKjInt) w.clearInterval(w.__nhlKjInt);
+  w.__nhlKjInt = w.setInterval(kjLaiks, 15000); w.setTimeout(kjLaiks, 300);
   if (w.__nhlAdrInt) w.clearInterval(w.__nhlAdrInt);
   w.__nhlAdrese = null; w.__nhlAdrInt = w.setInterval(adreseSutit, 700); adreseSutit();
   function skatsPiem() {                   // "Desktop site": maina viewport (arī streamlit.app ārējā lapā), pārlūks parāda platāku lapu samazinātu
