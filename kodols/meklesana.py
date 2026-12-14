@@ -67,6 +67,12 @@ def _mekl_iet(v):
         lp_ = _lapa_pec_nosaukuma("Komandas statistika")
         if lp_ is not None:
             st.switch_page(lp_, query_params={"team": k})
+    elif t_ == "u" and k:                                     # kopš v1.1.78: jebkura lapa pēc adreses, piem. "u:waivers?p=8478402"
+        from urllib.parse import parse_qsl
+        url, _, qs = k.partition("?")
+        lp_ = next((p for p in VISAS_LAPAS if getattr(p, "url_path", None) == url), None)
+        if lp_ is not None:
+            st.switch_page(lp_, query_params=dict(parse_qsl(qs)))
     elif t_ == "c" and k.count("-") == 1:
         st.session_state.pop("sl_qp_apstradats", None)
         lp_ = _lapa_pec_nosaukuma("Salīdzināt komandas")
@@ -74,15 +80,16 @@ def _mekl_iet(v):
             st.switch_page(lp_, query_params={"teams": k})
 
 
-def meklesana_josla():
-    """Augšējā joslā: slēptais lauks pārejām (navIet) un meklētāja dati (window.__nhlMekl)."""
+def meklesana_josla(ar_datiem=True):
+    """Augšējā joslā: slēptais lauks pārejām (navIet; kopš v1.1.78 – visās lapās) un meklētāja dati (window.__nhlMekl – tikai ar lupu)."""
     import streamlit.components.v1 as components
     with st.container(key="mekl_slept"):
         st.text_input("search", key="mekl_cel", on_change=_mekl_cb, label_visibility="collapsed")
-        try:
-            components.html(f"<script>window.parent.__nhlMekl = {mekl_indekss(VERSIJA)};</script>", height=0)
-        except Exception:
-            pass
+        if ar_datiem:
+            try:
+                components.html(f"<script>window.parent.__nhlMekl = {mekl_indekss(VERSIJA)};</script>", height=0)
+            except Exception:
+                pass
     uz = st.session_state.pop("_mekl_uz", None)
     if uz:
         _mekl_iet(uz)
