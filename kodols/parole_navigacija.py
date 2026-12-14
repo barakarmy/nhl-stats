@@ -235,7 +235,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.78"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.79"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -324,6 +324,10 @@ SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantas
 # FANTASY sadaļas josla (kopš v1.1.78). Pirmais ieraksts – sadaļas sākums /fantasy (Overview = FANTASY_LAPA).
 # Adreses vienā līmenī (Streamlit), bez "fantasy-" priekšā, lai uz VPS (baseUrlPath=/fantasy) būtu /fantasy/waivers utt.
 NAV_FANTASY = [
+    {"grupa": "My team", "lapas": [                                                   # kopš v1.1.79
+        ("lapa_fan_komanda", "Roster optimizer", "my-team", "groups"),
+        ("lapa_fan_karte", "Player card", "player-card", "badge"),
+    ]},
     {"grupa": "Pickups", "lapas": [
         ("lapa_fan_waivers", "Waiver wire", "waivers", "person_add"),
         ("lapa_fan_streamers", "Streamers", "streamers", "bolt"),
