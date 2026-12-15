@@ -110,7 +110,7 @@ NAV_CSS = """<style>
   --nav-akt-fons: rgba(34,211,238,.10); --nav-akt-loks: rgba(34,211,238,.30); --nav-akc: #22d3ee; --nav-hover: rgba(255,255,255,.07);
   --nav-izv-fons: rgba(6,10,48,.97); --nav-ik-fons: rgba(34,211,238,.12); --nav-ik: #67e8f9; --nav-apr: rgba(232,237,247,.52);
   --nav-flise: rgba(255,255,255,.04); --nav-cips: rgba(255,255,255,.05); --nav-fons-aizsegs: rgba(0,0,22,.60); --nav-ena: 0 20px 48px rgba(0,0,20,.60); }
-html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); --nav-t: rgba(11,31,74,.68); --nav-t-akt: #0b1f4a;
+html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); --nav-t: rgba(11,31,74,.76); --nav-t-akt: #0b1f4a;
   --nav-akt-fons: rgba(8,145,178,.10); --nav-akt-loks: rgba(8,145,178,.32); --nav-akc: #0891b2; --nav-hover: rgba(11,31,74,.05);
   --nav-izv-fons: rgba(255,255,255,.98); --nav-ik-fons: rgba(8,145,178,.10); --nav-ik: #0e7490; --nav-apr: rgba(11,31,74,.56);
   --nav-flise: rgba(11,31,74,.035); --nav-cips: rgba(255,255,255,.75); --nav-fons-aizsegs: rgba(11,31,74,.28); --nav-ena: 0 20px 48px rgba(11,31,74,.18); }
@@ -152,7 +152,8 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 .zim .t1 { display: block; font-size: 9px; font-weight: 700; letter-spacing: .32em; line-height: 1; color: var(--nav-ik); margin-bottom: 4px; }
 .zim .t2 { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--nav-t-akt); }
 .zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
-.st-key-brand [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) { position: absolute !important; inset: 0; z-index: 2; opacity: 0; }
+.st-key-brand [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) { position: absolute !important; inset: 0; z-index: 2; opacity: 0 !important; }
+.st-key-brand a[data-testid="stPageLink-NavLink"], .st-key-brand a[data-testid="stPageLink-NavLink"] * { color: transparent !important; }   /* (v1.1.117) "Home" nekad neredzams (arī pārlādes laikā) */
 .st-key-brand [data-testid="stPageLink"], .st-key-brand a[data-testid="stPageLink-NavLink"] { display: block !important; width: 100% !important; height: 100% !important; }
 
 /* ----- saites un grupu nosaukumi ----- */
@@ -460,7 +461,7 @@ def augseja_josla(aktiva):
                         unsafe_allow_html=True)
             st.page_link(SAKUMS, label="Home")                # kopš v1.1.73 zīmols ved uz pamatlapu
         with st.container(key="navlinks"):            # datorā – saišu rinda; planšetē / telefonā – izvēlnes lapa (☰)
-            st.markdown('<div class="izv-galva"><b>Izvēlne</b><span class="izv-x" role="button" aria-label="Aizvērt">×</span></div>',
+            st.markdown('<div class="izv-galva"><b>Menu</b><span class="izv-x" role="button" aria-label="Close">×</span></div>',
                         unsafe_allow_html=True)
             for i, lp_, nos_ in sadalu_saites:
                 if sadala == "stats":                     # statistikas sadaļā – tās izvēlnes (sadaļas maina zīmols → pamatlapa)
@@ -498,7 +499,7 @@ def augseja_josla(aktiva):
             st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}'
                         f'<span class="tema-vieta" data-plans="{_html.escape(_plans)}" data-plans-nos="{_html.escape(_plans_nos)}"'
                         f'{" data-viesis=1" if st.session_state.get("viesis") else ""}>{_iest}</span>'
-                        f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
+                        f'<span class="izv-poga" tabindex="0" role="button" aria-label="Menu" aria-expanded="false">{IZV_POGA_SVG}</span>'
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
             with st.container(key="tbl-home" + ("-akt" if aktiva.title == SAKUMS.title else "")):
