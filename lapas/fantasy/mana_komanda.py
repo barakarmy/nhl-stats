@@ -762,7 +762,7 @@ def lapa_fan_komanda():
           ("Projected points", f'{rez["proj"]:.1f}', (f"#{viet[0]} of {viet[1]} in your league · avg {viet[2]:.1f}" if viet else avots)),
           ("Roster", str(len(rindas)), f'{sum(1 for r in rindas if r["out"])} injured / IR · {sum(1 for r in rindas if r["varts"])} goalies')]
     st.markdown(fan_sovakar_html(fan_sovakar_bridinajumi(rindas, rez, kand)) if nob == 0 else "", unsafe_allow_html=True)    # (v1.1.118)
-    st.markdown(f'<div class="fn-ka" style="margin:4px 0 10px">{e(avots)}</div><div class="fn-g4">' + "".join(
+    st.markdown('<div class="fn-g4" style="margin-top:4px">' + "".join(
         f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{n_}</div><div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp)
         + "</div>", unsafe_allow_html=True)
 
