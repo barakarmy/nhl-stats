@@ -100,7 +100,7 @@ def lapa_fan_celvedis():
         '<li><b>Morning:</b> Overview – this week\'s light nights, top adds, goalie starts.</li>'
         '<li><b>My team:</b> who fits your lineup each day, how many slots stay empty and the best free agents to fill them.</li>'
         '<li><b>Before the waiver deadline:</b> Waiver wire and Streamers.</li>'
-        '<li><b>Evening:</b> Goalie streams – confirmed starters update every 30 minutes.</li></ul></div>'
+        '<li><b>Evening:</b> Goalie streams – confirmed starters update before games.</li></ul></div>'
         '</div>', unsafe_allow_html=True)
     lp = fan_lapa_pec_url("my-team")
     if lp is not None:
@@ -114,7 +114,7 @@ def lapa_fan_celvedis():
          "streamers, goalie starts and trade targets. With your team set up – also your week.", "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players (by FP/G) into the lineup day by day. Shows usable starts, games stuck "
          "on the bench, open slots and which free agents fill those slots best, plus drop / add swap ideas.", "Daily and before adding anyone."),
-        ("My team", "Player card", "player-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. "
+        ("My team", "Fantasy card", "player-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. "
          "Tap any player's name in a table to open it.", "When you are unsure about one player."),
         ("Pickups", "Waiver wire", "waivers", "The best free agents with your scoring. With an ESPN league – only players not taken in your "
          "league; otherwise players rostered in few ESPN leagues (≤ 40% by default).", "Long-term adds."),
@@ -185,7 +185,7 @@ def lapa_fan_celvedis():
          "roster by hand instead."),
         ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand and set your scoring with the Scoring button. Free agents are then "
          "judged by ESPN rostered % (≤ 40% by default) instead of your own league."),
-        ("When does the data update?", "Stats and ESPN rostered % – every morning; confirmed goalies – every 30 minutes in the evening. "
+        ("When does the data update?", "Stats and ESPN rostered % – every morning; confirmed goalies – before games. "
          "Stats run through yesterday's games."),
         ("My team is gone", "Settings are stored in your browser. A different browser or phone, private mode or clearing site data starts "
          "from zero – set up the team again (with ESPN it takes 10 seconds)."),
