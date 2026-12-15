@@ -318,7 +318,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.98"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.99"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -351,6 +351,11 @@ NAV = [
 ]
 
 
+# (v1.1.99) Ielādes ripa (variants B: griežas → palēninās → apgulstas → paceļas, 3 s cikls bez lēciena). Rāda lapas vidū, kamēr lapa
+# rēķinās; parādās tikai pēc 0,45 s (ātrās lapas to neredz) un pazūd, tiklīdz lapas funkcija beigusies.
+IELADES_HTML = ('<style>.nhl-ld{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;pointer-events:none;display:flex;flex-direction:column;align-items:center;opacity:0;animation:nhlLdIn .25s ease-out .45s forwards}@keyframes nhlLdIn{to{opacity:1}}.nhl-ld .st{width:90px;height:90px;perspective:420px;display:grid;place-items:center}.nhl-ld .coin{position:relative;width:62px;height:62px;transform-style:preserve-3d}.nhl-ld .coin i{position:absolute;inset:0;border-radius:50%;background:#0e7490}.nhl-ld .coin i.f{background:radial-gradient(circle at 45% 38%,#a5f3fc,#22d3ee 55%,#0891b2);display:grid;place-items:center;font:900 22px Inter,sans-serif;color:#0b1f4a;font-style:normal}.nhl-ld .sh{width:62px;height:10px;border-radius:50%;background:rgba(0,0,0,.45);margin-top:-22px;animation:nhlSh 3s infinite ease-in-out}.nhl-ld .t{font:600 12.5px Inter,sans-serif;color:var(--d-d,#8a94b0);margin-top:14px}.nhl-ld .cB{animation:nhlCB 3s infinite;transform-style:preserve-3d}@keyframes nhlCB{0%{transform:rotateX(0) rotateY(0);animation-timing-function:cubic-bezier(.2,.5,.5,1)}55%{transform:rotateX(14deg) rotateY(1260deg);animation-timing-function:ease-in}74%{transform:rotateX(76deg) rotateY(1350deg);animation-timing-function:ease-out}80%{transform:rotateX(70deg) rotateY(1360deg);animation-timing-function:ease-in-out}86%{transform:rotateX(76deg) rotateY(1370deg);animation-timing-function:cubic-bezier(.5,0,.8,.5)}100%{transform:rotateX(0) rotateY(1800deg)}}@keyframes nhlSh{0%,100%{transform:scaleX(.5)}55%{transform:scaleX(.6)}74%,86%{transform:scaleX(1.1)}}@media (prefers-reduced-motion:reduce){.nhl-ld .cB,.nhl-ld .sh{animation-duration:9s}}</style><div class="nhl-ld" role="status" aria-label="Loading"><div class="st"><div class="cB"><div class="coin"><i class="f" style="transform:translateZ(-10px) rotateY(180deg)">Σ</i><i style="transform:translateZ(-9px)"></i><i style="transform:translateZ(-8px)"></i><i style="transform:translateZ(-7px)"></i><i style="transform:translateZ(-6px)"></i><i style="transform:translateZ(-5px)"></i><i style="transform:translateZ(-4px)"></i><i style="transform:translateZ(-3px)"></i><i style="transform:translateZ(-2px)"></i><i style="transform:translateZ(-1px)"></i><i style="transform:translateZ(0px)"></i><i style="transform:translateZ(1px)"></i><i style="transform:translateZ(2px)"></i><i style="transform:translateZ(3px)"></i><i style="transform:translateZ(4px)"></i><i style="transform:translateZ(5px)"></i><i style="transform:translateZ(6px)"></i><i style="transform:translateZ(7px)"></i><i style="transform:translateZ(8px)"></i><i style="transform:translateZ(9px)"></i><i class="f" style="transform:translateZ(10px)">Σ</i></div></div></div><div class="sh"></div><div class="t">Loading…</div></div>')
+
+
 def _lazy(funkcijas_nosaukums, sadala=None, url=None):
     """Lapas funkcija tiek atrasta pēc nosaukuma izpildes brīdī (funkcijas ir definētas citos failos; izpildās tikai pēc pieteikšanās).
     Kopš v1.1.75 pirms lapas – piekļuves pārbaude (kodols/sadalas.py: ir_piekluve); ja plāns sadaļu neiekļauj – abonementa_lapa()."""
@@ -363,7 +368,12 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
         if url in PRO_LAPAS and not ir_funkcija("pro"):       # (v1.1.89) Pro lapas free plānā
             pro_lapa(url)
             return
-        globals()[funkcijas_nosaukums]()
+        vieta = st.empty()
+        vieta.markdown(IELADES_HTML, unsafe_allow_html=True)
+        try:
+            globals()[funkcijas_nosaukums]()
+        finally:
+            vieta.empty()
     _izsaukt.__name__ = funkcijas_nosaukums
     return _izsaukt
 
@@ -426,7 +436,7 @@ SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantas
 NAV_FANTASY = [
     {"grupa": "My team", "lapas": [                                                   # kopš v1.1.79
         ("lapa_fan_komanda", "Roster optimizer", "my-team", "groups"),
-        ("lapa_fan_karte", "Player card", "player-card", "badge"),
+        ("lapa_fan_karte", "Fantasy card", "player-card", "badge"),
     ]},
     {"grupa": "Pickups", "lapas": [
         ("lapa_fan_waivers", "Waiver wire", "waivers", "person_add"),
