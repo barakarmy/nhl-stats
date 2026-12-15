@@ -3,7 +3,8 @@ fantasy_adv.py – padziļinātā fantasy statistika visiem laukuma spēlētāji
 
 Viens fails Google Sheets tabulai (caur nhl-feed: https://barakarmy.github.io/nhl-feed/advanced.csv).
 Katram spēlētājam trīs periodi: visa sezona (s_), pēdējās 30 dienas (l30_) un 14 dienas (l14_):
-  SKAITĪTĀJI: gp, g, a, pts, ppp (punkti vairākumā), sog, hit, blk
+  SKAITĪTĀJI: gp, g, a, pts, ppp (punkti vairākumā), sog, hit, blk, shp, pm, pim,
+              fow (uzvarētie iemetieni – sezonas/iemetieni.csv), gwg (uzvaras vārti – no varti.csv; kopš 15.12.2026)
   INDIVIDUĀLIE (visas situācijas, bez metieniem tukšos vārtos):
     toi_gp (min), sog60, iff60 (neblokētie mēģinājumi), icf60 (visi mēģinājumi = Corsi),
     ixg60, iscf60 (iespējas, xG ≥ 0.045), ihdcf60 (bīstamās iespējas, xG ≥ 0.09), g_ixg (vārti − ixG = "veiksme")
@@ -47,7 +48,29 @@ def _r(v, n=2):
     return np.round(v, n)
 
 
-def periods(sp, m, bl, oi, va, no, lidz, pfx):
+def uzvaras_varti(va):
+    """varti.csv → uzvaras vārtu rindas (datums, scorer_id): uzvarētājas komandas (zaudētāja vārti + 1). vārti.
+    Spēles, kas izšķirtas metienu sērijā, uzvaras vārtus nedod."""
+    if va is None or va.empty:
+        return pd.DataFrame(columns=["datums", "scorer_id"])
+    v = va[va["period_type"].astype(str) != "SO"].copy()
+    v["_ord"] = pd.to_numeric(v["period"], errors="coerce").fillna(0) * 10000 + v["laiks"].map(_toi).fillna(0) * 60
+    v = v.sort_values(["game_id", "_ord"])
+    out = []
+    for gid, g in v.groupby("game_id"):
+        h, a = pd.to_numeric(g["home_score"], errors="coerce"), pd.to_numeric(g["away_score"], errors="coerce")
+        if h.isna().any() or a.isna().any() or h.iloc[-1] == a.iloc[-1]:
+            continue
+        maj = h.iloc[-1] > a.iloc[-1]
+        merk = min(h.iloc[-1], a.iloc[-1]) + 1
+        sc = h if maj else a
+        r = g[(sc == merk) & (sc.diff().fillna(sc) > 0)]
+        if len(r):
+            out.append({"datums": r.iloc[0]["datums"], "scorer_id": r.iloc[0]["scorer_id"]})
+    return pd.DataFrame(out)
+
+
+def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None):
     """Viena perioda rādītāji (indekss: playerId)."""
     s = sp[(sp["datums"] >= no) & (sp["datums"] <= lidz)]
     g = s.groupby("playerId").agg(gp=("game_id", "nunique"), G=("goals", "sum"), A=("assists", "sum"), P=("points", "sum"),
@@ -61,6 +84,16 @@ def periods(sp, m, bl, oi, va, no, lidz, pfx):
             g[k] = pp.reindex(g.index).fillna(0).astype(int)
     else:
         g["PPP"], g["SHP"] = np.nan, np.nan
+    if fo is not None:                                               # uzvarētie iemetieni
+        f0 = fo[(fo["datums"] >= no) & (fo["datums"] <= lidz)]
+        g["FOW"] = f0.groupby("playerId")["fow"].sum().reindex(g.index).fillna(0).astype(int)
+    else:
+        g["FOW"] = np.nan
+    if gw is not None and len(gw):                                   # uzvaras vārti
+        w0 = gw[(gw["datums"] >= no) & (gw["datums"] <= lidz)]
+        g["GWG"] = pd.to_numeric(w0["scorer_id"], errors="coerce").dropna().astype(int).value_counts().reindex(g.index).fillna(0).astype(int)
+    else:
+        g["GWG"] = 0 if va is not None else np.nan
     mm = m[(m["datums"] >= no) & (m["datums"] <= lidz)]
     mg = mm.groupby("metejs")
     g["iFF"] = mg.size().reindex(g.index).fillna(0)
@@ -75,7 +108,7 @@ def periods(sp, m, bl, oi, va, no, lidz, pfx):
     h = (g["TOI"] / 60).where(g["TOI"] > 0)
     out = pd.DataFrame(index=g.index)
     out["gp"] = g["gp"]
-    for k in ("G", "A", "P", "PPP", "SOG", "HIT", "BLK", "SHP", "PM", "PIM"):
+    for k in ("G", "A", "P", "PPP", "SOG", "HIT", "BLK", "SHP", "PM", "PIM", "FOW", "GWG"):
         out[k.lower() if k != "P" else "pts"] = g[k]
     out["toi_gp"] = _r(g["TOI"] / g["gp"])
     for k, n in (("SOG", "sog60"), ("iFF", "iff60"), ("iCF", "icf60"), ("ixG", "ixg60"), ("iSC", "iscf60"), ("iHD", "ihdcf60")):
@@ -119,6 +152,11 @@ def main():
         bl["metejs"] = pd.to_numeric(bl["metejs"], errors="coerce")
     va = _lasit("varti.csv")
     oi = _lasit("onice.csv")
+    fo = _lasit("iemetieni.csv")
+    if fo is not None:
+        fo["playerId"] = pd.to_numeric(fo["playerId"], errors="coerce")
+        fo["fow"] = pd.to_numeric(fo["fow"], errors="coerce").fillna(0)
+    gw = uzvaras_varti(va)
     if oi is not None and "SCF" not in oi:
         oi["SCF"], oi["SCA"] = np.nan, np.nan
     lidz = sp["datums"].max()
@@ -126,7 +164,7 @@ def main():
     dfs = [pamats]
     for pfx, dienas in PERIODI:
         no = sp["datums"].min() if dienas is None else (pd.Timestamp(lidz) - timedelta(days=dienas - 1)).strftime("%Y-%m-%d")
-        dfs.append(periods(sp, m, bl, oi, va, no, lidz, pfx))
+        dfs.append(periods(sp, m, bl, oi, va, no, lidz, pfx, fo, gw))
     t = pd.concat(dfs, axis=1)
     t["rostered"], t["rostered_7d"], t["status"] = np.nan, np.nan, ""
     e = _lasit("fantasy_espn.csv")
