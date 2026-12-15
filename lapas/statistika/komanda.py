@@ -380,7 +380,7 @@ def _kt_sastavs(kom):
     def _vards(r):
         z_ = tr_map.get(int(r.playerId))
         return HtmlSuna(f'<span class="fb">{nav_saite("p", int(r.playerId), r.vards)}'
-                        + (f' <span class="kt-c s mini">{e(TRAUMA_EN.get(str(z_), str(z_)))}</span>' if z_ else "") + "</span>")
+                        + (f' <span class="kt-c s mini" title="{e(TRAUMA_EN.get(str(z_), str(z_)))}">{e(TRAUMA_IS.get(str(z_), str(z_)[:4]))}</span>' if z_ else "") + "</span>")
 
     def _tend(r):
         if pd.isna(r.TOI5) or pd.isna(r.TOI):
@@ -477,8 +477,8 @@ def _kt_specialas(kom, tdf, kop, vieta):
         _pf_sekcija("Power play & penalty kill by split")
         _pf_tabula(pd.DataFrame(rows))
     per = pd.DataFrame({"Period": ["1st", "2nd", "3rd"],
-                        "Penalties taken / GP": [f'{t_[f"pen_p{i}"].mean():.2f}' for i in (1, 2, 3)],
-                        "Penalties drawn / GP": [f'{t_[f"draw_p{i}"].mean():.2f}' if f"draw_p{i}" in t_.columns else "–" for i in (1, 2, 3)]})
+                        "Taken / GP": [f'{t_[f"pen_p{i}"].mean():.2f}' for i in (1, 2, 3)],
+                        "Drawn / GP": [f'{t_[f"draw_p{i}"].mean():.2f}' if f"draw_p{i}" in t_.columns else "–" for i in (1, 2, 3)]})
     g, _s = _kt_speletaji(kom)
     with st.container(key="karte_kt_stp"):
         _pf_sekcija("Penalties by period")
