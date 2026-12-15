@@ -108,6 +108,8 @@ def _fan_kr_komponents():
 
 
 def fan_iest():
+    if st.session_state.get("_fan_demo"):                    # (v1.1.117) Pro priekšskatījums free plānā – demo sastāvs, nekas netiek saglabāts
+        return st.session_state["_fan_demo"]
     return st.session_state.setdefault("fan_iest", {})
 
 
@@ -275,6 +277,8 @@ def fan_kratuve_sinh():
 
 def fan_saglabat(**kw):
     """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā."""
+    if st.session_state.get("_fan_demo"):
+        return
     fan_iest().update(kw)
     st.session_state["_fan_kr_rakstit"] = True
     st.session_state["_fan_gist_rakstit"] = True
@@ -563,8 +567,11 @@ def fan_speletajs_suna(r, lapa_url, ar_rost=True):
     """Spēlētāja šūna: foto, vārds (saite uz kartīti), komanda · pozīcija · rostered %."""
     e = _html.escape
     rost = f' · {r["rostered"]:.0f}% rost' if ar_rost and pd.notna(r.get("rostered")) else ""
+    gp_ = pd.to_numeric(r.get("s_gp"), errors="coerce")                # (v1.1.117) mazs paraugs – birka "8 GP"
+    gpz = (f'<span class="fn-gpz" title="Only {gp_:.0f} games this season – small sample, FP/G can be inflated">{gp_:.0f} GP</span>'
+           if pd.notna(gp_) and 0 < gp_ < 15 else "")
     return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
-            f'</b>{fan_statuss_html(r.get("status"))}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
+            f'</b>{fan_statuss_html(r.get("status"))}{gpz}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
 
 
 def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
@@ -972,6 +979,10 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-bar b { color: var(--d-t); text-align: right; font-size: 15px; }
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }
+.fn-sar-dod { color: var(--d-sark) !important; } .fn-sar-gut { color: var(--d-zals) !important; }    /* (v1.1.117) motīvam atbilstošas */
+.fn-gpz { flex: none; font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; cursor: help;
+  color: #fbbf24; background: rgba(251,191,36,.12); }
+html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
 /* (v1.1.113) Team settings: soļi (B) un kompakta kartīte (D) */
 .st-key-fn_iest { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); padding: 14px 18px; margin: 4px 0 12px; gap: 10px; }
 .fn-iest-v { font: 700 15px 'Inter', sans-serif; color: var(--d-t); }
