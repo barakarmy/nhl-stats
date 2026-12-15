@@ -741,21 +741,37 @@ IZVELNES_SKRIPTS = """
     q = norm(q).trim(); if (!q) return [];
     var tok = q.split(/\\s+/), out = [];
     meklSar().forEach(function (it) {
-      var sc = 0;
+      var sc = 0, pl = it._w.length - 1;
       for (var i = 0; i < tok.length; i++) {
         var tk = tok[i], best = 0;
-        for (var j = 0; j < it._w.length; j++) if (it._w[j].indexOf(tk) === 0) { best = 3; break; }
+        // (v1.1.107) vesels vārds 4, vārda sākums 3, uzvārds +1 – "connor" atrod arī Kyle Connor (agrāk vārda Connor… spēlētāji viņu izspieda)
+        for (var j = 0; j < it._w.length; j++) {
+          var b_ = it._w[j] === tk ? 4 : (it._w[j].indexOf(tk) === 0 ? 3 : 0);
+          if (b_ && j === pl && it[0] !== 't') b_ += 1;
+          if (b_ > best) best = b_;
+        }
         if (!best && it._n.indexOf(tk) >= 0) best = 1;
         if (!best && it[0] === 't' && it._k.indexOf(tk) === 0) best = 3;
         if (!best) return;
         sc += best;
       }
-      if (it._n.indexOf(q) === 0) sc += 4;
+      if (it._n.indexOf(q) === 0) sc += 1;
       if (it[0] === 't' && it._k === q) sc += 6;
       out.push([sc, it]);
     });
     out.sort(function (a, b) { return b[0] - a[0] || b[1][5] - a[1][5]; });
-    return out.slice(0, 8).map(function (x) { return x[1]; });
+    var rez = out.slice(0, 10).map(function (x) { return x[1]; });
+    // (v1.1.107) pirmā ir komanda (pilns vārds no nosaukuma vai saīsinājums) → zem tās viss sastāvs alfabētiski pēc uzvārda
+    var kom = rez.filter(function (it) { return it[0] === 't'; });
+    if (kom.length === 1 && rez[0] === kom[0]) {
+      var tk_ = kom[0], pilns = tok.every(function (t) { return tk_._w.indexOf(t) >= 0 || tk_._k === t; });
+      if (pilns) {
+        var sast = meklSar().filter(function (it) { return (it[0] === 'p' || it[0] === 'g') && it[4] === tk_[1]; });
+        sast.sort(function (a, b) { var x = a._w[a._w.length - 1], y = b._w[b._w.length - 1]; return x < y ? -1 : (x > y ? 1 : (a._n < b._n ? -1 : 1)); });
+        rez = [tk_].concat(sast);
+      }
+    }
+    return rez;
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function meklEl() { return d.querySelector('.st-key-topbar .mekl'); }
