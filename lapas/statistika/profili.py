@@ -5,6 +5,7 @@
 # PROFILI: SPĒLĒTĀJS / VĀRTSARGS / TIESNESIS + MEKLĒTĀJS (kopš v1.1.67; teksti jau angliski – kods pamazām pāriet uz angļu valodu)
 # ============================================================================
 TRAUMA_EN = {"INJURY_RESERVE": "Injured reserve", "OUT": "Out", "DAY_TO_DAY": "Day-to-day", "SUSPENSION": "Suspended"}
+TRAUMA_IS = {"INJURY_RESERVE": "IR", "OUT": "OUT", "DAY_TO_DAY": "DTD", "SUSPENSION": "SUSP"}     # (v1.1.99) īsā zīme tabulās (pilnais – title)
 
 
 @st.cache_data(show_spinner=False)
@@ -169,6 +170,36 @@ def _pf_karte(atsl):
 
 
 # ---------------------------------------------------------------- spēlētājs
+def _profils_tukss():
+    """(v1.1.99) Spēlētāja lapa bez ?id: meklēšanas poga + "Hot right now" (punkti pēdējās 10 dienās) un sezonas līderi."""
+    e = _html.escape
+    sk = ielasit_papildu("speletaji", VERSIJA)
+    if sk is None or sk.empty:
+        return
+    st.markdown('<button class="pf-mekl" type="button">'
+                '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">'
+                '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Search players</button>', unsafe_allow_html=True)
+    d_ = pd.to_datetime(sk["datums"])
+    pedejas = sk[d_ >= d_.max() - pd.Timedelta(days=10)]
+
+    def _saraksts(df, n=10):
+        g = (df.groupby("playerId").agg(v=("vards", "last"), t=("team", "last"), gp=("game_id", "nunique"), g=("goals", "sum"),
+                                         p=("points", "sum")).sort_values(["p", "g"], ascending=False).head(n))
+        return "".join(f'<div class="pf-hr">{nav_saite("p", int(pid), r.v)}<small>{e(str(r.t))} · {int(r.gp)} GP</small>'
+                       f'<b>{int(r.p)} P</b></div>' for pid, r in g.iterrows())
+    st.markdown('<style>.pf-mekl{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:12px;cursor:pointer;'
+                'border:1px solid var(--d-b, rgba(127,127,127,.3));background:var(--d-k, transparent);color:var(--d-t, inherit);font:700 14px Inter,sans-serif;margin:4px 0 14px}'
+                '.pf-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}'
+                '.pf-hk{border:1px solid var(--d-b, rgba(127,127,127,.25));border-radius:16px;padding:12px 14px}'
+                '.pf-hk h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--d-d)}'
+                '.pf-hr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;'
+                'border-top:1px solid var(--d-b, rgba(127,127,127,.15))}.pf-hr:first-of-type{border-top:0}'
+                '.pf-hr a{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-hr small{color:var(--d-d);font-size:12px}'
+                '.pf-hr b{font-variant-numeric:tabular-nums}</style>'
+                f'<div class="pf-hg"><div class="pf-hk"><h4>Hot right now · last 10 days</h4>{_saraksts(pedejas)}</div>'
+                f'<div class="pf-hk"><h4>Season points leaders</h4>{_saraksts(sk)}</div></div>', unsafe_allow_html=True)
+
+
 def lapa_profils():
     q_ = st.query_params.get("id")
     try:
@@ -176,8 +207,9 @@ def lapa_profils():
     except (TypeError, ValueError):
         pid = None
     if pid is None:
-        st.markdown(lapas_galva("Players", "Player card", "Open a player from the search (magnifier at the top) or from the Players table"),
+        st.markdown(lapas_galva("Players", "Player card", "Search any player with the magnifier at the top, or pick one below"),
                     unsafe_allow_html=True)
+        _profils_tukss()
         return
     vg = ielasit_papildu("vartsargi", VERSIJA)
     if vg is not None and not vg.empty:
