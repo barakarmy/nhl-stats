@@ -235,7 +235,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.85"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.86"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -282,15 +282,26 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
     return _izsaukt
 
 
-LAPU_LV = {}                 # url → latviskais lapas nosaukums (loģikai; redzamais nosaukums ir tulkots)
-LAPU_SADALA = {}             # url → sadaļa ("statistics" / "predictions" / "fantasy"; pamatlapai None)
+LAPU_LV = {}                 # lapas url_path → latviskais lapas nosaukums (loģikai; redzamais nosaukums ir tulkots)
+LAPU_SADALA = {}             # lapas url_path → sadaļa ("statistics" / "predictions" / "fantasy"; pamatlapai None)
+LAPA_PEC_URL = {}            # (v1.1.86) paredzētā adrese (piem. "fantasy") → st.Page; noklusējuma lapai url_path ir "", tāpēc meklē šeit
+# (v1.1.86) VPS režīms: ja lietotnē ieslēgta tikai viena sadaļa (NHL_SADALAS="fantasy", baseUrlPath=/fantasy), tās sākuma lapa ir
+# noklusējuma lapa (/fantasy/), bet pamatlapa ar kartītēm – /fantasy/home (vai pāradresē uz NHL_SAKUMS_ADRESE, piem. "/").
+VIENA_SADALA = AKTIVAS_SADALAS[0] if len(AKTIVAS_SADALAS) == 1 else None
 
 
 def _lapa(rec, noklusejuma, sadala=None):
     f, nos, url, ikona = rec
-    LAPU_LV[url] = nos
-    LAPU_SADALA[url] = sadala
-    return st.Page(_lazy(f, sadala, url), title=T(nos), icon=f":material/{ikona}:", url_path=url, default=noklusejuma)
+    p = st.Page(_lazy(f, sadala, url), title=T(nos), icon=f":material/{ikona}:", url_path=url, default=noklusejuma)
+    LAPA_PEC_URL[url] = p
+    LAPU_LV[p.url_path] = nos                    # noklusējuma lapai p.url_path == ""
+    LAPU_SADALA[p.url_path] = sadala
+    return p
+
+
+def lapa_pec_url(url):
+    """st.Page pēc paredzētās adreses ("fantasy", "waivers" …) – darbojas arī tad, ja tā ir noklusējuma lapa."""
+    return LAPA_PEC_URL.get(url)
 
 
 def lapas_sadala(lapa):
@@ -314,12 +325,14 @@ for _ier in (NAV if STATS_IR else []):                   # statistikas lapas –
         _pirma = False
     STRUKTURA.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
 # kopš v1.1.73: pamatlapa "/" (pieteikšanās → sadaļu kartītes); kopš v1.1.75 katrai sadaļai sava sākuma lapa: /statistics, /predictions, /fantasy
-SAKUMS = _lapa(("lapa_sakums", "Home", "home", "home"), True)
-LAPA_STATS = _lapa(("lapa_statistika_sakums", "Statistics", "statistics", "query_stats"), False, "statistics") if STATS_IR else None
+SAKUMS = _lapa(("lapa_sakums", "Home", "home", "home"), VIENA_SADALA is None)
+LAPA_STATS = (_lapa(("lapa_statistika_sakums", "Statistics", "statistics", "query_stats"), VIENA_SADALA == "statistics", "statistics")
+              if STATS_IR else None)
 LAPA_KARSTIE = STRUKTURA[0][2][0][1] if STRUKTURA else None          # statistikas joslas pirmā lapa – Hot players
-PROGNOZES_LAPA = (_lapa(("lapa_prognozes", "Prognozes", "predictions", "insights"), False, "predictions")
+PROGNOZES_LAPA = (_lapa(("lapa_prognozes", "Prognozes", "predictions", "insights"), VIENA_SADALA == "predictions", "predictions")
                   if "predictions" in AKTIVAS_SADALAS else None)
-FANTASY_LAPA = _lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), False, "fantasy") if "fantasy" in AKTIVAS_SADALAS else None
+FANTASY_LAPA = (_lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), VIENA_SADALA == "fantasy", "fantasy")
+                if "fantasy" in AKTIVAS_SADALAS else None)
 SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantasy": FANTASY_LAPA}   # sadaļa → sākuma lapa (None = izslēgta)
 # FANTASY sadaļas josla (kopš v1.1.78). Pirmais ieraksts – sadaļas sākums /fantasy (Overview = FANTASY_LAPA).
 # Adreses vienā līmenī (Streamlit), bez "fantasy-" priekšā, lai uz VPS (baseUrlPath=/fantasy) būtu /fantasy/waivers utt.
