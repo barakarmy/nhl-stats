@@ -287,7 +287,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.93"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.94"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -381,6 +381,7 @@ for _ier in (NAV if STATS_IR else []):                   # statistikas lapas –
     STRUKTURA.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
 # kopš v1.1.73: pamatlapa "/" (pieteikšanās → sadaļu kartītes); kopš v1.1.75 katrai sadaļai sava sākuma lapa: /statistics, /predictions, /fantasy
 SAKUMS = _lapa(("lapa_sakums", "Home", "home", "home"), VIENA_SADALA is None)
+PRICING_LAPA = _lapa(("lapa_pricing", "Pricing", "pricing", "sell"), False)          # (v1.1.94) Free pret Pro – redz visi pieteikušies
 LAPA_STATS = (_lapa(("lapa_statistika_sakums", "Statistics", "statistics", "query_stats"), VIENA_SADALA == "statistics", "statistics")
               if STATS_IR else None)
 LAPA_KARSTIE = STRUKTURA[0][2][0][1] if STRUKTURA else None          # statistikas joslas pirmā lapa – Hot players
@@ -416,7 +417,7 @@ if FANTASY_LAPA is not None:
         _lapas = [(_rec, _lapa(_rec, False, "fantasy")) for _rec in _recs]
         STRUKTURA_FANTASY.append(("grupa", _ier["grupa"], _lapas) if "grupa" in _ier else ("lapa", _recs[0][1], _lapas))
 SADALU_STRUKTURA = {"statistics": STRUKTURA, "fantasy": STRUKTURA_FANTASY}     # sadaļas ar savu joslu (izvēlnēm)
-VISAS_LAPAS = ([SAKUMS] + [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])
+VISAS_LAPAS = ([SAKUMS, PRICING_LAPA] + [p for _, _, saraksts in STRUKTURA for _, p in saraksts] + ([ZIMOLA_LAPA] if ZIMOLA_LAPA else [])
                + [p for p in SADALU_LAPAS.values() if p is not None]
                + [p for _, _, saraksts in STRUKTURA_FANTASY[1:] for _, p in saraksts])          # [0] = sākumlapa
 # profilu lapas (kopš v1.1.67) – nav izvēlnē; atveras no meklētāja un tabulām: /player?id=8478402, /referee?n=Wes McCauley
