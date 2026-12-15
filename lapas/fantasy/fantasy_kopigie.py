@@ -649,7 +649,7 @@ def fan_op_html(klases, saturs_html, teksts):
             f'<span class="bubble">{_html.escape(teksts.lstrip(" ·"))}</span></span>')
 
 
-def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
+def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True, vartsarga_vards=None):
     """Pretinieku čipi (vs BOS / @BOS) ar grūtības krāsu; (v1.1.118) B2B zīme un modeļa sagaidāmie vārti (virsrakstā, augsti – izcelti)."""
     ned = ned or fan_nedela(0)
     kd = ned["kom"].get(kom, {})
@@ -659,6 +659,13 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
         if d in kd:
             pret, majas = kd[d]
             kl, t, sup = fan_op_papildu(kom, d, kd)
+            if vartsarga_vards:                                       # (v1.1.121) vārtsargam: apstiprināts starts – ✓ čipā
+                info = _fan_sakuma_vartsargi(VERSIJA).get((d, kom))
+                if info and info[1].lower().startswith("confirm"):
+                    if info[0] == vartsarga_vards:
+                        kl, t, sup = kl + " apst", t + " · ✓ confirmed starter", " ✓" + sup
+                    else:
+                        kl, t = kl + " cits", t + f" · {info[0]} confirmed – he will not start"
             out.append(fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}{kl}',
                                    f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}{sup}',
                                    fan_op_teksts(kom, d, pret, majas, ned, vartsargam) + t))
@@ -951,6 +958,7 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 .fn-op { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin: 1px 3px 1px 0; background: rgba(148,163,184,.13); color: var(--d-t); white-space: nowrap; }
 .fn-op.z { background: rgba(52,211,153,.17); color: #34d399; } .fn-op.s { background: rgba(248,113,113,.15); color: #f87171; }
 .fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
+.fn-op.apst { box-shadow: inset 0 0 0 1.5px var(--d-zals); }
 .fn-op sup { font-size: 8px; font-weight: 800; margin-left: 2px; color: #fbbf24; letter-spacing: .02em; vertical-align: 4px; }   /* (v1.1.118) B2B */
 html.gaiss .fn-op sup { color: #b45309; }
 .fn-op.pg:not(:hover):not(:focus):not(:focus-within) { opacity: .45; }     /* pagājušās dienas – blāvas, bet burbulis pilnā krāsā */
@@ -958,8 +966,10 @@ html.gaiss .fn-op sup { color: #b45309; }
 .fn-opt { text-decoration: none !important; cursor: pointer; position: static; }     /* (v1.1.120) čipa burbulis – fiksēts ekrāna apakšā (tabulas to neapgriež) */
 .fn-opt .bubble { position: fixed !important; left: 50% !important; right: auto !important; top: auto !important; bottom: 24px !important;
   transform: translateX(-50%) !important; width: max-content; max-width: min(92vw, 30rem); font-weight: 500; z-index: 1000040; white-space: normal; }
-@media (max-width: 640px) { .fn-opt .bubble { left: .5rem !important; right: .5rem !important; transform: none !important; width: auto;
-  bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)) !important; } }
+@media (max-width: 640px) { .fn-opt .bubble { left: 50% !important; right: auto !important; transform: translateX(-50%) !important;
+  width: calc(100vw - 2rem) !important; max-width: none; box-sizing: border-box; text-align: center;
+  bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)) !important; } }    /* (v1.1.121) centrā */
+.fn-op.cits { text-decoration: line-through; opacity: .55; }
 html.gaiss .fn-op.hx { outline-color: #d97706; }
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
