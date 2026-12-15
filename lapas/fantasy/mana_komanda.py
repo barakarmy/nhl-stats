@@ -448,6 +448,9 @@ def fan_iestatisana(atverts=False):
                  on_change=lambda: fan_saglabat(fp_per=FAN_PERIODI[st.session_state["fan_fp_per_r"]]))
 
 
+FAN_MV_PASK = ('<div class="fn-mv-p">+pts = extra projected points this week. The lineup is re-planned, so the new player may fill a different slot.</div>')
+
+
 # ---------------------------------------------------------------- lapa: Roster optimizer
 def _fan_suna_html(st_, pr, d, ned):
     e = _html.escape
@@ -543,7 +546,7 @@ def lapa_fan_komanda():
                     f'{rez["proj_sp"].get(m["pid"], 0):.1f} proj pts</small></div><div class="fn-ar">→</div>'
                     f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "my-team")}</b><small>{e(a.team)} · '
                     f'{e(FAN_POZ.get(a.pos, a.pos))} · {a.fpx:.2f} FP/G</small></div><span class="fn-pl z">+{g_:.1f}</span></div>' for m, a, g_ in idejas)
-        st.markdown(f'<div class="fn-k"><div class="fn-kh2"><b>Swap ideas</b></div>{h or "<div class=fn-tuks>No swap gains more than 0.5 points this week.</div>"}</div>',
+        st.markdown(f'<div class="fn-k"><div class="fn-kh2"><b>Swap ideas</b></div>{FAN_MV_PASK if h else ""}{h or "<div class=fn-tuks>No swap gains more than 0.5 points this week.</div>"}</div>',
                     unsafe_allow_html=True)
 
 
@@ -583,17 +586,17 @@ def fan_tava_nedela_bloks():
             lp_ = fan_lapa_pec_url("my-team")
             if lp_ is not None:
                 with st.container(key="fn_saite_tava"):
-                    st.page_link(lp_, label="Roster optimizer ›")
+                    st.page_link(lp_, label="My team ›")
         st.markdown('<div class="fn-g4 fn-g3">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{e(n_)}</div>'
                     f'<div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp) + "</div>"
-                    + (f'<div class="fn-sar-v">Moves for you</div>{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
+                    + (f'<div class="fn-sar-v">Moves for you</div>{FAN_MV_PASK}{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
                     unsafe_allow_html=True)
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- lapa: Player card
 def lapa_fan_karte():
-    fan_galva("Player card", "Any skater – season, last 30 and 14 days, trend, this week's games and signals.")
+    fan_galva("Fantasy card", "Any skater – season, last 30 and 14 days, trend, this week's games and signals.")
     df = fan_speletaji()
     if df.empty:
         st.info("Fantasy data is not available yet.")
