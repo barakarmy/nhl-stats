@@ -48,6 +48,7 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "trade-analyzer": '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
     "trade-targets": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     "weekly-schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
+    "pricing": '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.6"/>',
     "getting-started": '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17.2v.1"/>',
     "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
 }
@@ -420,7 +421,8 @@ def _nav_ikonu_css(struktura):
     r.append(f'[class*="st-key-tbl-h0"] {{ --ik: {_ik_url("hot-players")}; }} [class*="st-key-tbl-h1"] {{ --ik: {_ik_url("predictions")}; }}')
     r.append(f'[class*="st-key-tbl-home"] {{ --ik: {_ik_url("home")}; }} [class*="st-key-tbl-st"] {{ --ik: {_ik_url("_statistika")}; }} '
              f'[class*="st-key-tbl-fan"] {{ --ik: {_ik_url("fantasy")}; }} [class*="st-key-navs-x0"] {{ --ik: {_ik_url("_statistika")}; }} '
-             f'[class*="st-key-navs-x1"] {{ --ik: {_ik_url("predictions")}; }} [class*="st-key-navs-x2"] {{ --ik: {_ik_url("fantasy")}; }}')
+             f'[class*="st-key-navs-x1"] {{ --ik: {_ik_url("predictions")}; }} [class*="st-key-navs-x2"] {{ --ik: {_ik_url("fantasy")}; }} '
+             f'[class*="st-key-navs-x3"] {{ --ik: {_ik_url("pricing")}; }}')
     r.append(f'.tbg[data-izv="t"] {{ --ik: {_ik_url("_komandas")}; }} .tbg[data-izv="s"] {{ --ik: {_ik_url("_statistika")}; }} '
              f'.tbg[data-izv="m"] {{ --ik: {_ik_url("_citas")}; }} .tbg.tbg-waivers {{ --ik: {_ik_url("waivers")}; }}')
     return "<style>\n" + "\n".join(r) + "\n</style>"
@@ -448,7 +450,7 @@ def augseja_josla(aktiva):
         sadala = "stats"                              # tā pati pilnā josla (izvēlnes), tikai ar Fantasy lapām
     pedejais = len(struktura) - 1
     sadalu_saites = [(i, lp_, nos_) for i, (s_, nos_) in enumerate((("statistics", "Statistics"), ("predictions", "Predictions"), ("fantasy", "Fantasy")))
-                     if (lp_ := SADALU_LAPAS.get(s_)) is not None]
+                     if (lp_ := SADALU_LAPAS.get(s_)) is not None] + [(3, PRICING_LAPA, "Pricing")]       # (v1.1.94) Pricing – pamatlapas joslā
     # kopš v1.1.76: meklētājs (lupa) – tikai sadaļās, kurām tas paredzēts (MEKLESANAS_SADALAS); pamatlapā un Predictions – nav
     ar_meklesanu = STATS_IR and lapas_sadala(aktiva) in MEKLESANAS_SADALAS
     with st.container(key="topbar"):
