@@ -84,13 +84,13 @@ def lapa_fan_vartsargi():
 
     def proj(r):
         a = int(r["apst"])
-        return f'{r["proj"]:.1f}' + (f' <span class="fn-pl z">{a} confirmed</span>' if a else "")
+        return f'{r["proj"]:.1f}'                                    # (v1.1.121) apstiprinātie starti – ✓ pretinieku čipos
     kol = [("Goalie", sp, "l"),
            ("Rost %", lambda r: fan_sk(r["rost"], "{:.0f}"), ""),
            ("Proj starts", proj, "b"),
            ("Team games", lambda r: str(int(r["wk"])), "c"),
            ("Start share", lambda r: f'{r["dala"] * 100:.0f}%', ""),
-           ("Opponents", lambda r: fan_pretinieki_html(r["team"], ned, vartsargam=True), "l"),
+           ("Opponents", lambda r: fan_pretinieki_html(r["team"], ned, vartsargam=True, vartsarga_vards=r["name"]), "l"),
            ("GS", lambda r: str(int(r["gs"])), ""),
            ("W", lambda r: str(int(r["w"])), ""),
            ("SV %", lambda r: fan_sk(r["sv"], "{:.3f}"), ""),
@@ -100,6 +100,7 @@ def lapa_fan_vartsargi():
         st.markdown('<div class="fn-k fn-tuks">No goalies match these filters.</div>', unsafe_allow_html=True)
     else:
         st.markdown(fan_tabula([r for _, r in g.iterrows()], kol), unsafe_allow_html=True)
-    st.markdown('<div class="fn-piez">Proj starts – confirmed starter (Daily Faceoff) counts as 1 start, another confirmed goalie as 0; '
+    st.markdown('<div class="fn-piez">Proj starts – confirmed starter (Daily Faceoff) counts as 1 start (✓ and a green frame on that game), '
+                'another confirmed goalie as 0 (game crossed out); '
                 'otherwise the goalie\'s share of his team\'s last 10 starts. Opponent colour: green – scores few goals, red – scores many. '
                 'Rostered % from ESPN, updated every morning.</div>', unsafe_allow_html=True)
