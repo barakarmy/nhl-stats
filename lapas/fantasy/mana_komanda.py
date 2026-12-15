@@ -69,10 +69,14 @@ def fan_espn_liga(liga_id, sezona):
         if nos and int(n or 0) > 0:
             vietas[nos] = int(n)
     pts, gpts = {}, {}
+    tips = str((sett.get("scoringSettings") or {}).get("scoringType") or "")
+    nezin = 0
     for it in (sett.get("scoringSettings") or {}).get("scoringItems") or []:
         m = FAN_ESPN_STATI.get(int(it.get("statId", -1)))
         if m:
             (pts if m[0] == "pts" else gpts)[m[1]] = float(it.get("points") or 0)
+        elif float(it.get("points") or 0):
+            nezin += 1                                        # (v1.1.116) līgas punktu noteikums, ko lietotne neskaita (piem. iemetieni)
     kom = []
     for t in d.get("teams") or []:
         nos = (t.get("name") or f'{t.get("location", "")} {t.get("nickname", "")}'.strip() or t.get("abbrev") or f'Team {t.get("id")}')
@@ -86,7 +90,10 @@ def fan_espn_liga(liga_id, sezona):
         kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast})
     if not kom:
         return {"kluda": "empty"}
-    return {"nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts}
+    if (tips and "POINT" not in tips.upper()) or not any(v for v in list(pts.values()) + list(gpts.values())):
+        pts, gpts = {}, {}                                    # (v1.1.116) kategoriju / roto līga – punktu nav; projekcijas ar standarta punktiem
+        tips = tips or "CATEGORY"
+    return {"nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin}
 
 
 def fan_espn_uz_nhl():
@@ -187,6 +194,27 @@ def fan_vartsarga_varb(r, d, ned, sak):
     return float(r.get("dala") or 0)
 
 
+def _fan_sadale(speletaji, cap):
+    """(v1.1.116) Laukuma spēlētāji (sakārtoti pēc FP/G, labākais pirmais) → {pid: vieta}. Katram nākamajam meklē vietu, vajadzības gadījumā
+    pārbīdot jau ielikto uz citu viņam derīgu vietu (papildinošais ceļš). Tā kā vērtība ir spēlētājam, nevis vietai, šāda kārtība dod
+    maksimālos punktus (tāpat kā ESPN "Start active players"), un neviens labāks spēlētājs netiek atstāts uz soliņa vietu dēļ."""
+    vietas = [k for k in FAN_SLOTU_SECIBA for _ in range(max(0, int(cap.get(k, 0))))]
+    ipas = [None] * len(vietas)
+
+    def _likt(i, redz):
+        el = speletaji[i]["elig"]
+        for j, k in enumerate(vietas):
+            if k in el and j not in redz:
+                redz.add(j)
+                if ipas[j] is None or _likt(ipas[j], redz):
+                    ipas[j] = i
+                    return True
+        return False
+    for i in range(len(speletaji)):
+        _likt(i, set())
+    return {speletaji[i]["pid"]: vietas[j] for j, i in enumerate(ipas) if i is not None}
+
+
 def fan_optimizet(rindas, vietas, nobide=0):
     """Optimizē sastāvu pa dienām. Atgriež {"sunas": {pid: {d: ("S"|"B"|"OUT"|"NS", pretinieks)}}, "brivas": {d: n}, "brivas_poz": {d: {slots: n}},
     "starti", "spele", "soli", "proj", "proj_sp": {pid: punkti}, "dienas"}."""
@@ -200,7 +228,14 @@ def fan_optimizet(rindas, vietas, nobide=0):
     for d in ned["dienas"]:
         cap = {k: int(vietas.get(k, 0)) for k in FAN_SLOTU_SECIBA + ["G"]}
         sp = [r for r in rindas if d in ned["kom"].get(r["team"], {})]
-        for r in sorted(sp, key=lambda r: -r["fp"]):
+        # (v1.1.116) laukuma spēlētāji – optimāla sadale ar pārkārtošanu (C/LW spēlētājs aizņem LW, ja tā C paliek tīram centram);
+        # vārtsargi – pēc sagaidāmajiem punktiem (starta varbūtība × FP)
+        ved = [r for r in sp if d in dienas and not r["out"] and not r["varts"]]
+        sad = _fan_sadale(sorted(ved, key=lambda r: -r["fp"]), cap) if ved else {}
+        for k_ in FAN_SLOTU_SECIBA:
+            cap[k_] -= sum(1 for v_ in sad.values() if v_ == k_)
+        gk_ = {r["pid"]: fan_vartsarga_varb(r, d, ned, sak) for r in sp if r["varts"] and d in dienas and not r["out"]}
+        for r in sorted(sp, key=lambda r: -(r["fp"] * gk_.get(r["pid"], 1.0))):
             pret, majas = ned["kom"][r["team"]][d]
             pr = ("" if majas else "@") + pret
             if d not in dienas:                                        # aizvadītā diena – tikai pretinieks
@@ -210,7 +245,7 @@ def fan_optimizet(rindas, vietas, nobide=0):
                 sunas[r["pid"]][d] = ("OUT", pr)
                 continue
             if r["varts"]:
-                p_ = fan_vartsarga_varb(r, d, ned, sak)
+                p_ = gk_.get(r["pid"], 0.0)
                 if p_ < 0.5:
                     sunas[r["pid"]][d] = ("NS", pr)
                     continue
@@ -225,9 +260,8 @@ def fan_optimizet(rindas, vietas, nobide=0):
                 spele += 1
                 continue
             spele += 1
-            s_ = next((k for k in FAN_SLOTU_SECIBA if k in r["elig"] and cap.get(k, 0) > 0), None)
+            s_ = sad.get(r["pid"])
             if s_:
-                cap[s_] -= 1
                 sunas[r["pid"]][d] = ("S", pr)
                 proj_sp[r["pid"]] += r["fp"]
                 starti += 1
@@ -507,8 +541,16 @@ def fan_iestatisana(atverts=False):
                 kom = {t["id"]: t["nos"] for t in d["komandas"]}
                 vt = " ".join(f"{k_}{v_}" for k_, v_ in d["vietas"].items() if v_) if d.get("vietas") else ""
                 with st.container(horizontal=True, gap="small", key="fn_liga_k", vertical_alignment="center"):
+                    kat = bool(d.get("tips")) and "POINT" not in str(d.get("tips")).upper()
                     st.markdown(f'<div class="fn-iest-k"><div class="fn-iz espn">ESPN</div><div><b>{e(d["nos"])}</b>'
-                                f'<small>{len(kom)} teams{" · " + e(vt) if vt else ""} · League ID {e(str(li.get("id")))}</small></div></div>',
+                                f'<small>{len(kom)} teams · {"category league" if kat else "points league"}{" · " + e(vt) if vt else ""} · '
+                                f'League ID {e(str(li.get("id")))}</small></div></div>', unsafe_allow_html=True)
+                if not kat and d.get("nezin"):
+                    st.markdown(f'<div class="fn-pop">{d["nezin"]} of your league\'s scoring rules are not counted here (e.g. faceoffs, '
+                                'game-winning goals) – projections may be slightly lower than in ESPN.</div>', unsafe_allow_html=True)
+                if kat:
+                    st.markdown('<div class="fn-pop" style="color:#fbbf24">This is a category league – projections use standard fantasy points '
+                                '(change them under Scoring). Lineup slots, roster and free agents still come from your league.</div>',
                                 unsafe_allow_html=True)
                     st.button("Disconnect", on_click=_fan_atvienot, key="fan_liga_x")
                 st.markdown('<div class="pg-lab">Which team is yours?</div>', unsafe_allow_html=True)
