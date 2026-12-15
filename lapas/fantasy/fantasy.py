@@ -104,7 +104,7 @@ def lapa_fantasy():
         gv = fan_vartsargi(0)
         if not gv.empty:
             gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= 4) & (gv["trauma"] == "ACTIVE") & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
-        h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{e(g.name)}</b><small>{fan_logo(g.team)}'
+        h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{fan_vartsarga_saite(g.pid, g.name, "fantasy")}</b><small>{fan_logo(g.team)}'
                     f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
                     f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
                     for g in (gv.itertuples() if not gv.empty else []))
