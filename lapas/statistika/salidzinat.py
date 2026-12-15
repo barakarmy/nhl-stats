@@ -8,8 +8,8 @@ SALIDZ_METRIKAS = [      # (nosaukums, paskaidrojums uzejot ar peli, kolonna, ka
     ("Scoring", [
         ("Goals per game", "Average per game (regulation)", "G_sp", "augsts", 2),
         ("Allowed per game", "Average per game (regulation)", "Z_sp", "zems", 2),
+        ("Over 5.5", "% – share of games where the combined goals of both teams in regulation exceed 5.5", "Over55", "neitrals", 0),   # (v1.1.117) augoši, kā Predictions
         ("Over 6.5", "% – share of games where the combined goals of both teams in regulation exceed 6.5", "Over65", "neitrals", 0),
-        ("Over 5.5", "% – share of games where the combined goals of both teams in regulation exceed 5.5", "Over55", "neitrals", 0),
     ]),
     ("Metieni", [
         ("Shots on goal per game", "Average per game (regulation)", "SOG_sp", "augsts", 1),
@@ -22,14 +22,14 @@ SALIDZ_METRIKAS = [      # (nosaukums, paskaidrojums uzejot ar peli, kolonna, ka
         ("Penalties drawn per game", "Average per game (opponent penalties)", "DRAW_sp", "augsts", 1),
     ]),
     ("Goals scored by period", [
-        ("1. periods", "Vidēji spēlē", "G_p1", "augsts", 2),
-        ("2. periods", "Vidēji spēlē", "G_p2", "augsts", 2),
-        ("3. periods", "Vidēji spēlē", "G_p3", "augsts", 2),
+        ("1st period", "Average per game (regulation)", "G_p1", "augsts", 2),
+        ("2nd period", "Average per game (regulation)", "G_p2", "augsts", 2),
+        ("3rd period", "Average per game (regulation)", "G_p3", "augsts", 2),
     ]),
     ("Goals allowed by period", [
-        ("1. periods", "Vidēji spēlē", "Z_p1", "zems", 2),
-        ("2. periods", "Vidēji spēlē", "Z_p2", "zems", 2),
-        ("3. periods", "Vidēji spēlē", "Z_p3", "zems", 2),
+        ("1st period", "Average per game (regulation)", "Z_p1", "zems", 2),
+        ("2nd period", "Average per game (regulation)", "Z_p2", "zems", 2),
+        ("3rd period", "Average per game (regulation)", "Z_p3", "zems", 2),
     ]),
 ]
 SL_LOGI = {"Pēdējās 5": 5, "Pēdējās 10": 10}          # ja neviens nav izvēlēts: visas sezonas spēles
@@ -51,12 +51,13 @@ def tip_html(teksts, paskaidrojums):
 
 def sl_rinda_html(nos, paskaidr, a, b, labak, dec):
     """Viena rinda: vērtība | nosaukums (paskaidrojums uzejot ar peli) | vērtība, un ciāna / violeta josla (kopš v1.1.64, kā Rezultātos). Labākais cipars treknrakstā."""
+    pr = "%" if str(paskaidr).startswith("%") else ""                # (v1.1.117) procentiem – ar % zīmi
     if a is None or b is None or pd.isna(a) or pd.isna(b):
-        fa = "–" if a is None or pd.isna(a) else _sk(a, dec)
-        fb = "–" if b is None or pd.isna(b) else _sk(b, dec)
+        fa = "–" if a is None or pd.isna(a) else _sk(a, dec) + pr
+        fb = "–" if b is None or pd.isna(b) else _sk(b, dec) + pr
         sa, wa, wb = 50.0, False, False
     else:
-        fa, fb = _sk(a, dec), _sk(b, dec)
+        fa, fb = _sk(a, dec) + pr, _sk(b, dec) + pr
         kopa = abs(a) + abs(b)
         sa = 50.0 if kopa == 0 else abs(a) / kopa * 100
         wa, wb = ((a > b, b > a) if labak == "augsts" else (a < b, b < a) if labak == "zems" else (False, False))
@@ -67,10 +68,10 @@ def sl_rinda_html(nos, paskaidr, a, b, labak, dec):
 
 def sl_komanda_html(kods, kl, gp_kopa, gp_skata, majas_puse):
     """Logo, komandas krāsa (zem logo, tā platumā) un nosaukums; nospēlēto spēļu skaits mājiniekiem pirms nosaukuma, viesiem aiz tā."""
-    sk = tip_html(f"(GP. {gp_kopa})", f"Nospēlētās spēles kopā: {gp_kopa}" + (f" · šajā skatā: {gp_skata}" if gp_skata is not None and gp_skata != gp_kopa else ""))
+    sk = tip_html(f"(GP. {gp_kopa})", f"Games played: {gp_kopa}" + (f" · in this view: {gp_skata}" if gp_skata is not None and gp_skata != gp_kopa else ""))
     nos = _html.escape(da.pilns_nosaukums(kods))
     href = _html.escape(iekseja_saite("team", team=kods))
-    return (f'<div class="cmp-col"><a class="cmp-logo-a" href="{href}" target="_blank" rel="noopener" title="Atvērt komandas statistiku">'
+    return (f'<div class="cmp-col"><a class="cmp-logo-a" href="{href}" target="_blank" rel="noopener" title="Open team stats">'
             f'<img class="cmp-logo" src="{_html.escape(da.logo_url(kods))}" alt="{_html.escape(kods)}"></a>'
             f'<div class="cmp-krasa {kl}"></div><div class="cmp-nos">{nos}</div><div class="cmp-gp">{sk}</div></div>')
 
