@@ -31,8 +31,8 @@ def lapa_fan_grafiks():
                 return '<span class="fn-tuks">·</span>'
             pret, majas = r["kd"][d]
             kl, t, sup = fan_op_papildu(r["k"], d, r["kd"])                # (v1.1.118) B2B, modeļa sagaidāmie vārti
-            return (f'<span class="fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}" title="{e(t.lstrip(" ·"))}"'
-                    f'{" style=opacity:.45" if d < ned["sodien"] else ""}>{"" if majas else "@"}{e(pret)}{sup}</span>')
+            return fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}{" pg" if d < ned["sodien"] else ""}',
+                               f'{"" if majas else "@"}{e(pret)}{sup}', fan_op_teksts(r["k"], d, pret, majas, ned, vart) + t)
         return f
     kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b></div>', "l")]
     for d in ned["dienas"]:
@@ -42,7 +42,7 @@ def lapa_fan_grafiks():
     if nob == 0:
         kol.append(("Left", lambda r: str(r["atl"]), "c b"))
     st.markdown(fan_tabula(rindas, kol), unsafe_allow_html=True)
-    st.markdown('<div class="fn-piez">● / green underline – light night (≤ 7 games): most fantasy teams have open lineup slots. '
+    st.markdown('<div class="fn-piez">Tap or hover any game for details. ● / green underline – light night (≤ 7 games): most fantasy teams have open lineup slots. '
                 + ("Colour – opponent for goalies: green scores few goals, red scores many. " if vart else
                    "Colour – opponent for skaters: green allows many goals, red allows few. ")
                 + "@ – away game. <b>B2B</b> – back-to-back (played the day before: tired legs, often the backup goalie). "
