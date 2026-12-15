@@ -138,10 +138,14 @@ def pro_bloks(teksts):
 
 def pro_lapa(url=None):
     """(v1.1.89) Lapa, kas ir tikai Pro (PRO_LAPAS), free plānā."""
-    nos = {"my-team": "My team", "player-card": "Player card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
+    nos = {"my-team": "My team", "player-card": "Fantasy card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
     st.markdown(lapas_galva("Pro", nos, "This tool is part of the Pro plan."), unsafe_allow_html=True)
     st.markdown(pro_bloks(f"{nos} – your own roster, lineup optimizer, player cards and trade analysis are in the Pro plan."),
                 unsafe_allow_html=True)
+    if url == "player-card" and ir_piekluve("statistics", "player"):     # (v1.1.99) bezmaksas alternatīva – statistikas spēlētāja kartīte
+        lp_ = LAPA_PEC_URL.get("player")
+        if lp_ is not None:
+            st.page_link(lp_, label="Free: player stats card ›")
     st.page_link(SAKUMS, label="‹ Back to home")
 
 
