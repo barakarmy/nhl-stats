@@ -10,12 +10,12 @@
 #   Segmentu pogas: visas izvele() / sledzis() grupas (konteineri pgr_*) – viena josla ar aktīvo izceltu ciānā.
 # ============================================================================
 DIZAINS_CSS = """<style>
-:root { --d-t: #e8edf7; --d-m: rgba(232,237,247,.68); --d-d: rgba(232,237,247,.48); --d-b: rgba(255,255,255,.10); --d-b2: rgba(255,255,255,.06);
+:root { --d-t: #e8edf7; --d-m: rgba(232,237,247,.74); --d-d: rgba(232,237,247,.58); --d-b: rgba(255,255,255,.10); --d-b2: rgba(255,255,255,.06);
   --d-kart: rgba(9,14,66,.55); --d-kart-ena: 0 10px 30px rgba(0,0,25,.18); --d-c: #22d3ee; --d-c2: #67e8f9; --d-v: #a78bfa; --d-p: #f472b6;
   --d-seg: rgba(255,255,255,.04); --d-seg-h: rgba(255,255,255,.06); --d-seg-akt: rgba(34,211,238,.13); --d-seg-loks: rgba(34,211,238,.34);
   --d-flise: rgba(255,255,255,.035); --d-galva: #070c52; --d-sliede: rgba(255,255,255,.08); --d-x: rgba(255,255,255,.16);
   --d-zals: #34d399; --d-dzelt: #fbbf24; --d-dzelt-t: #fcd34d; --d-sark: #f87171; }
-html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.72); --d-d: rgba(11,31,74,.52); --d-b: rgba(11,31,74,.10); --d-b2: rgba(11,31,74,.07);
+html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.80); --d-d: rgba(11,31,74,.64); --d-b: rgba(11,31,74,.10); --d-b2: rgba(11,31,74,.07);
   --d-kart: rgba(255,255,255,.76); --d-kart-ena: 0 1px 2px rgba(11,31,74,.04), 0 14px 34px rgba(11,31,74,.08); --d-c: #0891b2; --d-c2: #0e7490;
   --d-v: #7c3aed; --d-p: #db2777; --d-seg: rgba(255,255,255,.78); --d-seg-h: rgba(11,31,74,.05); --d-seg-akt: rgba(8,145,178,.12);
   --d-seg-loks: rgba(8,145,178,.38); --d-flise: rgba(11,31,74,.035); --d-galva: #f5f8fc; --d-sliede: rgba(11,31,74,.08); --d-x: rgba(11,31,74,.16);
@@ -168,5 +168,3 @@ def kpi_kartite(uzraksts, vertiba_html, apraksts="", ikona=None, likne=""):
     ik = f"<i style='--ik: {_ik_url(ikona)}'></i>" if ikona else ""
     return (f'<div class="kk{" ar-l" if likne else ""}"><div class="kk-u">{ik}{e(uzraksts)}</div><div class="kk-v">{vertiba_html}</div>'
             f'<div class="kk-a">{e(apraksts)}</div>{likne}</div>')
-
-
