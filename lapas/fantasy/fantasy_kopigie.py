@@ -111,8 +111,127 @@ def fan_iest():
     return st.session_state.setdefault("fan_iest", {})
 
 
+# ---------------------------------------------------------------- (v1.1.112) iestatījumi kontā: privāts GitHub Gist
+# Secrets: GIST_TOKEN (GitHub tokens tikai ar "gist" tiesībām), neobligāti GIST_ID. Bez GIST_ID gist tiek atrasts pēc apraksta vai izveidots.
+# Glabā pēc plāna ({"admin": {...}, "pro": {...}}) – visi ar vienu paroli redz vienu sastāvu (testēšanai; ar īstiem kontiem – pēc lietotāja).
+# Free plāns un bez GIST_TOKEN – kā līdz šim, tikai pārlūkā.
+FAN_GIST_APRAKSTS = "nhl-stats fantasy settings (Ice Math)"
+FAN_GIST_FAILS = "fantasy_iestatijumi.json"
+
+
+def _fan_gist_token():
+    try:
+        return str(st.secrets.get("GIST_TOKEN", "") or "").strip() or None
+    except Exception:
+        return None
+
+
+def fan_gist_profils():
+    """Gist atslēga šim lietotājam: "admin" / "pro"; None – neglabā kontā (free vai nav tokena)."""
+    if not _fan_gist_token():
+        return None
+    if ir_funkcija("tirgus"):
+        return "admin"
+    return "pro" if ir_funkcija("pro") else None
+
+
+@st.cache_resource(show_spinner=False)
+def _fan_gist_stavoklis():
+    return {"id": None}
+
+
+def _fan_gist_api(metode, cels, dati=None):
+    fk = os.environ.get("NHL_GIST_TEST_FAILS")                # tikai lokāliem testiem: GitHub vietā – lokāls fails
+    if fk:
+        g = json.load(open(fk, encoding="utf-8")) if os.path.exists(fk) else None
+        if metode == "GET" and cels.startswith("/gists?"):
+            return [g] if g else []
+        if metode == "POST":
+            g = {"id": "test", "description": dati["description"], "files": dati["files"]}
+        elif metode == "PATCH":
+            g["files"].update(dati["files"])
+        if metode != "GET":
+            json.dump(g, open(fk, "w", encoding="utf-8"))
+        return g
+    import urllib.request
+    rq = urllib.request.Request("https://api.github.com" + cels, method=metode,
+                                data=json.dumps(dati).encode("utf-8") if dati is not None else None,
+                                headers={"Authorization": f"Bearer {_fan_gist_token()}", "Accept": "application/vnd.github+json",
+                                         "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "nhl-stats"})
+    with urllib.request.urlopen(rq, timeout=8) as r:
+        return json.loads(r.read().decode("utf-8") or "null")
+
+
+def _fan_gist_id(izveidot=False):
+    s = _fan_gist_stavoklis()
+    if s["id"]:
+        return s["id"]
+    try:
+        gid = str(st.secrets.get("GIST_ID", "") or "").strip()
+    except Exception:
+        gid = ""
+    if not gid:
+        for g in _fan_gist_api("GET", "/gists?per_page=100") or []:
+            if g.get("description") == FAN_GIST_APRAKSTS and FAN_GIST_FAILS in (g.get("files") or {}):
+                gid = g["id"]
+                break
+    if not gid and izveidot:
+        g = _fan_gist_api("POST", "/gists", {"description": FAN_GIST_APRAKSTS, "public": False,
+                                              "files": {FAN_GIST_FAILS: {"content": "{}"}}})
+        gid = g["id"]
+    s["id"] = gid or None
+    return s["id"]
+
+
+def _fan_gist_viss():
+    gid = _fan_gist_id()
+    if not gid:
+        return {}
+    g = _fan_gist_api("GET", f"/gists/{gid}")
+    d = json.loads(((g.get("files") or {}).get(FAN_GIST_FAILS) or {}).get("content") or "{}")
+    return d if isinstance(d, dict) else {}
+
+
+def fan_gist_lasit():
+    """Šī profila iestatījumi no gist (dict) vai None (nav / kļūda)."""
+    prof = fan_gist_profils()
+    if not prof:
+        return None
+    try:
+        d = _fan_gist_viss().get(prof)
+        st.session_state["_fan_gist_kl"] = None
+        return d if isinstance(d, dict) and d else None
+    except Exception as ex:                                   # noqa: BLE001
+        st.session_state["_fan_gist_kl"] = f"Could not load saved settings ({type(ex).__name__})"
+        return None
+
+
+def fan_gist_rakstit(iest):
+    prof = fan_gist_profils()
+    if not prof:
+        return
+    try:
+        gid = _fan_gist_id(izveidot=True)
+        viss = _fan_gist_viss()
+        viss[prof] = iest
+        _fan_gist_api("PATCH", f"/gists/{gid}", {"files": {FAN_GIST_FAILS: {"content": json.dumps(viss, ensure_ascii=False, indent=1)}}})
+        st.session_state["_fan_gist_kl"] = None
+    except Exception as ex:                                   # noqa: BLE001
+        st.session_state["_fan_gist_kl"] = f"Could not save settings to your account ({type(ex).__name__}) – saved in this browser"
+
+
 def fan_kratuve_sinh():
-    """Katras Fantasy lapas sākumā: pirmajā reizē sesijā nolasa iestatījumus no pārlūka; ja tie mainīti – ieraksta."""
+    """Katras Fantasy lapas sākumā: pirmajā reizē sesijā nolasa iestatījumus no pārlūka; ja tie mainīti – ieraksta.
+    (v1.1.112) Pro / admin ar GIST_TOKEN: vispirms no konta (gist); ja tur vēl nekā nav – no pārlūka, un tie tiek pārnesti uz kontu."""
+    if not st.session_state.get("_fan_gist_ok") and fan_gist_profils():
+        st.session_state["_fan_gist_ok"] = True
+        g = fan_gist_lasit()
+        if g:
+            st.session_state["fan_iest"] = g
+            st.session_state["_fan_kr_ok"] = True           # konta iestatījumi ir galvenie – pārlūka vērtību neielasa
+            st.session_state["_fan_kr_rakstit"] = True      # … bet ieraksta tos arī pārlūkā
+        else:
+            st.session_state["_fan_gist_parnest"] = True     # kontā nekā nav → pēc pārlūka nolasīšanas pārnes uz kontu
     if not st.session_state.get("_fan_kr_ok"):
         try:
             with st.container(key="fan_kr_l"):
@@ -126,9 +245,13 @@ def fan_kratuve_sinh():
                 if isinstance(d, dict):
                     d.update({k: v_ for k, v_ in fan_iest().items() if k not in d})
                     st.session_state["fan_iest"] = d
+                    if d and st.session_state.pop("_fan_gist_parnest", False):
+                        fan_gist_rakstit(d)
             except Exception:
                 pass
     if st.session_state.pop("_fan_kr_rakstit", False):
+        if st.session_state.pop("_fan_gist_rakstit", False):
+            fan_gist_rakstit(fan_iest())
         try:
             with st.container(key="fan_kr_r"):
                 _fan_kr_komponents()(rakstit=json.dumps(fan_iest(), separators=(",", ":")), key="fan_kr_rakstit", default=None)
@@ -140,6 +263,7 @@ def fan_saglabat(**kw):
     """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā."""
     fan_iest().update(kw)
     st.session_state["_fan_kr_rakstit"] = True
+    st.session_state["_fan_gist_rakstit"] = True
 
 
 def fan_punkti():
