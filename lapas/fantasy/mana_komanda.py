@@ -475,17 +475,31 @@ def fan_try_poga(add_pid, drop_pid=None):
     q = f"tadd={int(add_pid)}" + (f"&tdrop={int(drop_pid)}" if drop_pid is not None else "")
     href = iekseja_saite("my-team", tadd=int(add_pid), **({"tdrop": int(drop_pid)} if drop_pid is not None else {}))
     return (f'<a class="nav-a fn-try" data-nav="u:my-team?{e(q)}" href="{e(href)}" target="_blank" rel="noopener" '
-            f'title="Try this change here – nothing changes in your league">Try</a>')
+            f'title="Try this change here – nothing changes in your league">TRY</a>')
+
+
+def _fan_try_saite(cls, param, pid, teksts, virsraksts):
+    """(v1.1.104) Maza saite tabulā: DROP (?tdrop=) vai TRY × (?tnon= – noņem uz laiku pievienoto)."""
+    e = _html.escape
+    href = iekseja_saite("my-team", **{param: int(pid)})
+    return (f'<a class="nav-a {cls}" data-nav="u:my-team?{param}={int(pid)}" href="{e(href)}" target="_blank" rel="noopener" '
+            f'title="{e(virsraksts)}">{e(teksts)}</a>')
 
 
 def _fan_try_no_adreses(rindas):
     """?tadd / ?tdrop → Try izvēles (fan_try_in / fan_try_out). Bez tdrop izmet spēlētāju ar mazāko prognozi (ne vārtsargu, ne IR vietā)."""
     ta, td = str(st.query_params.get("tadd") or ""), str(st.query_params.get("tdrop") or "")
-    if not ta.isdigit():
-        return
-    st.query_params.pop("tadd", None)
-    st.query_params.pop("tdrop", None)
+    tn = str(st.query_params.get("tnon") or "")
+    for k_ in ("tadd", "tdrop", "tnon"):
+        st.query_params.pop(k_, None)
     ina, ara = list(st.session_state.get("fan_try_in") or []), list(st.session_state.get("fan_try_out") or [])
+    if tn.isdigit():                                                    # TRY × – noņem uz laiku pievienoto
+        st.session_state["fan_try_in"] = [x for x in ina if x != int(tn)]
+        return
+    if not ta.isdigit():
+        if td.isdigit() and int(td) not in ara:                         # DROP tabulā – izmet bez aizvietotāja
+            st.session_state["fan_try_out"] = ara + [int(td)]
+        return
     a_ = int(ta)
     if a_ not in ina and a_ not in {r["pid"] for r in rindas}:
         ina.append(a_)
@@ -603,8 +617,10 @@ def lapa_fan_komanda():
         h = fan_speletajs_suna(rr, "my-team", ar_rost=False) if not r["varts"] else (
             f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_vartsarga_saite(r["pid"], r["name"], "my-team")}</b>{fan_statuss_html(r["statuss"])}</div>'
             f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
-        if r["pid"] in t_in:                                         # (v1.1.103) uz laiku pievienotais
-            h = h.replace("</b>", '</b><span class="fn-try-z">TRY</span>', 1)
+        if r["pid"] in t_in:                                         # (v1.1.103) uz laiku pievienotais; (v1.1.104) TRY × noņem
+            h = h.replace("</b>", "</b>" + _fan_try_saite("fn-try-z", "tnon", r["pid"], "TRY", "Remove this tried player"), 1)
+        elif r.get("slots") != "IR":                                  # (v1.1.104) DROP – izmēģina bez šī spēlētāja
+            h = h.replace("</b>", "</b>" + _fan_try_saite("fn-drop", "tdrop", r["pid"], "DROP", "Try your week without this player"), 1)
         return h
     kol = [("Player", sp, "l"), ("Slots", lambda r: e("/".join(k for k in ["C", "LW", "RW", "D", "G"] if k in r["elig"])), "c"),
            ("FP/G", lambda r: fan_sk(r["fp"]), "fp")]
@@ -641,7 +657,7 @@ def lapa_fan_komanda():
                     unsafe_allow_html=True)
     with c2:
         idejas = fan_mainas_idejas(rindas, vietas, rez, kand, nob)
-        h = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {e(m["name"])}</b><small>{e(m["team"])} · '
+        h = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {fan_karte_saite(m["pid"], m["name"], "my-team")}</b><small>{e(m["team"])} · '
                     f'{rez["proj_sp"].get(m["pid"], 0):.1f} proj pts</small></div><div class="fn-ar">→</div>'
                     f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "my-team")}</b><small>{e(a.team)} · '
                     f'{e(FAN_POZ.get(a.pos, a.pos))} · {a.fpx:.2f} FP/G</small></div><span class="fn-pl z">+{g_:.1f}</span>{fan_try_poga(a.player_id, m["pid"])}</div>'
@@ -679,7 +695,7 @@ def fan_tava_nedela_bloks():
     kp = [("Usable starts", f'{rez["starti"]} / {rez["spele"]}', f'{rez["soli"]} bench games'),
           ("Open slots", str(sum(br.values())), " · ".join(f"{DN_EN[d.weekday()]} {n}" for d, n in br.items() if n) or "full"),
           ("Projected points", f'{rez["proj"]:.1f}', f"#{viet[0]} of {viet[1]} in your league" if viet else "rest of this week")]
-    mv = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {e(m["name"])}</b></div><div class="fn-ar">→</div>'
+    mv = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {fan_karte_saite(m["pid"], m["name"], "fantasy")}</b></div><div class="fn-ar">→</div>'
                  f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "fantasy")}</b><small>{e(a.team)} · '
                  f'{e(FAN_POZ.get(a.pos, a.pos))}</small></div><span class="fn-pl z">+{g_:.1f}</span></div>' for m, a, g_ in idejas)
     with st.container(key="fn_bl_tava"):
