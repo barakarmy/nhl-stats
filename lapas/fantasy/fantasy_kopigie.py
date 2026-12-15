@@ -62,8 +62,15 @@ def fan_th(virsraksts, klase=""):
     """Tabulas virsraksts ar paskaidrojumu (ja tāds ir FAN_KOL_PASK)."""
     e = _html.escape
     pask = FAN_KOL_PASK.get(virsraksts)
+    if fan_kategorijas():                                      # (v1.1.133) kategoriju līga
+        pask = FAN_KOL_PASK_KAT.get(virsraksts, fan_t(pask) if pask else pask)
+        virsraksts = fan_t(virsraksts)
     sat = f'<span class="tip" tabindex="0">{e(virsraksts)}<span class="bubble">{e(pask)}</span></span>' if pask else e(virsraksts)
     return f'<th class="{klase}">{sat}</th>'
+FAN_KOL_PASK_KAT = {"FP/G": "Category value per game: each of your league's categories compared with an average rostered player "
+                                "(1.0 = average, up to 3), added up.",
+                    "FP/G 30d": "Category value per game over the last 30 days.", "FP/G 14d": "Category value per game over the last 14 days.",
+                    "Proj": "Projected category value: Value/G (30 days) × games.", "Proj pts": "Projected category value: Value/G (30 days) × games."}
 DN_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 
@@ -293,9 +300,9 @@ def fan_saglabat(**kw):
 
 # ---------------------------------------------------------------- (v1.1.132) vairākas līgas: saraksts "ligas" + aktīvā "akt"
 # Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
-FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l")
+FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat")
 FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
-                   "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv")
+                   "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv")
 
 
 def _fan_kopija(x):
@@ -457,9 +464,28 @@ def _fan_pts_atjaunot():
 def fan_punktu_poga():
     """Poga "Scoring" (uznirstošais logs): punkti laukuma spēlētājiem un vārtsargiem. Der visām Fantasy lapām; saglabājas pārlūkā."""
     p, gp = fan_punkti(), fan_gpunkti()
-    avots = fan_iest().get("pts_avots")
+    ie = fan_iest()
+    avots = ie.get("pts_avots")
+    kats = fan_kategorijas()
+    espn_l = ie.get("avots") == "espn" and "fan_liga" in globals() and bool(fan_liga())
+    if kats:                                                   # (v1.1.133) kategoriju līga
+        with st.popover("Scoring · categories", icon=":material/tune:"):
+            if espn_l:
+                st.markdown('<div class="fn-pop">Category league – categories loaded from your ESPN league:</div>'
+                            + '<div class="fn-kat-l">' + "".join(f'<span title="{_html.escape(FAN_KAT_NOS[k])}">{FAN_KAT[k]}</span>' for k in kats)
+                            + '</div><div class="fn-pop" style="margin-top:6px">Value/G = each category per game compared with an average rostered '
+                            'player (1.0 = average, max 3), added up. Lineups, adds and trades use it instead of fantasy points.</div>',
+                            unsafe_allow_html=True)
+                if (fan_liga() or {}).get("nezin_k"):
+                    st.markdown(f'<div class="fn-pop" style="color:#fbbf24">{fan_liga()["nezin_k"]} of your league\'s categories are not '
+                                'counted yet (e.g. faceoffs won, game-winning goals).</div>', unsafe_allow_html=True)
+            else:
+                _fan_kat_iestatijumi(kats)
+        return
     nos = "Scoring · ESPN league" if avots == "espn" else ("Scoring" if p == FAN_PUNKTI_NOKL and gp == FAN_GPUNKTI_NOKL else "Scoring · custom")
     with st.popover(nos, icon=":material/tune:"):
+        if not espn_l:
+            _fan_kat_iestatijumi(None)
         st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy and saved in this browser. '
                     + ("Loaded from your ESPN league; you can still change them." if avots == "espn" else
                        "Connect your ESPN league on the My team page to load its scoring automatically.") + '</div>', unsafe_allow_html=True)
@@ -475,6 +501,29 @@ def fan_punktu_poga():
                 st.number_input(FAN_GPUNKTU_NOS[k], value=float(gp[k]), step=0.1, format="%.1f", key=f"fan_gpts_{k}",
                                 on_change=_fan_pts_maina, args=(k, True))
         st.button("Reset to ESPN default", on_click=_fan_pts_atjaunot, key="fan_pts_reset")
+
+
+def _fan_tips_maina():
+    v = st.session_state.get("fan_tips_l")
+    fan_saglabat(tips_l="cat" if v == "Categories" else "pts", kat=fan_iest().get("kat") or list(FAN_KAT_NOKL))
+
+
+def _fan_kat_maina():
+    v = [k for k in FAN_KAT if k in (st.session_state.get("fan_kat_izv") or [])]
+    fan_saglabat(kat=v or list(FAN_KAT_NOKL))
+
+
+def _fan_kat_iestatijumi(kats):
+    """Sastāvs ar roku: līgas veids (punkti / kategorijas) un kategoriju izvēle."""
+    st.segmented_control("League type", ["Points", "Categories"], default="Categories" if kats else "Points", key="fan_tips_l",
+                         on_change=_fan_tips_maina)
+    if kats:
+        st.session_state.setdefault("fan_kat_izv", list(kats))
+        st.pills("Your league's categories", list(FAN_KAT), format_func=lambda k: FAN_KAT[k], selection_mode="multi", key="fan_kat_izv",
+                 on_change=_fan_kat_maina)
+        st.markdown('<div class="fn-pop">Pick the categories your league counts (Yahoo default: G, A, +/-, PIM, PPP, SOG, W, GAA, SV%, SO). '
+                    'Value/G = each category per game compared with an average rostered player (1.0 = average, max 3), added up – '
+                    'lineups, adds and trades use it instead of fantasy points.</div>', unsafe_allow_html=True)
 
 
 def fan_filtri(apraksts):
@@ -505,17 +554,133 @@ def _fan_espn(versija):
     return df.drop_duplicates("playerId")
 
 
+# ---------------------------------------------------------------- (v1.1.133) kategoriju līgas (H2H categories / roto)
+# Spēlētāja vērtība = katras līgas kategorijas devums uz spēli, salīdzinot ar vidējo rostered spēlētāju (1.0 = vidēji šajā kategorijā,
+# robežās 0–3, lai retas kategorijas, piem. SHP, nepārspīlē). Summa pa kategorijām = "Value/G" – to lieto tāpat kā FP/G visur.
+FAN_KAT = {"g": "G", "a": "A", "pts": "PTS", "pm": "+/-", "pim": "PIM", "ppp": "PPP", "shp": "SHP", "sog": "SOG", "hit": "HIT", "blk": "BLK",
+           "w": "W", "so": "SO", "sv": "SV", "gaa": "GAA", "svp": "SV%"}
+FAN_KAT_NOS = {"g": "Goals", "a": "Assists", "pts": "Points", "pm": "Plus / minus", "pim": "Penalty minutes", "ppp": "Power-play points",
+               "shp": "Shorthanded points", "sog": "Shots on goal", "hit": "Hits", "blk": "Blocked shots", "w": "Wins", "so": "Shutouts",
+               "sv": "Saves", "gaa": "Goals-against average", "svp": "Save %"}
+FAN_KAT_VARTS = ("w", "so", "sv", "gaa", "svp")
+FAN_KAT_NOKL = ["g", "a", "pm", "pim", "ppp", "sog", "w", "gaa", "svp", "so"]     # Yahoo standarta H2H kategorijas
+
+
+def fan_kategorijas():
+    """Kategoriju līgas kategorijas (saraksts) vai None (punktu līga). ESPN – no līgas iestatījumiem; ar roku – Scoring logā."""
+    ie = fan_iest()
+    if ie.get("avots") == "espn" and "fan_liga" in globals():
+        d = fan_liga()
+        if d:
+            if d.get("tips") and "POINT" not in str(d["tips"]).upper():
+                return [k for k in (d.get("kat") or FAN_KAT_NOKL) if k in FAN_KAT] or list(FAN_KAT_NOKL)
+            return None
+    if ie.get("tips_l") == "cat":
+        return [k for k in (ie.get("kat") or FAN_KAT_NOKL) if k in FAN_KAT] or list(FAN_KAT_NOKL)
+    return None
+
+
+def fan_t(s):
+    """Teksts kategoriju līgai: FP/G → Value/G utt. (punktu līgā – bez izmaiņām)."""
+    if not fan_kategorijas():
+        return s
+    for a_, b_ in (("FP/G", "Value/G"), ("FP / start", "Value / start"), ("FP per start", "value per start"), ("Proj pts", "Proj value"),
+                   ("Projected points", "Projected value"), ("proj pts", "proj value"), ("fantasy points", "category value"), ("ROS pts", "ROS value")):
+        s = s.replace(a_, b_)
+    return s
+
+
+@st.cache_data(show_spinner=False)
+def _fan_kat_baze(versija):
+    """Vidējie rādītāji uz spēli (laukuma spēlētāji: 300 labākie ar 20+ GP) un uz startu (vārtsargi ar 10+ startiem)."""
+    out = {}
+    df = _fan_adv(versija)
+    if not df.empty:
+        gp = pd.to_numeric(df["s_gp"], errors="coerce")
+        x = df[gp >= 20].copy()
+        gpx = pd.to_numeric(x["s_gp"], errors="coerce")
+        x = x.assign(_r=pd.to_numeric(x["s_pts"], errors="coerce") / gpx).sort_values("_r", ascending=False).head(300)
+        gpx = pd.to_numeric(x["s_gp"], errors="coerce")
+        for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk"):
+            v = pd.to_numeric(x.get(f"s_{k}"), errors="coerce") / gpx
+            out[k] = (float(v.mean()), float(v.std() or 1.0))
+    g = _fan_vartsargi_bazi(versija)
+    if not g.empty:
+        x = g[g["gs"] >= 10]
+        if not x.empty:
+            for k, v in (("w", x["w"] / x["gs"]), ("so", x["so"] / x["gs"]), ("sv", x["svn"] / x["gs"]), ("gaa", x["gaa"]), ("svp", x["sv"])):
+                v = pd.to_numeric(v, errors="coerce")
+                out[k] = (float(v.mean()), float(v.std() or 1.0))
+    return out
+
+
+def _fan_kat_devums(k, v, b):
+    """Viena kategorija: vērtība uz spēli → devums (1.0 = vidēji), 0–3."""
+    m, s = b.get(k, (0.0, 1.0))
+    if k in ("pm", "gaa", "svp"):
+        d = 1 + ((m - v) if k == "gaa" else (v - m)) / (s or 1.0)
+    else:
+        d = v / m if m else 0
+    return np.clip(d, 0, 3)
+
+
+def fan_kat_vertiba_df(df, per, kats):
+    """Laukuma spēlētāju Value/G periodam per (Series)."""
+    b = _fan_kat_baze(VERSIJA)
+    gp = pd.to_numeric(df.get(f"{per}_gp"), errors="coerce").replace(0, np.nan)
+    s_ = 0
+    for k in kats:
+        if k in FAN_KAT_VARTS:
+            continue
+        v = pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) / gp
+        s_ = s_ + _fan_kat_devums(k, v, b)
+    return s_ if not isinstance(s_, int) else pd.Series(0.0, index=df.index)
+
+
+def fan_kat_vartsarga(g, kats):
+    """Vārtsarga Value / start (tikai līgas vārtsargu kategorijas)."""
+    if not g.get("gs"):
+        return 0.0
+    b = _fan_kat_baze(VERSIJA)
+    gs = float(g["gs"])
+    vert = {"w": g["w"] / gs, "so": g["so"] / gs, "sv": g["svn"] / gs, "gaa": g["gaa"], "svp": g["sv"]}
+    return float(sum(_fan_kat_devums(k, float(vert[k]), b) for k in kats if k in FAN_KAT_VARTS and pd.notna(vert.get(k))))
+
+
+def fan_kat_likmes(df=None):
+    """Katra spēlētāja vidējais uz spēli (laukuma) / startu (vārtsargi) pa kategorijām – mača prognozei. {pid: {k: v}}."""
+    out = {}
+    df = fan_speletaji() if df is None else df
+    per = fan_iest().get("fp_per") or "l30"
+    for r in (df.to_dict("records") if not df.empty else []):
+        gp_p, gp_s = float(r.get(f"{per}_gp") or 0) if per != "s" else 0, float(r.get("s_gp") or 0)
+        src, gp = (per, gp_p) if gp_p >= 3 else ("s", gp_s)
+        if gp <= 0:
+            continue
+        out[int(r["player_id"])] = {k: float(r.get(f"{src}_{k}") or 0) / gp for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk")}
+    g = _fan_vartsargi_bazi(VERSIJA)
+    for x in (g.to_dict("records") if not g.empty else []):
+        gs = float(x["gs"] or 0)
+        if gs:
+            out[int(x["pid"])] = {"w": x["w"] / gs, "so": x["so"] / gs, "sv": x["svn"] / gs, "ga": x["gan"] / gs, "sa": (x["svn"] + x["gan"]) / gs}
+    return out
+
+
 def fan_speletaji():
     """Laukuma spēlētāji ar FP/G pēc lietotāja punktu sistēmas: {s,l30,l14}_fp, ixG, Δ7d, šīs nedēļas spēles (wk), statuss."""
     df = _fan_adv(VERSIJA)
     if df.empty:
         return df
     p = fan_punkti()
+    kats = fan_kategorijas()                                   # (v1.1.133) kategoriju līga – Value/G FP/G vietā
     jauns = {}
     for per in FAN_PERIODI.values():
         gp = pd.to_numeric(df.get(f"{per}_gp"), errors="coerce").replace(0, np.nan)
-        s_ = sum(pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) * v for k, v in p.items() if v)
-        jauns[f"{per}_fp"] = (s_ / gp) if not isinstance(s_, int) else 0.0
+        if kats:
+            jauns[f"{per}_fp"] = fan_kat_vertiba_df(df, per, kats).where(gp.notna())
+        else:
+            s_ = sum(pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) * v for k, v in p.items() if v)
+            jauns[f"{per}_fp"] = (s_ / gp) if not isinstance(s_, int) else 0.0
         jauns[f"{per}_ixg"] = pd.to_numeric(df.get(f"{per}_ixg60"), errors="coerce") * pd.to_numeric(df.get(f"{per}_toi_gp"), errors="coerce") * gp.fillna(0) / 60
     df = pd.concat([df, pd.DataFrame(jauns, index=df.index)], axis=1)
     df["delta7"] = pd.to_numeric(df["rostered_7d"], errors="coerce")          # fantasy_adv.py: rostered_7d = izmaiņa 7 dienās (procentpunkti)
@@ -937,13 +1102,15 @@ def fan_vartsarga_karte(pid):
     gp_ = fan_gpunkti()
     fp = (gp_["w"] * r["w"] + gp_["ga"] * r["gan"] + gp_["sv"] * r["svn"] + gp_["so"] * r["so"] + gp_["otl"] * r["otl"] + gp_.get("gs", 0) * r["gs"])
     fp_st = fp / r["gs"] if r["gs"] else np.nan
+    if fan_kategorijas():                                      # (v1.1.133) kategoriju līga
+        fp_st = fan_kat_vartsarga(dict(r), fan_kategorijas())
     if not ir_funkcija("pro"):                     # free: augša + sezonas SV % / FP; pārējais – Pro (kā laukuma spēlētājiem)
-        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(fp_st)}</b> FP per start with your scoring · '
+        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(fp_st)}</b> {fan_t("FP per start")} with your scoring · '
                     f'SV {fan_sk(r["sv"], "{:.3f}")} · {int(r["gs"])} starts</div>', unsafe_allow_html=True)
         st.markdown(pro_bloks("the full goalie card – season stats, this week's projected starts and opponents, last games."), unsafe_allow_html=True)
         return
     kp = [("Starts", str(int(r["gs"])), f'{int(r["w"])} W · {int(r["otl"])} OTL'), ("Save %", fan_sk(r["sv"], "{:.3f}"), f'GAA {fan_sk(r["gaa"])}'),
-          ("Shutouts", str(int(r["so"])), "this season"), ("FP / start", fan_sk(fp_st), "with your scoring")]
+          ("Shutouts", str(int(r["so"])), "this season"), (fan_t("FP / start"), fan_sk(fp_st), "with your scoring")]
     st.markdown('<div class="fn-g4">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{n_}</div><div class="a">{e(a_)}</div></div>'
                                               for l_, n_, a_ in kp) + "</div>", unsafe_allow_html=True)
     ned = fan_nedela(0)
@@ -993,7 +1160,7 @@ def fan_speletaja_karte(pid):
                 f'{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}</div><div class="fn-kv">{e(r["name"])}{fan_statuss_html(r.get("status"))}</div>'
                 f'<div class="fn-ka">{fan_sk(r.get("rostered"), "{:.1f}")}% rostered on ESPN{d7_h}</div></div></div>', unsafe_allow_html=True)
     if not ir_funkcija("pro"):                     # (v1.1.92) free: tikai kartītes augša + sezonas FP/G; pārējais – Pro
-        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(r.get("s_fp"))}</b> FP/G with your scoring · '
+        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(r.get("s_fp"))}</b> {fan_t("FP/G")} with your scoring · '
                     f'{fan_sk(r.get("s_gp"), "{:.0f}")} games</div>', unsafe_allow_html=True)
         st.markdown(pro_bloks("the full player card – last 30 / 14 days, trend, per-game stats, this week's games and signals."),
                     unsafe_allow_html=True)
@@ -1003,7 +1170,7 @@ def fan_speletaja_karte(pid):
         gp = r.get(f"{per}_gp")
         v = r.get(f"{per}_{k}")
         return (v / gp) if gp and pd.notna(gp) and pd.notna(v) and gp > 0 else np.nan
-    rindas = [("FP / game", lambda per: r.get(f"{per}_fp"), "{:.2f}"),
+    rindas = [(fan_t("FP/G").replace("/G", " / game"), lambda per: r.get(f"{per}_fp"), "{:.2f}"),
               ("Games", lambda per: r.get(f"{per}_gp"), "{:.0f}"),
               ("Goals / game", lambda per: per_sp(per, "g"), "{:.2f}"),
               ("Points / game", lambda per: per_sp(per, "pts"), "{:.2f}"),
@@ -1025,9 +1192,9 @@ def fan_speletaja_karte(pid):
     sig = []
     fs, f14 = r.get("s_fp"), r.get("l14_fp")
     if pd.notna(fs) and pd.notna(f14) and fs > 0 and (f14 - fs) / fs >= 0.15:
-        sig.append(f"<b>Trending up:</b> {f14:.2f} FP/G over the last 14 days vs {fs:.2f} for the season.")
+        sig.append(f"<b>Trending up:</b> {f14:.2f} {fan_t('FP/G')} over the last 14 days vs {fs:.2f} for the season.")
     elif pd.notna(fs) and pd.notna(f14) and fs > 0 and (f14 - fs) / fs <= -0.15:
-        sig.append(f"<b>Cooling off:</b> {f14:.2f} FP/G over the last 14 days vs {fs:.2f} for the season.")
+        sig.append(f"<b>Cooling off:</b> {f14:.2f} {fan_t('FP/G')} over the last 14 days vs {fs:.2f} for the season.")
     if pd.notna(d7) and d7 >= 3:
         sig.append(f"<b>Being picked up:</b> rostered % up {d7:.1f} points in 7 days.")
     if k_ >= 4:
@@ -1274,6 +1441,11 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 .fn-mc-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.5; padding: 9px 12px; border-radius: 12px; color: var(--d-t);
   background: color-mix(in srgb, var(--d-zals) 8%, transparent); border: 1px solid color-mix(in srgb, var(--d-zals) 32%, transparent); }
 .fn-mc-tip small { color: var(--d-d); }
+.fn-mc-kt td small { color: var(--d-d); font-size: 11.5px; margin-left: 4px; } .fn-mc-kt { min-width: 520px; }      /* (v1.1.133) kategorijas */
+.fn-mc-pw { white-space: nowrap; } .fn-mc-pb { display: inline-block; width: 90px; height: 7px; border-radius: 4px; background: rgba(148,163,184,.18);
+  vertical-align: middle; margin-right: 8px; overflow: hidden; } .fn-mc-pb i { display: block; height: 100%; border-radius: 4px; }
+.fn-mc-pb i.g { background: var(--d-zals); } .fn-mc-pb i.r { background: #f87171; } .fn-mc-pb i.y { background: #fbbf24; }
+.fn-mc-pw b.y { color: #fbbf24; } html.gaiss .fn-mc-pw b.y { color: #b45309; }
 .fn-mc-t b { display: block; font-size: 15px; color: var(--d-t); } .fn-mc-t small { display: block; font-size: 12.5px; color: var(--d-d); margin-top: 2px; }
 .fn-mc-k { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
 .st-key-fn_mc_tuks { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
@@ -1282,6 +1454,8 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 @media (max-width: 640px) {
   .fn-mc { padding: 14px; } .fn-mc-sb { grid-template-columns: 1fr 1fr; gap: 8px 12px; } .fn-mc-sb .sc { grid-column: 1 / -1; grid-row: 1; }
   .fn-mc-sb .sc div { font-size: 28px; } .st-key-fn_mc_tuks { flex-wrap: wrap; } }
+.fn-kat-l { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; } .fn-kat-l span { font-size: 12px; font-weight: 800; padding: 3px 9px;
+  border-radius: 8px; border: 1px solid var(--d-b); color: var(--d-t); }
 .st-key-fn_liga_parsl { margin: -6px 0 12px; max-width: 460px; }      /* (v1.1.132) līgu pārslēgs */
 .st-key-fn_liga_parsl > div:last-child { flex: 1 1 auto; min-width: 0; }
 .fn-lp-l { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); }
