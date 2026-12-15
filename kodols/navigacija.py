@@ -262,6 +262,7 @@ html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { co
 .iest-iziet { flex: none; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t-akt); font: 700 12.5px 'Inter', sans-serif;
   padding: 7px 12px; border-radius: 10px; cursor: pointer; }
 .iest-iziet:hover { background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.45); color: #f87171; }
+.iest-iziet.ieiet { background: #22d3ee; border-color: #22d3ee; color: #04263a; } .iest-iziet.ieiet:hover { background: #67e8f9; color: #04263a; }
 @media (max-width: 640px) { .iest-pan { left: 12px; right: 12px !important; width: auto; }
   .iest-skats { flex-wrap: wrap; } .iest-skats > span { flex: 1 1 100%; } .iest-skats .iest-seg { flex: 1 1 100%; } .iest-skats .iest-seg button { flex: 1; } }
 .kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }
@@ -495,7 +496,8 @@ def augseja_josla(aktiva):
                      f'aria-label="Settings · plan {_html.escape(_zime)}" title="Settings · plan {_html.escape(_zime)}">{IEST_POGA_SVG}'
                      f'<span class="iest-pl pl-{_zkl}">{_html.escape(_zime)}</span></span>')
             st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}'
-                        f'<span class="tema-vieta" data-plans="{_html.escape(_plans)}" data-plans-nos="{_html.escape(_plans_nos)}">{_iest}</span>'
+                        f'<span class="tema-vieta" data-plans="{_html.escape(_plans)}" data-plans-nos="{_html.escape(_plans_nos)}"'
+                        f'{" data-viesis=1" if st.session_state.get("viesis") else ""}>{_iest}</span>'
                         f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
@@ -962,6 +964,9 @@ IZVELNES_SKRIPTS = """
     p.classList.toggle('skar', skar());
     var vt = d.querySelector('.st-key-topbar .tema-vieta'), pl = p.querySelector('.iest-plans');
     if (vt && pl) pl.textContent = 'Plan: ' + (vt.getAttribute('data-plans-nos') || '–');
+    var vs = !!(vt && vt.hasAttribute('data-viesis')), kt = p.querySelector('.iest-konts > span'), bt = p.querySelector('.iest-iziet');
+    if (kt && kt.firstChild) kt.firstChild.nodeValue = vs ? 'Not signed in' : 'Signed in';      // (v1.1.95) publiskajā režīmā viesis
+    if (bt) { bt.textContent = vs ? 'Sign in' : 'Log out'; bt.classList.toggle('ieiet', vs); }
     p.querySelectorAll('.iest-seg').forEach(function (g) {
       var k = g.getAttribute('data-k'), v = k === 'nhl_motivs' ? (tumss() ? 'tumss' : 'gaiss') : lsGet(k, 'auto');
       g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('akt', b.getAttribute('data-v') === v); });
@@ -986,9 +991,12 @@ IZVELNES_SKRIPTS = """
     if (!p) { if (iestAtv()) iestAizvert(); return; }
     if (t.closest('.iest-x')) { iestAizvert(); return; }
     if (t.closest('.iest-iziet')) {      // (v1.1.88) izrakstīties: aizmirst saglabāto pieteikšanos un atvērt to pašu lapu no jauna (jauna sesija → parole)
+      var ieiet = t.closest('.iest-iziet').classList.contains('ieiet');      // (v1.1.95) viesis → "Sign in": tā pati lapa ar ?login=1
       try {
         var sk = d.createElement('script');          // komponenta iframe pats lapu pārlādēt nedrīkst – skripts lietotnes lapā
-        sk.textContent = "try{localStorage.removeItem('nhl_auth')}catch(e){};location.replace(location.pathname+location.search)";
+        sk.textContent = ieiet ? "var q=new URLSearchParams(location.search);q.delete('viesis');q.set('login','1');location.replace(location.pathname+'?'+q.toString())"
+          : "try{localStorage.removeItem('nhl_auth')}catch(e){};var q=new URLSearchParams(location.search);q.delete('viesis');q.delete('login');"
+            + "location.replace(location.pathname+(q.toString()?'?'+q.toString():''))";
         d.body.appendChild(sk);
       } catch (e) {}
       return;
