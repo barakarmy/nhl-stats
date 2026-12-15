@@ -318,7 +318,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.101"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.102"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -374,6 +374,7 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
             globals()[funkcijas_nosaukums]()
         finally:
             vieta.empty()
+            st.session_state["_lapa_iepr"] = url                    # (v1.1.102) iepriekšējā lapa (Fantasy card atiestatās, ienākot no citas)
     _izsaukt.__name__ = funkcijas_nosaukums
     return _izsaukt
 
@@ -436,7 +437,7 @@ SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantas
 NAV_FANTASY = [
     {"grupa": "My team", "lapas": [                                                   # kopš v1.1.79
         ("lapa_fan_komanda", "Roster optimizer", "my-team", "groups"),
-        ("lapa_fan_karte", "Fantasy card", "player-card", "badge"),
+        ("lapa_fan_karte", "Fantasy card", "fantasy-card", "badge"),
     ]},
     {"grupa": "Pickups", "lapas": [
         ("lapa_fan_waivers", "Waiver wire", "waivers", "person_add"),
