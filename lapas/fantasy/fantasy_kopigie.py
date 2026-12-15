@@ -589,8 +589,51 @@ def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
     return f'<span class="fn-dots">{h}</span>'
 
 
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_modela_varti(versija):
+    """(v1.1.118) Prognožu modeļa sagaidāmie vārti (no sezonas datiem prognozes_arhivs.csv): (ET datums, komanda) → (savējie, pretinieka)."""
+    p = da.ielasit_tabulu("prognozes_arhivs")
+    if p is None or p.empty or "lh" not in p.columns:
+        return {}
+    p = p.sort_values("ielade").drop_duplicates("game_id", keep="last")
+    out = {}
+    for r in p.itertuples():
+        try:
+            d = pd.Timestamp(r.sakums_utc).tz_convert(FAN_ET).date() if pd.Timestamp(r.sakums_utc).tzinfo else \
+                pd.Timestamp(r.sakums_utc).tz_localize("UTC").tz_convert(FAN_ET).date()
+            out[(d, str(r.majas))] = (float(r.lh), float(r.la))
+            out[(d, str(r.viesi))] = (float(r.la), float(r.lh))
+        except Exception:
+            continue
+    return out
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_toi_pedejas(versija, n=5):
+    """(v1.1.119) No katras spēles datiem (speletaji.csv): playerId → (vidējais TOI pēdējās n spēlēs, sezonā, spēļu skaits)."""
+    sp = da.ielasit_tabulu("speletaji")
+    if sp is None or sp.empty:
+        return {}
+    x = sp[["playerId", "datums", "game_id", "toi"]].copy()
+    x["tm"] = x["toi"].map(da.toi_minutes)
+    x = x[x["tm"] > 0].sort_values(["datums", "game_id"])
+    g = x.groupby("playerId")["tm"]
+    ped = g.apply(lambda s: s.tail(n).mean())
+    return {int(p): (float(ped[p]), float(v), int(c)) for p, v, c in zip(g.mean().index, g.mean().values, g.count().values)}
+
+
+def fan_op_papildu(kom, d, kd):
+    """(v1.1.118) Pretinieka čipam: (klases, virsraksta teksts, B2B zīme). B2B – komandai spēle arī iepriekšējā dienā;
+    modelis – sagaidāmie vārti šai komandai (ja prognoze jau ir), ≥ 3.4 – "hx" (augsts)."""
+    b2b = (d - datetime.timedelta(days=1)) in kd
+    mv = _fan_modela_varti(VERSIJA).get((d, kom))
+    kl = (" b2b" if b2b else "") + (" hx" if mv and mv[0] >= 3.4 else "")
+    t = (" · back-to-back (played yesterday)" if b2b else "") + (f" · model: {mv[0]:.1f} expected goals for {kom}" if mv else "")
+    return kl, t, ('<sup>B2B</sup>' if b2b else "")
+
+
 def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
-    """Pretinieku čipi (vs BOS / @BOS) ar grūtības krāsu."""
+    """Pretinieku čipi (vs BOS / @BOS) ar grūtības krāsu; (v1.1.118) B2B zīme un modeļa sagaidāmie vārti (virsrakstā, augsti – izcelti)."""
     ned = ned or fan_nedela(0)
     kd = ned["kom"].get(kom, {})
     dienas = ned["atlikusas"] if (tikai_atlikusas and ned["nobide"] == 0) else ned["dienas"]
@@ -598,8 +641,10 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
     for d in dienas:
         if d in kd:
             pret, majas = kd[d]
-            out.append(f'<span class="fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}" title="{DN_EN[d.weekday()]}">'
-                       f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}</span>')
+            kl, t, sup = fan_op_papildu(kom, d, kd)
+            out.append(f'<span class="fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}{kl}" '
+                       f'title="{DN_EN[d.weekday()]} {"vs" if majas else "@"} {_html.escape(pret)}{_html.escape(t)}">'
+                       f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}{sup}</span>')
     return "".join(out) or '<span class="fn-tuks">–</span>'
 
 
@@ -889,6 +934,10 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 .fn-op { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin: 1px 3px 1px 0; background: rgba(148,163,184,.13); color: var(--d-t); white-space: nowrap; }
 .fn-op.z { background: rgba(52,211,153,.17); color: #34d399; } .fn-op.s { background: rgba(248,113,113,.15); color: #f87171; }
 .fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
+.fn-op sup { font-size: 8px; font-weight: 800; margin-left: 2px; color: #fbbf24; letter-spacing: .02em; vertical-align: 4px; }   /* (v1.1.118) B2B */
+html.gaiss .fn-op sup { color: #b45309; }
+.fn-op.hx { outline: 1.5px solid #fbbf24; outline-offset: -1.5px; }          /* modelis: ≥ 3.4 sagaidāmie vārti */
+html.gaiss .fn-op.hx { outline-color: #d97706; }
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
 .fn-tw.tb-wrap { padding: 0 !important; margin: 0 0 .6rem; }
@@ -980,6 +1029,15 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }
 .fn-sar-dod { color: var(--d-sark) !important; } .fn-sar-gut { color: var(--d-zals) !important; }    /* (v1.1.117) motīvam atbilstošas */
+.fn-sov { border: 1px solid var(--d-b); border-radius: 14px; padding: 10px 12px; margin: 0 0 12px; background: var(--d-flise); }   /* (v1.1.118) */
+.fn-sov-v { font: 800 11px 'Inter', sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--d-c); margin-bottom: 6px; }
+.fn-sov-r { display: flex; gap: 10px; align-items: baseline; padding: 5px 0; font-size: 13.5px; color: var(--d-t); line-height: 1.45; }
+.fn-sov-r + .fn-sov-r { border-top: 1px solid var(--d-b2); }
+.fn-sov-r i { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 900 11px 'Inter', sans-serif; font-style: normal;
+  transform: translateY(3px); }
+.fn-sov-r.s i { background: rgba(248,113,113,.18); color: var(--d-sark); } .fn-sov-r.o i { background: rgba(251,191,36,.16); color: var(--d-dzelt); }
+.fn-sov-r.i i { background: var(--d-flise); color: var(--d-d); } .fn-sov-r.z i { background: rgba(52,211,153,.16); color: var(--d-zals); }
+.fn-sov-r small { color: var(--d-d); } .fn-sov-r .fn-try { margin-left: 6px; vertical-align: 1px; padding: 1px 7px; font-size: 10px; }
 .fn-gpz { flex: none; font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; cursor: help;
   color: #fbbf24; background: rgba(251,191,36,.12); }
 html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
