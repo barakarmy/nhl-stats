@@ -200,6 +200,7 @@ def fan_gist_lasit():
     try:
         d = _fan_gist_viss().get(prof)
         st.session_state["_fan_gist_kl"] = None
+        st.session_state["_fan_gist_laiks"] = datetime.datetime.now(da.LV_TZ).strftime("%H:%M")
         return d if isinstance(d, dict) and d else None
     except Exception as ex:                                   # noqa: BLE001
         st.session_state["_fan_gist_kl"] = f"Could not load saved settings ({type(ex).__name__})"
@@ -216,8 +217,21 @@ def fan_gist_rakstit(iest):
         viss[prof] = iest
         _fan_gist_api("PATCH", f"/gists/{gid}", {"files": {FAN_GIST_FAILS: {"content": json.dumps(viss, ensure_ascii=False, indent=1)}}})
         st.session_state["_fan_gist_kl"] = None
+        st.session_state["_fan_gist_laiks"] = datetime.datetime.now(da.LV_TZ).strftime("%H:%M")
     except Exception as ex:                                   # noqa: BLE001
         st.session_state["_fan_gist_kl"] = f"Could not save settings to your account ({type(ex).__name__}) – saved in this browser"
+
+
+def fan_sinh_zime():
+    """(v1.1.113) Glabāšanas statuss pēc patiesā stāvokļa: synced (ar pēdējās nolasīšanas / saglabāšanas laiku) / kļūda / tikai pārlūkā."""
+    e = _html.escape
+    kl_ = st.session_state.get("_fan_gist_kl")
+    if not fan_gist_profils():
+        return '<span class="fn-sz l" title="Settings are kept in this browser on this device">Saved in this browser</span>'
+    if kl_:
+        return f'<span class="fn-sz k" title="{e(kl_)}">⚠ Not synced – saved in this browser</span>'
+    lk = st.session_state.get("_fan_gist_laiks")
+    return f'<span class="fn-sz s" title="Same team and settings on all your devices">☁ Synced{" · " + e(lk) if lk else ""}</span>'
 
 
 def fan_kratuve_sinh():
@@ -958,6 +972,48 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-bar b { color: var(--d-t); text-align: right; font-size: 15px; }
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }
+/* (v1.1.113) Team settings: soļi (B) un kompakta kartīte (D) */
+.st-key-fn_iest { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); padding: 14px 18px; margin: 4px 0 12px; gap: 10px; }
+.fn-iest-v { font: 700 15px 'Inter', sans-serif; color: var(--d-t); }
+.st-key-fn_iest_galva > div:nth-child(2) { margin-left: auto; }
+.st-key-fn_iest_d > div:first-child { flex: 1 1 auto; min-width: 0; }
+.st-key-fn_iest [data-testid="stTextInput"] div:has(> input) { background: #0f1660 !important; border-color: var(--d-b) !important; border-radius: 12px; }
+html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input) { background: #fff !important; }
+.st-key-fn_iest [data-testid="stTextInput"] input { color: var(--d-t) !important; height: 42px; font-size: 14.5px; }
+.st-key-fn_iest [data-testid="stTextInput"] input::placeholder { color: var(--d-d) !important; opacity: 1; }
+.st-key-fn_iest [data-testid="stTextInput"] > div:has(input:focus) { border-color: var(--d-c) !important; }
+.fn-sz { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; white-space: nowrap; cursor: help; }
+.fn-sz.s { color: #34d399; background: rgba(52,211,153,.12); } html.gaiss .fn-sz.s { color: #059669; }
+.fn-sz.k { color: #fbbf24; background: rgba(251,191,36,.12); } html.gaiss .fn-sz.k { color: #b45309; }
+.fn-sz.l { color: var(--d-d); background: var(--d-flise); }
+.fn-iest-k { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.fn-iest-k b { display: block; font-size: 15px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-iest-k small { display: block; font-size: 12px; color: var(--d-d); }
+.fn-iest-k > div:last-child { min-width: 0; }
+.fn-iz { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; font: 900 10.5px 'Inter', sans-serif; }
+.fn-iz.espn { background: #d0021b; color: #fff; } .fn-iz.rok { background: rgba(167,139,250,.18); color: #a78bfa; font-size: 16px; }
+.st-key-fn_liga_k { border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.06); border-radius: 14px; padding: 10px 12px; }
+.st-key-fn_liga_k > div:first-child { flex: 1 1 auto; min-width: 0; }
+.fn-soli { display: flex; align-items: center; margin: 2px 0 4px; }
+.fn-soli > div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--d-d); flex: 1; white-space: nowrap; }
+.fn-soli > div:last-child { flex: 0 0 auto; }
+.fn-soli > div:not(:last-child)::after { content: ''; flex: 1; height: 1px; background: var(--d-b); margin: 0 10px; min-width: 14px; }
+.fn-soli i { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font: 800 12px 'Inter', sans-serif; font-style: normal;
+  border: 1px solid var(--d-b); flex: none; }
+.fn-soli .ok { color: var(--d-t); } .fn-soli .ok i { background: #34d399; color: #0b1f4a; border: 0; }
+.fn-soli .ak { color: var(--d-t); font-weight: 700; } .fn-soli .ak i { background: var(--d-c); color: #0b1f4a; border: 0; }
+html.gaiss .fn-soli .ak i, html.gaiss .fn-soli .ok i { color: #fff; }
+.fn-iest-pal { border-left: 2px solid var(--d-b); padding-left: 14px; margin: 0; }
+.fn-iest-pal code { background: color-mix(in srgb, var(--d-c) 14%, transparent); color: var(--d-c2); padding: 1px 6px; border-radius: 5px; }
+.st-key-fn_liga_pills button { border-radius: 11px !important; padding: 8px 14px !important; min-height: 40px; background: var(--d-flise) !important;
+  border: 1px solid var(--d-b) !important; color: var(--d-t) !important; }
+.st-key-fn_liga_pills button:hover { border-color: color-mix(in srgb, var(--d-c) 55%, transparent) !important; }
+.st-key-fn_liga_pills button[aria-checked="true"], .st-key-fn_liga_pills button[data-testid="stBaseButton-pillsActive"] {
+  background: color-mix(in srgb, var(--d-c) 14%, transparent) !important; border-color: var(--d-c) !important; color: var(--d-c) !important; font-weight: 700; }
+@media (max-width: 640px) {
+  .fn-soli span { display: none; } .fn-soli .ak span { display: inline; }
+  .st-key-fn_iest_d { flex-wrap: wrap; }
+}
 /* (v1.1.108) Overview "Moves for you" – trīs kartītes */
 .fn-sar-v span { color: var(--d-d); font-weight: 500; letter-spacing: 0; text-transform: none; }
 .fn-mvb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
