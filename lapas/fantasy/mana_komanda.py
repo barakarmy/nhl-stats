@@ -137,11 +137,30 @@ def fan_mani_ids():
 
 
 # ---------------------------------------------------------------- sastāvs un optimizētājs
+FAN_MAZS_K = 8            # (v1.1.117) mazs paraugs: FP/G tiek "pievilkts" pie pozīcijas vidējā ar svaru K spēles
+
+
 def fan_fp_kol(df):
-    """FP/G optimizētājam: izvēlētais periods (noklusējums 30 dienas); ja tajā < 3 spēles – sezona."""
+    """FP/G optimizētājam: izvēlētais periods (noklusējums 30 dienas); ja tajā < 3 spēles – sezona.
+    (v1.1.117) Mazs paraugs: sezonas FP/G = (FP/G × GP + pozīcijas vidējais × K) / (GP + K) – spēlētājs ar 8 spēlēm un vienu labu nedēļu
+    vairs neizskatās labāks par stabilu spēlētāju (pie 40+ GP ietekme ir niecīga)."""
     per = fan_iest().get("fp_per") or "l30"
-    v = df[f"{per}_fp"].where(df[f"{per}_gp"] >= 3, df["s_fp"]) if per != "s" else df["s_fp"]
-    return v.fillna(df["s_fp"]).fillna(0)
+    s_ = _fan_fp_sarauts(df)
+    v = df[f"{per}_fp"].where(df[f"{per}_gp"] >= 3, s_) if per != "s" else s_
+    if per != "s":                                         # arī periods ar mazu sezonas paraugu – vidēji ar saraukto sezonu
+        gp_ = pd.to_numeric(df["s_gp"], errors="coerce").fillna(0)
+        v = v.where(gp_ >= 20, (v * gp_ + s_ * FAN_MAZS_K) / (gp_ + FAN_MAZS_K))
+    return v.fillna(s_).fillna(0)
+
+
+def _fan_fp_sarauts(df):
+    """Sezonas FP/G, pievilkts pie pozīcijas vidējā (spēlētāji ar 20+ GP) proporcionāli parauga mazumam."""
+    s_ = pd.to_numeric(df["s_fp"], errors="coerce")
+    gp_ = pd.to_numeric(df["s_gp"], errors="coerce").fillna(0)
+    pil = df[gp_ >= 20]
+    vid = pil.groupby("pos")["s_fp"].median() if not pil.empty else pd.Series(dtype=float)
+    pr = df["pos"].map(vid).fillna(s_.median() if s_.notna().any() else 0)
+    return ((s_.fillna(pr) * gp_ + pr * FAN_MAZS_K) / (gp_ + FAN_MAZS_K)).where(gp_ < 40, s_)
 
 
 def fan_vartsarga_fp(g):
@@ -280,9 +299,9 @@ def fan_brivie_kandidati(aiznemtie, n=60):
     df = fan_speletaji()
     if df.empty:
         return df
-    x = df[df["vesels"] & (df["s_gp"] >= 5)]
+    x = df[df["vesels"] & (df["s_gp"] >= 10)]                      # (v1.1.117) ieteikumiem – vismaz 10 spēles
     x = x[~x["player_id"].isin(aiznemtie)] if aiznemtie is not None else x[x["rostered"] <= 40]
-    x = x.assign(fpx=fan_fp_kol(x))
+    x = x.assign(fpx=fan_fp_kol(df).loc[x.index])                     # (v1.1.117) pozīcijas vidējais – no visiem spēlētājiem
     return x.sort_values("fpx", ascending=False).head(n)
 
 
@@ -920,6 +939,8 @@ def fan_mekl_lauks(atsl, vieta="Search for a player…", tikai=None, izsl=None, 
     e = _html.escape
     nos = _fan_mekl_dati_lapa()
     vert = [int(x) for x in (st.session_state.get(atsl) or [])]
+    if st.session_state.get("_fan_demo"):                              # (v1.1.117) Pro priekšskatījums
+        vert = list((st.session_state["_fan_demo"].get("_lauki") or {}).get(atsl, []))
     cipi = "".join(
         f'<span class="mekl-cip"><img src="{e(da.logo_url(nos[x][1]))}" alt=""><b>{e(nos[x][0])}</b><small>{e(nos[x][1])} · {e(nos[x][2])}</small>'
         f'<a class="nav-a mekl-cip-x" data-nav="s:{e(atsl)}:-{x}" href="#" title="Remove" aria-label="Remove">×</a></span>'
@@ -957,6 +978,50 @@ def _fan_karte_tuksa(df):
                 '<div class="fn-hg">'
                 f'<div class="fn-hk"><h4>Hot right now · FP/G last 14 days</h4>{h1}</div>'
                 f'<div class="fn-hk"><h4>Rising · ESPN rostered, 7 days</h4>{h2}</div></div>', unsafe_allow_html=True)
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _fan_demo_sastavs(versija):
+    """(v1.1.117) Demo sastāvs Pro priekšskatījumam: stabili spēlētāji pa pozīcijām + 2 vārtsargi; demo maiņa Trade analyzer."""
+    df = _fan_adv(versija)
+    if df.empty:
+        return [], [], []
+    x = df[pd.to_numeric(df["s_gp"], errors="coerce").fillna(0) >= 20].copy()
+    x["_fp"] = pd.to_numeric(x["s_pts"] if "s_pts" in x.columns else x.get("s_p", 0), errors="coerce").fillna(0) / x["s_gp"]
+    ids = []
+    for poz, n in (("C", 3), ("L", 3), ("R", 3), ("D", 5)):
+        ids += [int(v) for v in x[x["pos"] == poz].sort_values("_fp", ascending=False)["player_id"].iloc[8:8 + n]]
+    g = _fan_vartsargi_bazi(versija)
+    if not g.empty:
+        ids += [int(v) for v in g.sort_values("dala", ascending=False)["pid"].iloc[4:6]]
+    dod = ids[1:3]
+    san = [int(v) for v in x.sort_values("_fp", ascending=False)["player_id"].iloc[2:3]]
+    return ids, dod, san
+
+
+def fan_pro_demo(url):
+    """(v1.1.117) Free plānā zem Pro kartītes – īstā lapa uz demo sastāva, aizmiglota un neaktīva (redzams, ko iegūst ar Pro)."""
+    ids, dod, sa_ = _fan_demo_sastavs(VERSIJA)
+    if not ids:
+        return
+    st.markdown('<style>.st-key-pro_demo { filter: blur(4px) saturate(.9); opacity: .7; pointer-events: none; user-select: none; max-height: 1050px;'
+                ' overflow: hidden; -webkit-mask-image: linear-gradient(#000 65%, transparent); mask-image: linear-gradient(#000 65%, transparent);'
+                ' margin-top: 10px; }</style><div class="pro-demo-v">Preview with a sample team</div>', unsafe_allow_html=True)
+    st.session_state["_fan_demo"] = {"avots": "manual", "manual": ids, "_lauki": {"fan_tr_a": dod, "fan_tr_b": sa_}}
+    plans0 = st.session_state.get("abonements")
+    st.session_state["abonements"] = "pro"                     # priekšskatījums rāda pilno Pro skatu (tikai šīs izpildes laikā)
+    try:
+        with st.container(key="pro_demo"):
+            if url == "my-team":
+                lapa_fan_komanda()
+            elif url == "trade-analyzer":
+                lapa_fan_maina()
+            elif url == "fantasy-card":
+                fan_galva("Fantasy card", "Any skater – season, last 30 and 14 days, trend, this week's games and signals.")
+                fan_speletaja_karte(ids[0])
+    finally:
+        st.session_state.pop("_fan_demo", None)
+        st.session_state["abonements"] = plans0
 
 
 def lapa_fan_karte():
