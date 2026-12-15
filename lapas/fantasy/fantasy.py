@@ -39,7 +39,7 @@ def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
 
 def fan_pickups(df, n=None, max_rost=FAN_MAX_ROST, per="l14", min_gp=3):
     x = fan_brivie_filtrs(df, max_rost)
-    x = x[x["vesels"] & (x[f"{per}_gp"] >= min_gp) & (x["s_gp"] >= 5)]
+    x = x[x["vesels"] & (x[f"{per}_gp"] >= min_gp) & (x["s_gp"] >= 10)]      # (v1.1.117) vismaz 10 spēles sezonā
     x = x.sort_values(f"{per}_fp", ascending=False)
     return x.head(n) if n else x
 
