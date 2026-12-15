@@ -30,8 +30,9 @@ def lapa_fan_grafiks():
             if d not in r["kd"]:
                 return '<span class="fn-tuks">·</span>'
             pret, majas = r["kd"][d]
-            return (f'<span class="fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}"'
-                    f'{" style=opacity:.45" if d < ned["sodien"] else ""}>{"" if majas else "@"}{e(pret)}</span>')
+            kl, t, sup = fan_op_papildu(r["k"], d, r["kd"])                # (v1.1.118) B2B, modeļa sagaidāmie vārti
+            return (f'<span class="fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}" title="{e(t.lstrip(" ·"))}"'
+                    f'{" style=opacity:.45" if d < ned["sodien"] else ""}>{"" if majas else "@"}{e(pret)}{sup}</span>')
         return f
     kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b></div>', "l")]
     for d in ned["dienas"]:
@@ -44,4 +45,6 @@ def lapa_fan_grafiks():
     st.markdown('<div class="fn-piez">● / green underline – light night (≤ 7 games): most fantasy teams have open lineup slots. '
                 + ("Colour – opponent for goalies: green scores few goals, red scores many. " if vart else
                    "Colour – opponent for skaters: green allows many goals, red allows few. ")
-                + "@ – away game. Regular-season games, NHL (Eastern) dates.</div>", unsafe_allow_html=True)
+                + "@ – away game. <b>B2B</b> – back-to-back (played the day before: tired legs, often the backup goalie). "
+                "Gold outline – our model expects this team to score 3.4+ goals (shown once the game's prediction is out, usually the day before). "
+                "Regular-season games, NHL (Eastern) dates.</div>", unsafe_allow_html=True)
