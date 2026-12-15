@@ -128,7 +128,10 @@ def lapa_fan_celvedis():
          "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players into the lineup day by day (a C/LW player takes the slot that "
          "leaves room for others). Shows usable starts, games stuck on the bench, open slots, the best adds for those slots and swap ideas. "
-         "Try changes: add or drop players and compare projected points before → after.", "Daily and before adding anyone."),
+         "Weekly matchup: projected final score against this week's opponent, your win chance, games left, open slots and goalie starts, "
+         "plus a day-by-day table with the running lead and the best adds for days with open slots. With an ESPN league the opponent and "
+         "points so far load by themselves; with a roster entered by hand tap Set opponent and add his players (points so far are optional). "
+         "Try changes: add or drop players and compare projected points before → after – the matchup updates too.", "Daily and before adding anyone."),
         ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. Search "
          "like the magnifier (a team name shows its roster), or start from Hot right now and Rising (ESPN rostered %). Tap any player's "
          "name in a table to open his card.", "When you are unsure about one player."),
