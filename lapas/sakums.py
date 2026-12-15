@@ -15,7 +15,9 @@ SAKUMS_CSS = """<style>
   transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
 [class*="st-key-sk_k_"]:hover { transform: translateY(-4px); border-color: var(--sk-kr, var(--d-c)); box-shadow: 0 18px 40px rgba(0,0,0,.35); }
 .st-key-sk_k_stats { --sk-kr: #22d3ee; } .st-key-sk_k_pred { --sk-kr: #a78bfa; } .st-key-sk_k_fan { --sk-kr: #fbbf24; }
-.sk-ik { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: var(--sk-kr);
+/* (v1.1.117) gaišajā motīvā teksta krāsa tumšāka (pogu fons paliek kā bija) */
+html.gaiss .st-key-sk_k_stats { --sk-tx: #0e7490; } html.gaiss .st-key-sk_k_pred { --sk-tx: #6d28d9; } html.gaiss .st-key-sk_k_fan { --sk-tx: #b45309; }
+.sk-ik { width: 58px; height: 58px; border-radius: 18px; display: grid; place-items: center; color: var(--sk-tx, var(--sk-kr));
   background: color-mix(in srgb, var(--sk-kr) 16%, transparent); }
 .sk-ik svg { width: 30px; height: 30px; }
 .sk-v { font: 800 28px 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -.02em; color: var(--d-t); margin: 18px 0 6px; }
@@ -44,10 +46,10 @@ SAKUMS_CSS = """<style>
 .sk-ik { position: absolute; top: 24px; right: 24px; width: 48px !important; height: 48px !important; border-radius: 14px !important; }
 .sk-ik svg { width: 24px !important; height: 24px !important; }
 .sk-tg { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; padding: 6px 10px;
-  border-radius: 99px; color: var(--sk-kr); background: color-mix(in srgb, var(--sk-kr) 14%, transparent); border: 1px solid color-mix(in srgb, var(--sk-kr) 40%, transparent); }
+  border-radius: 99px; color: var(--sk-tx, var(--sk-kr)); background: color-mix(in srgb, var(--sk-kr) 14%, transparent); border: 1px solid color-mix(in srgb, var(--sk-kr) 40%, transparent); }
 .sk-tg svg, .sk-li svg { width: 12px; height: 12px; vertical-align: -1px; }
 .sk-nm { font-size: 12px; font-weight: 800; letter-spacing: .14em; color: var(--d-d); text-transform: uppercase; margin-top: 18px; }
-.sk-v { color: var(--sk-kr) !important; margin: 2px 0 8px !important; font-size: 30px !important; }
+.sk-v { color: var(--sk-tx, var(--sk-kr)) !important; margin: 2px 0 8px !important; font-size: 30px !important; }
 .sk-perf { position: relative; margin: 18px -24px 14px; border-top: 2px dashed color-mix(in srgb, var(--sk-kr) 35%, transparent); }
 .sk-perf::before, .sk-perf::after { content: ""; position: absolute; top: -14px; width: 26px; height: 26px; border-radius: 50%; background: var(--d-fons, #05093a); }
 .sk-perf::before { left: -13px; } .sk-perf::after { right: -13px; }
@@ -227,7 +229,7 @@ PRICING_CSS = """<style>
 .pc-tb th, .pc-tb td { padding: 12px 16px; border-bottom: 1px solid var(--d-b); text-align: center; }
 .pc-tb th:first-child, .pc-tb td:first-child { text-align: left; }
 .pc-tb thead th { font-size: 12px; letter-spacing: .12em; color: var(--d-d); font-weight: 800; background: color-mix(in srgb, var(--d-c) 5%, var(--d-galva)); }
-.pc-tb thead th.p { color: #fbbf24; } .pc-tb td.p { background: rgba(251,191,36,.05); }
+.pc-tb thead th.p { color: #fbbf24; } html.gaiss .pc-tb thead th.p { color: #b45309; } .pc-tb td.p { background: rgba(251,191,36,.05); }
 .pc-tb th small { display: block; font-size: 10px; letter-spacing: .08em; color: var(--d-c); margin-top: 2px; }
 .pc-tb tr.gr td { font-size: 11px; font-weight: 800; letter-spacing: .14em; color: var(--d-c); text-transform: uppercase; background: color-mix(in srgb, var(--d-c) 5%, var(--d-galva)); }
 .pc-tb .y { color: #34d399; font-weight: 800; } .pc-tb .y svg { width: 16px; height: 16px; vertical-align: -3px; } .pc-tb .n { color: var(--d-d); opacity: .5; } .pc-tb .pt { color: var(--d-d); font-size: 12.5px; }
