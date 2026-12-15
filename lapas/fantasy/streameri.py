@@ -192,7 +192,7 @@ def fan_sakuma_overview_html():
     if not h:
         h = '<div class="fn-tuks">None of your goalies or free agents are confirmed yet.</div>'
     href = iekseja_saite("goalie-streams")
-    return (f'<div class="fn-sgo"><div class="fn-sgo-h"><span class="ik">G</span><div class="t"><b>Starting goalies {e(dien)}</b>'
+    return (f'<div class="fn-sgo"><div class="fn-sgo-h"><div class="t"><b>Starting goalies {e(dien)}</b>'
             f'<small><b class="sk">{apst}/{2 * len(speles)}</b> confirmed{" · checked " + e(parb) if parb else ""}</small></div>'
             f'<a class="nav-a fn-sgo-a" data-nav="u:goalie-streams" href="{e(href)}" target="_blank" rel="noopener">All games ›</a></div>'
             f'{h}</div>')
