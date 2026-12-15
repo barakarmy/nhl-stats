@@ -250,6 +250,13 @@ html:not(.gaiss) .iest-pan { background: #0c1366; } html.gaiss .iest-pan { backg
 .iest-skats { display: none; } .iest-pan.skar .iest-skats { display: flex; }
 .iest-pan:not(.skar) .iest-dat { display: block; } .iest-dat { display: none; font-size: 12px; color: var(--nav-t); line-height: 1.4; padding-top: 10px; border-top: 1px solid var(--nav-mala); }
 .iest-poga svg { width: 19px; height: 19px; }
+.adm-cips { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px; font: 800 10.5px 'Inter', sans-serif; letter-spacing: .1em;
+  text-transform: uppercase; color: #fbbf24; background: rgba(251,191,36,.13); border: 1px solid rgba(251,191,36,.35); }
+html.gaiss .adm-cips { color: #b45309; background: rgba(251,191,36,.16); }
+.iest-konts > span b { color: #fbbf24; font-weight: 800; }
+.iest-iziet { flex: none; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t-akt); font: 700 12.5px 'Inter', sans-serif;
+  padding: 7px 12px; border-radius: 10px; cursor: pointer; }
+.iest-iziet:hover { background: rgba(248,113,113,.14); border-color: rgba(248,113,113,.45); color: #f87171; }
 @media (max-width: 640px) { .iest-pan { left: 12px; right: 12px !important; width: auto; }
   .iest-skats { flex-wrap: wrap; } .iest-skats > span { flex: 1 1 100%; } .iest-skats .iest-seg { flex: 1 1 100%; } .iest-skats .iest-seg button { flex: 1; } }
 .kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }
@@ -471,7 +478,11 @@ def augseja_josla(aktiva):
                                 st.page_link(p, label=rec[1])
             st.markdown(f'<div class="izv-atj">{_atjaunots_html(True)}</div>', unsafe_allow_html=True)
         with st.container(key="navlab"):
-            st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}<span class="tema-vieta"></span>'
+            _plans = lietotaja_plans()                     # (v1.1.88) konts: Settings panelī "Signed in · plāns" + Log out; adminam – čips joslā
+            _plans_nos = {"full": "Full access", "admin": "Admin"}.get(_plans, PLANU_NOSAUKUMI.get(_plans, _plans))
+            _adm_cips = '<span class="adm-cips" title="Signed in as admin">Admin</span>' if _plans == "admin" else ""
+            st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}{_adm_cips}'
+                        f'<span class="tema-vieta" data-plans="{_html.escape(_plans)}" data-plans-nos="{_html.escape(_plans_nos)}"></span>'
                         f'<span class="izv-poga" tabindex="0" role="button" aria-label="Izvēlne" aria-expanded="false">{IZV_POGA_SVG}</span>'
                         f'<div class="izv-fons"></div></div>', unsafe_allow_html=True)
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
@@ -918,6 +929,8 @@ IZVELNES_SKRIPTS = """
     if (!p) {
       p = d.createElement('div'); p.id = 'nhl-iest'; p.className = 'iest-pan'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'Settings');
       p.innerHTML = '<div class="iest-gal"><span>Settings</span><button type="button" class="iest-x" aria-label="Close">×</button></div>'
+        + '<div class="iest-r iest-konts"><span>Signed in<small class="iest-plans"></small></span>'
+        + '<button type="button" class="iest-iziet">Log out</button></div>'
         + '<div class="iest-r"><span>Theme</span><div class="iest-seg" data-k="nhl_motivs"><button type="button" data-v="tumss">Dark</button>'
         + '<button type="button" data-v="gaiss">Light</button></div></div>'
         + '<div class="iest-r"><span>Table swipe hint<small>On phones a wide table slides once to show there are more columns</small></span>'
@@ -929,6 +942,8 @@ IZVELNES_SKRIPTS = """
       d.body.appendChild(p);
     }
     p.classList.toggle('skar', skar());
+    var vt = d.querySelector('.st-key-topbar .tema-vieta'), pl = p.querySelector('.iest-plans');
+    if (vt && pl) pl.textContent = 'Plan: ' + (vt.getAttribute('data-plans-nos') || '–');
     p.querySelectorAll('.iest-seg').forEach(function (g) {
       var k = g.getAttribute('data-k'), v = k === 'nhl_motivs' ? (tumss() ? 'tumss' : 'gaiss') : lsGet(k, 'auto');
       g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('akt', b.getAttribute('data-v') === v); });
@@ -952,6 +967,14 @@ IZVELNES_SKRIPTS = """
     var p = t.closest('#nhl-iest');
     if (!p) { if (iestAtv()) iestAizvert(); return; }
     if (t.closest('.iest-x')) { iestAizvert(); return; }
+    if (t.closest('.iest-iziet')) {      // (v1.1.88) izrakstīties: aizmirst saglabāto pieteikšanos un atvērt to pašu lapu no jauna (jauna sesija → parole)
+      try {
+        var sk = d.createElement('script');          // komponenta iframe pats lapu pārlādēt nedrīkst – skripts lietotnes lapā
+        sk.textContent = "try{localStorage.removeItem('nhl_auth')}catch(e){};location.replace(location.pathname+location.search)";
+        d.body.appendChild(sk);
+      } catch (e) {}
+      return;
+    }
     var sb = t.closest('.iest-seg button');
     if (sb) {
       var k = sb.parentNode.getAttribute('data-k'); lsSet(k, sb.getAttribute('data-v'));
