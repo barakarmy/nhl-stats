@@ -72,14 +72,14 @@ def lapa_fan_maina():
     mani = [r["pid"] for r in ms[0]] if ms else []
     c = st.columns([1, 1], gap="medium")
     with c[0]:
-        st.markdown('<div class="fn-sar-v" style="color:#f87171">You give</div>', unsafe_allow_html=True)
+        st.markdown('<div class="fn-sar-v fn-sar-dod">You give</div>', unsafe_allow_html=True)
         opc_a = [k for k in mani if k in nosauk] or list(nosauk)
         if "fan_tr_a" in st.session_state:
             st.session_state["fan_tr_a"] = [k for k in st.session_state["fan_tr_a"] if k in opc_a]
         a_ids = [k for k in fan_mekl_lauks("fan_tr_a", "Search your roster" if mani else "Search for a player…",
                                             tikai=opc_a if mani else None) if k in opc_a]      # (v1.1.111) meklētājs kā lupai
     with c[1]:
-        st.markdown('<div class="fn-sar-v" style="color:#34d399">You get</div>', unsafe_allow_html=True)
+        st.markdown('<div class="fn-sar-v fn-sar-gut">You get</div>', unsafe_allow_html=True)
         opc_b = list(nosauk)
         part_ = None
         if d:
@@ -166,9 +166,9 @@ def lapa_fan_maina():
         f'<div class="fn-bar"><span>You give</span><div><i style="width:{a_ros / maxv * 100:.1f}%;background:#f87171"></i></div><b>{a_ros:.0f}</b></div>'
         f'<div class="fn-bar"><span>You get</span><div><i style="width:{b_ros / maxv * 100:.1f}%;background:#34d399"></i></div><b>{b_ros:.0f}</b></div>'
         '</div>', unsafe_allow_html=True)
-    st.markdown('<div class="fn-sar-v" style="color:#f87171">You give</div>'
+    st.markdown('<div class="fn-sar-v fn-sar-dod">You give</div>'
                 + fan_tabulas_ietvars(f'{gal}<tbody>{puse(a_ids, "s")}{fa_rinda if starpiba_n < 0 else ""}</tbody>')
-                + '<div class="fn-sar-v" style="color:#34d399">You get</div>'
+                + '<div class="fn-sar-v fn-sar-gut">You get</div>'
                 + fan_tabulas_ietvars(f'{gal}<tbody>{puse(b_ids, "z")}{fa_rinda if starpiba_n > 0 else ""}</tbody>'),
                 unsafe_allow_html=True)
 
