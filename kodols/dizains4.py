@@ -280,6 +280,18 @@ html.gaiss .mekl-inl .mekl-sar, html.gaiss .mekl-inl .mekl-lauks { background: #
 .mekl-inl.atv .mekl-sar { display: block; animation: meklSar .18s ease-out; }
 .mekl-inl.atv .mekl-sar:empty { display: none; }
 .mekl-inl { min-height: 46px; }
+/* (v1.1.111) lauks visā kolonnas platumā, virsraksts, izvēlētie spēlētāji (čipi) */
+.mekl-inl.pl { max-width: none; margin: 0 0 8px; }
+.mekl-virs { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); margin: 2px 0 6px; }
+.mekl-cipi { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.mekl-cip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 10px; font-size: 13px; max-width: 100%;
+  background: color-mix(in srgb, var(--d-c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-c) 30%, transparent); }
+.mekl-cip img { width: 18px; height: 18px; object-fit: contain; flex: none; }
+.mekl-cip b { font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.mekl-cip small { color: var(--d-d); font-size: 11.5px; white-space: nowrap; flex: none; }
+a.nav-a.mekl-cip-x { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; font-size: 17px; line-height: 1;
+  color: var(--d-d) !important; border-bottom: 0 !important; flex: none; }
+a.nav-a.mekl-cip-x:hover { background: rgba(248,113,113,.18); color: #f87171 !important; }
 @media (max-width: 760px) {
   .mekl-inl.atv::before { content: ''; position: fixed; inset: 0; z-index: 1000050; background: rgba(2,6,30,.55); }
   html.gaiss .mekl-inl.atv::before { background: rgba(11,31,74,.25); }
