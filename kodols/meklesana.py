@@ -56,8 +56,25 @@ def _mekl_cb():
         st.session_state["_mekl_uz"] = v
 
 
+# (v1.1.111) lapas meklētāji ar vairākiem spēlētājiem: session_state atslēga → izsaucamā funkcija pēc izmaiņas (vai None)
+MEKL_SARAKSTI = {"fan_try_in": None, "fan_try_out": None, "fan_man_sar": "_fan_manual_maina", "fan_tr_a": None, "fan_tr_b": None}
+
+
 def _mekl_iet(v):
     t_, _, k = v.partition(":")
+    if t_ == "s":                                             # "s:<atslēga>:+<id>" / "s:<atslēga>:-<id>"
+        atsl, _, r_ = k.partition(":")
+        if atsl in MEKL_SARAKSTI and r_[:1] in "+-" and r_[1:].isdigit():
+            baze = st.session_state.get(atsl)
+            if not baze and atsl == "fan_man_sar" and "fan_iest" in globals():       # saglabātais sastāvs (ja lauks vēl nav ielasīts)
+                baze = fan_iest().get("manual") or []
+            sar, v_ = [int(x) for x in (baze or [])], int(r_[1:])
+            sar = (sar + [v_]) if r_[0] == "+" and v_ not in sar else [x for x in sar if x != v_] if r_[0] == "-" else sar
+            st.session_state[atsl] = sar
+            f_ = MEKL_SARAKSTI[atsl]
+            if f_ and f_ in globals():
+                globals()[f_]()
+        return
     if t_ in ("p", "g") and k.isdigit():
         st.switch_page(PROFILS_SP, query_params={"id": k})
     elif t_ == "r" and k:
