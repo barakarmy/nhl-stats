@@ -79,7 +79,7 @@ def lapa_fan_vartsargi():
     ned = fan_nedela(nob)
 
     def sp(r):
-        return (f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><b>{e(r["name"])}</b>'
+        return (f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><b>{fan_vartsarga_saite(r["pid"], r["name"], "goalie-streams")}</b>'
                 f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
 
     def proj(r):
