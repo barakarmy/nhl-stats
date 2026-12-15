@@ -1089,6 +1089,22 @@ a.nav-a.fn-sgp, a.nav-a.fn-sgp:hover { border-bottom: 1px solid color-mix(in srg
   background: rgba(52,211,153,.18); color: var(--d-zals); }
 .fn-sgp .t { flex: 1; min-width: 0; } .fn-sgp .t b { display: block; font-size: 14.5px; } .fn-sgp .t small { display: block; font-size: 12.5px; color: var(--d-d); }
 .fn-sgp .ar { font-size: 22px; color: var(--d-zals); }
+.fn-sgo { margin: 12px 0 2px; padding: 12px 16px 8px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--d-zals) 35%, transparent);
+  background: color-mix(in srgb, var(--d-zals) 7%, transparent); }      /* (v1.1.125) Overview Starting goalies – variants C */
+.fn-sgo-h { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.fn-sgo-h .ik { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 900 14px 'Inter', sans-serif;
+  background: rgba(52,211,153,.18); color: var(--d-zals); }
+.fn-sgo-h .t { flex: 1; min-width: 0; } .fn-sgo-h .t b { display: block; font-size: 14.5px; } .fn-sgo-h .t small { display: block; font-size: 12.5px; color: var(--d-d); }
+.fn-sgo-h .t small b.sk { display: inline; font-size: 12.5px; color: var(--d-zals); }
+a.nav-a.fn-sgo-a, a.nav-a.fn-sgo-a:hover { flex: none; font-size: 12.5px; font-weight: 700; color: var(--d-zals) !important; text-decoration: none !important;
+  border: 1px solid color-mix(in srgb, var(--d-zals) 40%, transparent) !important; border-radius: 999px; padding: 4px 11px; }
+a.nav-a.fn-sgo-a:hover { background: color-mix(in srgb, var(--d-zals) 14%, transparent); }
+.fn-sgo-v { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--d-d); margin: 10px 0 2px; }
+.fn-sgo-r { padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--d-t) 8%, transparent); }
+.fn-sgo-v + .fn-sgo-r { border-top: 0; }
+.fn-sgo-r .n { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .fn-sgo-r .n .fn-lg { width: 16px; height: 16px; }
+.fn-sgo-r small { display: block; font-size: 12px; color: var(--d-d); margin-top: 1px; }
+.fn-sgo .fn-tuks { padding: 6px 0 4px; }
 .fn-gpz { flex: none; font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; cursor: help;
   color: #fbbf24; background: rgba(251,191,36,.12); }
 html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
