@@ -782,6 +782,7 @@ IZVELNES_SKRIPTS = """
   function meklKlik(e) {
     var t = e.target; if (!t || !t.closest) return;
     var m = meklEl(); if (!m) return;
+    if (t.closest('.pf-mekl')) { e.preventDefault(); meklAtvert(); return; }     // (v1.1.99) tukšās spēlētāja lapas poga "Search players"
     if (t.closest('.mekl-poga')) { e.preventDefault(); if (m.classList.contains('atv')) meklAizvert(); else meklAtvert(); return; }
     if (t.closest('.mekl-x')) { e.preventDefault(); meklAizvert(); return; }
     var it = t.closest('.mekl-it'); if (it) { e.preventDefault(); meklIet(it.getAttribute('data-k')); return; }
