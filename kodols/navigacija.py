@@ -44,7 +44,7 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "streamers": '<path d="M13 2.5 4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
     "goalie-streams": '<path d="M5 4h14v7.5a7 7 0 0 1-14 0z"/><path d="M5 9h14M9 4v13M15 4v13"/>',
     "my-team": '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.3 3.2-5.3 6.2-5.3s5.6 2 6.2 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.3c2.6-.3 4.6 1.4 5 4.2"/>',
-    "player-card": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="11" r="2.4"/><path d="M5.8 16.6c.5-1.7 1.7-2.6 3.2-2.6s2.7.9 3.2 2.6M14 10h4M14 13.5h4"/>',
+    "fantasy-card": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="11" r="2.4"/><path d="M5.8 16.6c.5-1.7 1.7-2.6 3.2-2.6s2.7.9 3.2 2.6M14 10h4M14 13.5h4"/>',
     "trade-analyzer": '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
     "trade-targets": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     "weekly-schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
@@ -74,7 +74,7 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "streamers": "Most games and soft opponents this week",
     "goalie-streams": "Projected starts and confirmed starters",
     "my-team": "Lineup by day, open slots, best adds",
-    "player-card": "Season, 30 and 14 days, trend, signals",
+    "fantasy-card": "Season, 30 and 14 days, trend, signals",
     "trade-targets": "Goals vs expected goals – who is due",
     "trade-analyzer": "Rest-of-season value of both sides",
 }
