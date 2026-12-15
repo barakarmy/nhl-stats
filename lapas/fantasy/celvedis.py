@@ -114,7 +114,7 @@ def lapa_fan_celvedis():
          "streamers, goalie starts and trade targets. With your team set up – also your week.", "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players (by FP/G) into the lineup day by day. Shows usable starts, games stuck "
          "on the bench, open slots and which free agents fill those slots best, plus drop / add swap ideas.", "Daily and before adding anyone."),
-        ("My team", "Fantasy card", "player-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. "
+        ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. "
          "Tap any player's name in a table to open it.", "When you are unsure about one player."),
         ("Pickups", "Waiver wire", "waivers", "The best free agents with your scoring. With an ESPN league – only players not taken in your "
          "league; otherwise players rostered in few ESPN leagues (≤ 40% by default).", "Long-term adds."),
