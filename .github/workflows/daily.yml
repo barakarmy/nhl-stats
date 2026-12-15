@@ -79,6 +79,11 @@ jobs:
         continue-on-error: true
         run: python metieni.py --bloketi --aktiva --max 300
 
+      - name: Faceoffs for fantasy (FOW)
+        # papildina sezonas/iemetieni.csv spēlēm, kurām to vēl nav (pirmajā reizē – visai sezonai, ~2 palaišanas; pēc tam tikai jaunās)
+        continue-on-error: true
+        run: python metieni.py --iemetieni --aktiva --max 400
+
       - name: On-ice stats from NHL shift charts (CF/60, xGF/60, 5v5 TOI)
         # sezonas/onice.csv: katram spēlētājam un spēlei – kas notika, kamēr viņš bija laukumā (pirmajā reizē – visai sezonai)
         continue-on-error: true
