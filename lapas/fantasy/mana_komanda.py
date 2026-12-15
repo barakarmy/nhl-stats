@@ -761,6 +761,7 @@ def lapa_fan_komanda():
           ("Open slots", str(sum(brivas.values())), br_dienas or "lineup full every day"),
           ("Projected points", f'{rez["proj"]:.1f}', (f"#{viet[0]} of {viet[1]} in your league · avg {viet[2]:.1f}" if viet else avots)),
           ("Roster", str(len(rindas)), f'{sum(1 for r in rindas if r["out"])} injured / IR · {sum(1 for r in rindas if r["varts"])} goalies')]
+    st.markdown(fan_sovakar_html(fan_sovakar_bridinajumi(rindas, rez, kand)) if nob == 0 else "", unsafe_allow_html=True)    # (v1.1.118)
     st.markdown(f'<div class="fn-ka" style="margin:4px 0 10px">{e(avots)}</div><div class="fn-g4">' + "".join(
         f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{n_}</div><div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp)
         + "</div>", unsafe_allow_html=True)
@@ -820,6 +821,78 @@ def lapa_fan_komanda():
                     unsafe_allow_html=True)
 
 
+# ---------------------------------------------------------------- (v1.1.118) šovakar – brīdinājumi
+def fan_sovakar_bridinajumi(rindas, rez, kand=None):
+    """Šī vakara (ET) brīdinājumi: [(līmenis "s"/"o"/"z"/"i", HTML)]. ESPN – salīdzina ar īsto sastāvu ESPN (r["slots"]):
+    spēlē, bet ESPN uz soliņa; ESPN sastāvā, bet nespēlē / traumēts; vārtsargs nesāks; brīvās vietas → labākais papildinājums šovakar."""
+    e = _html.escape
+    ned = rez["ned"]
+    d0 = ned["sodien"]
+    if d0 not in rez["dienas"]:
+        return []
+    sak = _fan_sakuma_vartsargi(VERSIJA)
+    espn = any(r.get("slots") for r in rindas)
+    out = []
+    nosauk = lambda r: fan_karte_saite(r["pid"], r["name"], "my-team")      # noqa: E731
+    sakt, trau, sol_b = [], [], []                                      # (v1.1.118) apvienoti pa veidiem – viena rinda katram
+    for r in rindas:
+        st_, pr = rez["sunas"].get(r["pid"], {}).get(d0, ("", ""))
+        sl = r.get("slots")
+        akt = sl not in (None, "BE", "IR")
+        if r["varts"]:
+            if not st_ or st_ == "OUT":
+                continue
+            info = sak.get((d0, r["team"]))
+            if info and info[1].lower().startswith("confirm"):
+                if info[0] == r["name"]:
+                    out.append(("z", f'{nosauk(r)} <small>({e(pr)})</small> is the <b>confirmed</b> starter tonight'))
+                else:
+                    out.append(("s", f'{nosauk(r)} <b>will not start</b> tonight – {e(info[0])} confirmed for {e(r["team"])}'))
+            elif st_ == "NS":
+                out.append(("o", f'{nosauk(r)} is <b>not expected to start</b> tonight ({e(pr)}) – starter not confirmed yet'))
+            continue
+        if r["out"] and akt and st_:
+            trau.append(f'{nosauk(r)} <small>({e(FAN_STATUSS.get(str(r["statuss"]), (str(r["statuss"]),))[0])})</small>')
+        elif espn and st_ == "S" and sl == "BE":
+            sakt.append(f'{nosauk(r)} <small>({e(pr)})</small>')
+        elif st_ == "B":
+            sol_b.append(f'{nosauk(r)} <small>({e(pr)})</small>')
+    if sakt:
+        out.append(("s", f'<b>Start {len(sakt)}</b> – they play tonight but sit on your ESPN bench: ' + ", ".join(sakt)))
+    if trau:
+        out.append(("s", '<b>Injured in your active lineup</b> – move to IR or the bench: ' + ", ".join(trau)))
+    if sol_b:
+        out.append(("i", f'{len(sol_b)} play{"s" if len(sol_b) == 1 else ""} tonight but every slot they fit is taken by better players: '
+                         + ", ".join(sol_b)))
+    if espn:
+        nesp = [r for r in rindas if not r["varts"] and r.get("slots") not in (None, "BE", "IR")
+                and not rez["sunas"].get(r["pid"], {}).get(d0)]
+        if nesp and sakt:
+            out.append(("o", "Not playing tonight but in your active lineup: " + ", ".join(nosauk(r) for r in nesp[:6])))
+    brv = rez["brivas"].get(d0, 0)
+    if brv:
+        lab = ""
+        if kand is not None and not kand.empty:
+            kd = ned["kom"]
+            sod = [(r, kd[r.team][d0]) for r in kand.itertuples() if d0 in kd.get(r.team, {})
+                   and any(rez["brivas_poz"].get(d0, {}).get(k, 0) > 0 for k in fan_elig_no_poz(r.pos) if k != "G")]
+            if sod:
+                r_, (pret, maj) = sod[0]
+                lab = (f' – best add tonight: {fan_karte_saite(r_.player_id, r_.name, "my-team")} '
+                       f'<small>({e(r_.team)} {"vs" if maj else "@"} {e(pret)} · {r_.fpx:.2f} FP/G)</small> {fan_try_poga(r_.player_id)}')
+        out.append(("o", f'<b>{brv} open slot{"s" if brv != 1 else ""}</b> tonight{lab}'))
+    sec = {"s": 0, "o": 1, "i": 2, "z": 3}
+    return sorted(out, key=lambda x: sec[x[0]])
+
+
+def fan_sovakar_html(br):
+    if not br:
+        return ""
+    ik = {"s": "!", "o": "•", "i": "i", "z": "✓"}
+    return ('<div class="fn-sov"><div class="fn-sov-v">Tonight</div>' + "".join(
+        f'<div class="fn-sov-r {lv}"><i>{ik[lv]}</i><span>{h}</span></div>' for lv, h in br) + "</div>")
+
+
 # ---------------------------------------------------------------- Overview bloks "Your week"
 def fan_tava_nedela_bloks():
     """Overview augšā, ja komanda iestatīta: starti, brīvās vietas, prognoze (+ vieta līgā), labākās 3 izmaiņas."""
@@ -866,7 +939,8 @@ def fan_tava_nedela_bloks():
             if lp_ is not None:
                 with st.container(key="fn_saite_tava"):
                     st.page_link(lp_, label="My team ›")
-        st.markdown('<div class="fn-g4 fn-g3">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{e(n_)}</div>'
+        st.markdown(fan_sovakar_html(fan_sovakar_bridinajumi(rindas, rez, kand)) +            # (v1.1.118) šovakar
+                    '<div class="fn-g4 fn-g3">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{e(n_)}</div>'
                     f'<div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp) + "</div>"
                     + (f'<div class="fn-sar-v">Moves for you <span>· extra projected points this week</span></div>{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
                     unsafe_allow_html=True)
