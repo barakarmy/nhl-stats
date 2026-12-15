@@ -1105,6 +1105,10 @@ a.nav-a.fn-sgo-a:hover { background: color-mix(in srgb, var(--d-zals) 14%, trans
 .fn-sgo-r .n { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .fn-sgo-r .n .fn-lg { width: 16px; height: 16px; }
 .fn-sgo-r small { display: block; font-size: 12px; color: var(--d-d); margin-top: 1px; }
 .fn-sgo .fn-tuks { padding: 6px 0 4px; }
+.fn-ov-sg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0 0 14px; align-items: stretch; }   /* (v1.1.127) */
+.fn-ov-sg .fn-g4.fn-g22 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+.fn-ov-sg .fn-sgo { margin: 0; }
+@media (max-width: 900px) { .fn-ov-sg { grid-template-columns: 1fr; } }
 .fn-gpz { flex: none; font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; cursor: help;
   color: #fbbf24; background: rgba(251,191,36,.12); }
 html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
