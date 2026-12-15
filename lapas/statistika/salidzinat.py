@@ -519,7 +519,7 @@ def lapa_salidzinat():
                     for v in ("Mājās", "Izbraukumā"):
                         st.button(ETIKETES.get(v, v), key=f"slva_{v}", type="primary" if v == va else "secondary", on_click=_sl_tog, args=("sl_va", v))
     kx_ = speles_koeficienti(home, away)                  # koeficienti nākamajai spēlei starp šīm komandām (ja ir)
-    if kx_ is not None:
+    if kx_ is not None and ir_funkcija("tirgus"):        # (v1.1.87) bukmeikeru koeficienti – tikai admin
         st.markdown(koef_bloks_html(kx_, ielasit_koef(VERSIJA)[1]), unsafe_allow_html=True)
     with st.container(key="sl_per"):                       # pēdējās 5 / 10 / savstarpējās: vienlaikus ieslēgta viena; neviena = visa sezona
         for p in SL_LOGI:
