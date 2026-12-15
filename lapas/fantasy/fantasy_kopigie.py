@@ -767,7 +767,8 @@ html.gaiss .fn-tw.tb-wrap.tb-vel { box-shadow: inset -30px 0 20px -20px rgba(11,
 .fn-tb td:first-child .fn-pc:not(:has(.fn-ft)) { min-width: 64px; }        /* komandas šūna (Schedule) – pretinieki nesaplūst ar komandu */
 .fn-nr { display: flex; align-items: center; gap: 6px; min-width: 0; } .fn-nr > b { min-width: 0; flex: 0 1 auto; }
 .fn-nr > .fn-st { flex: none; margin-left: 0; }
-.fn-tb th .tip { text-decoration: none; border-bottom: 1px dotted currentColor; padding-bottom: 1px; }
+.fn-tb th .tip { text-decoration: none; cursor: help; }      /* (v1.1.98) bez pasvītrojuma – kā statistikas tabulās */
+.fn-tb th .tip:hover, .fn-tb th .tip:focus { color: var(--d-t); }
 .fn-tb th .tip .bubble, .fn-st .bubble { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 12.5px; white-space: normal; text-align: left; }
 @media (hover: hover) and (min-width: 901px) {
   .fn-tb th .tip .bubble { bottom: auto; top: 100%; margin: 6px 0 0; left: auto; right: 0; transform: none; }
