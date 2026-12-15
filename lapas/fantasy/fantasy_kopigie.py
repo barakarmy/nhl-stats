@@ -833,6 +833,7 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-bar > div { height: 12px; border-radius: 99px; background: rgba(148,163,184,.14); overflow: hidden; } .fn-bar i { display: block; height: 100%; border-radius: 99px; }
 .fn-bar b { color: var(--d-t); text-align: right; font-size: 15px; }
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
+.fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }    /* (v1.1.99) paskaidrojums zem "Moves for you" */
 .fn-g4.fn-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 [class*="st-key-fn_karte_lapa"] .fn-kh { margin-top: 6px; }
 .st-key-fn_vietas [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 8px !important; }
@@ -878,6 +879,10 @@ div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[rol
   .fn-tb { font-size: 12px; } .fn-tb td:first-child .fn-pc:has(.fn-ft) { width: 150px; max-width: 150px; } .fn-tb .fn-ft { width: 30px; height: 30px; } .fn-ft-l { width: 60px; height: 60px; } .fn-kv { font-size: 22px; }
   .fn-kt td, .fn-kt th { padding: 6px 5px; } .fn-kt th:first-child, .fn-kt td:first-child { padding-left: 8px; white-space: normal; min-width: 92px; }
   .fn-kh { margin-top: 0; gap: 12px; } .fn-g4.fn-g3 { grid-template-columns: 1fr 1fr; }
-  .fn-mv { grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr); } .fn-mv > .fn-pl { grid-column: 1 / -1; justify-self: start; }
+  /* (v1.1.99) telefonā Drop un Add viens zem otra, pilni vārdi; punkti labajā pusē */
+  .fn-mv { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "d p" "a p"; row-gap: 4px; }
+  .fn-mv > .fn-nm:first-child { grid-area: d; } .fn-mv > .fn-ar { display: none; } .fn-mv > .fn-nm:nth-child(3) { grid-area: a; }
+  .fn-mv > .fn-pl { grid-area: p; grid-column: auto; justify-self: end; align-self: center; }
+  .fn-mv .fn-nm b { white-space: normal; overflow: visible; }
 }
 </style>"""
