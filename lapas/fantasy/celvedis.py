@@ -108,7 +108,8 @@ def lapa_fan_celvedis():
         '<li><b>My team:</b> who fits your lineup each day. <b>TRY</b> any add or <b>DROP</b> any player to see how your week changes – '
         'nothing changes in your league.</li>'
         '<li><b>Before the waiver deadline:</b> Waiver wire (sort by "Ice time rising" to beat others to a bigger role) and Streamers.</li>'
-        '<li><b>Evening:</b> Goalie streams and the Tonight box – confirmed starters update before games.</li></ul></div>'
+        '<li><b>Evening:</b> Starting goalies (the green button on Overview or the top of Goalie streams) – every game\'s starters with ✓ Confirmed / '
+        'Likely, updated every 30 minutes before games – plus the Tonight box for your own goalies.</li></ul></div>'
         '</div>', unsafe_allow_html=True)
     lp = fan_lapa_pec_url("my-team")
     if lp is not None:
@@ -120,7 +121,8 @@ def lapa_fan_celvedis():
     lapas = [
         ("Overview", "Fantasy overview", "fantasy", "The whole week on one screen. With your team set up: Tonight alerts, usable starts, open "
          "slots, projected points and up to three Moves for you (+points this week, IN / OUT, Try ›). Below: games tonight, light nights, "
-         "4-game teams, best pickups, streamers, goalie starts and trade targets.", "Daily, first stop."),
+         "4-game teams, the Starting goalies button (how many are confirmed), best pickups, streamers, goalie streams and trade targets.",
+         "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players into the lineup day by day (a C/LW player takes the slot that "
          "leaves room for others). Shows usable starts, games stuck on the bench, open slots, the best adds for those slots and swap ideas. "
          "Try changes: add or drop players and compare projected points before → after.", "Daily and before adding anyone."),
@@ -132,12 +134,13 @@ def lapa_fan_celvedis():
          "players whose role just grew.", "Long-term adds."),
         ("Pickups", "Streamers", "streamers", "Free agents whose teams play the most games and the softest opponents this week – pick up for a few "
          "days, then drop. Opponent chips show B2B and games our model expects to be high-scoring.", "Start of the week and before light nights."),
-        ("Pickups", "Goalie streams", "goalie-streams", "Goalies on waivers with the most projected starts (confirmed starters count as a "
-         "sure start) and easy opponents.", "Evening before games."),
+        ("Pickups", "Goalie streams", "goalie-streams", "On top – Starting goalies: every game tonight with both teams' starters, "
+         "✓ Confirmed / Likely / Projected, the time it was confirmed and whether the goalie is yours or a free agent. Below – goalies on "
+         "waivers with the most projected starts (a confirmed start counts as a sure one) and easy opponents.", "Evening before games."),
         ("Trade", "Buy low · Sell high", "trade-targets", "Rostered players scoring far below (buy) or above (sell) what their chances are worth "
          "(G − xG, shooting %, PDO).", "When planning a trade."),
         ("Trade", "Trade analyzer", "trade-analyzer", "Search players for both sides (yours on the left, your league's on the right or one "
-         "trade partner's roster). Compares rest-of-season value and what the trade does to your lineup; in uneven trades the open spot is "
+         "trade partner's roster – pick him under You get). Compares rest-of-season value and what the trade does to your lineup; in uneven trades the open spot is "
          "filled with the best free agent.", "Before you accept or send a trade."),
         ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two: light nights, easy and tough "
          "opponents, back-to-backs and games our model expects to be high-scoring. Tap a game for details.",
@@ -182,6 +185,10 @@ def lapa_fan_celvedis():
         ('<span class="fn-op">BOS<sup>B2B</sup></span>', "Back-to-back – the team also played the day before."),
         ('<span class="fn-op hx">BOS</span>', "Gold outline – our model expects 3.4+ goals for this team (shown once the game's prediction is out, "
          "usually the day before). Tap or hover any game chip for its details."),
+        ('<span class="fn-op apst">BOS ✓</span>', "Goalie streams: this goalie is the confirmed starter in that game."),
+        ('<span class="fn-op cits">BOS</span>', "Goalie streams: another goalie is confirmed for that game – he will not start."),
+        ('<span class="fn-sgs ok">✓ Confirmed</span> <span class="fn-sgs lk">Likely</span> <span class="fn-sgs pr">Projected</span>',
+         "Starting goalies: announced / expected but not confirmed / no report yet – our guess from his share of the last 10 starts."),
         ('<span class="fn-ro st">BOS</span>', "My team: he starts – fits an open lineup slot that day."),
         ('<span class="fn-ro bn">BOS</span>', "My team: he plays but sits on the bench – no open slot."),
         ('<span class="fn-ro ns">BOS</span>', "My team: goalie not expected to start."),
@@ -215,7 +222,8 @@ def lapa_fan_celvedis():
          "roster by hand instead."),
         ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand (search by name or team) and set your scoring with the Scoring button. Free agents are then "
          "judged by ESPN rostered % (≤ 40% by default) instead of your own league."),
-        ("When does the data update?", "Stats and ESPN rostered % – every morning; confirmed goalies – before games. "
+        ("When does the data update?", "Stats and ESPN rostered % – every morning; starting goalies – every 30 minutes before games "
+         "(refresh the page to see the latest). "
          "Stats run through yesterday's games."),
         ("My team is gone", "With Pro (☁ Synced in Team settings) your team is saved to your account – sign in with the same password. "
          "Without it, settings live in your browser: a different browser or phone, private mode or clearing site data starts from zero – "
