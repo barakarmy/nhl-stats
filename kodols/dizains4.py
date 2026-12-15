@@ -337,6 +337,14 @@ a.nav-a.kal-gaida { animation: kalGaida .9s ease-in-out infinite; }
 .pf-c.trauma { background: rgba(239,68,68,.16); color: #f87171; border-color: transparent; }
 .pf-c.ser { background: rgba(251,146,60,.16); color: #fb923c; border-color: transparent; }
 .pf-c.nak { background: transparent; }
+/* (v1.1.117) gaišajā motīvā – iekļautās (style="color:…"; React tās pārraksta kā rgb(…)) spilgtās krāsas tumšākas, lai uz balta fona lasās */
+html.gaiss [style^="color: rgb(52, 211, 153)"], html.gaiss [style*="; color: rgb(52, 211, 153)"], html.gaiss [style^="color:#34d399"] { color: #047857 !important; }
+html.gaiss [style^="color: rgb(248, 113, 113)"], html.gaiss [style*="; color: rgb(248, 113, 113)"], html.gaiss [style^="color:#f87171"] { color: #b91c1c !important; }
+html.gaiss [style^="color: rgb(251, 191, 36)"], html.gaiss [style*="; color: rgb(251, 191, 36)"], html.gaiss [style^="color:#fbbf24"] { color: #b45309 !important; }
+html.gaiss [style^="color: rgb(251, 146, 60)"], html.gaiss [style*="; color: rgb(251, 146, 60)"], html.gaiss [style^="color:#fb923c"] { color: #c2410c !important; }
+html.gaiss [style^="color: rgb(34, 211, 238)"], html.gaiss [style*="; color: rgb(34, 211, 238)"], html.gaiss [style^="color:#22d3ee"] { color: #0e7490 !important; }
+html.gaiss [style^="color: rgb(167, 139, 250)"], html.gaiss [style*="; color: rgb(167, 139, 250)"], html.gaiss [style^="color:#a78bfa"] { color: #6d28d9 !important; }
+html.gaiss .pf-c.rost { color: #6d28d9; } html.gaiss .pf-c.trauma { color: #b91c1c; } html.gaiss .pf-c.ser { color: #c2410c; } html.gaiss .pf-c.num { color: #0e7490; }
 .pf-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 12px; }
 .pf-h b { font: 800 17px 'Plus Jakarta Sans', 'Inter', sans-serif; color: var(--d-t); letter-spacing: -.01em; }
 .pf-h span { font-size: 12.5px; color: var(--d-d); }
@@ -362,6 +370,7 @@ a.nav-a.kal-gaida { animation: kalGaida .9s ease-in-out infinite; }
   background: rgba(148,163,184,.14); color: var(--d-t); }
 .pf-verd.karsts { background: rgba(251,146,60,.16); color: #fb923c; }
 .pf-verd.auksts { background: rgba(34,211,238,.14); color: var(--d-c); }
+html.gaiss .pf-verd.karsts { color: #c2410c; } html.gaiss .pf-verd.auksts { color: #0e7490; }
 .pf-bar { display: grid; grid-template-columns: 76px 1fr 46px; align-items: center; gap: 10px; margin: 8px 0; }
 .pf-bar span { font-size: 12.5px; font-weight: 700; color: var(--d-d); text-transform: uppercase; letter-spacing: .08em; }
 .pf-bar i { display: block; height: 14px; border-radius: 99px; min-width: 4px; }
