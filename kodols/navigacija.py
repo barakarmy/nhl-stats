@@ -801,6 +801,13 @@ IZVELNES_SKRIPTS = """
   function meklAizvert() { var m = meklEl(); if (m && m.classList.contains('atv')) { m.classList.remove('atv'); var i = m.querySelector('.mekl-in'); if (i) i.blur(); } }
   function meklIet(k) { meklAizvert(); var m = meklEl(); if (m) { m.querySelector('.mekl-in').value = ''; } navIet(k); }
   // (v1.1.109) lapas meklētājs (.mekl-inl, piem. Fantasy card): tāds pats saraksts kā lupai; komanda → sastāvs; spēlētājs → data-uz + id
+  // (v1.1.110) telefonā atvērts lapas meklētājs paceļas joslas vietā (kā lupa); saraksta augstums – līdz tastatūrai (visualViewport)
+  function inlVh() {
+    var vv = w.visualViewport, h = vv ? vv.height : w.innerHeight;
+    d.querySelectorAll('.mekl-inl.atv').forEach(function (x) { x.style.setProperty('--mekl-vh', Math.round(h) + 'px'); });
+  }
+  function inlAtv(mi) { mi.classList.add('atv'); inlVh(); }
+  if (w.visualViewport && !w.__nhlInlVv) { w.__nhlInlVv = 1; w.visualViewport.addEventListener('resize', inlVh); }
   function inlIet(mi, k) {
     var inp = mi.querySelector('.mekl-in'), t_ = k.split(':')[0], id = k.slice(t_.length + 1);
     if (t_ === 't') {
@@ -814,10 +821,13 @@ IZVELNES_SKRIPTS = """
     var t = e.target; if (!t || !t.closest) return;
     var mi = t.closest('.mekl-inl');
     d.querySelectorAll('.mekl-inl.atv').forEach(function (x) { if (x !== mi) x.classList.remove('atv'); });
+    if (mi && t === mi) {                    // (v1.1.110) klikšķis uz aptumšotā fona (telefonā) – aizver
+      e.preventDefault(); mi.classList.remove('atv'); var ib = mi.querySelector('.mekl-in'); if (ib) ib.blur(); return;
+    }
     if (mi) {
       var it_ = t.closest('.mekl-it'); if (it_) { e.preventDefault(); inlIet(mi, it_.getAttribute('data-k')); return; }
       if (t.closest('.mekl-x')) { e.preventDefault(); var i_ = mi.querySelector('.mekl-in'); i_.value = ''; meklZimet(mi); i_.focus(); return; }
-      if (t.closest('.mekl-in')) { mi.classList.add('atv'); meklZimet(mi); }
+      if (t.closest('.mekl-in')) { inlAtv(mi); meklZimet(mi); }
       return;
     }
     var m = meklEl(); if (!m) return;
@@ -834,7 +844,7 @@ IZVELNES_SKRIPTS = """
   }
   function meklIevade(e) {
     if (!(e.target && e.target.classList && e.target.classList.contains('mekl-in'))) return;
-    var mi = e.target.closest('.mekl-inl'); if (mi) { mi.classList.add('atv'); meklZimet(mi); return; }
+    var mi = e.target.closest('.mekl-inl'); if (mi) { inlAtv(mi); meklZimet(mi); return; }
     meklZimet();
   }
   function meklTaust(e) {
