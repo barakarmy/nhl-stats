@@ -595,6 +595,33 @@ def fan_tava_nedela_bloks():
 
 
 # ---------------------------------------------------------------- lapa: Player card
+def _fan_karte_tuksa(df):
+    """(v1.1.101) Fantasy card bez izvēlēta spēlētāja: "Hot right now" (FP/G 14 dienās) un "Rising" (ESPN rostered % pieaugums 7 dienās)."""
+    e = _html.escape
+    d = df.copy()
+    d["gp14_"] = pd.to_numeric(d.get("l14_gp"), errors="coerce").fillna(0)
+    d["ros_"] = pd.to_numeric(d.get("rostered"), errors="coerce")
+    karsti = d[d["gp14_"] >= 4].sort_values("l14_fp", ascending=False).head(10)
+    augosi = d[d["delta7"].notna()].sort_values("delta7", ascending=False).head(10)
+
+    def _rinda(r, labais):
+        return (f'<div class="fn-hr">{fan_karte_saite(r.player_id, r.name, "player-card")}'
+                f'<small>{e(str(r.team))} · {e(FAN_POZ.get(r.pos, r.pos))}</small><b>{labais}</b></div>')
+    h1 = "".join(_rinda(r, f"{r.l14_fp:.2f} FP/G") for r in karsti.itertuples())
+    h2 = "".join(_rinda(r, f"+{r.delta7:.1f}%" + (f' <span>· {r.ros_:.0f}%</span>' if pd.notna(r.ros_) else ""))
+                 for r in augosi.itertuples())
+    st.markdown('<style>.fn-hg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:6px}'
+                '.fn-hk{border:1px solid var(--d-b, rgba(127,127,127,.25));border-radius:16px;padding:12px 14px}'
+                '.fn-hk h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--d-d)}'
+                '.fn-hr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;'
+                'border-top:1px solid var(--d-b, rgba(127,127,127,.15))}.fn-hr:first-of-type{border-top:0}'
+                '.fn-hr a{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fn-hr small{color:var(--d-d);font-size:12px}'
+                '.fn-hr b{font-variant-numeric:tabular-nums;white-space:nowrap}.fn-hr b span{color:var(--d-d);font-weight:500;font-size:12px}</style>'
+                '<div class="fn-hg">'
+                f'<div class="fn-hk"><h4>Hot right now · FP/G last 14 days</h4>{h1}</div>'
+                f'<div class="fn-hk"><h4>Rising · ESPN rostered, 7 days</h4>{h2}</div></div>', unsafe_allow_html=True)
+
+
 def lapa_fan_karte():
     fan_galva("Fantasy card", "Any skater – season, last 30 and 14 days, trend, this week's games and signals.")
     df = fan_speletaji()
@@ -604,11 +631,15 @@ def lapa_fan_karte():
     vis = {int(r.player_id): f"{r.name} ({r.team} · {FAN_POZ.get(r.pos, r.pos)})" for r in df.sort_values("name").itertuples()}
     p = str(st.query_params.get("p") or "")
     nokl = int(p) if p.isdigit() and int(p) in vis else st.session_state.get("fan_karte_pid")
+    if p.isdigit() and int(p) in vis and st.session_state.get("_fan_karte_p") != p:   # (v1.1.101) jauns ?p= (piem. no "Hot right now") → izvēlē
+        st.session_state["fan_karte_sel"] = int(p)
+        st.session_state["_fan_karte_p"] = p
     c = st.columns([2, 1])
     with c[0]:
         pid = st.selectbox("Player", list(vis), index=list(vis).index(nokl) if nokl in vis else None, format_func=lambda k: vis.get(k, str(k)),
                            placeholder="Type a player's name", key="fan_karte_sel")
     if pid is None:
+        _fan_karte_tuksa(df)
         return
     st.session_state["fan_karte_pid"] = pid
     with st.container(key="fn_karte_lapa"):
