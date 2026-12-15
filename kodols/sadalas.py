@@ -38,7 +38,7 @@ SADALAS = {
     "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
         "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
         "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
-        "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Player card (/player-card)
+        "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Fantasy card (/fantasy-card)
         "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
         "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
@@ -78,7 +78,7 @@ FUNKCIJAS = {
     # (v1.1.89) Pro: pilnas fantasy tabulas, My team / Player card / Trade analyzer, prognozes nākamajām dienām un detaļas ("kāpēc", visas varbūtības)
     "pro": {"full", "pro", "admin", "stats", "predictions", "fantasy"},
 }
-PRO_LAPAS = {"my-team", "player-card", "trade-analyzer"}
+PRO_LAPAS = {"my-team", "fantasy-card", "trade-analyzer"}
 # (v1.1.94) Pro cenas un sezona pricing lapai / sākumlapai (maini šeit)
 PRO_CENAS = {"sezona": "2027/28", "early": "$14.99", "season": "$24.99", "month": "$4.99",
              "atverts": False}       # True – Pro var nopirkt: "Get notified" vietā "Upgrade to Pro" (sākumlapā)
@@ -138,11 +138,11 @@ def pro_bloks(teksts):
 
 def pro_lapa(url=None):
     """(v1.1.89) Lapa, kas ir tikai Pro (PRO_LAPAS), free plānā."""
-    nos = {"my-team": "My team", "player-card": "Fantasy card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
+    nos = {"my-team": "My team", "fantasy-card": "Fantasy card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
     st.markdown(lapas_galva("Pro", nos, "This tool is part of the Pro plan."), unsafe_allow_html=True)
     st.markdown(pro_bloks(f"{nos} – your own roster, lineup optimizer, player cards and trade analysis are in the Pro plan."),
                 unsafe_allow_html=True)
-    if url == "player-card" and ir_piekluve("statistics", "player"):     # (v1.1.99) bezmaksas alternatīva – statistikas spēlētāja kartīte
+    if url == "fantasy-card" and ir_piekluve("statistics", "player"):     # (v1.1.99) bezmaksas alternatīva – statistikas spēlētāja kartīte
         lp_ = LAPA_PEC_URL.get("player")
         if lp_ is not None:
             st.page_link(lp_, label="Free: player stats card ›")
