@@ -70,6 +70,7 @@ def lapa_fan_maina():
     ms = fan_mans_sastavs()
     d = fan_liga()
     mani = [r["pid"] for r in ms[0]] if ms else []
+    _fan_mekl_dati_lapa()                                   # (v1.1.121) meklētāja dati pirms kolonnām – abi lauki vienā līnijā
     c = st.columns([1, 1], gap="medium")
     with c[0]:
         st.markdown('<div class="fn-sar-v fn-sar-dod">You give</div>', unsafe_allow_html=True)
@@ -82,6 +83,7 @@ def lapa_fan_maina():
         st.markdown('<div class="fn-sar-v fn-sar-gut">You get</div>', unsafe_allow_html=True)
         opc_b = list(nosauk)
         part_ = None
+        vieta_b = st.container()                                  # (v1.1.121) meklētājs augšā – vienā līnijā ar "You give"; partneris zem tā
         if d:
             m_ = fan_espn_uz_nhl()
             li = fan_iest().get("liga") or {}
@@ -94,8 +96,9 @@ def lapa_fan_maina():
                 opc_b = [m_[p_["espn_id"]] for p_ in t["sastavs"] if p_["espn_id"] in m_ and m_[p_["espn_id"]] in nosauk]
         if "fan_tr_b" in st.session_state:
             st.session_state["fan_tr_b"] = [k for k in st.session_state["fan_tr_b"] if k in opc_b]
-        b_ids = [k for k in fan_mekl_lauks("fan_tr_b", "Search players you get",
-                                            tikai=opc_b if part_ is not None else None, izsl=mani) if k in opc_b]
+        with vieta_b:
+            b_ids = [k for k in fan_mekl_lauks("fan_tr_b", "Search players you get",
+                                                tikai=opc_b if part_ is not None else None, izsl=mani) if k in opc_b]
     with st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
     if not a_ids or not b_ids:
