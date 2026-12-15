@@ -48,7 +48,7 @@ FAN_GD_SAISIN = [
         ("GP", FAN_KOL_PASK["GP"]), ("G", FAN_KOL_PASK["G"]), ("A", FAN_KOL_PASK["A"]), ("PPP", FAN_KOL_PASK["PPP"]),
         ("SHP", "Shorthanded points – goals and assists while his team is a man down."), ("SOG", FAN_KOL_PASK["SOG"]),
         ("HIT", FAN_KOL_PASK["HIT"]), ("BLK", FAN_KOL_PASK["BLK"]), ("+/-", "Plus / minus – goals for minus goals against while he is on the ice (5v5 and shorthanded)."),
-        ("PIM", "Penalty minutes."), ("TOI", FAN_KOL_PASK["TOI"]),
+        ("PIM", "Penalty minutes."), ("TOI", FAN_KOL_PASK["TOI"]), ("ΔTOI", FAN_KOL_PASK["ΔTOI"]),
     ]),
     ("Goalie stats", [
         ("GS", FAN_KOL_PASK["GS"]), ("W", FAN_KOL_PASK["W"]), ("OTL", "Overtime / shootout losses."), ("GA", "Goals against."),
@@ -61,6 +61,8 @@ FAN_GD_SAISIN = [
         ("Starts", FAN_KOL_PASK["Starts"]), ("Bench", FAN_KOL_PASK["Bench"]), ("Light", FAN_KOL_PASK["Light"]),
         ("ROS", "Rest of season – from today to the end of the regular season."), ("ROS FP/G", FAN_KOL_PASK["ROS FP/G"]),
         ("ROS pts", FAN_KOL_PASK["ROS pts"]), ("Luck adj.", FAN_KOL_PASK["Luck adj."]),
+        ("B2B", "Back-to-back – the team also played the day before: tired legs and very often the backup goalie starts."),
+        ("8 GP", "Small sample – the player has fewer than 15 games this season, so his FP/G can be inflated by one good week."),
     ]),
     ("Luck & underlying numbers", [
         ("xG", FAN_KOL_PASK["xG"] + " Shows how many goals his chances were worth."), ("ixG/60", FAN_KOL_PASK["ixG/60"]),
@@ -75,32 +77,38 @@ def lapa_fan_celvedis():
     fan_galva("How to start", "New here? Three steps to set up your team, what every page is for, and what all the abbreviations mean.")
     st.markdown(FAN_GD_CSS, unsafe_allow_html=True)
 
-    # ---- 1. trīs soļi
+    # ---- 1. trīs soļi (v1.1.120 – pēc tā, kā lapa strādā tagad)
     st.markdown('<div class="fn-sar-v">Set up in 3 steps</div>', unsafe_allow_html=True)
     p = FAN_PUNKTI_NOKL
     g = FAN_GPUNKTI_NOKL
     st.markdown(
         '<div class="fn-gd-soli">'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">1</div><h4>Add your team</h4>'
-        '<p>Open <b>My team</b> → <b>Team settings</b>. Two ways:</p><ul>'
-        '<li><b>ESPN league</b> – type your <b>League ID</b>: the number after <code>leagueId=</code> in your league\'s web address '
-        '(e.g. <code>…/league?leagueId=1048213</code>), then choose your team. Roster, lineup slots, scoring and which players are '
-        'taken in your league load by themselves.</li>'
-        '<li>The league must be <b>public</b>: in ESPN – League → Settings → Basic settings → "Make league viewable to public" → Yes.</li>'
-        '<li><b>Enter roster by hand</b> (Yahoo, Sleeper, private leagues) – start typing a name and pick your players, then set the lineup '
-        'slots (how many C, LW, RW, F, D, UTIL, G and bench spots your league has).</li></ul></div>'
+        '<p>Open <b>My team</b> → <b>Team settings</b> and pick one of two ways:</p><ul>'
+        '<li><b>ESPN league</b> – paste your league\'s address from the browser (or just the number after <code>leagueId=</code>) and press '
+        '<b>Connect</b>. Then tap which team is yours. Roster, lineup slots, scoring and which players are taken in your league load by '
+        'themselves.</li>'
+        '<li>The ESPN league must be <b>public</b>: League → Settings → Basic settings → "Make league viewable to public" → Yes.</li>'
+        '<li><b>Enter roster by hand</b> (Yahoo, Sleeper, Fantrax, private leagues) – search players by name, or type a team (e.g. '
+        '<code>rangers</code>) to see its whole roster and tap yours. Then set the lineup slots your league has (C, LW, RW, F, D, UTIL, G, '
+        'bench).</li></ul>'
+        '<p>When everything is set, the panel folds into one line with your league and team – <b>Change</b> opens it again.</p></div>'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">2</div><h4>Check your scoring</h4>'
-        '<p>Every number here – FP/G, projections, best adds – uses <b>your</b> scoring. An ESPN league brings it along; otherwise press '
-        '<b>Scoring</b> on any page and type the points your league gives.</p>'
+        '<p>Every number here – FP/G, projections, best adds – uses <b>your</b> scoring. A points league on ESPN brings it along; otherwise '
+        'press <b>Scoring</b> on any page and type the points your league gives.</p>'
         f'<p>Default (ESPN standard): goal {p["g"]:g}, assist {p["a"]:g}, PPP {p["ppp"]:g}, SHP {p["shp"]:g}, shot {p["sog"]:g}, '
         f'hit {p["hit"]:g}, block {p["blk"]:g}. Goalies: win {g["w"]:g}, goal against {g["ga"]:g}, save {g["sv"]:g}, '
         f'shutout {g["so"]:g}, OT loss {g["otl"]:g}.</p>'
-        '<p>Everything is saved <b>in this browser</b> – on another phone or computer set it up once more.</p></div>'
+        '<p>Category or roto league? Projections then use standard points – roster, slots and free agents still come from your league. '
+        'In Team settings you can also choose which form drives projections: season, last 30 or last 14 days.</p>'
+        '<p>With the Pro plan your team and settings are <b>saved to your account</b> (☁ Synced) – the same on every phone and computer.</p></div>'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">3</div><h4>Use it every day</h4><ul>'
-        '<li><b>Morning:</b> Overview – this week\'s light nights, top adds, goalie starts.</li>'
-        '<li><b>My team:</b> who fits your lineup each day, how many slots stay empty and the best free agents to fill them.</li>'
-        '<li><b>Before the waiver deadline:</b> Waiver wire and Streamers.</li>'
-        '<li><b>Evening:</b> Goalie streams – confirmed starters update before games.</li></ul></div>'
+        '<li><b>Morning – Overview:</b> the <b>Tonight</b> box tells you what to fix: players who play but sit on your ESPN bench, injured '
+        'players in your lineup, goalies who will not start, open slots and the best free agent to fill them.</li>'
+        '<li><b>My team:</b> who fits your lineup each day. <b>TRY</b> any add or <b>DROP</b> any player to see how your week changes – '
+        'nothing changes in your league.</li>'
+        '<li><b>Before the waiver deadline:</b> Waiver wire (sort by "Ice time rising" to beat others to a bigger role) and Streamers.</li>'
+        '<li><b>Evening:</b> Goalie streams and the Tonight box – confirmed starters update before games.</li></ul></div>'
         '</div>', unsafe_allow_html=True)
     lp = fan_lapa_pec_url("my-team")
     if lp is not None:
@@ -110,22 +118,29 @@ def lapa_fan_celvedis():
 
     # ---- 2. kura lapa kam
     lapas = [
-        ("Overview", "Fantasy overview", "fantasy", "The whole week on one screen: games tonight, light nights, 4-game teams, best pickups, "
-         "streamers, goalie starts and trade targets. With your team set up – also your week.", "Daily, first stop."),
-        ("My team", "Roster optimizer", "my-team", "Puts your best players (by FP/G) into the lineup day by day. Shows usable starts, games stuck "
-         "on the bench, open slots and which free agents fill those slots best, plus drop / add swap ideas.", "Daily and before adding anyone."),
-        ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. "
-         "Tap any player's name in a table to open it.", "When you are unsure about one player."),
+        ("Overview", "Fantasy overview", "fantasy", "The whole week on one screen. With your team set up: Tonight alerts, usable starts, open "
+         "slots, projected points and up to three Moves for you (+points this week, IN / OUT, Try ›). Below: games tonight, light nights, "
+         "4-game teams, best pickups, streamers, goalie starts and trade targets.", "Daily, first stop."),
+        ("My team", "Roster optimizer", "my-team", "Puts your best players into the lineup day by day (a C/LW player takes the slot that "
+         "leaves room for others). Shows usable starts, games stuck on the bench, open slots, the best adds for those slots and swap ideas. "
+         "Try changes: add or drop players and compare projected points before → after.", "Daily and before adding anyone."),
+        ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. Search "
+         "like the magnifier (a team name shows its roster), or start from Hot right now and Rising (ESPN rostered %). Tap any player's "
+         "name in a table to open his card.", "When you are unsure about one player."),
         ("Pickups", "Waiver wire", "waivers", "The best free agents with your scoring. With an ESPN league – only players not taken in your "
-         "league; otherwise players rostered in few ESPN leagues (≤ 40% by default).", "Long-term adds."),
+         "league; otherwise players rostered in few ESPN leagues (≤ 40% by default). ΔTOI and the \"Only rising ice time\" filter find "
+         "players whose role just grew.", "Long-term adds."),
         ("Pickups", "Streamers", "streamers", "Free agents whose teams play the most games and the softest opponents this week – pick up for a few "
-         "days, then drop.", "Start of the week and before light nights."),
-        ("Pickups", "Goalie streams", "goalie-streams", "Goalies on waivers with the most projected starts and easy opponents.", "Evening before games."),
+         "days, then drop. Opponent chips show B2B and games our model expects to be high-scoring.", "Start of the week and before light nights."),
+        ("Pickups", "Goalie streams", "goalie-streams", "Goalies on waivers with the most projected starts (confirmed starters count as a "
+         "sure start) and easy opponents.", "Evening before games."),
         ("Trade", "Buy low · Sell high", "trade-targets", "Rostered players scoring far below (buy) or above (sell) what their chances are worth "
          "(G − xG, shooting %, PDO).", "When planning a trade."),
-        ("Trade", "Trade analyzer", "trade-analyzer", "Put players on both sides. Compares rest-of-season value (form, luck, games left) and what "
-         "the trade does to your lineup this week and next.", "Before you accept or send a trade."),
-        ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two, light nights and easy matchups.",
+        ("Trade", "Trade analyzer", "trade-analyzer", "Search players for both sides (yours on the left, your league's on the right or one "
+         "trade partner's roster). Compares rest-of-season value and what the trade does to your lineup; in uneven trades the open spot is "
+         "filled with the best free agent.", "Before you accept or send a trade."),
+        ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two: light nights, easy and tough "
+         "opponents, back-to-backs and games our model expects to be high-scoring. Tap a game for details.",
          "Planning streamers and goalie starts."),
     ]
     h = "".join(f'<div class="fn-gd-l"><div class="g">{e(gr)}</div><div class="n">{e(n)}</div><div class="a">{e(a)}</div>'
@@ -145,6 +160,14 @@ def lapa_fan_celvedis():
         ("Buy low / sell high", "Goals follow chances over time. A player with far fewer goals than his xG (G − xG below zero) is likely to heat up – "
          "buy him cheap. Far more goals than xG – likely to cool off – sell while his value is high."),
         ("Rest of season (ROS)", "Value from today to the end of the season: recent form mixed with the season, corrected for luck, × games left."),
+        ("Back-to-back (B2B)", "A team's second game on consecutive days. Skaters are more tired and the backup goalie very often starts – "
+         "a good spot for skaters facing that team, a risky one for its goalie."),
+        ("Small sample", "With few games one good week can make a player look great. Players with under 15 games get an \"8 GP\" style tag, "
+         "suggestions need 10+ games, and FP/G of players with under 40 games is pulled toward the average for their position."),
+        ("Ice time rising", "More minutes usually come before more points – a promotion to the top line or power play after an injury or a "
+         "line change. ΔTOI shows the last 5 games against his season average."),
+        ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
+         "points. Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
     ]
     h = '<dl class="fn-gd-v" style="margin-top:8px">' + "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in jed) + "</dl>"
     fan_bloks("gd_jed", "Key ideas", None, "", h)
@@ -155,7 +178,10 @@ def lapa_fan_celvedis():
         ('<span class="fn-op z">BOS</span>', "Easy opponent – allows many goals (for goalies: scores few)."),
         ('<span class="fn-op s">BOS</span>', "Tough opponent – allows few goals (for goalies: scores many). No colour – average."),
         ('<span class="fn-op">@BOS</span>', "@ – away game; without @ – home game."),
-        ('<span class="fn-op vg">BOS</span>', "Green underline / ● – light night."),
+        ('<span class="fn-op vg">BOS</span>', "Green underline / ● – light night (≤ 7 NHL games that day)."),
+        ('<span class="fn-op">BOS<sup>B2B</sup></span>', "Back-to-back – the team also played the day before."),
+        ('<span class="fn-op hx">BOS</span>', "Gold outline – our model expects 3.4+ goals for this team (shown once the game's prediction is out, "
+         "usually the day before). Tap or hover any game chip for its details."),
         ('<span class="fn-ro st">BOS</span>', "My team: he starts – fits an open lineup slot that day."),
         ('<span class="fn-ro bn">BOS</span>', "My team: he plays but sits on the bench – no open slot."),
         ('<span class="fn-ro ns">BOS</span>', "My team: goalie not expected to start."),
@@ -163,6 +189,10 @@ def lapa_fan_celvedis():
         ('<span class="fn-pl o">3</span>', "My team, row Open slots: empty lineup spots that day."),
         ('<span class="fn-pl cy">4</span> <span class="fn-pl s">2</span>', "Schedule, GP: 4+ games this week (good) / 2 or fewer (bad)."),
         (fan_statuss_html("DAY_TO_DAY") + fan_statuss_html("INJURY_RESERVE"), "Injury status – tap or hover it for the explanation (IR, OUT, DTD, SUSP)."),
+        ('<span class="fn-gpz">8 GP</span>', "Small sample – fewer than 15 games this season."),
+        ('<span class="fn-try" style="pointer-events:none">TRY</span> <span class="fn-drop" style="opacity:1;position:static">DROP</span>',
+         "My team: try adding / dropping a player – only on this page."),
+        ('<span class="fn-sz s">☁ Synced</span>', "Your team and settings are saved to your account (Pro) – the same on every device."),
     ]
     h = '<dl class="fn-gd-v" style="margin-top:8px">' + "".join(f"<dt>{a}</dt><dd>{e(b)}</dd>" for a, b in kr) + "</dl>"
     fan_bloks("gd_kr", "Colours and badges", None, "", h)
@@ -174,7 +204,7 @@ def lapa_fan_celvedis():
         h += f'<div class="fn-gd-gr">{e(gr)}</div>' + "".join(f"<div><b>{e(a)}</b><span>{e(b)}</span></div>" for a, b in rr)
     h += "</div>"
     fan_bloks("gd_sais", "Abbreviations", None, "", h)
-    st.markdown('<div class="fn-gd-pad">Tip: every table column header explains itself – hover it with the mouse, '
+    st.markdown('<div class="fn-gd-pad">Tip: every table column header and every opponent chip explains itself – hover it with the mouse, '
                 'or tap it on a phone (the explanation appears at the bottom of the screen).</div>', unsafe_allow_html=True)
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
@@ -183,12 +213,17 @@ def lapa_fan_celvedis():
         ("My ESPN league does not load", "Check the League ID (only the number) and that the league is public: League → Settings → "
          "Basic settings → \"Make league viewable to public\". Private leagues need a login, which this site does not ask for – enter your "
          "roster by hand instead."),
-        ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand and set your scoring with the Scoring button. Free agents are then "
+        ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand (search by name or team) and set your scoring with the Scoring button. Free agents are then "
          "judged by ESPN rostered % (≤ 40% by default) instead of your own league."),
         ("When does the data update?", "Stats and ESPN rostered % – every morning; confirmed goalies – before games. "
          "Stats run through yesterday's games."),
-        ("My team is gone", "Settings are stored in your browser. A different browser or phone, private mode or clearing site data starts "
-         "from zero – set up the team again (with ESPN it takes 10 seconds)."),
+        ("My team is gone", "With Pro (☁ Synced in Team settings) your team is saved to your account – sign in with the same password. "
+         "Without it, settings live in your browser: a different browser or phone, private mode or clearing site data starts from zero – "
+         "set up the team again (with ESPN it takes 10 seconds)."),
+        ("My league counts categories, not points", "Lineup slots, roster and free agents still come from your league; projections use "
+         "standard fantasy points, which you can change under Scoring to weight what your categories reward."),
+        ("Why does a player have a small \"8 GP\" tag?", "He has fewer than 15 games this season – his numbers can swing a lot. Suggestions "
+         "need 10+ games and his FP/G is pulled toward the position average until he has 40."),
         ("Tables move sideways by themselves", "On phones a table nudges once to show there are more columns. You can turn it off in "
          "Settings (gear button at the top)."),
     ]
