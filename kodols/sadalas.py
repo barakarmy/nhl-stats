@@ -69,8 +69,13 @@ PLANI = {                                    # plāna atslēga (glabāsies datub
     "predictions": {"statistics", "predictions"},
     "fantasy": {"statistics", "fantasy"},
     "free": set(),
+    "admin": {"statistics", "predictions", "fantasy"},     # (v1.1.87) īpašnieks: viss + likmju daļa (FUNKCIJAS["tirgus"])
 }
-PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free"}   # lietotājam redzamie
+# (v1.1.87) funkciju līmenis: funkcija → plāni, kuros tā ir. Sadaļa var būt atvērta, bet daļa tajā – tikai noteiktiem plāniem.
+FUNKCIJAS = {
+    "tirgus": {"admin"},       # bukmeikeru koeficienti, modelis pret tirgu, Picks (EV, Kelly, bankrols) – publiski prognozes ir statistikas modelis
+}
+PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free", "admin": "Admin"}   # lietotājam redzamie
 BEZMAKSAS_LAPAS = set()                      # lapu url, ko redz visi pieteikušies neatkarīgi no plāna (piem., {"hot-players", "standings"})
 NOKLUSETAIS_PLANS = os.environ.get("NHL_PLANS", "full")        # NHL_PLANS – tikai testiem (piem., "stats"), parasti nav jāiestata
 
@@ -88,11 +93,16 @@ def ir_piekluve(sadala, url=None):
     return sadala in PLANI.get(lietotaja_plans(), set())
 
 
+def ir_funkcija(nosaukums):
+    """(v1.1.87) Vai lietotāja plānā ir funkcija (FUNKCIJAS). Nezināma funkcija – pieejama visiem."""
+    return lietotaja_plans() in FUNKCIJAS.get(nosaukums, set(PLANI))
+
+
 def abonementa_lapa(sadala):
     """Rāda lapas vietā, ja lietotāja plāns šo sadaļu neiekļauj."""
     nos = SADALAS.get(sadala, {}).get("nosaukums", sadala)
     st.markdown(lapas_galva(nos, "Not in your plan", f"The {nos} section is not included in your current subscription."), unsafe_allow_html=True)
-    plani = [PLANU_NOSAUKUMI.get(p, p) for p, s in PLANI.items() if sadala in s]
+    plani = [PLANU_NOSAUKUMI.get(p, p) for p, s in PLANI.items() if sadala in s and p != "admin"]
     st.markdown('<div class="ab-k"><div class="ab-ik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
                 'stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>'
                 f'<div><b>{_html.escape(nos)}</b> is included in the {_html.escape(" / ".join(plani) or "–")} plan{"s" if len(plani) > 1 else ""}.<br>'
