@@ -75,6 +75,9 @@ SAKUMS_CSS = """<style>
   padding: 16px 20px !important; border-radius: 18px; background: linear-gradient(90deg, rgba(251,191,36,.12), rgba(167,139,250,.10)); border: 1px solid rgba(251,191,36,.35); }
 .st-key-sk_josla > div { width: auto !important; flex: 0 0 auto; } .st-key-sk_josla > div:first-child { flex: 1 1 380px; }
 .sk-jw { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sk-tr { text-align: center; color: var(--d-d); font-size: 14.5px; margin: 26px auto 0; max-width: 980px; line-height: 1.7; }
+.sk-tr a { text-decoration: none !important; font-weight: 700; } .sk-tr a.sk-tr-a { color: #fbbf24 !important; } .sk-tr a.sk-tr-c { color: var(--d-c) !important; }
+.sk-tr a:hover { text-decoration: underline !important; }
 .sk-jt { flex: 1 1 320px; color: var(--d-t); font-size: 15px; line-height: 1.5; } .sk-jt b { color: #fbbf24; }
 .sk-not { display: inline-flex; padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14.5px; background: #22d3ee; color: #04263a !important;
   text-decoration: none !important; white-space: nowrap; }
@@ -184,14 +187,19 @@ def lapa_sakums():
     # Pro josla + Get notified (kopš v1.1.94; v1.1.96 – tikai free plānam, Pro lietotājam tā nav vajadzīga)
     if pro:
         return
+    # (v1.1.97) variants 5: viena teksta rinda zem kartītēm (bez rāmja). Kamēr Pro nav atvērts – "Get notified when Pro opens"
+    # (ja ir NOTIFY_URL), kad atvērts (PRO_CENAS["atverts"]) – "Upgrade to Pro". Saite uz pricing – vienmēr.
     url = notify_url()
-    with st.container(key="sk_josla"):
-        st.markdown(f'<div class="sk-jw"><div class="sk-jt"><b>★ PRO · SEASON PASS</b> – everything in Statistics, Predictions and Fantasy. Coming for the '
-                    f'{e(PRO_CENAS["sezona"])} season – get notified for the early-bird price.</div>'
-                    + (f'<a class="sk-not" href="{e(url)}" target="_blank" rel="noopener">Get notified</a>' if url else
-                       '<span class="sk-not sk-not-n" title="Sign-up form coming soon">Get notified · soon</span>') + '</div>', unsafe_allow_html=True)
-        if lp_cenas is not None:
-            st.page_link(lp_cenas, label="See pricing ›")
+    href = iekseja_saite("pricing")
+    if PRO_CENAS.get("atverts"):
+        otra = f' · <a class="nav-a sk-tr-c" data-nav="u:pricing" href="{e(href)}" target="_blank" rel="noopener">Upgrade to Pro</a>'
+    elif url:
+        otra = f' · <a class="sk-tr-c" href="{e(url)}" target="_blank" rel="noopener">Get notified when Pro opens</a>'
+    else:
+        otra = f' · <span>Pro opens for the {e(PRO_CENAS["sezona"])} season</span>'
+    st.markdown(f'<div class="sk-tr">You\'re on the free plan. Want everything? '
+                f'<a class="nav-a sk-tr-a" data-nav="u:pricing" href="{e(href)}" target="_blank" rel="noopener">See Free vs Pro ›</a>{otra}</div>',
+                unsafe_allow_html=True)
 
 
 # ============================================================================
