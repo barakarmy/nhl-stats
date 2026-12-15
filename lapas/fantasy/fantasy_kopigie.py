@@ -31,12 +31,15 @@ FAN_KOL_PASK = {
     "FP/G": "Fantasy points per game with your scoring (Scoring button).",
     "GP": "Games played in the selected period.", "G": "Goals.", "A": "Assists.", "PPP": "Power-play points.", "SOG": "Shots on goal.",
     "HIT": "Hits.", "BLK": "Blocked shots.", "TOI": "Average ice time per game, minutes.",
+    "ΔTOI": "Ice time per game in his last 5 games minus his season average (minutes). Green +1.5 or more – a bigger role (often after a "
+            "teammate's injury or a line change), usually before the points show up.",
     "ixG/60": "Individual expected goals per 60 minutes – how dangerous his own shots are.",
     "This week": "Games left this week. Green dot – light night (≤ 7 NHL games), when most fantasy teams have open slots.",
     "Proj": "Projected fantasy points: FP/G (30 days) × games.",
     "Games": "Games left this week (next week: all games).",
     "Light": "Games on light nights (≤ 7 NHL games) – most fantasy teams have open lineup slots.",
-    "Opponents": "Green – opponent allows many goals (easy matchup), red – allows few (tough). Green underline – light night.",
+    "Opponents": "Green – opponent allows many goals (easy matchup), red – allows few (tough). Green underline – light night. "
+                 "B2B – played the day before. Gold outline – our model expects 3.4+ goals for his team. Tap a game for details.",
     "FP/G 30d": "Fantasy points per game over the last 30 days.", "FP/G 14d": "Fantasy points per game over the last 14 days.",
     "Proj pts": "Projected fantasy points: FP/G (30 days) × games.",
     "Proj starts": "Expected starts: confirmed starter (Daily Faceoff) = 1, another confirmed goalie = 0, otherwise his share of the team's last 10 starts.",
@@ -632,6 +635,20 @@ def fan_op_papildu(kom, d, kd):
     return kl, t, ('<sup>B2B</sup>' if b2b else "")
 
 
+def fan_op_teksts(kom, d, pret, majas, ned, vartsargam=False):
+    """(v1.1.120) Čipa paskaidrojuma sākums: diena, pretinieks, grūtība, vieglā nakts."""
+    kl = fan_pretinieka_klase(pret, vartsargam)
+    gr = {"z": " · easy opponent", "s": " · tough opponent"}.get(kl, "")
+    return (f'{DN_EN[d.weekday()]} {d.day}: {kom} {"vs" if majas else "@"} {pret}{gr}'
+            + (f" · light night ({ned['sk'].get(d, 0)} games)" if d in ned["vieglas"] else ""))
+
+
+def fan_op_html(klases, saturs_html, teksts):
+    """(v1.1.120) Pretinieka čips ar paskaidrojumu – uzbraucot ar peli vai pieskaroties (tāds pats burbulis kā tabulu virsrakstiem)."""
+    return (f'<span class="{klases} tip fn-opt" tabindex="0">{saturs_html}'
+            f'<span class="bubble">{_html.escape(teksts.lstrip(" ·"))}</span></span>')
+
+
 def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
     """Pretinieku čipi (vs BOS / @BOS) ar grūtības krāsu; (v1.1.118) B2B zīme un modeļa sagaidāmie vārti (virsrakstā, augsti – izcelti)."""
     ned = ned or fan_nedela(0)
@@ -642,9 +659,9 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True):
         if d in kd:
             pret, majas = kd[d]
             kl, t, sup = fan_op_papildu(kom, d, kd)
-            out.append(f'<span class="fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}{kl}" '
-                       f'title="{DN_EN[d.weekday()]} {"vs" if majas else "@"} {_html.escape(pret)}{_html.escape(t)}">'
-                       f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}{sup}</span>')
+            out.append(fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vartsargam)}{" vg" if d in ned["vieglas"] else ""}{kl}',
+                                   f'{DN_EN[d.weekday()][:2]} {"" if majas else "@"}{_html.escape(pret)}{sup}',
+                                   fan_op_teksts(kom, d, pret, majas, ned, vartsargam) + t))
     return "".join(out) or '<span class="fn-tuks">–</span>'
 
 
@@ -936,7 +953,13 @@ html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } 
 .fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
 .fn-op sup { font-size: 8px; font-weight: 800; margin-left: 2px; color: #fbbf24; letter-spacing: .02em; vertical-align: 4px; }   /* (v1.1.118) B2B */
 html.gaiss .fn-op sup { color: #b45309; }
+.fn-op.pg:not(:hover):not(:focus):not(:focus-within) { opacity: .45; }     /* pagājušās dienas – blāvas, bet burbulis pilnā krāsā */
 .fn-op.hx { outline: 1.5px solid #fbbf24; outline-offset: -1.5px; }          /* modelis: ≥ 3.4 sagaidāmie vārti */
+.fn-opt { text-decoration: none !important; cursor: pointer; position: static; }     /* (v1.1.120) čipa burbulis – fiksēts ekrāna apakšā (tabulas to neapgriež) */
+.fn-opt .bubble { position: fixed !important; left: 50% !important; right: auto !important; top: auto !important; bottom: 24px !important;
+  transform: translateX(-50%) !important; width: max-content; max-width: min(92vw, 30rem); font-weight: 500; z-index: 1000040; white-space: normal; }
+@media (max-width: 640px) { .fn-opt .bubble { left: .5rem !important; right: .5rem !important; transform: none !important; width: auto;
+  bottom: calc(5.2rem + env(safe-area-inset-bottom, 0px)) !important; } }
 html.gaiss .fn-op.hx { outline-color: #d97706; }
 html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tuks { color: var(--d-d); }
@@ -1082,7 +1105,15 @@ html.gaiss .fn-soli .ak i, html.gaiss .fn-soli .ok i { color: #fff; }
   background: color-mix(in srgb, var(--d-c) 14%, transparent) !important; border-color: var(--d-c) !important; color: var(--d-c) !important; font-weight: 700; }
 @media (max-width: 640px) {
   .fn-soli span { display: none; } .fn-soli .ak span { display: inline; }
-  .st-key-fn_iest_d { flex-wrap: wrap; }
+  /* (v1.1.120) kompaktā kartīte telefonā: 1. rinda – ikona + nosaukums; 2. rinda – statuss pa kreisi, poga pa labi */
+  .st-key-fn_iest { padding: 12px 14px; }
+  .st-key-fn_iest_d { flex-wrap: wrap !important; row-gap: 10px !important; }
+  .st-key-fn_iest_d > div:first-child { flex: 1 1 100% !important; }
+  .st-key-fn_iest_d > div:nth-child(2) { flex: 0 1 auto !important; width: auto !important; }
+  .st-key-fn_iest_d > div:last-child { flex: 0 0 auto !important; width: auto !important; margin-left: auto; }
+  .st-key-fn_iest_d button { min-height: 36px; padding: 4px 12px; }
+  .fn-iest-k b { white-space: normal; font-size: 14.5px; line-height: 1.3; }
+  .fn-iz { width: 34px; height: 34px; }
 }
 /* (v1.1.108) Overview "Moves for you" – trīs kartītes */
 .fn-sar-v span { color: var(--d-d); font-weight: 500; letter-spacing: 0; text-transform: none; }
