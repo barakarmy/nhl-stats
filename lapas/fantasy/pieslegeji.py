@@ -1,0 +1,170 @@
+# NHL stats – lapas/fantasy/pieslegeji.py: līgu pieslēdzēji (kopš v1.1.134) – katra platforma (ESPN, vēlāk Fantrax, Yahoo)
+# atgriež VIENU kopīgu līgas formātu, ko lieto visas Fantasy lapas. Jaunu platformu pievieno ar vienu ierakstu FAN_PIESLEGEJI.
+# Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi. Visi nosaukumi – fan_ / FAN_.
+#
+# KOPĪGAIS LĪGAS FORMĀTS (fan_liga_ielasit atgriež šo vai {"kluda": "private" | "notfound" | "empty" | "error: …"}):
+#   platforma  – "espn" | "fantrax" | "yahoo"
+#   nos        – līgas nosaukums
+#   komandas   – [{"id", "nos", "abbr", "sastavs": [{"ext_id" (platformas spēlētāja id), "vards", "slots" (C/LW/RW/F/D/G/UTIL/BE/IR),
+#                 "elig" (derīgās vietas), "poz", "inj"}]}]
+#   vietas     – {"C": 2, "LW": 2, …} vietu skaits sastāvā
+#   pts, gpts  – punkti par statistiku (laukuma spēlētāji / vārtsargi); kategoriju līgā – tukši
+#   tips       – platformas punktu veids (piem. "H2H_POINTS"; bez "POINT" = kategoriju līga), kat – kategorijas (FAN_KAT atslēgas)
+#   nezin, nezin_k – punktu noteikumi / kategorijas, ko lietotne neskaita
+#   maci       – {mača periods: {komandas id: {"pret", "pts", "pret_pts", "kat", "pret_kat"}}}, macu_per – pašreizējais periods
+# Spēlētāja id → NHL id: fan_uz_nhl(platforma) (ESPN – fantasy_espn.csv).
+
+FAN_SLOTI = {0: "C", 1: "LW", 2: "RW", 3: "F", 4: "D", 5: "G", 6: "UTIL", 7: "BE", 8: "IR"}
+FAN_ESPN_STATI = {13: ("pts", "g"), 14: ("pts", "a"), 15: ("pts", "pm"), 17: ("pts", "pim"), 29: ("pts", "sog"), 31: ("pts", "hit"),
+                  32: ("pts", "blk"), 38: ("pts", "ppp"), 39: ("pts", "shp"), 22: ("pts", "gwg"), 23: ("pts", "fow"),
+                  0: ("gpts", "gs"), 1: ("gpts", "w"), 4: ("gpts", "ga"), 6: ("gpts", "sv"), 7: ("gpts", "so"), 9: ("gpts", "otl")}
+FAN_ESPN_KAT = {13: "g", 14: "a", 15: "pm", 16: "pts", 17: "pim", 29: "sog", 31: "hit", 32: "blk", 38: "ppp", 39: "shp",
+                22: "gwg", 23: "fow", 1: "w", 6: "sv", 7: "so", 10: "gaa", 11: "svp"}        # (v1.1.133) ESPN statId → kategorija
+# (v1.1.134) 22 GWG, 23 FOW – pēc espn-api bibliotēkas numerācijas; jāpārbauda ar īstu līgu, kurā tās ir
+FAN_ESPN_POZ = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
+
+
+# ---------------------------------------------------------------- ESPN līga
+def fan_espn_sezona():
+    try:
+        return int(str(SEZONA)[4:8])                          # 20262027 → 2027 (ESPN sezonu sauc pēc beigu gada)
+    except Exception:
+        d = datetime.date.today()
+        return d.year + (1 if d.month >= 8 else 0)
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def fan_espn_liga(liga_id, sezona):
+    """Nolasa publisku ESPN līgu. Atgriež {"nos", "komandas": [{"id", "nos", "abbr", "sastavs": [...]}], "vietas", "pts", "gpts"} vai {"kluda": ...}."""
+    import requests
+    parauga = os.environ.get("NHL_ESPN_PARAUGS")              # tikai testiem: JSON fails ESPN atbildes vietā
+    try:
+        if parauga:
+            with open(parauga, encoding="utf-8") as f:
+                d = json.load(f)
+        else:
+            r = requests.get(f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{int(sezona)}/segments/0/leagues/{int(liga_id)}",
+                             params=[("view", "mTeam"), ("view", "mRoster"), ("view", "mSettings"), ("view", "mMatchupScore")],   # (v1.1.131) + mači
+                             headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}, timeout=15)
+            if r.status_code in (401, 403):
+                return {"kluda": "private"}
+            if r.status_code == 404:
+                return {"kluda": "notfound"}
+            r.raise_for_status()
+            d = r.json()
+    except Exception as ex:
+        return {"kluda": f"error: {type(ex).__name__}"}
+    if isinstance(d, list):
+        d = d[0] if d else {}
+    sett = d.get("settings") or {}
+    vietas = {}
+    for k, n in ((sett.get("rosterSettings") or {}).get("lineupSlotCounts") or {}).items():
+        try:
+            nos = FAN_SLOTI.get(int(k))
+        except Exception:
+            nos = None
+        if nos and int(n or 0) > 0:
+            vietas[nos] = int(n)
+    pts, gpts = {}, {}
+    tips = str((sett.get("scoringSettings") or {}).get("scoringType") or "")
+    nezin = 0
+    kat, nezin_k = [], 0                                      # (v1.1.133) kategoriju līgas kategorijas
+    for it in (sett.get("scoringSettings") or {}).get("scoringItems") or []:
+        k_ = FAN_ESPN_KAT.get(int(it.get("statId", -1)))
+        if k_ and k_ not in kat:
+            kat.append(k_)
+        elif not k_:
+            nezin_k += 1
+    for it in (sett.get("scoringSettings") or {}).get("scoringItems") or []:
+        m = FAN_ESPN_STATI.get(int(it.get("statId", -1)))
+        if m:
+            (pts if m[0] == "pts" else gpts)[m[1]] = float(it.get("points") or 0)
+        elif float(it.get("points") or 0):
+            nezin += 1                                        # (v1.1.116) līgas punktu noteikums, ko lietotne neskaita (piem. iemetieni)
+    kom = []
+    for t in d.get("teams") or []:
+        nos = (t.get("name") or f'{t.get("location", "")} {t.get("nickname", "")}'.strip() or t.get("abbrev") or f'Team {t.get("id")}')
+        sast = []
+        for en in ((t.get("roster") or {}).get("entries") or []):
+            pl = ((en.get("playerPoolEntry") or {}).get("player") or {})
+            elig = {FAN_SLOTI[s] for s in (pl.get("eligibleSlots") or []) if s in FAN_SLOTI and FAN_SLOTI[s] not in ("BE", "IR")}
+            eid = int(en.get("playerId") or pl.get("id") or 0)
+            sast.append({"ext_id": eid, "espn_id": eid, "vards": pl.get("fullName", ""),
+                         "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
+                         "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or ""})
+        kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast})
+    if not kom:
+        return {"kluda": "empty"}
+    if (tips and "POINT" not in tips.upper()) or not any(v for v in list(pts.values()) + list(gpts.values())):
+        pts, gpts = {}, {}                                    # (v1.1.116) kategoriju / roto līga – punktu nav; projekcijas ar standarta punktiem
+        tips = tips or "CATEGORY"
+    maci = {}                                                 # (v1.1.131) mačs: periods → komanda → {pret, pts, pret_pts}
+    for m_ in d.get("schedule") or []:
+        h_, a_ = m_.get("home") or {}, m_.get("away") or {}
+        if not h_.get("teamId") or not a_.get("teamId"):
+            continue                                          # brīvā nedēļa (bye)
+        per = int(m_.get("matchupPeriodId") or 0)
+        def _kst(x_):                                         # (v1.1.133) kategoriju vērtības mačā
+            o_ = {}
+            for sid, v_ in (((x_.get("cumulativeScore") or {}).get("scoreByStat")) or {}).items():
+                k_ = FAN_ESPN_KAT.get(int(sid)) if str(sid).lstrip("-").isdigit() else None
+                if k_ and isinstance(v_, dict) and v_.get("score") is not None:
+                    o_[k_] = float(v_["score"])
+            return o_
+        for x_, y_ in ((h_, a_), (a_, h_)):
+            maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": float(x_.get("totalPoints") or 0),
+                                                           "pret_pts": float(y_.get("totalPoints") or 0), "kat": _kst(x_), "pret_kat": _kst(y_)}
+    macu_per = int((d.get("status") or {}).get("currentMatchupPeriod") or 0)
+    return {"platforma": "espn", "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
+            "maci": maci, "macu_per": macu_per, "kat": kat, "nezin_k": nezin_k}
+
+
+def fan_espn_uz_nhl():
+    es = _fan_espn(VERSIJA)
+    if es.empty:
+        return {}
+    return {int(e): int(n) for e, n in zip(es["espn_id"], es["playerId"]) if pd.notna(e) and pd.notna(n)}
+
+
+
+
+# ---------------------------------------------------------------- pieslēdzēju reģistrs
+FAN_PIESLEGEJI = {
+    "espn": {"nos": "ESPN", "ielasit": lambda lid: fan_espn_liga(str(lid), fan_espn_sezona()), "uz_nhl": fan_espn_uz_nhl,
+             "notirit": lambda: fan_espn_liga.clear()},
+}
+
+
+def fan_ir_platforma(avots):
+    """Vai iestatījumu avots ir automātiski ielādējama līga (nevis sastāvs ar roku)."""
+    return avots in FAN_PIESLEGEJI
+
+
+def fan_platformas_nos(avots):
+    return (FAN_PIESLEGEJI.get(avots) or {}).get("nos", str(avots or ""))
+
+
+def fan_liga_ielasit(avots, liga_id):
+    """Līga kopīgajā formātā (no kešatmiņas) vai {"kluda": …}."""
+    p = FAN_PIESLEGEJI.get(avots)
+    if not p or not liga_id:
+        return {"kluda": "notfound"}
+    d = p["ielasit"](liga_id)
+    if not d.get("kluda"):
+        d.setdefault("platforma", avots)
+        for t in d.get("komandas") or []:
+            for sp in t.get("sastavs") or []:
+                sp.setdefault("ext_id", sp.get("espn_id"))
+    return d
+
+
+def fan_liga_notirit(avots):
+    p = FAN_PIESLEGEJI.get(avots)
+    if p and p.get("notirit"):
+        p["notirit"]()
+
+
+def fan_uz_nhl(avots):
+    """Platformas spēlētāja id → NHL id."""
+    p = FAN_PIESLEGEJI.get(avots or "espn")
+    return p["uz_nhl"]() if p else {}
