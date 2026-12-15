@@ -26,7 +26,7 @@ def lapa_fan_waivers():
     with c[2], st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
         apr = (f'≤ {st.session_state.get("fan_w_rost", 40)}% · {st.session_state.get(gp_k, {"s": 10, "l30": 5, "l14": 3}[per])}+ GP · '
-               f'by {st.session_state.get("fan_w_sort", "FP/G")}')
+               f'by {fan_t(st.session_state.get("fan_w_sort", "FP/G"))}')
         with fan_filtri(apr):
             max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_w_rost")
             min_gp = st.number_input("Min games", 0, 82, {"s": 10, "l30": 5, "l14": 3}[per], 1, key=gp_k)
@@ -88,7 +88,7 @@ def lapa_fan_waivers():
         st.markdown('<div class="fn-k fn-tuks">No players match these filters – raise Max rostered % or lower Min games.</div>', unsafe_allow_html=True)
     else:
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)} stats. FP/G – fantasy points per game with your scoring; '
+    st.markdown(fan_t(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)} stats. FP/G – fantasy points per game with your scoring; '
                 '7d – change in ESPN rostered % over 7 days; This week – games left (green = light night, ≤ 7 games); '
                 'Proj – FP/G (30 days) × games left this week. ΔTOI – ice time per game, last 5 games vs season (green +1.5 min or more: '
-                'a bigger role, often before the points show up). Sorting by counting stats uses per-game values.</div>', unsafe_allow_html=True)
+                'a bigger role, often before the points show up). Sorting by counting stats uses per-game values.</div>'), unsafe_allow_html=True)
