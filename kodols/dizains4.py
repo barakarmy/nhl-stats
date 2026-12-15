@@ -279,6 +279,15 @@ html.gaiss .mekl-inl .mekl-sar, html.gaiss .mekl-inl .mekl-lauks { background: #
 .mekl-inl .mekl-lauks > svg { color: var(--d-c, #22d3ee); flex: none; }
 .mekl-inl.atv .mekl-sar { display: block; animation: meklSar .18s ease-out; }
 .mekl-inl.atv .mekl-sar:empty { display: none; }
+.mekl-inl { min-height: 46px; }
+@media (max-width: 760px) {
+  .mekl-inl.atv::before { content: ''; position: fixed; inset: 0; z-index: 1000050; background: rgba(2,6,30,.55); }
+  html.gaiss .mekl-inl.atv::before { background: rgba(11,31,74,.25); }
+  .mekl-inl.atv .mekl-lauks { position: fixed; z-index: 1000060; left: 10px; right: 10px; top: calc((var(--nav-h, 64px) - 46px) / 2);
+    border-color: var(--d-c, #22d3ee); box-shadow: 0 10px 30px rgba(0,0,0,.35), 0 0 0 4px rgba(34,211,238,.12); }
+  .mekl-inl.atv .mekl-sar { position: fixed; z-index: 1000060; left: 10px; right: 10px; top: calc((var(--nav-h, 64px) + 46px) / 2 + 8px);
+    max-height: calc(var(--mekl-vh, 60vh) - (var(--nav-h, 64px) + 46px) / 2 - 18px); }
+}
 .mekl-inl .mekl-x { visibility: hidden; } .mekl-inl:focus-within .mekl-x, .mekl-inl.atv .mekl-x { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .mekl.atv .mekl-lauks, .mekl.atv .mekl-sar { animation: none; } }
 
