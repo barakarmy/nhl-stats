@@ -44,12 +44,36 @@ def _zetona_limenis(zetons, parole):
     return None
 
 
+def publisks():
+    """(v1.1.95) Publiskais režīms: lapu var atvērt bez paroles (viesis = plāns Free), parole – tikai Pro / Admin ("Sign in").
+    Ieslēdzas, ja Streamlit Secrets ir PUBLISKS = true vai ja APP_PASSWORD nav iestatīta (paroles noņemšana = publiska lapa).
+    Tagad (nav ieslēgts): kā līdz šim – bez paroles lapu neredz."""
+    try:
+        v = str(st.secrets.get("PUBLISKS", "")).strip().lower()
+    except Exception:
+        v = ""
+    return v in ("1", "true", "yes", "ja", "jā") or os.environ.get("NHL_PUBLISKS", "") == "1" or _parole() is None
+
+
+def _viesis():
+    """Publiskajā režīmā: neautorizēts apmeklētājs → plāns Free (anonīms)."""
+    st.session_state["password_correct"] = True
+    st.session_state["abonements"] = "free"
+    st.session_state["viesis"] = True
+    return True
+
+
 def _limena_parole(limenis):
     return dict(_paroles_limeni(_parole() or "")).get(limenis) or _parole()
 
 
 def _pieteikts(limenis):
     st.session_state["password_correct"] = True
+    st.session_state.pop("viesis", None)
+    try:
+        del st.query_params["login"]                     # publiskajā režīmā: pēc "Sign in" adresē nepaliek ?login=1
+    except Exception:
+        pass
     if limenis in ("admin", "free"):
         st.session_state["abonements"] = limenis
     else:
@@ -77,6 +101,8 @@ def _auth_zetons_derigs(zetons, parole):
 
 def saites_zetons():
     """Derīgs 8-9 stundas (laiks noapaļots uz stundu, lai HTML nemainās katrā izpildē). None, ja parole nav iestatīta."""
+    if st.session_state.get("viesis"):
+        return None                                      # (v1.1.95) viesim paraksta nav – jaunā cilne arī būs viesis (Free)
     lim = st.session_state.get("abonements")
     p = _limena_parole(lim) if lim in ("admin", "free") else _parole()     # saite jaunā cilnē atver to pašu plānu
     return _auth_zetons(p, (int(time.time()) // 3600 + SAITES_ZETONA_STUNDAS + 1) * 3600) if p else None
@@ -232,11 +258,8 @@ LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div cl
 def check_password():
     if st.session_state.get("password_correct"):
         return True
-    parole = _parole()
-    if parole is None:
-        st.error("Parole nav iestatīta. Streamlit Cloud → App settings → Secrets pievieno rindu: APP_PASSWORD = \"tava_parole\" "
-                 "un spied Save changes (izmaiņas stājas spēkā aptuveni minūtes laikā).")
-        return False
+    parole = _parole() or ""                             # (v1.1.95) bez APP_PASSWORD – publiskais režīms (sk. publisks())
+    pub = publisks()
 
     zet = st.query_params.get("t")                       # saite no citas cilnes (burbulis u.c.): derīgs paraksts aizstāj paroles ievadi
     lim = _zetona_limenis(zet, parole) if zet else None
@@ -272,22 +295,30 @@ def check_password():
             st.session_state["_auth_zetons"] = _auth_zetons(atsl, int(time.time()) + ATCERETIES_DIENAS * 86400)
         st.session_state.pop("password", None)
 
-    if saglabats is None and st.query_params.get("ievade") != "1":
+    if pub and st.query_params.get("login") != "1" and (saglabats is not None or st.query_params.get("viesis") == "1"):
+        return _viesis()                                 # publiski: nav saglabātas pieteikšanās un nav prasīts "Sign in" → Free
+    if saglabats is None and st.query_params.get("ievade") != "1" and st.query_params.get("login") != "1":
         # Pārlūks vēl nav atbildējis, vai pieteikšanās ir saglabāta: paroles lauks netiek veidots vispār
         # (citādi pēc atbildes tas uz mirkli paliek redzams, kamēr lapa pārzīmējas).
         # Rezerve vienā elementā (pats sevi slēpj): ja atbilde nepienāk 4 s laikā, parādās saite uz paroles ievadi.
         st.markdown('<div style="visibility:hidden;animation:login-rezerve 0s linear 4s forwards;text-align:center;margin-top:35vh;font-size:.9rem">'
                     '<style>@keyframes login-rezerve { to { visibility: visible; } }</style>'
-                    '<a href="?ievade=1" target="_top">Ievadīt paroli</a></div>', unsafe_allow_html=True)
+                    + ('<a href="?viesis=1" target="_self">Continue</a></div>' if pub else '<a href="?ievade=1" target="_top">Ievadīt paroli</a></div>'),
+                    unsafe_allow_html=True)
         return False
     st.markdown(LOGIN_CSS + LOGIN_DEKORS, unsafe_allow_html=True)
     st.text_input("Password", type="password", placeholder="Password", label_visibility="collapsed", on_change=entered, key="password")
     if st.session_state.get("password_correct") is False:
         st.markdown('<div class="login-err">Incorrect password</div>', unsafe_allow_html=True)
+    if pub:                                              # publiski: var turpināt bez pieteikšanās (Free)
+        st.markdown('<div class="login-viesis"><a href="?viesis=1" target="_self">‹ Continue without signing in</a></div>'
+                    '<style>.login-viesis { text-align: center; margin-top: 14px; position: relative; z-index: 5; } '
+                    '.login-viesis a { color: rgba(232,237,247,.75) !important; font-size: 14px; text-decoration: none; } '
+                    '.login-viesis a:hover { color: #22d3ee !important; }</style>', unsafe_allow_html=True)
     return False
 
 
-APP_VERSIJA = "v1.1.94"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.95"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
