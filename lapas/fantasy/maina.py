@@ -85,7 +85,7 @@ def lapa_fan_maina():
         part_ = None
         vieta_b = st.container()                                  # (v1.1.121) meklētājs augšā – vienā līnijā ar "You give"; partneris zem tā
         if d:
-            m_ = fan_espn_uz_nhl()
+            m_ = fan_uz_nhl(d.get("platforma"))
             li = fan_iest().get("liga") or {}
             kom = {t["id"]: t["nos"] for t in d["komandas"] if t["id"] != li.get("komanda")}
             part = st.selectbox("Trade partner", list(kom), format_func=lambda k: kom.get(k, str(k)), index=None, placeholder="Any team in your league",
@@ -93,7 +93,7 @@ def lapa_fan_maina():
             part_ = part
             if part is not None:
                 t = next(t for t in d["komandas"] if t["id"] == part)
-                opc_b = [m_[p_["espn_id"]] for p_ in t["sastavs"] if p_["espn_id"] in m_ and m_[p_["espn_id"]] in nosauk]
+                opc_b = [m_[p_["ext_id"]] for p_ in t["sastavs"] if p_["ext_id"] in m_ and m_[p_["ext_id"]] in nosauk]
         if "fan_tr_b" in st.session_state:
             st.session_state["fan_tr_b"] = [k for k in st.session_state["fan_tr_b"] if k in opc_b]
         with vieta_b:
