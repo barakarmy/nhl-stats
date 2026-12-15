@@ -68,14 +68,19 @@ PLANI = {                                    # plāna atslēga (glabāsies datub
     "stats": {"statistics"},
     "predictions": {"statistics", "predictions"},
     "fantasy": {"statistics", "fantasy"},
-    "free": set(),
+    "free": {"statistics", "predictions", "fantasy"},      # (v1.1.89) sadaļas atvērtas, bet daļa – tikai Pro (FUNKCIJAS["pro"])
+    "pro": {"statistics", "predictions", "fantasy"},       # (v1.1.89) maksas plāns (tagad = "full")
     "admin": {"statistics", "predictions", "fantasy"},     # (v1.1.87) īpašnieks: viss + likmju daļa (FUNKCIJAS["tirgus"])
 }
 # (v1.1.87) funkciju līmenis: funkcija → plāni, kuros tā ir. Sadaļa var būt atvērta, bet daļa tajā – tikai noteiktiem plāniem.
 FUNKCIJAS = {
     "tirgus": {"admin"},       # bukmeikeru koeficienti, modelis pret tirgu, Picks (EV, Kelly, bankrols) – publiski prognozes ir statistikas modelis
+    # (v1.1.89) Pro: pilnas fantasy tabulas, My team / Player card / Trade analyzer, prognozes nākamajām dienām un detaļas ("kāpēc", visas varbūtības)
+    "pro": {"full", "pro", "admin", "stats", "predictions", "fantasy"},
 }
-PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free", "admin": "Admin"}   # lietotājam redzamie
+PRO_LAPAS = {"my-team", "player-card", "trade-analyzer"}     # (v1.1.89) lapas, kas visas ir tikai Pro (free redz pro_lapa())
+PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free", "pro": "Pro",
+                   "admin": "Admin"}   # lietotājam redzamie
 BEZMAKSAS_LAPAS = set()                      # lapu url, ko redz visi pieteikušies neatkarīgi no plāna (piem., {"hot-players", "standings"})
 NOKLUSETAIS_PLANS = os.environ.get("NHL_PLANS", "full")        # NHL_PLANS – tikai testiem (piem., "stats"), parasti nav jāiestata
 
@@ -96,6 +101,33 @@ def ir_piekluve(sadala, url=None):
 def ir_funkcija(nosaukums):
     """(v1.1.87) Vai lietotāja plānā ir funkcija (FUNKCIJAS). Nezināma funkcija – pieejama visiem."""
     return lietotaja_plans() in FUNKCIJAS.get(nosaukums, set(PLANI))
+
+
+_SLEDZ_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+              '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>')
+PRO_CSS = """<style>
+.pro-b { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; margin: 6px 0 14px; font-size: 13.5px; line-height: 1.45;
+  color: var(--d-t); background: rgba(251,191,36,.08); border: 1px dashed rgba(251,191,36,.45); }
+.pro-b .ik { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fbbf24; background: rgba(251,191,36,.14); }
+.pro-b .ik svg { width: 19px; height: 19px; } .pro-b b { color: #fbbf24; }
+html.gaiss .pro-b b, html.gaiss .pro-b .ik { color: #b45309; }
+tr.fn-blur td, .fn-blur { filter: blur(4px); user-select: none; pointer-events: none; opacity: .65; }
+</style>"""
+
+
+def pro_bloks(teksts):
+    """(v1.1.89) Slēgtas daļas vieta free plānā: "Pro" kartīte (HTML)."""
+    return (PRO_CSS + f'<div class="pro-b"><div class="ik">{_SLEDZ_SVG}</div><div><b>Pro</b> · {_html.escape(teksts)}<br>'
+            '<span style="color:var(--d-d)">Pro subscriptions are coming soon.</span></div></div>')
+
+
+def pro_lapa(url=None):
+    """(v1.1.89) Lapa, kas ir tikai Pro (PRO_LAPAS), free plānā."""
+    nos = {"my-team": "My team", "player-card": "Player card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
+    st.markdown(lapas_galva("Pro", nos, "This tool is part of the Pro plan."), unsafe_allow_html=True)
+    st.markdown(pro_bloks(f"{nos} – your own roster, lineup optimizer, player cards and trade analysis are in the Pro plan."),
+                unsafe_allow_html=True)
+    st.page_link(SAKUMS, label="‹ Back to home")
 
 
 def abonementa_lapa(sadala):
