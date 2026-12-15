@@ -54,9 +54,9 @@ def lapa_fan_streamers():
         st.markdown('<div class="fn-k fn-tuks">No games left this week – switch to Next week.</div>', unsafe_allow_html=True)
     else:
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Games – {"games left this week" if nob == 0 else "games next week"}; '
+    st.markdown(fan_t(f'<div class="fn-piez">{e(fan_svaigums())}. Games – {"games left this week" if nob == 0 else "games next week"}; '
                 'Light – games on light nights (≤ 7 games, green underline), when most fantasy teams have open slots; '
-                'opponent colour: green – allows many goals, red – allows few. Proj pts = FP/G (30 days) × games.</div>', unsafe_allow_html=True)
+                'opponent colour: green – allows many goals, red – allows few. Proj pts = FP/G (30 days) × games.</div>'), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- (v1.1.122) šī vakara sākuma vārtsargi
