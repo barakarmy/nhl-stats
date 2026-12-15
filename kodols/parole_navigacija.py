@@ -13,6 +13,31 @@ def _parole():
         return None
 
 
+def _admin_parole():
+    """(v1.1.87) Otrā parole – īpašniekam (plāns "admin": redz arī koeficientus, picks). Secrets: APP_PASSWORD_ADMIN. None – nav iestatīta."""
+    try:
+        v = str(st.secrets["APP_PASSWORD_ADMIN"])
+        return v if v and v != _parole() else None
+    except Exception:
+        return None
+
+
+def _zetona_limenis(zetons, parole):
+    """Paraksts ar admin paroli → "admin"; ar parasto → "user"; nederīgs → None (paraksta atslēga nosaka līmeni)."""
+    ap = _admin_parole()
+    if ap and _auth_zetons_derigs(zetons, ap):
+        return "admin"
+    return "user" if _auth_zetons_derigs(zetons, parole) else None
+
+
+def _pieteikts(limenis):
+    st.session_state["password_correct"] = True
+    if limenis == "admin":
+        st.session_state["abonements"] = "admin"
+    else:
+        st.session_state.pop("abonements", None)
+
+
 # Saites uz citām cilnēm: katra jauna cilne ir jauna sesija un prasītu paroli. Tāpēc saitēs, ko lietotne pati izveido (piem., burbuļos), tiek pievienots
 # īslaicīgs paraksts t=... (HMAC no derīguma laika ar paroli kā atslēgu; pati parole tajā nav). Jaunā cilne to pārbauda un paraksts tiek noņemts no adreses.
 SAITES_ZETONA_STUNDAS = 8
@@ -34,7 +59,7 @@ def _auth_zetons_derigs(zetons, parole):
 
 def saites_zetons():
     """Derīgs 8-9 stundas (laiks noapaļots uz stundu, lai HTML nemainās katrā izpildē). None, ja parole nav iestatīta."""
-    p = _parole()
+    p = _admin_parole() if st.session_state.get("abonements") == "admin" else _parole()     # admin saite atver admin cilni
     return _auth_zetons(p, (int(time.time()) // 3600 + SAITES_ZETONA_STUNDAS + 1) * 3600) if p else None
 
 
@@ -195,8 +220,9 @@ def check_password():
         return False
 
     zet = st.query_params.get("t")                       # saite no citas cilnes (burbulis u.c.): derīgs paraksts aizstāj paroles ievadi
-    if zet and _auth_zetons_derigs(zet, parole):
-        st.session_state["password_correct"] = True          # saite uz jaunu cilni: saglabāto pieteikšanos nepagarina
+    lim = _zetona_limenis(zet, parole) if zet else None
+    if lim:
+        _pieteikts(lim)                                  # saite uz jaunu cilni: saglabāto pieteikšanos nepagarina
         try:
             del st.query_params["t"]                     # paraksts nepaliek adreses joslā
         except Exception:
@@ -209,15 +235,21 @@ def check_password():
             saglabats = _auth_komponents()(lasit=True, key="nhl_auth_lasit", default=None)
     except Exception:
         saglabats = ""
-    if isinstance(saglabats, str) and saglabats and _auth_zetons_derigs(saglabats, parole):
-        st.session_state["password_correct"] = True          # termiņš netiek pagarināts: parole jāievada vismaz reizi 3 dienās
+    lim = _zetona_limenis(saglabats, parole) if isinstance(saglabats, str) and saglabats else None
+    if lim:
+        _pieteikts(lim)                                  # termiņš netiek pagarināts: parole jāievada vismaz reizi 3 dienās
         return True
 
     def entered():
         ievade = str(st.session_state.get("password", ""))
-        st.session_state["password_correct"] = hmac.compare_digest(ievade.encode(), parole.encode())
-        if st.session_state["password_correct"]:
-            st.session_state["_auth_zetons"] = _auth_zetons(parole, int(time.time()) + ATCERETIES_DIENAS * 86400)
+        ap = _admin_parole()
+        lim = ("admin" if ap and hmac.compare_digest(ievade.encode(), ap.encode()) else
+               "user" if hmac.compare_digest(ievade.encode(), parole.encode()) else None)
+        st.session_state["password_correct"] = lim is not None
+        if lim:
+            _pieteikts(lim)
+            atsl = ap if lim == "admin" else parole          # atcerētā pieteikšanās parakstīta ar attiecīgo paroli (nosaka līmeni)
+            st.session_state["_auth_zetons"] = _auth_zetons(atsl, int(time.time()) + ATCERETIES_DIENAS * 86400)
         st.session_state.pop("password", None)
 
     if saglabats is None and st.query_params.get("ievade") != "1":
@@ -235,7 +267,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.86"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.87"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
