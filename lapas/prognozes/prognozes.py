@@ -816,7 +816,7 @@ def lapa_prognozes():
         tiesn_txt = ("Referees: " + ", ".join(vardi)) if vardi else "Referees: TBD"
         tirg = _tirgus_dati(home, away, pr) if adm else None
         o1_, o2_ = pr["ar_ot"]["1"], pr["ar_ot"]["2"]
-        favoriti.append((o1_, home, away) if o1_ >= o2_ else (o2_, away, home))
+        favoriti.append((o1_, home, away, True) if o1_ >= o2_ else (o2_, away, home, False))      # (v1.1.100) 4. – favorīts mājās?
         kartites.append(prognozes_karte_html(home, away, sak, tiesn_txt, pr, nor, mod, [(away, vs_a, st_a), (home, vs_h, st_h)], tirg))
         sast = pr["faktori"].get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
         brid_kom += sum(1 for inf, sd in ((sast[4], sast[2]), (sast[5], sast[3])) if inf and inf.get("trukst") and sd <= -5)
@@ -842,7 +842,7 @@ def lapa_prognozes():
     if not adm:                                         # (v1.1.87) publiski: lielākais favorīts pēc modeļa (bez tirgus)
         fav_ = max(favoriti, default=None)
         if fav_:
-            kk.append(kpi_kartite("Strongest favourite", f'<span class="s">{e(fav_[1])}</span><span class="n">{e("vs " + fav_[2])}</span>',
+            kk.append(kpi_kartite("Strongest favourite", f'<span class="s">{e(fav_[1])}</span><span class="n">{e(("vs " if fav_[3] else "@ ") + fav_[2])}</span>',
                                   f"win incl. OT {fav_[0] * 100:.0f}%"))
         else:
             kk.append(kpi_kartite("Strongest favourite", '<span class="s">–</span>', "no games"))
