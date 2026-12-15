@@ -218,6 +218,24 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 @keyframes nav-vilnis { 0% { transform: scale(1); opacity: .65; } 75%, 100% { transform: scale(3.4); opacity: 0; } }
 @keyframes nav-elpo { 0%, 100% { opacity: 1; } 50% { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .cips .dot, .cips .dot::after { animation: none; } }
+/* (v1.1.128) "Updated" čipa saraksts (variants A) */
+.cips.atj { position: relative; cursor: pointer; outline: none; }
+.cips .dot.o, .cips .dot.o::after { background: #64748b; box-shadow: none; animation: none; }
+.atj-pop { display: none; position: absolute; top: calc(100% + 8px); right: 0; z-index: 1100; width: 330px; white-space: normal; cursor: default;
+  background: var(--nav-izv-fons, #121c52); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); border: 1px solid var(--nav-mala);
+  border-radius: 14px; padding: 12px 14px; box-shadow: var(--nav-ena, 0 12px 30px rgba(0,0,0,.45)); font-size: 12.5px; color: var(--nav-t-akt, var(--nav-t)); }
+.atj-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+.cips.atj:hover .atj-pop, .cips.atj:focus .atj-pop, .cips.atj:focus-within .atj-pop { display: block; }
+.atj-v { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--nav-apr, var(--nav-t)); margin-bottom: 6px; }
+.atj-r { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--nav-mala); }
+.atj-v + .atj-r { border-top: 0; }
+.atj-r .g { width: 7px; height: 7px; border-radius: 50%; background: #34d399; flex: none; } .atj-r .g.o { background: #64748b; }
+.atj-r .n { flex: 1; min-width: 0; } .atj-r .h { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.atj-r .s { color: var(--nav-apr, var(--nav-t)); font-size: 11.5px; white-space: nowrap; min-width: 64px; text-align: right; }
+.atj-r .adm { font-size: 9.5px; font-weight: 800; color: #fbbf24; border: 1px solid rgba(251,191,36,.45); border-radius: 5px; padding: 0 4px; margin-left: 6px; }
+html.gaiss .atj-r .adm { color: #b45309; border-color: rgba(180,83,9,.45); }
+.atj-ft { display: block; margin-top: 6px; font-size: 11px; color: var(--nav-apr, var(--nav-t)); }
+.cips.atj.izv .atj-pop { left: 0; right: auto; width: min(330px, calc(100vw - 56px)); }
 .tema-poga, .izv-poga { position: relative; width: 38px; height: 38px; flex: none; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
   border-radius: 11px; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t); transition: color .15s ease, background .15s ease; }
 .tema-poga:hover, .izv-poga:hover { color: var(--nav-t-akt); background: var(--nav-hover); }
@@ -388,20 +406,81 @@ def atjaunosanas_laiki():
     return atjaun, nak
 
 
+@st.cache_data(show_spinner=False, ttl=60)
+def _atjaunosanas_saraksts():
+    """(v1.1.128) Katra datu veida pēdējā atjaunošana (UTC): [(nosaukums, laiks, tikai_adminam)]. Avoti – faili, ko raksta GitHub Actions."""
+    import json as _json
+    r = []
+    def _ts(v):
+        try:
+            t = pd.Timestamp(v)
+            return t if t.tzinfo else t.tz_localize("UTC")
+        except Exception:
+            return None
+    def _json_laiks(fails, lauks):
+        c = da.DATU_MAPE / fails
+        try:
+            return _ts(_json.loads(c.read_text(encoding="utf-8"))[lauks]) if c.exists() else None
+        except Exception:
+            return None
+    def _csv_max(fails, kol):
+        c = da.DATU_MAPE / fails
+        try:
+            if not c.exists():
+                return None
+            x = pd.to_datetime(pd.read_csv(c, usecols=[kol], encoding="utf-8-sig")[kol], utc=True, errors="coerce").max()
+            return None if pd.isna(x) else x
+        except Exception:
+            return None
+    r.append(("Starting goalies", _csv_max("vartsargi_sakuma.csv", "ielade"), False))
+    r.append(("Referees", _csv_max("tiesnesi_planotie.csv", "atjaunots_utc"), False))
+    r.append(("Odds", _json_laiks("koeficienti_meta.json", "ielade"), True))
+    dien = _json_laiks("pedeja_atjaunosana.json", "utc")       # ikdienas darbs: statistika, prognozes un ESPN rostered %
+    r.append(("Stats & predictions", dien, False))
+    r.append(("ESPN rostered %", dien, False))
+    return [x for x in r if x[1] is not None]
+
+
+def _atj_laiks(t, tagad):
+    """Rīgas laiks: šodien "19:05", vakar "yesterday 19:05", senāk "Dec 13 19:05"."""
+    t = t.tz_convert(da.LV_TZ)
+    hm = t.strftime("%H:%M")
+    d = (tagad.date() - t.date()).days
+    return hm if d == 0 else ("yesterday " + hm if d == 1 else f"{t.strftime('%b')} {t.day} {hm}")
+
+
+def _atj_pirms(t, tagad):
+    m = max(0, int((tagad - t).total_seconds() // 60))
+    if m < 1:
+        return "just now"
+    if m < 60:
+        return f"{m} min ago"
+    h = m // 60
+    return f"{h} h ago" if h < 48 else f"{h // 24} days ago"
+
+
 def _atjaunots_html(ar_nakamo=False):
-    """Čips "Atjaunots 08:40" (zaļais punkts pulsē); vecākam datumam – ar datumu. ar_nakamo – izvēlnes lapai pievieno nākamo laiku."""
+    """(v1.1.128) Čips "Updated 19:05" – jaunākā atjaunošana no visiem datiem; uzbraucot / uzspiežot – saraksts pēc svaiguma
+    (variants A). Odds rinda – tikai admin plānā. ar_nakamo – izvēlnes (telefona) versija: saraksts atveras zem čipa."""
     try:
-        atjaun, nak = atjaunosanas_laiki()
+        adm = lietotaja_plans() == "admin"
+        r = sorted([x for x in _atjaunosanas_saraksts() if adm or not x[2]], key=lambda x: x[1], reverse=True)
     except Exception:
         return ""
-    if atjaun is None:
+    if not r:
         return ""
-    sodien = atjaun.date() == datetime.datetime.now(da.LV_TZ).date()
-    laiks = atjaun.strftime("%H:%M") if sodien else i18n.datums(atjaun, "%d.%m. %H:%M")
-    nak_t = nak.strftime("%H:%M") if nak.date() == datetime.datetime.now(da.LV_TZ).date() else i18n.datums(nak, "%d.%m. %H:%M")
-    virsr = _html.escape(T("Data updated {} · next update {}", i18n.datums(atjaun, "%d.%m. %H:%M"), i18n.datums(nak, "%d.%m. %H:%M")), quote=True)
-    teksts = T("Updated {} · next {}", laiks, nak_t) if ar_nakamo else T("Updated {}", laiks)
-    return f'<span class="cips" title="{virsr}"><i class="dot"></i><span class="cips-t">{_html.escape(teksts)}</span></span>'
+    tagad = pd.Timestamp.now(tz=da.LV_TZ)
+    jaun = r[0][1]
+    svaigs = (tagad - jaun).total_seconds() < 2 * 3600
+    e = _html.escape
+    rindas = "".join(
+        f'<span class="atj-r"><i class="g{"" if (tagad - t).total_seconds() < 2 * 3600 else " o"}"></i><span class="n">{e(n)}'
+        f'{"<span class=adm>ADMIN</span>" if a_ else ""}</span><span class="h">{e(_atj_laiks(t, tagad))}</span>'
+        f'<span class="s">{e(_atj_pirms(t, tagad))}</span></span>' for n, t, a_ in r)
+    return (f'<span class="cips atj{" izv" if ar_nakamo else ""}" tabindex="0" role="button" aria-label="Data updates">'
+            f'<i class="dot{"" if svaigs else " o"}"></i><span class="cips-t">Updated {e(_atj_laiks(jaun, tagad))}</span>'
+            f'<span class="atj-pop"><span class="atj-v">Data updates · Riga time</span>{rindas}'
+            f'<span class="atj-ft">Refresh the page to load the latest data.</span></span></span>')
 
 
 def _nav_ikonu_css(struktura):
