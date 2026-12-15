@@ -114,6 +114,21 @@ def fan_ligas_aiznemtie():
     return {m[p["espn_id"]] for t in d["komandas"] for p in t["sastavs"] if p["espn_id"] in m}
 
 
+def fan_mani_ids():
+    """(v1.1.105) NHL id manam sastāvam (ESPN komanda vai ievadīts ar roku) – lai tie neparādās brīvo aģentu sarakstos."""
+    ie = fan_iest()
+    if ie.get("avots") == "manual":
+        return {int(x) for x in ie.get("manual") or []}
+    if ie.get("avots") == "espn":
+        d = fan_liga()
+        li = ie.get("liga") or {}
+        t = next((t for t in (d or {}).get("komandas", []) if t["id"] == li.get("komanda")), None)
+        if t is not None:
+            m = fan_espn_uz_nhl()
+            return {m[p["espn_id"]] for p in t["sastavs"] if p["espn_id"] in m}
+    return set()
+
+
 # ---------------------------------------------------------------- sastāvs un optimizētājs
 def fan_fp_kol(df):
     """FP/G optimizētājam: izvēlētais periods (noklusējums 30 dienas); ja tajā < 3 spēles – sezona."""
