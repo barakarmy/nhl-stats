@@ -737,10 +737,11 @@ IZVELNES_SKRIPTS = """
     if (!D._n) D.i.forEach(function (it) { it._n = norm(it[2]); it._w = it._n.split(/[\\s\\-'’.]+/); it._k = norm(it[1]); });
     D._n = 1; return D.i;
   }
-  function meklAtrast(q, D) {                 // (v1.1.109) D – datu avots (augšējā lupa: __nhlMekl; lapas meklētājs: data-avots)
+  function meklAtrast(q, D, flt) {                 // (v1.1.109) D – datu avots (augšējā lupa: __nhlMekl; lapas meklētājs: data-avots)
     q = norm(q).trim(); if (!q) return [];
     var tok = q.split(/\\s+/), out = [];
     meklSar(D).forEach(function (it) {
+      if (flt && !flt(it)) return;
       var sc = 0, pl = it._w.length - 1;
       for (var i = 0; i < tok.length; i++) {
         var tk = tok[i], best = 0;
@@ -766,7 +767,7 @@ IZVELNES_SKRIPTS = """
     if (kom.length === 1 && rez[0] === kom[0]) {
       var tk_ = kom[0], pilns = tok.every(function (t) { return tk_._w.indexOf(t) >= 0 || tk_._k === t; });
       if (pilns) {
-        var sast = meklSar(D).filter(function (it) { return (it[0] === 'p' || it[0] === 'g') && it[4] === tk_[1]; });
+        var sast = meklSar(D).filter(function (it) { return (it[0] === 'p' || it[0] === 'g') && it[4] === tk_[1] && (!flt || flt(it)); });
         sast.sort(function (a, b) { var x = a._w[a._w.length - 1], y = b._w[b._w.length - 1]; return x < y ? -1 : (x > y ? 1 : (a._n < b._n ? -1 : 1)); });
         rez = [tk_].concat(sast);
       }
@@ -779,9 +780,14 @@ IZVELNES_SKRIPTS = """
     var m = m_ || meklEl(); if (!m) return;
     var D = (m_ && w[m_.getAttribute('data-avots')]) || w.__nhlMekl || { l: {} };
     var inp = m.querySelector('.mekl-in'), sar = m.querySelector('.mekl-sar'), q = inp.value;
-    var rez = meklAtrast(q, D);
+    var flt = m_ ? inlFiltrs(m_) : null, visi = false;
+    var rez = meklAtrast(q, D, flt);
+    if (m_ && !q.trim() && m_.hasAttribute('data-tikai')) {          // (v1.1.111) neliels saraksts (piem. tavs sastāvs) – tukšā laukā rāda visus
+      rez = meklSar(D).filter(function (it) { return it[0] !== 't' && flt(it); }).sort(function (a, b) { return a._n < b._n ? -1 : 1; });
+      visi = true;
+    }
     m.__rez = rez; m.__iz = rez.length ? 0 : -1;
-    if (!q.trim()) { sar.innerHTML = ''; return; }                 // (v1.1.83) tukšs lauks – bez paskaidrojuma burbuļa
+    if (!q.trim() && !visi) { sar.innerHTML = ''; return; }        // (v1.1.83) tukšs lauks – bez paskaidrojuma burbuļa
     if (!rez.length) { sar.innerHTML = '<div class="mekl-tuks">Nothing found for “' + esc(q) + '”</div>'; return; }
     sar.innerHTML = rez.map(function (it, i) {
       var lg = it[4] && D.l[it[4]] ? '<img src="' + esc(D.l[it[4]]) + '" alt="">' : '<span class="mekl-ti">R</span>';
@@ -805,6 +811,16 @@ IZVELNES_SKRIPTS = """
   function inlVh() {
     var vv = w.visualViewport, h = vv ? vv.height : w.innerHeight;
     d.querySelectorAll('.mekl-inl.atv').forEach(function (x) { x.style.setProperty('--mekl-vh', Math.round(h) + 'px'); });
+  }
+  function inlFiltrs(mi) {             // data-veidi (p/g/t), data-tikai (atļautie id), data-izsl (izslēgtie id)
+    var v = mi.getAttribute('data-veidi') || 'pgt', ti = mi.getAttribute('data-tikai'), iz = mi.getAttribute('data-izsl');
+    var T = ti !== null ? ',' + ti + ',' : null, I = iz ? ',' + iz + ',' : '';
+    return function (it) {
+      if (v.indexOf(it[0]) < 0) return false;
+      if (it[0] === 't') return true;
+      if (T !== null && T.indexOf(',' + it[1] + ',') < 0) return false;
+      return !(I && I.indexOf(',' + it[1] + ',') >= 0);
+    };
   }
   function inlAtv(mi) { mi.classList.add('atv'); inlVh(); }
   if (w.visualViewport && !w.__nhlInlVv) { w.__nhlInlVv = 1; w.visualViewport.addEventListener('resize', inlVh); }
