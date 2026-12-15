@@ -834,6 +834,22 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-bar b { color: var(--d-t); text-align: right; font-size: 15px; }
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }
+/* (v1.1.108) Overview "Moves for you" – trīs kartītes */
+.fn-sar-v span { color: var(--d-d); font-weight: 500; letter-spacing: 0; text-transform: none; }
+.fn-mvb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.fn-mvb-k { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--d-b); background: var(--d-flise); min-width: 0; }
+.fn-mvb-v { display: flex; justify-content: space-between; align-items: center; }
+.fn-mvb-v > span { font: 800 22px 'Inter', sans-serif; color: var(--d-zals); }
+html.gaiss .fn-mvb-v > span { color: #059669; }
+a.nav-a.fn-mvb-t { color: var(--d-c) !important; font-weight: 700; font-size: 13px; border-bottom: 0 !important; }
+a.nav-a.fn-mvb-t:hover { text-decoration: underline !important; }
+.fn-mvb-r { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 14px; }
+.fn-mvb-r i { font-style: normal; font: 800 10px 'Inter', sans-serif; letter-spacing: .08em; width: 28px; flex: none; color: var(--d-zals); }
+.fn-mvb-r.o i { color: var(--d-sark); }
+.fn-mvb-r b { font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fn-mvb-r.o b { font-weight: 600; color: var(--d-m); }
+.fn-mvb-r small { color: var(--d-d); font-size: 12px; white-space: nowrap; flex: none; }
+@media (max-width: 900px) { .fn-mvb { grid-template-columns: 1fr; gap: 8px; } }
 /* (v1.1.103) Try: poga sarakstos, zīme tabulā, salīdzinājuma rinda */
 .fn-try, .fn-try-z { display: inline-block; padding: 3px 9px; border-radius: 7px; font: 800 11px 'Inter', sans-serif; letter-spacing: .06em;
   color: #0b1f4a !important; background: var(--d-c); text-decoration: none !important; white-space: nowrap; line-height: 1.35; }
