@@ -501,7 +501,7 @@ def lapa_fan_komanda():
         rr = {"player_id": r["pid"], "name": r["name"], "team": r["team"], "pos": {"LW": "L", "RW": "R"}.get(r["pos"], r["pos"]),
               "status": r["statuss"], "rostered": np.nan}
         h = fan_speletajs_suna(rr, "my-team", ar_rost=False) if not r["varts"] else (
-            f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{e(r["name"])}</b>{fan_statuss_html(r["statuss"])}</div>'
+            f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_vartsarga_saite(r["pid"], r["name"], "my-team")}</b>{fan_statuss_html(r["statuss"])}</div>'
             f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
         return h
     kol = [("Player", sp, "l"), ("Slots", lambda r: e("/".join(k for k in ["C", "LW", "RW", "D", "G"] if k in r["elig"])), "c"),
