@@ -70,7 +70,7 @@ def _mekl_iet(v):
     elif t_ == "u" and k:                                     # kopš v1.1.78: jebkura lapa pēc adreses, piem. "u:waivers?p=8478402"
         from urllib.parse import parse_qsl
         url, _, qs = k.partition("?")
-        lp_ = next((p for p in VISAS_LAPAS if getattr(p, "url_path", None) == url), None)
+        lp_ = lapa_pec_url(url)
         if lp_ is not None:
             st.switch_page(lp_, query_params=dict(parse_qsl(qs)))
     elif t_ == "c" and k.count("-") == 1:
