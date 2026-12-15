@@ -75,6 +75,25 @@ def _fan_sakuma_rindas():
     return d0, [(r.t, str(r.viesu_komanda), str(r.majas_komanda)) for r in x.itertuples()]
 
 
+def fan_sakuma_kopsavilkums():
+    """(v1.1.123) Overview pogai: (dienas nosaukums, apstiprināti, vārtsargu skaits, pēdējās izmaiņas laiks Rīgā) vai None."""
+    d0, speles = _fan_sakuma_rindas()
+    if not speles:
+        return None
+    s = da.ielasit_tabulu("vartsargi_sakuma")
+    apst, lk = 0, []
+    if s is not None and not s.empty:
+        s = s[pd.to_datetime(s["datums_et"], errors="coerce").dt.date == d0]
+        apst = int(s.drop_duplicates("komanda", keep="last")["statuss"].astype(str).str.lower().str.startswith("confirm").sum())
+        for v in s.get("statusa_laiks", pd.Series(dtype=str)).dropna():
+            try:
+                lk.append(pd.Timestamp(v).tz_convert(da.LV_TZ) if pd.Timestamp(v).tzinfo else pd.Timestamp(v).tz_localize("UTC").tz_convert(da.LV_TZ))
+            except Exception:
+                pass
+    dien = "tonight" if d0 == fan_sodien() else f"{DN_EN[d0.weekday()]} {d0.day}"
+    return dien, apst, 2 * len(speles), (max(lk).strftime("%H:%M") if lk else "")
+
+
 def fan_sakuma_vartsargi_bloks():
     """Visu šī vakara spēļu sākuma vārtsargi: Daily Faceoff statuss (Confirmed / Likely / …) ar laiku; ja nav ziņu – mūsu prognoze pēc
     startu daļas. Atzīmes: tavs (sastāvā), FA (brīvs tavā līgā), pretinieka grūtība. Dati atjaunojas pirms spēlēm ik 30 min."""
