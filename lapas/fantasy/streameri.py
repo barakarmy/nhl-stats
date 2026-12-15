@@ -61,7 +61,7 @@ def lapa_fan_streamers():
 
 def lapa_fan_vartsargi():
     e = _html.escape
-    fan_galva("Goalie streams", "Goalies on waivers with the most projected starts – confirmed starters update every 30 minutes in the evening.")
+    fan_galva("Goalie streams", "Goalies on waivers with the most projected starts – confirmed starters update before games.")
     fan_karte_no_adreses()
     c = st.columns([1, 1.5, 1], gap="small")
     with c[0]:
