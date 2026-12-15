@@ -842,11 +842,11 @@ html.gaiss .fn-try, html.gaiss .fn-try-z { color: #fff !important; background: #
 .fn-try-z { margin-left: 6px; padding: 1px 6px; font-size: 10px; vertical-align: 1px; }
 a.fn-try-z::after { content: ' ×'; }
 .fn-drop { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em; vertical-align: 1px;
-  color: var(--d-sark) !important; border: 1px solid color-mix(in srgb, var(--d-sark) 50%, transparent); text-decoration: none !important;
-  opacity: 0; transition: opacity .15s; }
-html.gaiss .fn-drop { color: #dc2626 !important; }
+  color: #fff !important; background: #ef4444; text-decoration: none !important; opacity: 0; transition: opacity .15s; line-height: 1.35; }
+html.gaiss .fn-drop { background: #dc2626; }
+.fn-drop:hover { filter: brightness(1.12); }
 .fn-tb tr:hover .fn-drop, .fn-drop:focus-visible { opacity: 1; }
-.fn-tb td:first-child .fn-drop { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; background: var(--d-galva); }
+.fn-tb td:first-child .fn-drop { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
 @media (hover: none) { .fn-drop { display: none !important; } }    /* telefonā – lauks Drop joslā Try changes */
 .fn-rw:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .fn-mv:has(.fn-try) { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto auto; }
