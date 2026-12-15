@@ -279,12 +279,153 @@ def fan_kratuve_sinh():
 
 
 def fan_saglabat(**kw):
-    """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā."""
+    """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā. (v1.1.132) Aktīvās līgas kopija sarakstā "ligas" tiek atjaunota."""
     if st.session_state.get("_fan_demo"):
         return
-    fan_iest().update(kw)
+    ie = fan_iest()
+    ie.update(kw)
+    L, i = ie.get("ligas"), ie.get("akt", 0)
+    if isinstance(L, list) and 0 <= int(i or 0) < len(L):
+        L[int(i or 0)] = _fan_liga_snap(ie)
     st.session_state["_fan_kr_rakstit"] = True
     st.session_state["_fan_gist_rakstit"] = True
+
+
+# ---------------------------------------------------------------- (v1.1.132) vairākas līgas: saraksts "ligas" + aktīvā "akt"
+# Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
+FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l")
+FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
+                   "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv")
+
+
+def _fan_kopija(x):
+    return json.loads(json.dumps(x))
+
+
+def _fan_liga_snap(ie):
+    return {k: _fan_kopija(ie[k]) for k in FAN_LIGAS_ATSL if k in ie}
+
+
+def fan_liga_tuksa(sn):
+    a_ = sn.get("avots")
+    return not a_ or (a_ == "manual" and not sn.get("manual")) or (a_ == "espn" and not (sn.get("liga") or {}).get("id"))
+
+
+def fan_ligas():
+    """Visas lietotāja līgas (kopijas) un aktīvās indekss. Vecie iestatījumi (bez saraksta) = viena līga."""
+    ie = fan_iest()
+    L = ie.get("ligas")
+    if not isinstance(L, list) or not L:
+        sn = _fan_liga_snap(ie)
+        return ([sn] if not fan_liga_tuksa(sn) else []), 0
+    i = int(ie.get("akt") or 0)
+    return L, (i if 0 <= i < len(L) else 0)
+
+
+def fan_liga_nosaukums(sn):
+    if sn.get("nos_l"):
+        return str(sn["nos_l"])
+    if sn.get("avots") == "espn":
+        return f'ESPN league {(sn.get("liga") or {}).get("id", "")}'.strip()
+    if sn.get("avots") == "manual":
+        return f'Roster by hand · {len(sn.get("manual") or [])} players'
+    return "New league"
+
+
+def _fan_ligas_init():
+    ie = fan_iest()
+    if not isinstance(ie.get("ligas"), list) or not ie.get("ligas"):
+        sn = _fan_liga_snap(ie)
+        ie["ligas"], ie["akt"] = [sn], 0
+    ie["akt"] = int(ie.get("akt") or 0) if 0 <= int(ie.get("akt") or 0) < len(ie["ligas"]) else 0
+    return ie, ie["ligas"]
+
+
+def _fan_liga_ielikt(ie, sn, i):
+    for k in FAN_LIGAS_ATSL:
+        ie.pop(k, None)
+    ie.update(_fan_kopija(sn))
+    ie["akt"] = i
+    for k in FAN_LIGU_SESIJA:
+        st.session_state.pop(k, None)
+    for k in list(st.session_state.keys()):
+        if str(k).startswith("fan_v_"):
+            st.session_state.pop(k, None)
+    st.session_state["_fan_kr_rakstit"] = True
+    st.session_state["_fan_gist_rakstit"] = True
+
+
+def fan_liga_parslegt(i):
+    """Pārslēdz uz līgu i (tukšu, nepabeigtu līgu, no kuras aiziet, izmet)."""
+    if st.session_state.get("_fan_demo"):
+        return
+    ie, L = _fan_ligas_init()
+    a_ = ie["akt"]
+    L[a_] = _fan_liga_snap(ie)
+    if fan_liga_tuksa(L[a_]) and a_ != i and len(L) > 1:
+        L.pop(a_)
+        i = i - 1 if i > a_ else i
+    i = max(0, min(i, len(L) - 1))
+    _fan_liga_ielikt(ie, L[i], i)
+    st.session_state["_fan_iest_atv"] = fan_liga_tuksa(L[i])
+
+
+def _fan_liga_izv_cb():
+    v = st.session_state.get("fan_liga_izv")
+    if v is not None:
+        fan_liga_parslegt(int(v))
+
+
+def fan_liga_pievienot():
+    """Jauna (tukša) līga – atver iestatīšanu; iepriekšējā paliek sarakstā."""
+    if st.session_state.get("_fan_demo"):
+        return
+    ie, L = _fan_ligas_init()
+    L[ie["akt"]] = _fan_liga_snap(ie)
+    st.session_state["_fan_liga_iepr"] = ie["akt"]
+    if fan_liga_tuksa(L[ie["akt"]]):
+        st.session_state["_fan_iest_atv"] = True
+        return
+    L.append({})
+    _fan_liga_ielikt(ie, {}, len(L) - 1)
+    st.session_state["_fan_iest_atv"] = True
+
+
+def fan_liga_atcelt():
+    """Jaunas līgas pievienošana atcelta – atpakaļ uz iepriekšējo."""
+    fan_liga_parslegt(int(st.session_state.get("_fan_liga_iepr") or 0))
+    st.session_state["_fan_iest_atv"] = False
+
+
+def fan_liga_dzest():
+    """Izdzēš aktīvo līgu no saraksta un pārslēdz uz pirmo atlikušo."""
+    if st.session_state.get("_fan_demo"):
+        return
+    ie, L = _fan_ligas_init()
+    L.pop(ie["akt"])
+    if not L:
+        L.append({})
+    _fan_liga_ielikt(ie, L[0], 0)
+    st.session_state["_fan_iest_atv"] = fan_liga_tuksa(L[0])
+
+
+def fan_vairakas_ligas():
+    """Vai plānā drīkst vairākas līgas (Pro / admin)."""
+    return ir_funkcija("pro")
+
+
+def fan_ligu_parslegs():
+    """Līgu pārslēgs Fantasy lapu augšā – tikai, ja ir vairākas līgas un plāns to atļauj."""
+    if st.session_state.get("_fan_demo") or not fan_vairakas_ligas():
+        return
+    L, i = fan_ligas()
+    if len(L) < 2:
+        return
+    st.session_state["fan_liga_izv"] = i
+    with st.container(key="fn_liga_parsl", horizontal=True, vertical_alignment="center", gap="small"):
+        st.markdown('<div class="fn-lp-l">League</div>', unsafe_allow_html=True)
+        st.selectbox("League", list(range(len(L))), format_func=lambda k: fan_liga_nosaukums(L[k]),
+                     key="fan_liga_izv", on_change=_fan_liga_izv_cb, label_visibility="collapsed")
 
 
 def fan_punkti():
@@ -716,6 +857,7 @@ def fan_galva(virsraksts, apraksts):
     d0, d1 = ned["dienas"][0], ned["dienas"][-1]
     uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
     st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
+    fan_ligu_parslegs()                                         # (v1.1.132) vairākas līgas
 
 
 def fan_svaigums():
@@ -1140,6 +1282,11 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 @media (max-width: 640px) {
   .fn-mc { padding: 14px; } .fn-mc-sb { grid-template-columns: 1fr 1fr; gap: 8px 12px; } .fn-mc-sb .sc { grid-column: 1 / -1; grid-row: 1; }
   .fn-mc-sb .sc div { font-size: 28px; } .st-key-fn_mc_tuks { flex-wrap: wrap; } }
+.st-key-fn_liga_parsl { margin: -6px 0 12px; max-width: 460px; }      /* (v1.1.132) līgu pārslēgs */
+.st-key-fn_liga_parsl > div:last-child { flex: 1 1 auto; min-width: 0; }
+.fn-lp-l { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); }
+.st-key-fn_liga_parsl [data-baseweb="select"] > div { background: var(--d-galva) !important; border-color: var(--d-b) !important; border-radius: 12px; }
+.st-key-fn_iest_lig { margin-left: auto; flex: 0 0 auto !important; width: auto !important; justify-content: flex-end; }
 .fn-ov-sg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0 0 14px; align-items: stretch; }   /* (v1.1.127) */
 .fn-ov-sg .fn-g4.fn-g22 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
 .fn-ov-sg .fn-sgo { margin: 0; }
