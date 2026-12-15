@@ -542,20 +542,34 @@ def fan_iestatisana(atverts=False):
                 kom = {t["id"]: t["nos"] for t in d["komandas"]}
                 t_ = next((t for t in d["komandas"] if t["id"] == li.get("komanda")), None)
                 nos = f'{d["nos"]} · {kom.get(li.get("komanda"), "?")}'
+                if li.get("komanda") in kom and ie.get("nos_l") != nos:            # (v1.1.132) nosaukums līgu sarakstam
+                    fan_saglabat(nos_l=nos)
                 apr = f'{len(d["komandas"])} teams · {len(t_["sastavs"]) if t_ else 0} players on your roster'
                 ik = '<div class="fn-iz espn">ESPN</div>'
             else:
-                nos, apr, ik = "Your roster (entered by hand)", f'{len(ie.get("manual") or [])} players', '<div class="fn-iz rok">✎</div>'
+                nos = (ie.get("nos_l") or "Your roster (entered by hand)") if ie.get("nos_l") else "Your roster (entered by hand)"
+                apr, ik = f'{len(ie.get("manual") or [])} players' + (" · entered by hand" if ie.get("nos_l") else ""), '<div class="fn-iz rok">✎</div>'
             per = {"s": "season", "l30": "last 30 days", "l14": "last 14 days"}.get(ie.get("fp_per") or "l30", "last 30 days")
             with st.container(horizontal=True, gap="small", key="fn_iest_d", vertical_alignment="center"):
                 st.markdown(f'<div class="fn-iest-k">{ik}<div><b>{e(nos)}</b><small>{e(apr)} · FP/G {e(per)}</small>'
                             f'<div class="fn-iest-sz">{fan_sinh_zime()}</div></div></div>', unsafe_allow_html=True)   # (v1.1.124) statuss zem nosaukuma
-                st.button("Change" if d else "Edit roster", key="fan_iest_mainit", on_click=_fan_iest_atvert, icon=":material/tune:")
+                with st.container(key="fn_iest_lig", horizontal=True, gap="small"):
+                    st.button("Change" if d else "Edit roster", key="fan_iest_mainit", on_click=_fan_iest_atvert, icon=":material/tune:")
+                    if fan_vairakas_ligas():                                       # (v1.1.132) vairākas līgas – Pro
+                        st.button("Add league", key="fan_liga_jauna", on_click=fan_liga_pievienot, icon=":material/add:")
             return
         # B: soļi
         with st.container(horizontal=True, key="fn_iest_galva", vertical_alignment="center"):
             st.markdown('<div class="fn-iest-v">Team settings</div>', unsafe_allow_html=True)
             st.markdown(fan_sinh_zime(), unsafe_allow_html=True)
+            L_, _i = fan_ligas()
+            if not gatavs and len(L_) > 1 and "_fan_liga_iepr" in st.session_state:
+                st.button("Cancel", key="fan_liga_atc", on_click=fan_liga_atcelt, icon=":material/close:")
+            if gatavs and len(L_) > 1:
+                with st.popover("Remove league", icon=":material/delete:"):
+                    st.markdown(f'Remove <b>{_html.escape(fan_liga_nosaukums(L_[_i]))}</b> from your leagues? Your other leagues stay.',
+                                unsafe_allow_html=True)
+                    st.button("Remove", key="fan_liga_dz", on_click=fan_liga_dzest, type="primary")
             if gatavs:
                 st.button("Done", key="fan_iest_gatavs", on_click=_fan_iest_aizvert, type="primary", icon=":material/check:")
         avots_d = "Enter roster by hand" if ie.get("avots") == "manual" else "ESPN league"
@@ -611,6 +625,10 @@ def fan_iestatisana(atverts=False):
             st.markdown(_fan_soli_html([("Enter roster by hand", "ok"), ("Add your players", "ok" if ir_sp else "ak"),
                                         ("Lineup slots", "ak" if ir_sp else "")]), unsafe_allow_html=True)
             fan_mekl_lauks("fan_man_sar", "Add players – type a name or a team (e.g. rangers)", virsraksts="Your players")
+            if fan_vairakas_ligas():                                               # (v1.1.132) nosaukums līgu sarakstam
+                st.text_input("League name (optional)", value=ie.get("nos_l") or "", key="fan_liga_nos", max_chars=40,
+                              placeholder="e.g. Yahoo – Friends league", on_change=lambda: fan_saglabat(
+                                  nos_l=str(st.session_state.get("fan_liga_nos") or "").strip()[:40]))
             if ie.get("avots") == "espn":
                 st.markdown('<div class="fn-pop">Your ESPN league is connected – adding players here switches the team to this hand-entered roster.</div>',
                             unsafe_allow_html=True)
