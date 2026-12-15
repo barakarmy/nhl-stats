@@ -378,7 +378,8 @@ def _fan_izvele_komandu():
 
 def _fan_manual_maina():
     st.session_state["_fan_iest_atv"] = True
-    fan_saglabat(avots="manual", manual=[int(x) for x in st.session_state.get("fan_man_sar") or []])
+    fan_saglabat(avots="manual", manual=[int(x) for x in st.session_state.get("fan_man_sar") or []],
+                 manual_ts=datetime.date.today().isoformat())                       # (v1.1.135) atgādinājumam par vecu sastāvu
 
 
 def _fan_vietas_maina(k):
@@ -405,6 +406,117 @@ def _fan_visi_speletaji(versija):
     for r in (g.itertuples() if not g.empty else []):
         out.setdefault(int(r.pid), f"{r.name} ({r.team} · G)")
     return dict(sorted(out.items(), key=lambda kv: kv[1]))
+
+
+# ---------------------------------------------------------------- (v1.1.135) sastāvs no iekopēta lapas teksta (Yahoo u.c.)
+FAN_KOM_SINON = {"la": "LAK", "nj": "NJD", "sj": "SJS", "tb": "TBL", "mon": "MTL", "cls": "CBJ", "clb": "CBJ", "was": "WSH", "wsh": "WSH",
+                 "utah": "UTA", "uta": "UTA", "nas": "NSH", "anh": "ANA", "cal": "CGY", "ari": "UTA"}
+
+
+def _fan_norm(t):
+    """Teksts meklēšanai: bez diakritikas, mazie burti, tikai burti un cipari, atstarpes viena."""
+    import re as _re
+    import unicodedata as _ud
+    t = _ud.normalize("NFKD", str(t)).encode("ascii", "ignore").decode("ascii").lower()
+    return " " + _re.sub(r"[^a-z0-9]+", " ", t).strip() + " "
+
+
+@st.cache_data(show_spinner=False)
+def _fan_vardu_indekss(versija):
+    """Spēlētāju vārdi meklēšanai tekstā: pilnais vārds → [id], "V. Uzvārds" → [id]; komanda un rostered % izvēlei starp vienādiem."""
+    _js, nos = _fan_mekl_dati(versija)
+    es = _fan_espn(versija)
+    ros = {int(p): float(r) for p, r in zip(es["playerId"], es["rostered"]) if pd.notna(p) and pd.notna(r)} if not es.empty else {}
+    pilni, sais = {}, {}
+    for pid, (vards, kom, _poz) in nos.items():
+        n = _fan_norm(vards).strip()
+        if not n or " " not in n:
+            continue
+        pilni.setdefault(n, []).append(pid)
+        d = n.split(" ")
+        sais.setdefault(f"{d[0][0]} {' '.join(d[1:])}", []).append(pid)
+    return pilni, sais, {p: v[1] for p, v in nos.items()}, ros
+
+
+def fan_teksta_speletaji(teksts):
+    """Iekopēts līgas lapas teksts (Yahoo, Fantrax, ESPN, CBS …) → [NHL id] secībā, kādā tie ir tekstā.
+    Meklē pilnos vārdus un formu "C. McDavid"; vienādiem vārdiem izvēlas pēc komandas saīsinājuma tuvumā, citādi – populārāko."""
+    import re as _re
+    pilni, sais, kom, ros = _fan_vardu_indekss(VERSIJA)
+    t = _fan_norm(teksts)
+    if len(t) < 5:
+        return []
+    atr = []
+
+    def izvele(ids, poz_beigas):
+        if len(ids) == 1:
+            return ids[0]
+        tuvums = t[poz_beigas:poz_beigas + 40]
+        for pid in ids:
+            k = str(kom.get(pid, "")).lower()
+            sin = [a for a, b in FAN_KOM_SINON.items() if b.lower() == k]
+            if any(f" {x} " in tuvums for x in [k] + sin):
+                return pid
+        return max(ids, key=lambda p: ros.get(p, 0))
+    aiznemts = [False] * len(t)
+    for vardnica in (pilni, sais):                            # vispirms pilnie vārdi, tad saīsinātie (tikai neaizņemtās vietās)
+        for n, ids in vardnica.items():
+            for m in _re.finditer(" " + _re.escape(n) + " ", t):
+                a, b = m.start() + 1, m.end() - 1
+                if any(aiznemts[a:b]):
+                    continue
+                for i in range(a, b):
+                    aiznemts[i] = True
+                atr.append((a, izvele(ids, b)))
+    out = []
+    for _a, pid in sorted(atr):
+        if pid not in out:
+            out.append(pid)
+    return out
+
+
+def _fan_ielim_atrast(atsl):
+    st.session_state[f"_fan_ielim_rez_{atsl}"] = fan_teksta_speletaji(st.session_state.get(f"fan_ielim_{atsl}") or "")
+
+
+def _fan_ielim_lietot(atsl, aizstat):
+    rez = st.session_state.get(f"_fan_ielim_rez_{atsl}") or []
+    if not rez:
+        return
+    bija = [int(x) for x in (st.session_state.get(atsl) or [])]
+    st.session_state[atsl] = list(rez) if aizstat else bija + [p for p in rez if p not in bija]
+    f_ = MEKL_SARAKSTI.get(atsl) if "MEKL_SARAKSTI" in globals() else None
+    if f_ and f_ in globals():
+        globals()[f_]()
+    st.session_state.pop(f"_fan_ielim_rez_{atsl}", None)
+    st.session_state[f"fan_ielim_{atsl}"] = ""
+
+
+def fan_ielimet(atsl, ko="your team"):
+    """Poga "Paste from your league page": iekopē komandas lapas tekstu (Ctrl+A, Ctrl+C) – atrastie spēlētāji aizstāj vai papildina sarakstu."""
+    e = _html.escape
+    with st.popover("Paste from your league page", icon=":material/content_paste:"):
+        st.markdown(f'<div class="fn-pop">Open {e(ko)} on Yahoo, Fantrax or any other site, press <b>Ctrl+A</b> and <b>Ctrl+C</b> '
+                    '(on a phone: select all, copy), paste it here – we find the players in the text.</div>', unsafe_allow_html=True)
+        st.text_area("Page text", key=f"fan_ielim_{atsl}", height=140, label_visibility="collapsed",
+                     placeholder="Paste the whole page here…")
+        st.button("Find players", key=f"fan_ielim_btn_{atsl}", on_click=_fan_ielim_atrast, args=(atsl,), icon=":material/search:")
+        rez = st.session_state.get(f"_fan_ielim_rez_{atsl}")
+        if rez is not None:
+            _js, nos = _fan_mekl_dati(VERSIJA)
+            if not rez:
+                st.markdown('<div class="fn-pop" style="color:#fbbf24">No NHL players found in this text – copy the whole team page.</div>',
+                            unsafe_allow_html=True)
+            else:
+                st.markdown(f'<div class="fn-pop"><b>{len(rez)} players found:</b> '
+                            + ", ".join(f"{e(nos[p][0])} <small>({e(nos[p][1])})</small>" for p in rez if p in nos)
+                            + '</div>', unsafe_allow_html=True)
+                c = st.columns(2)
+                with c[0]:
+                    st.button("Replace the list", key=f"fan_ielim_az_{atsl}", on_click=_fan_ielim_lietot, args=(atsl, True), type="primary",
+                              width="stretch")
+                with c[1]:
+                    st.button("Add to the list", key=f"fan_ielim_pi_{atsl}", on_click=_fan_ielim_lietot, args=(atsl, False), width="stretch")
 
 
 def _fan_liga_id(teksts):
@@ -460,12 +572,20 @@ def fan_iestatisana(atverts=False):
                 apr = f'{len(d["komandas"])} teams · {len(t_["sastavs"]) if t_ else 0} players on your roster'
                 ik = '<div class="fn-iz espn">ESPN</div>'
             else:
-                nos = (ie.get("nos_l") or "Your roster (entered by hand)") if ie.get("nos_l") else "Your roster (entered by hand)"
+                nos = ie.get("nos_l") or "Your roster (entered by hand)"
+                try:                                                               # (v1.1.135) sastāvs nav atjaunots > 3 dienas
+                    _dn = (datetime.date.today() - datetime.date.fromisoformat(ie.get("manual_ts") or "")).days
+                except Exception:
+                    _dn = None
                 apr, ik = f'{len(ie.get("manual") or [])} players' + (" · entered by hand" if ie.get("nos_l") else ""), '<div class="fn-iz rok">✎</div>'
             per = {"s": "season", "l30": "last 30 days", "l14": "last 14 days"}.get(ie.get("fp_per") or "l30", "last 30 days")
+            vecs = ""
+            if not d and _dn is not None and _dn > 3:
+                vecs = (f'<div class="fn-iest-vecs">Roster last updated {_dn} days ago – after adds, drops or trades update it '
+                        '(Edit roster → Paste from your league page).</div>')
             with st.container(horizontal=True, gap="small", key="fn_iest_d", vertical_alignment="center"):
                 st.markdown(f'<div class="fn-iest-k">{ik}<div><b>{e(nos)}</b><small>{e(apr)} · {e(fan_t("FP/G"))} {e(per)}</small>'
-                            f'<div class="fn-iest-sz">{fan_sinh_zime()}</div></div></div>', unsafe_allow_html=True)   # (v1.1.124) statuss zem nosaukuma
+                            f'<div class="fn-iest-sz">{fan_sinh_zime()}</div>{vecs}</div></div>', unsafe_allow_html=True)   # (v1.1.124) statuss zem nosaukuma
                 with st.container(key="fn_iest_lig", horizontal=True, gap="small"):
                     st.button("Change" if d else "Edit roster", key="fan_iest_mainit", on_click=_fan_iest_atvert, icon=":material/tune:")
                     if fan_vairakas_ligas():                                       # (v1.1.132) vairākas līgas – Pro
@@ -537,6 +657,7 @@ def fan_iestatisana(atverts=False):
             st.markdown(_fan_soli_html([("Enter roster by hand", "ok"), ("Add your players", "ok" if ir_sp else "ak"),
                                         ("Lineup slots", "ak" if ir_sp else "")]), unsafe_allow_html=True)
             fan_mekl_lauks("fan_man_sar", "Add players – type a name or a team (e.g. rangers)", virsraksts="Your players")
+            fan_ielimet("fan_man_sar", "your team")                                 # (v1.1.135) no iekopēta lapas teksta
             if fan_vairakas_ligas():                                               # (v1.1.132) nosaukums līgu sarakstam
                 st.text_input("League name (optional)", value=ie.get("nos_l") or "", key="fan_liga_nos", max_chars=40,
                               placeholder="e.g. Yahoo – Friends league", on_change=lambda: fan_saglabat(
@@ -861,6 +982,7 @@ def _fan_pret_redaktors():
                             on_change=_fan_pret_rez_maina, format="%.1f")
         fan_mekl_lauks("fan_pret_sar", "Add opponent's players – type a name or a team (e.g. rangers)", izsl=list(fan_mani_ids()),
                        virsraksts="Opponent's players")
+        fan_ielimet("fan_pret_sar", "your opponent's team")                         # (v1.1.135)
         st.markdown('<div class="fn-piez" style="margin-top:6px">Points so far – copy them from your league\'s matchup page (optional; '
                     'without them the card shows the projection for the rest of the week). They reset every Monday.</div>', unsafe_allow_html=True)
         st.button("Done", key="fan_pret_gat", on_click=_fan_pret_atv, args=(False,), icon=":material/check:")
