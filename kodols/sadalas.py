@@ -123,6 +123,10 @@ PRO_CSS = """<style>
 .pro-b .ik { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fbbf24; background: rgba(251,191,36,.14); }
 .pro-b .ik svg { width: 19px; height: 19px; } .pro-b b { color: #fbbf24; }
 html.gaiss .pro-b b, html.gaiss .pro-b .ik { color: #b45309; }
+.pro-not { display: inline-block; margin: 0 0 10px; padding: 8px 14px; border-radius: 11px; font-weight: 700; font-size: 13.5px;
+  color: #0b1f4a !important; background: #fbbf24; text-decoration: none !important; }
+.pro-demo-v { margin: 18px 0 -4px; font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); }
+html.gaiss .pro-b b, html.gaiss .pro-b .ik { color: #b45309; }
 tr.fn-blur td, .fn-blur { filter: blur(4px); user-select: none; pointer-events: none; opacity: .65; }
 </style>"""
 
@@ -139,14 +143,28 @@ def pro_bloks(teksts):
 def pro_lapa(url=None):
     """(v1.1.89) Lapa, kas ir tikai Pro (PRO_LAPAS), free plānā."""
     nos = {"my-team": "My team", "fantasy-card": "Fantasy card", "trade-analyzer": "Trade analyzer"}.get(url, "This page")
-    st.markdown(lapas_galva("Pro", nos, "This tool is part of the Pro plan."), unsafe_allow_html=True)
+    st.markdown(lapas_galva("Pro", nos, PRO_LAPU_APR.get(url, "This tool is part of the Pro plan.")), unsafe_allow_html=True)
     st.markdown(pro_bloks(f"{nos} – your own roster, lineup optimizer, player cards and trade analysis are in the Pro plan."),
                 unsafe_allow_html=True)
+    nu = notify_url()
+    if nu:                                                              # (v1.1.117) kad ir NOTIFY_URL – arī šeit
+        st.markdown(f'<a class="pro-not" href="{_html.escape(nu)}" target="_blank" rel="noopener">🔔 Get notified when Pro opens ›</a>',
+                    unsafe_allow_html=True)
     if url == "fantasy-card" and ir_piekluve("statistics", "player"):     # (v1.1.99) bezmaksas alternatīva – statistikas spēlētāja kartīte
         lp_ = LAPA_PEC_URL.get("player")
         if lp_ is not None:
             st.page_link(lp_, label="Free: player stats card ›")
     st.page_link(SAKUMS, label="‹ Back to home")
+    if "fan_pro_demo" in globals():                                     # (v1.1.117) aizmiglots priekšskatījums uz demo sastāva
+        try:
+            globals()["fan_pro_demo"](url)
+        except Exception:
+            pass
+
+
+PRO_LAPU_APR = {"my-team": "See who actually fits your lineup each day, open slots, bench games and the best adds – for your own league.",
+                "trade-analyzer": "Compare both sides of a trade by rest-of-season value and see what it does to your lineup.",
+                "fantasy-card": "Any skater – season, last 30 and 14 days, trend, this week's games and signals."}
 
 
 def abonementa_lapa(sadala):
