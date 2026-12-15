@@ -90,8 +90,10 @@ def lapa_fan_celvedis():
         'themselves.</li>'
         '<li>The ESPN league must be <b>public</b>: League → Settings → Basic settings → "Make league viewable to public" → Yes.</li>'
         '<li><b>Enter roster by hand</b> (Yahoo, Sleeper, Fantrax, private leagues) – search players by name, or type a team (e.g. '
-        '<code>rangers</code>) to see its whole roster and tap yours. Then set the lineup slots your league has (C, LW, RW, F, D, UTIL, G, '
-        'bench).</li></ul>'
+        '<code>rangers</code>) to see its whole roster and tap yours – or tap <b>Paste from your league page</b>: open your team on '
+        'Yahoo or Fantrax, select all (Ctrl+A), copy and paste it, and we find the players in the text. Then set the lineup slots your '
+        'league has (C, LW, RW, F, D, UTIL, G, bench). After adds, drops or trades paste the page again (the card reminds you after '
+        '3 days).</li></ul>'
         '<p>When everything is set, the panel becomes a small card: your league and team (or <i>Your roster (entered by hand)</i>), '
         'how many players and which FP/G period is used, and where your settings are kept – <b>☁ Synced</b> (Pro: the same team on all your '
         'devices) or <b>Saved in this browser</b>. The button on the right opens the settings again – <b>Change</b> for an ESPN league, '
@@ -233,7 +235,8 @@ def lapa_fan_celvedis():
         ("My ESPN league does not load", "Check the League ID (only the number) and that the league is public: League → Settings → "
          "Basic settings → \"Make league viewable to public\". Private leagues need a login, which this site does not ask for – enter your "
          "roster by hand instead."),
-        ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand (search by name or team) and set your scoring with the Scoring button. Free agents are then "
+        ("I play on Yahoo, Sleeper or Fantrax", "Use Enter roster by hand – search by name or team, or paste your team page (Paste from your league page) – and set your "
+         "scoring with the Scoring button (points or categories). Your opponent can be pasted the same way. Free agents are then "
          "judged by ESPN rostered % (≤ 40% by default) instead of your own league."),
         ("When does the data update?", "Stats and ESPN rostered % – every morning; starting goalies – every 30 minutes before games "
          "(refresh the page to see the latest). "
