@@ -3,7 +3,9 @@
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 FAN_KARTOT = {"FP/G": "fp", "Proj. this week": "proj", "Rostered trend (7d)": "delta7", "Goals": "g", "Assists": "a", "Points": "pts",
-              "PP points": "ppp", "Shots": "sog", "Hits": "hit", "Blocks": "blk", "TOI / game": "toi_gp", "ixG / 60": "ixg60"}
+              "PP points": "ppp", "Shots": "sog", "Hits": "hit", "Blocks": "blk", "TOI / game": "toi_gp", "ixG / 60": "ixg60",
+              "Ice time rising (last 5 games)": "toi_lec"}          # (v1.1.118; v1.1.119 – pēdējās 5 spēles)
+FAN_TOI_LEC = 1.5            # min/spēlē: pēdējās 5 spēlēs vairāk nekā sezonā – "ice time rising"
 
 
 def lapa_fan_waivers():
@@ -31,11 +33,17 @@ def lapa_fan_waivers():
             kart = st.selectbox("Sort by", list(FAN_KARTOT), key="fan_w_sort")
             top = st.selectbox("Show", [25, 50, 100, 200], key="fan_w_top")
             bez_tr = st.toggle("Hide injured", True, key="fan_w_tr")
+            tikai_lec = st.toggle(f"Only rising ice time (+{FAN_TOI_LEC:g} min)", False, key="fan_w_toi",
+                                  help="Last 5 games vs season – often after a teammate's injury or a line change, before the points show up")
             if fan_ligas_aiznemtie() is not None:
                 st.toggle("Only free agents in my ESPN league", True, key="fan_ligas_fa",
                           help="Off – use ESPN rostered % instead (Max rostered %)")
     x = fan_brivie_filtrs(df, max_rost)
     x = x[x[f"{per}_gp"] >= min_gp].copy()
+    tp = _fan_toi_pedejas(VERSIJA)                                         # (v1.1.119) TOI lēciens: pēdējās 5 spēles pret sezonu
+    x["toi_lec"] = x["player_id"].map(lambda p_: (tp[int(p_)][0] - tp[int(p_)][1]) if int(p_) in tp and tp[int(p_)][2] >= 8 else np.nan)
+    if tikai_lec:
+        x = x[x["toi_lec"] >= FAN_TOI_LEC]
     if bez_tr:
         x = x[x["vesels"]]
     if poz == "F":
@@ -44,7 +52,7 @@ def lapa_fan_waivers():
         x = x[x["pos"] == {"C": "C", "LW": "L", "RW": "R", "D": "D"}[poz]]
     x["proj"] = x["l30_fp"] * x["wk"]
     k_ = FAN_KARTOT[kart]
-    sk = x[k_] if k_ in ("proj", "delta7") else x[f"{per}_{k_}"]
+    sk = x[k_] if k_ in ("proj", "delta7", "toi_lec") else x[f"{per}_{k_}"]
     if k_ in ("g", "a", "pts", "ppp", "sog", "hit", "blk"):
         sk = sk / x[f"{per}_gp"].replace(0, np.nan)            # skaitītajiem rādītājiem – par spēli (citādi uzvar tie, kas spēlējuši vairāk)
     x = x.assign(_k=sk).sort_values(["_k", f"{per}_fp"], ascending=False).head(int(top))
@@ -71,6 +79,8 @@ def lapa_fan_waivers():
            ("HIT", lambda r: fan_sk(r[f"{per}_hit"], "{:.0f}"), ""),
            ("BLK", lambda r: fan_sk(r[f"{per}_blk"], "{:.0f}"), ""),
            ("TOI", lambda r: fan_sk(r[f"{per}_toi_gp"], "{:.1f}"), ""),
+           ("ΔTOI", lambda r: "" if pd.isna(r["toi_lec"]) or abs(r["toi_lec"]) < 0.5 else
+            f'<span class="fn-pl {"z" if r["toi_lec"] >= FAN_TOI_LEC else ("s" if r["toi_lec"] <= -FAN_TOI_LEC else "")}">{r["toi_lec"]:+.1f}</span>', ""),
            ("ixG/60", lambda r: fan_sk(r[f"{per}_ixg60"]), ""),
            ("This week", lambda r: f'{fan_nedelas_punkti(r["team"], ned)} <b style="margin-left:4px">{int(r["wk"])}</b>', ""),
            ("Proj", lambda r: fan_sk(r["proj"], "{:.1f}"), "b")]
@@ -80,4 +90,5 @@ def lapa_fan_waivers():
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)} stats. FP/G – fantasy points per game with your scoring; '
                 '7d – change in ESPN rostered % over 7 days; This week – games left (green = light night, ≤ 7 games); '
-                'Proj – FP/G (30 days) × games left this week. Sorting by counting stats uses per-game values.</div>', unsafe_allow_html=True)
+                'Proj – FP/G (30 days) × games left this week. ΔTOI – ice time per game, last 5 games vs season (green +1.5 min or more: '
+                'a bigger role, often before the points show up). Sorting by counting stats uses per-game values.</div>', unsafe_allow_html=True)
