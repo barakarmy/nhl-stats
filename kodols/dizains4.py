@@ -266,6 +266,20 @@ html.gaiss .mekl-it.iz, html.gaiss .mekl-it:hover { background: rgba(8,145,178,.
 .mekl-it em.v-t { background: rgba(251,191,36,.16); color: #f59e0b; }
 .mekl-tuks { padding: 14px 12px; font-size: 14px; color: var(--d-d); }
 .mekl.atv .mekl-sar:empty { display: none !important; }        /* (v1.1.83) tukšs lauks – bez burbuļa */
+/* (v1.1.109) lapas meklētājs (.mekl-inl) – tāds pats izskats kā lupai, bet lapā */
+.mekl-inl { position: relative; display: block; max-width: 560px; margin: 4px auto 14px; }
+.mekl-inl .mekl-lauks { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 8px 0 14px; border-radius: 14px; box-sizing: border-box;
+  background: var(--d-kart, #0f1660); border: 1px solid var(--d-b, rgba(255,255,255,.14)); transition: border-color .15s, box-shadow .15s; }
+.mekl-inl .mekl-lauks:focus-within { border-color: var(--d-c, #22d3ee); box-shadow: 0 0 0 4px rgba(34,211,238,.12); }
+.mekl-inl .mekl-sar { display: none; position: absolute; z-index: 60; left: 0; right: 0; top: 52px; max-height: min(60vh, 460px); overflow-y: auto;
+  overscroll-behavior: contain; padding: 6px; border-radius: 16px; box-sizing: border-box; background: var(--d-kart, #0f1660);
+  border: 1px solid var(--d-b, rgba(255,255,255,.12)); box-shadow: 0 18px 40px rgba(0,0,0,.4); }
+html:not(.gaiss) .mekl-inl .mekl-sar, html:not(.gaiss) .mekl-inl .mekl-lauks { background: #0f1660; }
+html.gaiss .mekl-inl .mekl-sar, html.gaiss .mekl-inl .mekl-lauks { background: #fff; }
+.mekl-inl .mekl-lauks > svg { color: var(--d-c, #22d3ee); flex: none; }
+.mekl-inl.atv .mekl-sar { display: block; animation: meklSar .18s ease-out; }
+.mekl-inl.atv .mekl-sar:empty { display: none; }
+.mekl-inl .mekl-x { visibility: hidden; } .mekl-inl:focus-within .mekl-x, .mekl-inl.atv .mekl-x { visibility: visible; }
 @media (prefers-reduced-motion: reduce) { .mekl.atv .mekl-lauks, .mekl.atv .mekl-sar { animation: none; } }
 
 /* ===== (v1.1.67) saites uz profiliem tabulās ===== */
