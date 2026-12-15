@@ -1084,6 +1084,7 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
   border: 1px solid color-mix(in srgb, var(--d-zals) 35%, transparent); background: color-mix(in srgb, var(--d-zals) 8%, transparent);
   text-decoration: none !important; border-bottom-width: 1px !important; color: var(--d-t) !important; }      /* (v1.1.123) Overview → Starting goalies */
 .fn-sgp:hover { background: color-mix(in srgb, var(--d-zals) 14%, transparent); }
+a.nav-a.fn-sgp, a.nav-a.fn-sgp:hover { border-bottom: 1px solid color-mix(in srgb, var(--d-zals) 35%, transparent) !important; color: var(--d-t) !important; }   /* (v1.1.124) bez punktētās līnijas */
 .fn-sgp .ik { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 900 14px 'Inter', sans-serif;
   background: rgba(52,211,153,.18); color: var(--d-zals); }
 .fn-sgp .t { flex: 1; min-width: 0; } .fn-sgp .t b { display: block; font-size: 14.5px; } .fn-sgp .t small { display: block; font-size: 12.5px; color: var(--d-d); }
@@ -1110,6 +1111,7 @@ html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input) { backgr
 .fn-iest-k b { display: block; font-size: 15px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-iest-k small { display: block; font-size: 12px; color: var(--d-d); }
 .fn-iest-k > div:last-child { min-width: 0; }
+.fn-iest-sz { margin-top: 6px; } .fn-iest-sz .fn-sz { font-size: 11.5px; padding: 3px 9px; }
 .fn-iz { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; font: 900 10.5px 'Inter', sans-serif; }
 .fn-iz.espn { background: #d0021b; color: #fff; } .fn-iz.rok { background: rgba(167,139,250,.18); color: #a78bfa; font-size: 16px; }
 .st-key-fn_liga_k { border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.06); border-radius: 14px; padding: 10px 12px; }
@@ -1136,7 +1138,6 @@ html.gaiss .fn-soli .ak i, html.gaiss .fn-soli .ok i { color: #fff; }
   .st-key-fn_iest { padding: 12px 14px; }
   .st-key-fn_iest_d { flex-wrap: wrap !important; row-gap: 10px !important; }
   .st-key-fn_iest_d > div:first-child { flex: 1 1 100% !important; }
-  .st-key-fn_iest_d > div:nth-child(2) { flex: 0 1 auto !important; width: auto !important; }
   .st-key-fn_iest_d > div:last-child { flex: 0 0 auto !important; width: auto !important; margin-left: auto; }
   .st-key-fn_iest_d button { min-height: 36px; padding: 4px 12px; }
   .fn-iest-k b { white-space: normal; font-size: 14.5px; line-height: 1.3; }
