@@ -230,7 +230,7 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
     border-radius: .45rem; background: #262730; color: #fff; font-size: .75rem; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: nowrap;
     opacity: 0; pointer-events: none; transition: opacity .12s ease; z-index: 30; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
   .mc-btn:hover::after { opacity: 1; }
-  .mc-tg:checked ~ .mc .mc-btn::after { content: "Aizvērt detaļas"; }
+  .mc-tg:checked ~ .mc .mc-btn::after { content: "Hide details"; }
 }
 .st-key-rez_fokuss_kartite { border: 2px solid #3b82f6 !important; box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
 
@@ -804,4 +804,3 @@ html:not(.gaiss) .stTabs *:has(> [data-baseweb="tab-list"]) > :not([data-baseweb
 html:not(.gaiss) :is(.ld-foto, .fk-foto) { background-color: #141c66 !important; }   /* spēlētāju foto un komandu logo aplis tumšajā motīvā */
 html:not(.gaiss) :is(.tb-logo, .ks-o img, .l5lg, .cmp-logo, .cf-c img, .kn-r img, .fk-iz img, .mc img, .ld-logo-img) { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) drop-shadow(0 0 3px rgba(255,255,255,.18)); }   /* tumšas krāsas logo (melni elementi) ir saskatāmi uz tumšā fona */
 </style>""", unsafe_allow_html=True)
-
