@@ -13,9 +13,11 @@
 from zoneinfo import ZoneInfo as _FanZI
 
 FAN_ET = _FanZI("America/New_York")
-FAN_PUNKTI_NOKL = {"g": 2.0, "a": 1.0, "ppp": 0.5, "shp": 0.5, "sog": 0.1, "hit": 0.1, "blk": 0.5, "pm": 0.0, "pim": 0.0}   # ESPN noklusējums
+FAN_PUNKTI_NOKL = {"g": 2.0, "a": 1.0, "ppp": 0.5, "shp": 0.5, "sog": 0.1, "hit": 0.1, "blk": 0.5, "pm": 0.0, "pim": 0.0,
+                   "gwg": 0.0, "fow": 0.0}   # ESPN noklusējums (v1.1.134: + GWG, FOW)
 FAN_PUNKTU_NOS = {"g": "Goals", "a": "Assists", "ppp": "Power-play points", "shp": "Shorthanded points", "sog": "Shots on goal",
-                  "hit": "Hits", "blk": "Blocked shots", "pm": "Plus / minus", "pim": "Penalty minutes"}
+                  "hit": "Hits", "blk": "Blocked shots", "pm": "Plus / minus", "pim": "Penalty minutes",
+                  "gwg": "Game-winning goals", "fow": "Faceoffs won"}
 FAN_PERIODI = {"Season": "s", "30 days": "l30", "14 days": "l14"}
 FAN_POZ = {"C": "C", "L": "LW", "R": "RW", "D": "D", "G": "G"}
 FAN_VIEGLA_NAKTS = 7          # dienā ≤ 7 spēles (≤ 14 komandas) = "light night": lielākajai daļai līgas dalībnieku ir brīvas vietas sastāvā
@@ -300,6 +302,7 @@ def fan_saglabat(**kw):
 
 # ---------------------------------------------------------------- (v1.1.132) vairākas līgas: saraksts "ligas" + aktīvā "akt"
 # Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
+FAN_PLATFORMAS = {"espn": "ESPN", "fantrax": "Fantrax", "yahoo": "Yahoo"}      # (v1.1.134) automātiski ielādējamas līgas
 FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat")
 FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
                    "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv")
@@ -315,7 +318,7 @@ def _fan_liga_snap(ie):
 
 def fan_liga_tuksa(sn):
     a_ = sn.get("avots")
-    return not a_ or (a_ == "manual" and not sn.get("manual")) or (a_ == "espn" and not (sn.get("liga") or {}).get("id"))
+    return not a_ or (a_ == "manual" and not sn.get("manual")) or (a_ in FAN_PLATFORMAS and not (sn.get("liga") or {}).get("id"))
 
 
 def fan_ligas():
@@ -332,8 +335,8 @@ def fan_ligas():
 def fan_liga_nosaukums(sn):
     if sn.get("nos_l"):
         return str(sn["nos_l"])
-    if sn.get("avots") == "espn":
-        return f'ESPN league {(sn.get("liga") or {}).get("id", "")}'.strip()
+    if sn.get("avots") in FAN_PLATFORMAS:
+        return f'{FAN_PLATFORMAS[sn["avots"]]} league {(sn.get("liga") or {}).get("id", "")}'.strip()
     if sn.get("avots") == "manual":
         return f'Roster by hand · {len(sn.get("manual") or [])} players'
     return "New league"
@@ -467,7 +470,7 @@ def fan_punktu_poga():
     ie = fan_iest()
     avots = ie.get("pts_avots")
     kats = fan_kategorijas()
-    espn_l = ie.get("avots") == "espn" and "fan_liga" in globals() and bool(fan_liga())
+    espn_l = ie.get("avots") in FAN_PLATFORMAS and "fan_liga" in globals() and bool(fan_liga())
     if kats:                                                   # (v1.1.133) kategoriju līga
         with st.popover("Scoring · categories", icon=":material/tune:"):
             if espn_l:
@@ -558,9 +561,11 @@ def _fan_espn(versija):
 # Spēlētāja vērtība = katras līgas kategorijas devums uz spēli, salīdzinot ar vidējo rostered spēlētāju (1.0 = vidēji šajā kategorijā,
 # robežās 0–3, lai retas kategorijas, piem. SHP, nepārspīlē). Summa pa kategorijām = "Value/G" – to lieto tāpat kā FP/G visur.
 FAN_KAT = {"g": "G", "a": "A", "pts": "PTS", "pm": "+/-", "pim": "PIM", "ppp": "PPP", "shp": "SHP", "sog": "SOG", "hit": "HIT", "blk": "BLK",
+           "gwg": "GWG", "fow": "FOW",
            "w": "W", "so": "SO", "sv": "SV", "gaa": "GAA", "svp": "SV%"}
 FAN_KAT_NOS = {"g": "Goals", "a": "Assists", "pts": "Points", "pm": "Plus / minus", "pim": "Penalty minutes", "ppp": "Power-play points",
-               "shp": "Shorthanded points", "sog": "Shots on goal", "hit": "Hits", "blk": "Blocked shots", "w": "Wins", "so": "Shutouts",
+               "shp": "Shorthanded points", "sog": "Shots on goal", "hit": "Hits", "blk": "Blocked shots", "gwg": "Game-winning goals",
+               "fow": "Faceoffs won", "w": "Wins", "so": "Shutouts",
                "sv": "Saves", "gaa": "Goals-against average", "svp": "Save %"}
 FAN_KAT_VARTS = ("w", "so", "sv", "gaa", "svp")
 FAN_KAT_NOKL = ["g", "a", "pm", "pim", "ppp", "sog", "w", "gaa", "svp", "so"]     # Yahoo standarta H2H kategorijas
@@ -569,7 +574,7 @@ FAN_KAT_NOKL = ["g", "a", "pm", "pim", "ppp", "sog", "w", "gaa", "svp", "so"]   
 def fan_kategorijas():
     """Kategoriju līgas kategorijas (saraksts) vai None (punktu līga). ESPN – no līgas iestatījumiem; ar roku – Scoring logā."""
     ie = fan_iest()
-    if ie.get("avots") == "espn" and "fan_liga" in globals():
+    if ie.get("avots") in FAN_PLATFORMAS and "fan_liga" in globals():
         d = fan_liga()
         if d:
             if d.get("tips") and "POINT" not in str(d["tips"]).upper():
@@ -601,8 +606,12 @@ def _fan_kat_baze(versija):
         gpx = pd.to_numeric(x["s_gp"], errors="coerce")
         x = x.assign(_r=pd.to_numeric(x["s_pts"], errors="coerce") / gpx).sort_values("_r", ascending=False).head(300)
         gpx = pd.to_numeric(x["s_gp"], errors="coerce")
-        for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk"):
+        for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk", "gwg", "fow"):
+            if f"s_{k}" not in x.columns:
+                continue
             v = pd.to_numeric(x.get(f"s_{k}"), errors="coerce") / gpx
+            if k == "fow":                                     # (v1.1.134) iemetieni – tikai tie, kas tos ņem (centri)
+                v = v[v > 1]
             out[k] = (float(v.mean()), float(v.std() or 1.0))
     g = _fan_vartsargi_bazi(versija)
     if not g.empty:
@@ -657,7 +666,9 @@ def fan_kat_likmes(df=None):
         src, gp = (per, gp_p) if gp_p >= 3 else ("s", gp_s)
         if gp <= 0:
             continue
-        out[int(r["player_id"])] = {k: float(r.get(f"{src}_{k}") or 0) / gp for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk")}
+        out[int(r["player_id"])] = {k: float(r.get(f"{src}_{k}") or 0) / gp
+                                    for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk", "gwg", "fow")
+                                    if pd.notna(r.get(f"{src}_{k}", 0))}
     g = _fan_vartsargi_bazi(VERSIJA)
     for x in (g.to_dict("records") if not g.empty else []):
         gs = float(x["gs"] or 0)
