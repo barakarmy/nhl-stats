@@ -987,7 +987,7 @@ html.gaiss .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b
 html.gaiss .fn-tw.tb-wrap.tb-vel { box-shadow: inset -30px 0 20px -20px rgba(11,31,74,.22), var(--d-kart-ena) !important; }
 .fn-tb .tip .bubble { z-index: 2000; }
 .fn-tb thead th { z-index: 3; } .fn-tb thead th:first-child { z-index: 4; }     /* virsraksts (ar paskaidrojumiem) virs pielīpošās kolonnas */
-.fn-tb td:has(.tip:focus, .tip:focus-within, .tip:hover) { z-index: 5; position: relative; }   /* atvērts statusa paskaidrojums – virs citām šūnām */
+.fn-tb td.c0:has(.tip:focus, .tip:focus-within, .tip:hover) { z-index: 5; }   /* (v1.1.123) tikai pielīpošajā 1. kolonnā – citas šūnas (čipi) nedrīkst pacelties virs tās */
 .fn-tb td.c0:has(.tip:focus, .tip:focus-within, .tip:hover) { position: sticky; }
 @media (hover: hover) and (min-width: 901px) { .fn-st .bubble { bottom: auto; top: 100%; margin: 6px 0 0; } }
 .fn-nm small { overflow: hidden; text-overflow: ellipsis; }
@@ -1080,6 +1080,14 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-sgt td:first-child { min-width: 78px; white-space: normal; } .fn-sgt td:not(:first-child) { min-width: 190px; white-space: normal; }
 @media (max-width: 640px) { .fn-sgt td:not(:first-child) { min-width: 165px; } .fn-sgt td:first-child { min-width: 64px; padding-right: 6px; }
   .fn-sgt td:first-child small .fn-lg { display: none; } }
+.fn-sgp { display: flex !important; align-items: center; gap: 12px; margin: 12px 0 2px; padding: 12px 16px; border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--d-zals) 35%, transparent); background: color-mix(in srgb, var(--d-zals) 8%, transparent);
+  text-decoration: none !important; border-bottom-width: 1px !important; color: var(--d-t) !important; }      /* (v1.1.123) Overview → Starting goalies */
+.fn-sgp:hover { background: color-mix(in srgb, var(--d-zals) 14%, transparent); }
+.fn-sgp .ik { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; font: 900 14px 'Inter', sans-serif;
+  background: rgba(52,211,153,.18); color: var(--d-zals); }
+.fn-sgp .t { flex: 1; min-width: 0; } .fn-sgp .t b { display: block; font-size: 14.5px; } .fn-sgp .t small { display: block; font-size: 12.5px; color: var(--d-d); }
+.fn-sgp .ar { font-size: 22px; color: var(--d-zals); }
 .fn-gpz { flex: none; font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; cursor: help;
   color: #fbbf24; background: rgba(251,191,36,.12); }
 html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
