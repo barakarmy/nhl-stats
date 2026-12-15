@@ -29,6 +29,9 @@ def fan_lapa_pec_url(url):
 def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
     """Brīvie aģenti: ja pievienota ESPN līga – tie, kas nav nevienā līgas komandā; citādi – ESPN rostered ≤ max_rost."""
     aizn = fan_ligas_aiznemtie() if "fan_ligas_aiznemtie" in globals() else None
+    mani = fan_mani_ids() if "fan_mani_ids" in globals() else set()      # (v1.1.105) paša sastāvs nekad nav "brīvais aģents"
+    if mani:
+        df = df[~df["player_id"].isin(mani)]
     if aizn is not None and st.session_state.get("fan_ligas_fa", True):
         return df[~df["player_id"].isin(aizn)]
     return df[df["rostered"] <= max_rost]
