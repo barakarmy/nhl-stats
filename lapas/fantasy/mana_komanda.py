@@ -522,9 +522,8 @@ def fan_iestatisana(atverts=False):
                 nos, apr, ik = "Your roster (entered by hand)", f'{len(ie.get("manual") or [])} players', '<div class="fn-iz rok">✎</div>'
             per = {"s": "season", "l30": "last 30 days", "l14": "last 14 days"}.get(ie.get("fp_per") or "l30", "last 30 days")
             with st.container(horizontal=True, gap="small", key="fn_iest_d", vertical_alignment="center"):
-                st.markdown(f'<div class="fn-iest-k">{ik}<div><b>{e(nos)}</b><small>{e(apr)} · FP/G {e(per)}</small></div></div>',
-                            unsafe_allow_html=True)
-                st.markdown(fan_sinh_zime(), unsafe_allow_html=True)
+                st.markdown(f'<div class="fn-iest-k">{ik}<div><b>{e(nos)}</b><small>{e(apr)} · FP/G {e(per)}</small>'
+                            f'<div class="fn-iest-sz">{fan_sinh_zime()}</div></div></div>', unsafe_allow_html=True)   # (v1.1.124) statuss zem nosaukuma
                 st.button("Change" if d else "Edit roster", key="fan_iest_mainit", on_click=_fan_iest_atvert, icon=":material/tune:")
             return
         # B: soļi
