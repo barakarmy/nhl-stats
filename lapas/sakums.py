@@ -64,9 +64,12 @@ SAKUMS_CSS = """<style>
 [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] { background: none !important; padding: 8px 0 0 !important; position: relative !important; z-index: 2; }
 [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"]::after { display: none !important; }
 [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] { justify-content: center; }
+[class*="st-key-sk_pro_"] > [data-testid="stElementContainer"] { width: 100% !important; }
+[class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] > *, [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] p { width: 100%; text-align: center !important; }
 [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] p { color: #fbbf24 !important; -webkit-text-fill-color: #fbbf24 !important; font-size: 13.5px !important; }
 [class*="st-key-sk_pro_"] [data-testid="stPageLink"] { margin-top: 0 !important; }
-.sk-incl { text-align: center; color: var(--d-d); font-size: 13px; font-weight: 700; padding-top: 9px; height: 34px; box-sizing: border-box; }
+.sk-incl { text-align: center; color: var(--d-d); font-size: 12.5px; font-weight: 600; padding-top: 10px; height: 34px; box-sizing: border-box;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sk-ar { display: flex !important; justify-content: center; background: var(--sk-kr) !important; color: #071033 !important; }
 .st-key-sk_josla { max-width: 980px; margin: 24px auto 0; display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: 14px !important; align-items: center;
   padding: 16px 20px !important; border-radius: 18px; background: linear-gradient(90deg, rgba(251,191,36,.12), rgba(167,139,250,.10)); border: 1px solid rgba(251,191,36,.35); }
@@ -75,7 +78,7 @@ SAKUMS_CSS = """<style>
 .sk-jt { flex: 1 1 320px; color: var(--d-t); font-size: 15px; line-height: 1.5; } .sk-jt b { color: #fbbf24; }
 .sk-not { display: inline-flex; padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14.5px; background: #22d3ee; color: #04263a !important;
   text-decoration: none !important; white-space: nowrap; }
-.sk-not-n { background: rgba(148,163,184,.18); color: var(--d-d) !important; cursor: default; }
+.sk-not-n { background: transparent; border: 1px dashed rgba(148,163,184,.45); color: var(--d-d) !important; cursor: default; font-weight: 700; }
 .st-key-sk_josla a[data-testid="stPageLink-NavLink"] { padding: 10px 18px !important; border-radius: 12px; background: #fbbf24 !important; }
 .st-key-sk_josla a[data-testid="stPageLink-NavLink"] p { color: #3a2600 !important; -webkit-text-fill-color: #3a2600 !important; font-weight: 800 !important; }
 .st-key-sk_josla a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { display: none !important; }
@@ -104,7 +107,7 @@ def _sk_prieksskats():
         l_ = karsto_lideri(VERSIJA) if STATS_IR else None              # karsto_lideri – statistikas sadaļā (lapas/statistika/karstie.py)
         if l_ and l_.get("serija"):
             v_, k_, n_ = l_["serija"][:3]
-            out["stats"] = f"Longest point streak: {v_} ({k_}) · {int(n_)} games"
+            out["stats"] = f"Hottest point streak: {str(v_).split(' ')[-1]} ({k_}) · {int(n_)} games"
     except Exception:
         pass
     try:
@@ -132,12 +135,19 @@ def lapa_sakums():
                 '<p>Choose a section – statistics, game predictions or fantasy hockey tools</p></div>', unsafe_allow_html=True)
     # (v1.1.94) "Pass" kartītes: zīme (Free / Free preview / Pro), ✓ kas ir plānā, 🔒 kas ir Pro, poga Enter apakšā (visām vienā augstumā)
     pro = ir_funkcija("pro")
+    # (v1.1.96) saraksti: free – ✓ brīvais + 🔒 Pro; Pro – savs saraksts (bez "top 3" / "tonight" pretrunām); visām kartītēm 5 rindas
+    pr = _sk_prieksskats()
     kartes = [("stats", "Statistics", "Teams, players, goalies and referees – standings, form, xG, special teams, schedule and results.",
-               ["Every stats page", "Player & referee profiles"], [], LAPA_STATS),
+               ["Standings & team metrics", "Hot players, xG, special teams", "Schedule & results", "Player & referee profiles", "Compare any two teams"],
+               [], [], LAPA_STATS, pr.get("stats", "")),
               ("pred", "Predictions", "Win probabilities and expected goals for every game from a statistical model – and its track record.",
-               ["Tonight's games: win %", "Model accuracy"], ["Next days", "Why: goalies, lineups, rest", "All probabilities"], PROGNOZES_LAPA),
+               ["Tonight's games: win %", "Model accuracy"], ["Next days", "Why: goalies, lineups, rest", "All probabilities"],
+               ["Win % for every game day", "Expected goals & totals", "Why: goalies, lineups, rest", "All probabilities", "Model accuracy"],
+               PROGNOZES_LAPA, pr.get("pred", "")),
               ("fan", "Fantasy", "Waiver pickups, streamers, goalie streams and trade targets for your league.",
-               ["Overview, schedule", "Top 3 in every list"], ["Full lists", "My team optimizer", "Trade analyzer, player cards"], FANTASY_LAPA)]
+               ["Overview, schedule", "Top 3 in every list"], ["Full lists", "My team optimizer", "Trade analyzer, player cards"],
+               ["Full waiver, streamer & goalie lists", "My team: ESPN import, optimizer", "Buy low · Sell high", "Trade analyzer", "Player & goalie cards"],
+               FANTASY_LAPA, "Fresh pickups and goalie starts every day")]
     sadalas_ = {"stats": "statistics", "pred": "predictions", "fan": "fantasy"}
     kartes = [k for k in kartes if k[5] is not None or sadalas_[k[0]] in SADALU_ADRESES]     # izslēgtās sadaļas bez adreses – nav
     if not kartes:
@@ -147,7 +157,7 @@ def lapa_sakums():
                 '@media (max-width: 900px) { .st-key-sk_kartes { grid-template-columns: 1fr; } }</style>', unsafe_allow_html=True)
     lp_cenas = lapa_pec_url("pricing")
     with st.container(key="sk_kartes"):
-        for k_, v_, a_, ok_, pro_, lp_ in kartes:
+        for k_, v_, a_, ok_, pro_, pro_li, lp_, fakts in kartes:
             slegts = not ir_piekluve(sadalas_[k_])
             if slegts:
                 zime = f'{SK_SLEDZ} Locked'
@@ -155,7 +165,7 @@ def lapa_sakums():
                 zime = f'{SK_CHK} Pro · ' + ("included" if not pro_ else "full access")
             else:
                 zime = f'{SK_CHK} Free · included' if not pro_ else f'{SK_CHK} Free preview'
-            li = "".join(f'<li class="ok">{SK_CHK} {e(x)}</li>' for x in ok_ + (pro_ if pro else []))
+            li = "".join(f'<li class="ok">{SK_CHK} {e(x)}</li>' for x in ((pro_li or ok_) if pro else ok_))
             if not pro:
                 li += "".join(f'<li class="no">{SK_SLEDZ} {e(x)} <b>PRO</b></li>' for x in pro_)
             with st.container(key=f"sk_k_{k_}"):
@@ -170,8 +180,10 @@ def lapa_sakums():
                     with st.container(key=f"sk_pro_{k_}"):
                         st.page_link(lp_cenas, label="Unlock everything with Pro ›")
                 else:
-                    st.markdown(f'<div class="sk-incl">{"Included with your plan" if pro or not pro_ else ""}</div>', unsafe_allow_html=True)
-    # Pro josla + Get notified (kopš v1.1.94)
+                    st.markdown(f'<div class="sk-incl">{e(fakts) if fakts else "Included with your plan"}</div>', unsafe_allow_html=True)
+    # Pro josla + Get notified (kopš v1.1.94; v1.1.96 – tikai free plānam, Pro lietotājam tā nav vajadzīga)
+    if pro:
+        return
     url = notify_url()
     with st.container(key="sk_josla"):
         st.markdown(f'<div class="sk-jw"><div class="sk-jt"><b>★ PRO · SEASON PASS</b> – everything in Statistics, Predictions and Fantasy. Coming for the '
