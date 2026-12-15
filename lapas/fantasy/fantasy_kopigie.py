@@ -303,7 +303,7 @@ def fan_saglabat(**kw):
 # ---------------------------------------------------------------- (v1.1.132) vairākas līgas: saraksts "ligas" + aktīvā "akt"
 # Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
 FAN_PLATFORMAS = {"espn": "ESPN", "fantrax": "Fantrax", "yahoo": "Yahoo"}      # (v1.1.134) automātiski ielādējamas līgas
-FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat")
+FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat", "manual_ts")
 FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
                    "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv")
 
@@ -1498,7 +1498,11 @@ html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input), html.ga
 .fn-iest-k b { display: block; font-size: 15px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-iest-k small { display: block; font-size: 12px; color: var(--d-d); }
 .fn-iest-k > div:last-child { min-width: 0; }
-.fn-iest-sz { margin-top: 6px; } .fn-iest-sz .fn-sz { font-size: 11.5px; padding: 3px 9px; }
+[data-testid="stPopoverBody"] [data-testid="stTextArea"] div:has(> textarea) { background: #0f1660 !important; border-color: var(--d-b) !important; border-radius: 12px; }
+[data-testid="stPopoverBody"] [data-testid="stTextArea"] textarea { background: transparent !important; color: var(--d-t) !important; font-size: 13px; }
+[data-testid="stPopoverBody"] [data-testid="stTextArea"] textarea::placeholder { color: var(--d-d) !important; opacity: 1; }
+html.gaiss [data-testid="stPopoverBody"] [data-testid="stTextArea"] div:has(> textarea) { background: #fff !important; }      /* (v1.1.135) */
+.fn-iest-sz { margin-top: 6px; } .fn-iest-vecs { margin-top: 6px; font-size: 12px; color: #fbbf24; } html.gaiss .fn-iest-vecs { color: #b45309; } .fn-iest-sz .fn-sz { font-size: 11.5px; padding: 3px 9px; }
 .fn-iz { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; font: 900 10.5px 'Inter', sans-serif; }
 .fn-iz.espn { background: #d0021b; color: #fff; } .fn-iz.rok { background: rgba(167,139,250,.18); color: #a78bfa; font-size: 16px; }
 .st-key-fn_liga_k { border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.06); border-radius: 14px; padding: 10px 12px; }
