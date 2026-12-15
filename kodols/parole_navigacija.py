@@ -22,18 +22,36 @@ def _admin_parole():
         return None
 
 
+def _free_parole():
+    """(v1.1.89) Trešā parole – bezmaksas plāna pārbaudei (plāns "free"). Secrets: APP_PASSWORD_FREE. None – nav iestatīta."""
+    try:
+        v = str(st.secrets["APP_PASSWORD_FREE"])
+        return v if v and v not in (_parole(), _admin_parole()) else None
+    except Exception:
+        return None
+
+
+def _paroles_limeni(parole):
+    """[(līmenis, parole)] – pārbaudes secībā; līmenis "user" = noklusējuma plāns."""
+    return [(l_, p_) for l_, p_ in (("admin", _admin_parole()), ("free", _free_parole()), ("user", parole)) if p_]
+
+
 def _zetona_limenis(zetons, parole):
-    """Paraksts ar admin paroli → "admin"; ar parasto → "user"; nederīgs → None (paraksta atslēga nosaka līmeni)."""
-    ap = _admin_parole()
-    if ap and _auth_zetons_derigs(zetons, ap):
-        return "admin"
-    return "user" if _auth_zetons_derigs(zetons, parole) else None
+    """Paraksta atslēga nosaka līmeni: admin / free / user; nederīgs → None."""
+    for l_, p_ in _paroles_limeni(parole):
+        if _auth_zetons_derigs(zetons, p_):
+            return l_
+    return None
+
+
+def _limena_parole(limenis):
+    return dict(_paroles_limeni(_parole() or "")).get(limenis) or _parole()
 
 
 def _pieteikts(limenis):
     st.session_state["password_correct"] = True
-    if limenis == "admin":
-        st.session_state["abonements"] = "admin"
+    if limenis in ("admin", "free"):
+        st.session_state["abonements"] = limenis
     else:
         st.session_state.pop("abonements", None)
 
@@ -59,7 +77,8 @@ def _auth_zetons_derigs(zetons, parole):
 
 def saites_zetons():
     """Derīgs 8-9 stundas (laiks noapaļots uz stundu, lai HTML nemainās katrā izpildē). None, ja parole nav iestatīta."""
-    p = _admin_parole() if st.session_state.get("abonements") == "admin" else _parole()     # admin saite atver admin cilni
+    lim = st.session_state.get("abonements")
+    p = _limena_parole(lim) if lim in ("admin", "free") else _parole()     # saite jaunā cilnē atver to pašu plānu
     return _auth_zetons(p, (int(time.time()) // 3600 + SAITES_ZETONA_STUNDAS + 1) * 3600) if p else None
 
 
@@ -242,13 +261,14 @@ def check_password():
 
     def entered():
         ievade = str(st.session_state.get("password", ""))
-        ap = _admin_parole()
-        lim = ("admin" if ap and hmac.compare_digest(ievade.encode(), ap.encode()) else
-               "user" if hmac.compare_digest(ievade.encode(), parole.encode()) else None)
+        lim, atsl = None, None
+        for l_, p_ in _paroles_limeni(parole):           # admin / free / parastā parole
+            if hmac.compare_digest(ievade.encode(), p_.encode()):
+                lim, atsl = l_, p_
+                break
         st.session_state["password_correct"] = lim is not None
         if lim:
-            _pieteikts(lim)
-            atsl = ap if lim == "admin" else parole          # atcerētā pieteikšanās parakstīta ar attiecīgo paroli (nosaka līmeni)
+            _pieteikts(lim)                              # atcerētā pieteikšanās parakstīta ar attiecīgo paroli (nosaka līmeni)
             st.session_state["_auth_zetons"] = _auth_zetons(atsl, int(time.time()) + ATCERETIES_DIENAS * 86400)
         st.session_state.pop("password", None)
 
@@ -267,7 +287,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.88"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.89"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -308,6 +328,9 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
         globals()["_TB_KONT"][0] = 0
         if not ir_piekluve(sadala, url):
             abonementa_lapa(sadala)
+            return
+        if url in PRO_LAPAS and not ir_funkcija("pro"):       # (v1.1.89) Pro lapas free plānā
+            pro_lapa(url)
             return
         globals()[funkcijas_nosaukums]()
     _izsaukt.__name__ = funkcijas_nosaukums
