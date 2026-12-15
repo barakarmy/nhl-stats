@@ -174,7 +174,7 @@ def lapa_fan_celvedis():
         h += f'<div class="fn-gd-gr">{e(gr)}</div>' + "".join(f"<div><b>{e(a)}</b><span>{e(b)}</span></div>" for a, b in rr)
     h += "</div>"
     fan_bloks("gd_sais", "Abbreviations", None, "", h)
-    st.markdown('<div class="fn-gd-pad">Tip: in every table a header with a dotted underline explains itself – hover it with the mouse, '
+    st.markdown('<div class="fn-gd-pad">Tip: every table column header explains itself – hover it with the mouse, '
                 'or tap it on a phone (the explanation appears at the bottom of the screen).</div>', unsafe_allow_html=True)
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
