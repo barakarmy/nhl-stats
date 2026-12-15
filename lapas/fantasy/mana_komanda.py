@@ -419,6 +419,11 @@ def fan_iestatisana(atverts=False):
     atverts = atverts or st.session_state.get("_fan_iest_atv", False)        # paliek atvērts, kamēr šajā sesijā rediģē
     with st.expander("Set up your team" if not ie.get("avots") else "Team settings", expanded=atverts, icon=":material/settings:",
                      key="fan_iest_exp", on_change="rerun"):          # ar atslēgu – paliek atvērts, kamēr lietotājs ievada sastāvu
+        kl_ = st.session_state.get("_fan_gist_kl")                   # (v1.1.112) kur glabājas iestatījumi
+        st.markdown('<div class="fn-pop" style="margin:0 0 6px">' + (
+            f'<span style="color:#fbbf24">⚠ {_html.escape(kl_)}</span>' if kl_ else
+            ('☁ Saved to your account – the same team and settings on all your devices.' if fan_gist_profils() else
+             'Saved in this browser only.')) + '</div>', unsafe_allow_html=True)
         cilnes = st.tabs(["ESPN league", "Enter roster by hand"], key="fan_iest_tabs", on_change="rerun",
                          default="Enter roster by hand" if ie.get("avots") == "manual" else "ESPN league")
         with cilnes[0]:
