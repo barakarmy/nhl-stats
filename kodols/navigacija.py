@@ -479,7 +479,7 @@ def augseja_josla(aktiva):
             st.markdown(f'<div class="izv-atj">{_atjaunots_html(True)}</div>', unsafe_allow_html=True)
         with st.container(key="navlab"):
             _plans = lietotaja_plans()                     # (v1.1.88) konts: Settings panelī "Signed in · plāns" + Log out; adminam – čips joslā
-            _plans_nos = {"full": "Full access", "admin": "Admin"}.get(_plans, PLANU_NOSAUKUMI.get(_plans, _plans))
+            _plans_nos = {"full": "Full access", "admin": "Admin", "free": "Free"}.get(_plans, PLANU_NOSAUKUMI.get(_plans, _plans))
             _adm_cips = '<span class="adm-cips" title="Signed in as admin">Admin</span>' if _plans == "admin" else ""
             st.markdown(f'<div class="nav-lab">{_atjaunots_html()}{MEKL_POGA_HTML if ar_meklesanu else ""}{_adm_cips}'
                         f'<span class="tema-vieta" data-plans="{_html.escape(_plans)}" data-plans-nos="{_html.escape(_plans_nos)}"></span>'
