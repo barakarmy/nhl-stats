@@ -95,6 +95,13 @@ def lapa_fantasy():
     st.markdown('<div class="fn-g4">' + "".join(
         f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n"{" style=font-size:21px" if i == 3 else ""}>{n_}</div>'
         f'<div class="a">{e(a_)}</div></div>' for i, (l_, n_, a_) in enumerate(kp)) + "</div>", unsafe_allow_html=True)
+    ks = fan_sakuma_kopsavilkums() if "fan_sakuma_kopsavilkums" in globals() else None     # (v1.1.123) poga uz Starting goalies
+    if ks:
+        href = iekseja_saite("goalie-streams")
+        st.markdown(f'<a class="nav-a fn-sgp" data-nav="u:goalie-streams" href="{e(href)}" target="_blank" rel="noopener">'
+                    f'<span class="ik">G</span><span class="t"><b>Starting goalies {e(ks[0])}</b>'
+                    f'<small>{ks[1]} of {ks[2]} confirmed{" · updated " + e(ks[3]) if ks[3] else ""}</small></span><span class="ar">›</span></a>',
+                    unsafe_allow_html=True)
     fan_bloks("ned", "This week", fan_lapa_pec_url("weekly-schedule"), "Full schedule", fan_nedelas_kartites(None, ned))
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
