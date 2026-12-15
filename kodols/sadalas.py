@@ -78,7 +78,18 @@ FUNKCIJAS = {
     # (v1.1.89) Pro: pilnas fantasy tabulas, My team / Player card / Trade analyzer, prognozes nākamajām dienām un detaļas ("kāpēc", visas varbūtības)
     "pro": {"full", "pro", "admin", "stats", "predictions", "fantasy"},
 }
-PRO_LAPAS = {"my-team", "player-card", "trade-analyzer"}     # (v1.1.89) lapas, kas visas ir tikai Pro (free redz pro_lapa())
+PRO_LAPAS = {"my-team", "player-card", "trade-analyzer"}
+# (v1.1.94) Pro cenas un sezona pricing lapai / sākumlapai (maini šeit)
+PRO_CENAS = {"sezona": "2027/28", "early": "$14.99", "season": "$24.99", "month": "$4.99"}
+
+
+def notify_url():
+    """(v1.1.94) "Get notified" saite (jaunumu vēstules reģistrācijas forma). Streamlit Secrets: NOTIFY_URL = "https://…"; nav – poga "soon"."""
+    try:
+        v = str(st.secrets["NOTIFY_URL"]).strip()
+    except Exception:
+        v = os.environ.get("NHL_NOTIFY_URL", "").strip()
+    return v if v.startswith("https://") else ""     # (v1.1.89) lapas, kas visas ir tikai Pro (free redz pro_lapa())
 PLANU_NOSAUKUMI = {"full": "Full", "stats": "Stats", "predictions": "Predictions", "fantasy": "Fantasy", "free": "Free", "pro": "Pro",
                    "admin": "Admin"}   # lietotājam redzamie
 BEZMAKSAS_LAPAS = set()                      # lapu url, ko redz visi pieteikušies neatkarīgi no plāna (piem., {"hot-players", "standings"})
@@ -117,8 +128,11 @@ tr.fn-blur td, .fn-blur { filter: blur(4px); user-select: none; pointer-events: 
 
 def pro_bloks(teksts):
     """(v1.1.89) Slēgtas daļas vieta free plānā: "Pro" kartīte (HTML)."""
+    href = iekseja_saite("pricing")
     return (PRO_CSS + f'<div class="pro-b"><div class="ik">{_SLEDZ_SVG}</div><div><b>Pro</b> · {_html.escape(teksts)}<br>'
-            '<span style="color:var(--d-d)">Pro subscriptions are coming soon.</span></div></div>')
+            '<span style="color:var(--d-d)">Pro subscriptions are coming soon · </span>'
+            f'<a class="nav-a" data-nav="u:pricing" href="{_html.escape(href)}" target="_blank" rel="noopener" '
+            'style="color:#fbbf24 !important;font-weight:700">See Free vs Pro ›</a></div></div>')
 
 
 def pro_lapa(url=None):
