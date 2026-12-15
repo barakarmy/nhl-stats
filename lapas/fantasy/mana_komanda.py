@@ -1,5 +1,5 @@
 # NHL stats – lapas/fantasy/mana_komanda.py: Fantasy "My team" (kopš v1.1.79) – ESPN līgas imports, sastāvs ar roku,
-# Roster optimizer (/my-team), bloks "Your week" Overview augšā, Player card (/player-card).
+# Roster optimizer (/my-team), bloks "Your week" Overview augšā, Fantasy card (/fantasy-card).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi. Visi nosaukumi – fan_ / FAN_.
 #
 # ESPN: publiska līga (League settings → "Make league viewable to public") – lm-api-reads.fantasy.espn.com …/leagues/<ID>?view=mTeam&view=mRoster&view=mSettings
@@ -605,7 +605,7 @@ def _fan_karte_tuksa(df):
     augosi = d[d["delta7"].notna()].sort_values("delta7", ascending=False).head(10)
 
     def _rinda(r, labais):
-        return (f'<div class="fn-hr">{fan_karte_saite(r.player_id, r.name, "player-card")}'
+        return (f'<div class="fn-hr">{fan_karte_saite(r.player_id, r.name, "fantasy-card")}'
                 f'<small>{e(str(r.team))} · {e(FAN_POZ.get(r.pos, r.pos))}</small><b>{labais}</b></div>')
     h1 = "".join(_rinda(r, f"{r.l14_fp:.2f} FP/G") for r in karsti.itertuples())
     h2 = "".join(_rinda(r, f"+{r.delta7:.1f}%" + (f' <span>· {r.ros_:.0f}%</span>' if pd.notna(r.ros_) else ""))
@@ -630,15 +630,22 @@ def lapa_fan_karte():
         return
     vis = {int(r.player_id): f"{r.name} ({r.team} · {FAN_POZ.get(r.pos, r.pos)})" for r in df.sort_values("name").itertuples()}
     p = str(st.query_params.get("p") or "")
-    nokl = int(p) if p.isdigit() and int(p) in vis else st.session_state.get("fan_karte_pid")
-    if p.isdigit() and int(p) in vis and st.session_state.get("_fan_karte_p") != p:   # (v1.1.101) jauns ?p= (piem. no "Hot right now") → izvēlē
+    p_der = p.isdigit() and int(p) in vis
+    if st.session_state.get("_lapa_iepr") != "fantasy-card":        # (v1.1.102) ienākot lapā no citas lapas – sākuma stāvoklis (saraksti)
+        for k_ in ("fan_karte_sel", "fan_karte_pid", "_fan_karte_p"):
+            st.session_state.pop(k_, None)
+    if p_der and st.session_state.get("_fan_karte_p") != p:          # (v1.1.101) jauns ?p= (piem. no "Hot right now") → izvēlē
         st.session_state["fan_karte_sel"] = int(p)
         st.session_state["_fan_karte_p"] = p
-    c = st.columns([2, 1])
-    with c[0]:
-        pid = st.selectbox("Player", list(vis), index=list(vis).index(nokl) if nokl in vis else None, format_func=lambda k: vis.get(k, str(k)),
-                           placeholder="Type a player's name", key="fan_karte_sel")
+    st.markdown('<style>.st-key-fn_karte_mekl{max-width:560px;width:100%;margin:4px auto 10px}</style>', unsafe_allow_html=True)
+    if True:
+        with st.container(key="fn_karte_mekl"):
+            pid = st.selectbox("Search for a player", list(vis), index=None, format_func=lambda k: vis.get(k, str(k)),
+                               placeholder="Search for a player…", key="fan_karte_sel", label_visibility="collapsed")
     if pid is None:
+        if p:                                                          # izvēle notīrīta → noņem ?p=, lai to pašu spēlētāju var atvērt vēlreiz
+            st.query_params.pop("p", None)
+            st.session_state.pop("_fan_karte_p", None)
         _fan_karte_tuksa(df)
         return
     st.session_state["fan_karte_pid"] = pid
