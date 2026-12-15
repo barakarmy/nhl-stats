@@ -732,15 +732,15 @@ IZVELNES_SKRIPTS = """
   }
   var MEKL_VEIDI = { p: 'Player', g: 'Goalie', r: 'Referee', t: 'Team' };
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function meklSar() {
-    var D = w.__nhlMekl; if (!D || !D.i) return [];
+  function meklSar(D) {
+    D = D || w.__nhlMekl; if (!D || !D.i) return [];
     if (!D._n) D.i.forEach(function (it) { it._n = norm(it[2]); it._w = it._n.split(/[\\s\\-'’.]+/); it._k = norm(it[1]); });
     D._n = 1; return D.i;
   }
-  function meklAtrast(q) {
+  function meklAtrast(q, D) {                 // (v1.1.109) D – datu avots (augšējā lupa: __nhlMekl; lapas meklētājs: data-avots)
     q = norm(q).trim(); if (!q) return [];
     var tok = q.split(/\\s+/), out = [];
-    meklSar().forEach(function (it) {
+    meklSar(D).forEach(function (it) {
       var sc = 0, pl = it._w.length - 1;
       for (var i = 0; i < tok.length; i++) {
         var tk = tok[i], best = 0;
@@ -766,7 +766,7 @@ IZVELNES_SKRIPTS = """
     if (kom.length === 1 && rez[0] === kom[0]) {
       var tk_ = kom[0], pilns = tok.every(function (t) { return tk_._w.indexOf(t) >= 0 || tk_._k === t; });
       if (pilns) {
-        var sast = meklSar().filter(function (it) { return (it[0] === 'p' || it[0] === 'g') && it[4] === tk_[1]; });
+        var sast = meklSar(D).filter(function (it) { return (it[0] === 'p' || it[0] === 'g') && it[4] === tk_[1]; });
         sast.sort(function (a, b) { var x = a._w[a._w.length - 1], y = b._w[b._w.length - 1]; return x < y ? -1 : (x > y ? 1 : (a._n < b._n ? -1 : 1)); });
         rez = [tk_].concat(sast);
       }
@@ -775,10 +775,11 @@ IZVELNES_SKRIPTS = """
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function meklEl() { return d.querySelector('.st-key-topbar .mekl'); }
-  function meklZimet() {
-    var m = meklEl(); if (!m) return;
+  function meklZimet(m_) {
+    var m = m_ || meklEl(); if (!m) return;
+    var D = (m_ && w[m_.getAttribute('data-avots')]) || w.__nhlMekl || { l: {} };
     var inp = m.querySelector('.mekl-in'), sar = m.querySelector('.mekl-sar'), q = inp.value;
-    var rez = meklAtrast(q), D = w.__nhlMekl || { l: {} };
+    var rez = meklAtrast(q, D);
     m.__rez = rez; m.__iz = rez.length ? 0 : -1;
     if (!q.trim()) { sar.innerHTML = ''; return; }                 // (v1.1.83) tukšs lauks – bez paskaidrojuma burbuļa
     if (!rez.length) { sar.innerHTML = '<div class="mekl-tuks">Nothing found for “' + esc(q) + '”</div>'; return; }
@@ -799,8 +800,26 @@ IZVELNES_SKRIPTS = """
   }
   function meklAizvert() { var m = meklEl(); if (m && m.classList.contains('atv')) { m.classList.remove('atv'); var i = m.querySelector('.mekl-in'); if (i) i.blur(); } }
   function meklIet(k) { meklAizvert(); var m = meklEl(); if (m) { m.querySelector('.mekl-in').value = ''; } navIet(k); }
+  // (v1.1.109) lapas meklētājs (.mekl-inl, piem. Fantasy card): tāds pats saraksts kā lupai; komanda → sastāvs; spēlētājs → data-uz + id
+  function inlIet(mi, k) {
+    var inp = mi.querySelector('.mekl-in'), t_ = k.split(':')[0], id = k.slice(t_.length + 1);
+    if (t_ === 't') {
+      var D = w[mi.getAttribute('data-avots')], it = D && D.i ? D.i.filter(function (x) { return x[0] === 't' && x[1] === id; })[0] : null;
+      inp.value = it ? it[2] : id; meklZimet(mi); try { inp.focus(); } catch (e) {} return;
+    }
+    inp.value = ''; mi.classList.remove('atv'); try { inp.blur(); } catch (e) {}
+    meklZimet(mi); navIet(mi.getAttribute('data-uz') + id);
+  }
   function meklKlik(e) {
     var t = e.target; if (!t || !t.closest) return;
+    var mi = t.closest('.mekl-inl');
+    d.querySelectorAll('.mekl-inl.atv').forEach(function (x) { if (x !== mi) x.classList.remove('atv'); });
+    if (mi) {
+      var it_ = t.closest('.mekl-it'); if (it_) { e.preventDefault(); inlIet(mi, it_.getAttribute('data-k')); return; }
+      if (t.closest('.mekl-x')) { e.preventDefault(); var i_ = mi.querySelector('.mekl-in'); i_.value = ''; meklZimet(mi); i_.focus(); return; }
+      if (t.closest('.mekl-in')) { mi.classList.add('atv'); meklZimet(mi); }
+      return;
+    }
     var m = meklEl(); if (!m) return;
     if (t.closest('.pf-mekl')) { e.preventDefault(); meklAtvert(); return; }     // (v1.1.99) tukšās spēlētāja lapas poga "Search players"
     if (t.closest('.mekl-poga')) { e.preventDefault(); if (m.classList.contains('atv')) meklAizvert(); else meklAtvert(); return; }
@@ -813,14 +832,19 @@ IZVELNES_SKRIPTS = """
     var t = e.target; if (!t || !t.closest || !t.closest('[data-testid="stMultiSelectDropdown"] [role="option"]')) return;
     w.setTimeout(function () { var a = d.activeElement; if (a && a.tagName === 'INPUT' && a.closest('[data-testid="stMultiSelect"]')) a.blur(); }, 80);
   }
-  function meklIevade(e) { if (e.target && e.target.classList && e.target.classList.contains('mekl-in')) meklZimet(); }
+  function meklIevade(e) {
+    if (!(e.target && e.target.classList && e.target.classList.contains('mekl-in'))) return;
+    var mi = e.target.closest('.mekl-inl'); if (mi) { mi.classList.add('atv'); meklZimet(mi); return; }
+    meklZimet();
+  }
   function meklTaust(e) {
     var t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('mekl-poga')) { e.preventDefault(); meklAtvert(); return; }
     if (e.key === '/' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) { e.preventDefault(); meklAtvert(); return; }
     if (!t || !t.classList || !t.classList.contains('mekl-in')) return;
-    var m = meklEl(), rez = (m && m.__rez) || [], its = m ? m.querySelectorAll('.mekl-it') : [];
-    if (e.key === 'Escape') { e.preventDefault(); meklAizvert(); return; }
+    var mi = t.closest('.mekl-inl');
+    var m = mi || meklEl(), rez = (m && m.__rez) || [], its = m ? m.querySelectorAll('.mekl-it') : [];
+    if (e.key === 'Escape') { e.preventDefault(); if (mi) { mi.classList.remove('atv'); t.blur(); } else meklAizvert(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault(); if (!rez.length) return;
       m.__iz = (m.__iz + (e.key === 'ArrowDown' ? 1 : -1) + rez.length) % rez.length;
@@ -828,7 +852,11 @@ IZVELNES_SKRIPTS = """
       if (its[m.__iz] && its[m.__iz].scrollIntoView) its[m.__iz].scrollIntoView({ block: 'nearest' });
       return;
     }
-    if (e.key === 'Enter') { e.preventDefault(); if (rez.length && m.__iz >= 0) meklIet(rez[m.__iz][0] + ':' + rez[m.__iz][1]); }
+    if (e.key === 'Enter') {
+      e.preventDefault(); if (!rez.length || m.__iz < 0) return;
+      var k_ = rez[m.__iz][0] + ':' + rez[m.__iz][1];
+      if (mi) inlIet(mi, k_); else meklIet(k_);
+    }
   }
   var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['input', meklIevade], ['keydown', meklTaust],
              ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
