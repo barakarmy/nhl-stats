@@ -55,6 +55,7 @@ def _vide_saraksts(nosaukums, noklusejums):
 
 
 AKTIVAS_SADALAS = [s for s in SADALAS if s in _vide_saraksts("NHL_SADALAS", list(SADALAS))]     # secība kā SADALAS
+SAKUMS_ADRESE = os.environ.get("NHL_SAKUMS_ADRESE", "").strip()        # (v1.1.86) VPS: kopējā pamatlapa citā lietotnē, piem. "/"
 SADALU_ADRESES = dict(x.split("=", 1) for x in _vide_saraksts("NHL_SADALU_ADRESES", []) if "=" in x)   # sadaļa → adrese citā lietotnē
 
 # ============================================================================
