@@ -835,14 +835,23 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 .fn-ar { color: var(--d-c); font: 800 18px 'Inter', sans-serif; text-align: center; }
 .fn-mv-p { color: var(--d-d); font-size: 12px; margin: -2px 0 8px; }
 /* (v1.1.103) Try: poga sarakstos, zīme tabulā, salīdzinājuma rinda */
-.fn-try { display: inline-block; padding: 4px 10px; border-radius: 9px; font: 700 12px 'Inter', sans-serif; color: var(--d-c) !important;
-  border: 1px solid color-mix(in srgb, var(--d-c) 45%, transparent); text-decoration: none !important; white-space: nowrap; }
-.fn-try:hover { background: color-mix(in srgb, var(--d-c) 14%, transparent); }
+.fn-try, .fn-try-z { display: inline-block; padding: 3px 9px; border-radius: 7px; font: 800 11px 'Inter', sans-serif; letter-spacing: .06em;
+  color: #0b1f4a !important; background: var(--d-c); text-decoration: none !important; white-space: nowrap; line-height: 1.35; }
+html.gaiss .fn-try, html.gaiss .fn-try-z { color: #fff !important; background: #0e7490; }
+.fn-try:hover, a.fn-try-z:hover { filter: brightness(1.12); }
+.fn-try-z { margin-left: 6px; padding: 1px 6px; font-size: 10px; vertical-align: 1px; }
+a.fn-try-z::after { content: ' ×'; }
+.fn-drop { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em; vertical-align: 1px;
+  color: var(--d-sark) !important; border: 1px solid color-mix(in srgb, var(--d-sark) 50%, transparent); text-decoration: none !important;
+  opacity: 0; transition: opacity .15s; }
+html.gaiss .fn-drop { color: #dc2626 !important; }
+.fn-tb tr:hover .fn-drop, .fn-drop:focus-visible { opacity: 1; }
+.fn-tb td:first-child .fn-drop { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; background: var(--d-galva); }
+@media (hover: none) { .fn-drop { display: none !important; } }    /* telefonā – lauks Drop joslā Try changes */
 .fn-rw:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
 .fn-mv:has(.fn-try) { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto auto; }
-.fn-try-z { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em;
-  color: #0b1f4a; background: var(--d-c); vertical-align: 1px; }
-.fn-try-r { font-size: 13.5px; color: var(--d-t); margin: 4px 0 10px; line-height: 1.7; }    /* (v1.1.99) paskaidrojums zem "Moves for you" */
+.fn-try-r { font-size: 13.5px; color: var(--d-t); margin: 4px 0 10px; line-height: 1.7; }
+.fn-nr > .fn-try-z { flex: none; margin-left: 0; }
 .fn-g4.fn-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 [class*="st-key-fn_karte_lapa"] .fn-kh { margin-top: 6px; }
 .st-key-fn_vietas [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 8px !important; }
