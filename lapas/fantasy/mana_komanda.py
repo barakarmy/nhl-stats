@@ -710,9 +710,16 @@ def fan_tava_nedela_bloks():
     kp = [("Usable starts", f'{rez["starti"]} / {rez["spele"]}', f'{rez["soli"]} bench games'),
           ("Open slots", str(sum(br.values())), " · ".join(f"{DN_EN[d.weekday()]} {n}" for d, n in br.items() if n) or "full"),
           ("Projected points", f'{rez["proj"]:.1f}', f"#{viet[0]} of {viet[1]} in your league" if viet else "rest of this week")]
-    mv = "".join(f'<div class="fn-mv"><div class="fn-nm"><b style="color:#f87171">Drop {fan_karte_saite(m["pid"], m["name"], "fantasy")}</b></div><div class="fn-ar">→</div>'
-                 f'<div class="fn-nm"><b style="color:#34d399">Add {fan_karte_saite(a.player_id, a.name, "fantasy")}</b><small>{e(a.team)} · '
-                 f'{e(FAN_POZ.get(a.pos, a.pos))}</small></div><span class="fn-pl z">+{g_:.1f}</span></div>' for m, a, g_ in idejas)
+    # (v1.1.108) variants B: trīs kartītes – liels ieguvums, IN / OUT, "Try ›" atver My team ar šo maiņu izmēģinātu
+    def _try_saite(a_pid, d_pid):
+        href = iekseja_saite("my-team", tadd=int(a_pid), tdrop=int(d_pid))
+        return (f'<a class="nav-a fn-mvb-t" data-nav="u:my-team?tadd={int(a_pid)}&amp;tdrop={int(d_pid)}" href="{e(href)}" '
+                f'target="_blank" rel="noopener" title="Open My team with this swap tried – nothing changes in your league">Try ›</a>')
+    mv = "".join(f'<div class="fn-mvb-k"><div class="fn-mvb-v"><span title="Extra projected points this week">+{g_:.1f}</span>{_try_saite(a.player_id, m["pid"])}</div>'
+                 f'<div class="fn-mvb-r"><i class="in">IN</i><b>{fan_karte_saite(a.player_id, a.name, "fantasy")}</b>'
+                 f'<small>{e(a.team)} · {e(FAN_POZ.get(a.pos, a.pos))}</small></div>'
+                 f'<div class="fn-mvb-r o"><i>OUT</i><b>{fan_karte_saite(m["pid"], m["name"], "fantasy")}</b></div></div>' for m, a, g_ in idejas)
+    mv = f'<div class="fn-mvb">{mv}</div>' if mv else ""
     with st.container(key="fn_bl_tava"):
         with st.container(key="fn_kh_tava"):
             st.markdown(f'<div class="fn-blv">Your week <span class="fn-ka" style="font-weight:600">· {e(avots)}</span></div>', unsafe_allow_html=True)
@@ -722,7 +729,7 @@ def fan_tava_nedela_bloks():
                     st.page_link(lp_, label="My team ›")
         st.markdown('<div class="fn-g4 fn-g3">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{e(n_)}</div>'
                     f'<div class="a">{e(a_)}</div></div>' for l_, n_, a_ in kp) + "</div>"
-                    + (f'<div class="fn-sar-v">Moves for you</div>{FAN_MV_PASK}{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
+                    + (f'<div class="fn-sar-v">Moves for you <span>· extra projected points this week</span></div>{mv}' if mv else '<div class="fn-tuks">No moves that gain points this week.</div>'),
                     unsafe_allow_html=True)
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
