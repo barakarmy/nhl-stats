@@ -62,7 +62,7 @@ def fan_tirgus(df, per="s", min_rost=40, min_gp=10):
 def lapa_fantasy():
     e = _html.escape
     fan_galva("Fantasy overview", "Everything that changes this week – pickups, streamers, goalies and trade targets. "
-                                  "Updates every morning, goalie news every 30 minutes in the evening.")
+                                  "Updates every morning, goalie news before games.")
     fan_karte_no_adreses()
     df = fan_speletaji()
     if df.empty:
