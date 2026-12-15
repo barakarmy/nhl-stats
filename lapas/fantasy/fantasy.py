@@ -92,12 +92,14 @@ def lapa_fantasy():
           ("4-game teams", str(len(kom4)), " · ".join(kom4[:6]) + (" …" if len(kom4) > 6 else "") if kom4 else "no team plays 4"),
           ("Top add", e(lid["name"]) if lid is not None else "–",
            f'{lid["l14_fp"]:.2f} FP/G last 14 days · {lid["rostered"]:.0f}% rostered' if lid is not None else "")]
-    st.markdown('<div class="fn-g4">' + "".join(
+    kart = "".join(
         f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n"{" style=font-size:21px" if i == 3 else ""}>{n_}</div>'
-        f'<div class="a">{e(a_)}</div></div>' for i, (l_, n_, a_) in enumerate(kp)) + "</div>", unsafe_allow_html=True)
+        f'<div class="a">{e(a_)}</div></div>' for i, (l_, n_, a_) in enumerate(kp))
     sgo = fan_sakuma_overview_html() if "fan_sakuma_overview_html" in globals() else ""     # (v1.1.125) variants C
-    if sgo:
-        st.markdown(sgo, unsafe_allow_html=True)
+    if sgo:      # (v1.1.127) 4 kartītes 2×2 kreisajā pusē, Starting goalies – labajā
+        st.markdown(f'<div class="fn-ov-sg"><div class="fn-g4 fn-g22">{kart}</div>{sgo}</div>', unsafe_allow_html=True)
+    else:
+        st.markdown(f'<div class="fn-g4">{kart}</div>', unsafe_allow_html=True)
     fan_bloks("ned", "This week", fan_lapa_pec_url("weekly-schedule"), "Full schedule", fan_nedelas_kartites(None, ned))
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
