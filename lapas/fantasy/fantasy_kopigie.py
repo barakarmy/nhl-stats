@@ -407,6 +407,13 @@ def fan_karte_saite(pid, teksts, lapa_url):
     return f'<a class="nav-a fn-a" data-nav="u:{e(lapa_url)}?p={int(pid)}" href="{e(href)}" target="_blank" rel="noopener">{e(teksts)}</a>'
 
 
+def fan_vartsarga_saite(pid, teksts, lapa_url):
+    """(v1.1.93) Vārtsarga vārds → vārtsarga kartīte (dialogs, ?g=<id>)."""
+    e = _html.escape
+    href = iekseja_saite(lapa_url, g=int(pid))
+    return f'<a class="nav-a fn-a" data-nav="u:{e(lapa_url)}?g={int(pid)}" href="{e(href)}" target="_blank" rel="noopener">{e(teksts)}</a>'
+
+
 def fan_statuss_html(statuss):
     s_ = FAN_STATUSS.get(str(statuss))
     if not s_:
@@ -523,11 +530,85 @@ def _fan_karte_dialogs(pid):
     fan_speletaja_karte(pid)
 
 
+@st.dialog(" ", width="large", on_dismiss=_fan_karte_aizvert)
+def _fan_vartsarga_dialogs(pid):
+    fan_vartsarga_karte(pid)
+
+
 def fan_karte_no_adreses():
-    """Ja adresē ir ?p=<id> – atver Fantasy spēlētāja kartīti (dialogs). Jāizsauc katras Fantasy lapas sākumā."""
+    """Ja adresē ir ?p=<id> – atver Fantasy spēlētāja kartīti, ?g=<id> – vārtsarga kartīti (dialogs). Jāizsauc katras Fantasy lapas sākumā."""
     p = str(st.query_params.get("p") or "")
+    g = str(st.query_params.get("g") or "")
     if p.isdigit():
         _fan_karte_dialogs(int(p))
+    elif g.isdigit():
+        _fan_vartsarga_dialogs(int(g))
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_vartsarga_starti(versija, pid):
+    """Vārtsarga pēdējās spēles: datums, pretinieks, sākumā (jā/nē), metieni, glābti, ielaisti, rezultāts."""
+    vg = da.ielasit_tabulu("vartsargi")
+    if vg is None or vg.empty:
+        return pd.DataFrame()
+    g = vg[vg["playerId"] == int(pid)].copy()
+    g = g[g["toi"].astype(str).str.strip().ne("00:00")]
+    if g.empty:
+        return g
+    kom = vg[["game_id", "team"]].drop_duplicates()
+    pret = {}
+    for gid, t in kom.groupby("game_id")["team"]:
+        pret[gid] = list(t)
+    g["pret"] = [next((x for x in pret.get(gid, []) if x != t), "") for gid, t in zip(g["game_id"], g["team"])]
+    return g.sort_values(["datums", "game_id"]).tail(8).iloc[::-1]
+
+
+def fan_vartsarga_karte(pid):
+    """(v1.1.93) Vārtsarga kartīte: sezona (GS, W, SV %, GAA, SO, FP/start ar tavu punktu sistēmu), šīs nedēļas starti, pēdējās spēles."""
+    e = _html.escape
+    gv = fan_vartsargi(0)
+    r = gv[gv["pid"] == int(pid)] if not gv.empty else gv
+    if r.empty:
+        st.markdown('<div class="fn-tuks">Goalie not found in the fantasy data.</div>', unsafe_allow_html=True)
+        return
+    r = r.iloc[0]
+    st.markdown(FAN_CSS, unsafe_allow_html=True)
+    stat = {"INJURY_RESERVE": "INJURY_RESERVE", "OUT": "OUT", "DAY_TO_DAY": "DAY_TO_DAY"}.get(str(r["trauma"]), "")
+    st.markdown(f'<div class="fn-kh">{fan_foto(r["pid"], r["team"], True)}<div><div class="fn-u">{fan_logo(r["team"])}{e(da.pilns_nosaukums(r["team"]))} · '
+                f'Goalie</div><div class="fn-kv">{e(r["name"])}{fan_statuss_html(stat)}</div>'
+                f'<div class="fn-ka">{fan_sk(r["rost"], "{:.1f}")}% rostered on ESPN · started {r["dala"] * 100:.0f}% of the team\'s last 10 games</div>'
+                f'</div></div>', unsafe_allow_html=True)
+    gp_ = fan_gpunkti()
+    fp = (gp_["w"] * r["w"] + gp_["ga"] * r["gan"] + gp_["sv"] * r["svn"] + gp_["so"] * r["so"] + gp_["otl"] * r["otl"] + gp_.get("gs", 0) * r["gs"])
+    fp_st = fp / r["gs"] if r["gs"] else np.nan
+    if not ir_funkcija("pro"):                     # free: augša + sezonas SV % / FP; pārējais – Pro (kā laukuma spēlētājiem)
+        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(fp_st)}</b> FP per start with your scoring · '
+                    f'SV {fan_sk(r["sv"], "{:.3f}")} · {int(r["gs"])} starts</div>', unsafe_allow_html=True)
+        st.markdown(pro_bloks("the full goalie card – season stats, this week's projected starts and opponents, last games."), unsafe_allow_html=True)
+        return
+    kp = [("Starts", str(int(r["gs"])), f'{int(r["w"])} W · {int(r["otl"])} OTL'), ("Save %", fan_sk(r["sv"], "{:.3f}"), f'GAA {fan_sk(r["gaa"])}'),
+          ("Shutouts", str(int(r["so"])), "this season"), ("FP / start", fan_sk(fp_st), "with your scoring")]
+    st.markdown('<div class="fn-g4">' + "".join(f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n">{n_}</div><div class="a">{e(a_)}</div></div>'
+                                              for l_, n_, a_ in kp) + "</div>", unsafe_allow_html=True)
+    ned = fan_nedela(0)
+    a_ = int(r["apst"])
+    st.markdown(f'<div class="fn-kg"><div class="fn-kh2"><b>This week</b><span class="fn-pl cy">{r["proj"]:.1f} projected starts</span>'
+                f'<span class="fn-pl">{int(r["wk"])} team games left</span>' + (f'<span class="fn-pl z">{a_} confirmed</span>' if a_ else "")
+                + f'</div>{fan_nedelas_kartites(r["team"], ned, vartsargam=True)}</div>', unsafe_allow_html=True)
+    ps = _fan_vartsarga_starti(VERSIJA, int(pid))
+    if not ps.empty:
+        rr = ""
+        for x in ps.itertuples():
+            sa, sv_, ga = (pd.to_numeric(getattr(x, k), errors="coerce") for k in ("shotsAgainst", "saves", "goalsAgainst"))
+            dec = {"W": '<span class="fn-pl z">W</span>', "L": '<span class="fn-pl s">L</span>', "O": '<span class="fn-pl o">OTL</span>'}.get(str(x.decision), "–")
+            st_ = "start" if str(x.starter).lower() in ("true", "1") else "relief"
+            rr += (f'<tr><td>{e(str(x.datums)[5:10])}</td><td class="l">{"" if x.home_away == "home" else "@"}{e(str(x.pret))}</td><td class="c">{st_}</td>'
+                   f'<td>{fan_sk(sa, "{:.0f}")}</td><td>{fan_sk(sv_, "{:.0f}")}</td><td>{fan_sk(ga, "{:.0f}")}</td>'
+                   f'<td>{fan_sk(sv_ / sa if sa else np.nan, "{:.3f}")}</td><td class="c">{dec}</td></tr>')
+        st.markdown('<div class="fn-blv" style="margin:4px 0 8px">Last games</div>'
+                    '<div class="fn-tw"><table class="fn-tb fn-kt"><thead><tr><th>Date</th><th class="l">Opp</th><th class="c"></th><th>Shots</th>'
+                    '<th>Saves</th><th>GA</th><th>SV %</th><th class="c">Result</th></tr></thead>'
+                    f'<tbody>{rr}</tbody></table></div>', unsafe_allow_html=True)
 
 
 def _fan_trends(jauns, vecs):
