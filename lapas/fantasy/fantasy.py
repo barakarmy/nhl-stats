@@ -91,7 +91,7 @@ def lapa_fantasy():
            f"≤ {FAN_VIEGLA_NAKTS} games – most open lineup slots" if vieglas_atl else "none left this week"),
           ("4-game teams", str(len(kom4)), " · ".join(kom4[:6]) + (" …" if len(kom4) > 6 else "") if kom4 else "no team plays 4"),
           ("Top add", e(lid["name"]) if lid is not None else "–",
-           f'{lid["l14_fp"]:.2f} FP/G last 14 days · {lid["rostered"]:.0f}% rostered' if lid is not None else "")]
+           f'{lid["l14_fp"]:.2f} {fan_t("FP/G")} last 14 days · {lid["rostered"]:.0f}% rostered' if lid is not None else "")]
     kart = "".join(
         f'<div class="fn-k fn-kp"><div class="l">{e(l_)}</div><div class="n"{" style=font-size:21px" if i == 3 else ""}>{n_}</div>'
         f'<div class="a">{e(a_)}</div></div>' for i, (l_, n_, a_) in enumerate(kp))
@@ -107,7 +107,7 @@ def lapa_fantasy():
     n_ = 5 if pro else FAN_FREE_RINDAS                  # (v1.1.91) free: sarakstos tikpat rindu, cik sadaļu lapās (nevis vairāk)
     c1, c2 = st.columns(2, gap="medium")
     with c1:
-        h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', "FP/G · 14d", fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(n_).iterrows())
+        h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', fan_t("FP/G · 14d"), fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(n_).iterrows())
         fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
         gv = fan_vartsargi(0)
         if not gv.empty:
@@ -131,4 +131,5 @@ def lapa_fantasy():
     if not pro:
         st.markdown(pro_bloks("full lists, your own team (My team), player cards and the trade analyzer."), unsafe_allow_html=True)
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
-                'FP/G uses your scoring (Scoring button on Waiver wire / Streamers / My team). Tap a name for the player card.</div>', unsafe_allow_html=True)
+                + fan_t('FP/G uses your scoring (Scoring button on Waiver wire / Streamers / My team). Tap a name for the player card.</div>'),
+                unsafe_allow_html=True)
