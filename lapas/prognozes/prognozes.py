@@ -144,9 +144,11 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
            f'<small>{e(T("Mājās"))}</small></span></div></div>')
     x = pr["1x2"]
     kf = modelis.koeficients
-    josla = (f'<div class="gk-p"><span>{e(T("{} uzvara", away))} <b>{x["2"] * 100:.0f}%</b><small>{kf(x["2"]):.2f}</small></span>'
-             f'<span>{e(T("Neizšķirts"))} <b>{x["X"] * 100:.0f}%</b><small>{kf(x["X"]):.2f}</small></span>'
-             f'<span>{e(T("{} uzvara", home))} <b>{x["1"] * 100:.0f}%</b><small>{kf(x["1"]):.2f}</small></span></div>'
+    adm = ir_funkcija("tirgus")                    # (v1.1.87) taisnīgie koeficienti un tirgus – tikai admin; publiski – tikai varbūtības
+    sk_ = (lambda v: f'<small>{kf(v):.2f}</small>') if adm else (lambda v: "")      # noqa: E731
+    josla = (f'<div class="gk-p"><span>{e(T("{} uzvara", away))} <b>{x["2"] * 100:.0f}%</b>{sk_(x["2"])}</span>'
+             f'<span>{e(T("Neizšķirts"))} <b>{x["X"] * 100:.0f}%</b>{sk_(x["X"])}</span>'
+             f'<span>{e(T("{} uzvara", home))} <b>{x["1"] * 100:.0f}%</b>{sk_(x["1"])}</span></div>'
              f'<div class="gk-j" title="{e(T("Pamatlaikā"))}"><i class="a" style="flex:{x["2"]:.4f}"></i><i class="x" style="flex:{x["X"]:.4f}"></i>'
              f'<i class="h" style="flex:{x["1"]:.4f}"></i></div>')
     tm = ""
@@ -165,8 +167,10 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     if tirgus and tirgus.get("ml"):
         tml = tirgus["ml"][fk]
         v1 = (f'<b>{o[fk] * 100:.0f}%</b><span>{e(T("tirgus"))} {tml * 100:.0f}%</span>' + _starpiba_html((o[fk] - tml) * 100))
-    else:
+    elif adm:
         v1 = f'<b>{o[fk] * 100:.0f}%</b><span>{e(T("taisnīgais koef."))} {kf(o[fk]):.2f}</span>'
+    else:
+        v1 = f'<b>{o[fk] * 100:.0f}%</b><span>in regulation {x[fk] * 100:.0f}%</span>'
     fl1 = f'<div class="gk-fl"><div class="u">{e(T("{} uzvara ar OT", fav))}</div><div class="v">{v1}</div></div>'
     if tirgus and tirgus.get("tot"):
         lin, tvo, mo = tirgus["tot"]
@@ -199,7 +203,7 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
                     f'<table class="pk-t"><tr><th></th><th>Over</th><th>Under</th></tr>'
                     + "".join(rinda(f"Noraidījumi {lin}", v["over"], v["under"]) for lin, v in nor["totali"].items())
                     + "</table></div>")
-    sikak = (f'<details class="pk-d"><summary><span class="ld-a">Visi tirgi ▾</span><span class="ld-z">Paslēpt ▴</span></summary>'
+    sikak = (f'<details class="pk-d"><summary><span class="ld-a">' + ("Visi tirgi ▾" if adm else "More probabilities ▾") + '</span><span class="ld-z">Paslēpt ▴</span></summary>'
              f'<div class="pk-grid"><div class="pk-sek"><div class="pk-h">Vārti (pamatlaiks)</div>'
              f'<table class="pk-t"><tr><th></th><th>Over</th><th>Under</th></tr>{tot}</table>'
              f'<table class="pk-t"><tr><th>±1.5</th><th></th><th></th></tr>{pml}</table>'
@@ -259,6 +263,25 @@ def modelis_pret_tirgu_bloks():
                "ROI uz maziem paraugiem ir ļoti nejaušs. Tā ir simulācija, nevis ieteikums likt likmes.")
 
 
+def precizitates_bloks(p, meta):
+    """(v1.1.87) Cilne Accuracy (publiski): modeļa precizitāte šosezon (prognozes saglabātas pirms spēles) un pārbaude pret vēsturi –
+    bez salīdzinājuma ar bukmeikeriem (tas – cilnē "Modelis pret tirgu", tikai admin)."""
+    e = _html.escape
+    st.markdown('<div class="kg-v">Model accuracy</div>', unsafe_allow_html=True)
+    prog, v = _mpt_dati(VERSIJA)
+    n = (v or {}).get("speles", 0)
+    if n:
+        lg = v["logloss"]
+        st.markdown(f"**This season** – {n} games, every prediction saved before the game: log loss 1X2 (regulation) "
+                    f"**{lg['modelis']:.4f}** (lower = better; always guessing 1/3 each would score 1.0986).")
+        if n < 200:
+            st.caption(f"Only {n} games so far – still a small sample; reliable conclusions need ~200–300 games.")
+    else:
+        st.caption("The season archive is still building – predictions are saved before every game and checked after it.")
+    st.markdown('<div style="height:8px"></div>', unsafe_allow_html=True)
+    _modela_skaidrojums(p, meta)
+
+
 def _modela_skaidrojums(p, meta):
     st.markdown(
         "- **Komandu stiprums:** uzbrukums un aizsardzība no visām spēlēm, ņemot vērā pretinieku (svērta Puasona regresija). "
@@ -274,8 +297,8 @@ def _modela_skaidrojums(p, meta):
         "- **Neizšķirti:** neizšķirtu iespēja pamatlaikā tiek pielāgota šīs sezonas līdzšinējam līmenim (ja kalibrēšana to izvēlas); "
         "no tās izriet arī tirgus “Papildlaiks jā/nē”.\n"
         "- **Visi tirgi** ir no vienas pamatlaika rezultātu matricas (ar neizšķirtu korekciju; gaidāmo vārtu kopsumma piesardzīgi pievilkta "
-        "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures. "
-        "Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma).")
+        "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures."
+        + (" Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma)." if ir_funkcija("tirgus") else ""))
     if p.get("sastavs_savi") or p.get("sastavs_pret"):
         st.markdown(
             "- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR "
@@ -736,11 +759,14 @@ def speles_prognoze(home, away, sak, po, md):
 
 def lapa_prognozes():
     md = modela_dati(da.modela_versija())                # pārrēķina tikai, kad mainās spēles / vārtsargi / metieni / iestatījumi
-    SADALAS = ["Spēles", "Picks", "Modelis pret tirgu"]
+    adm = ir_funkcija("tirgus")                          # (v1.1.87) publiski – statistikas modelis; koeficienti, picks, modelis pret tirgu – admin
+    SADALAS = ["Spēles", "Accuracy"] + (["Picks", "Modelis pret tirgu"] if adm else [])
     dienas = _prognozu_dienas()
     with st.container(key="galva_prog"):
         st.markdown(lapas_galva("Modelis", "Prognozes", "Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · "
-                                "taisnīgais koeficients = 1 / varbūtība · pamatlaiks"), unsafe_allow_html=True)
+                                "taisnīgais koeficients = 1 / varbūtība · pamatlaiks") if adm else
+                    lapas_galva("Statistical model", "Game predictions", "Win probabilities and expected goals from team strength, xG, "
+                                "goalies, rest, travel and lineups · regulation time"), unsafe_allow_html=True)
         with st.container(key="gdala_prog"):
             sadala = _izv_vertiba("prog_sad2", SADALAS, "Spēles")
             if sadala == "Spēles" and dienas:
@@ -753,10 +779,14 @@ def lapa_prognozes():
         st.info("The model has no data yet (neither this season nor DB).")
         return
     g, mod, (p, meta), rindas, vr, vu = md
-    if sadala == "Picks":
+    if sadala == "Accuracy":
+        with st.container(key="karte_prec"):
+            precizitates_bloks(p, meta)
+        return
+    if sadala == "Picks" and adm:
         lapa_picks(md)
         return
-    if sadala == "Modelis pret tirgu":
+    if sadala == "Modelis pret tirgu" and adm:
         with st.container(key="karte_mpt"):
             st.markdown(f'<div class="kg-v">{_html.escape(T("Modelis pret tirgu (reālās spēles)"))}</div>', unsafe_allow_html=True)
             modelis_pret_tirgu_bloks()
@@ -770,7 +800,7 @@ def lapa_prognozes():
     speles = next((gg for d, _, gg in dienas if d == diena), dienas[0][2])
 
     # ---- prognozes izvēlētajai dienai (vajag jau KPI kartītēm) ----
-    kartites, brid_kom, vg_apst, vg_kopa, starpibas = [], 0, 0, 0, []
+    kartites, brid_kom, vg_apst, vg_kopa, starpibas, favoriti = [], 0, 0, 0, [], []
     for _, r in speles.iterrows():
         home, away, sak = r["majas_komanda"], r["viesu_komanda"], r["sakums_lv"]
         po = int(str(r.get("speles_tips", "RS")) == "PO")
@@ -779,7 +809,9 @@ def lapa_prognozes():
         tk = (ref_pr["kopa"] / liga_kopa) if (vardi and ref_pr is not None and liga_kopa and pd.notna(ref_pr["kopa"])) else 1.0
         nor = modelis.noraidijumi(rindas, home, away, p=p, tiesnesu_koef=tk, tips="PO" if po else "RS")
         tiesn_txt = ("Tiesneši: " + ", ".join(vardi)) if vardi else "referees not announced yet"
-        tirg = _tirgus_dati(home, away, pr)
+        tirg = _tirgus_dati(home, away, pr) if adm else None
+        o1_, o2_ = pr["ar_ot"]["1"], pr["ar_ot"]["2"]
+        favoriti.append((o1_, home, away) if o1_ >= o2_ else (o2_, away, home))
         kartites.append(prognozes_karte_html(home, away, sak, tiesn_txt, pr, nor, mod, [(away, vs_a, st_a), (home, vs_h, st_h)], tirg))
         sast = pr["faktori"].get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
         brid_kom += sum(1 for inf, sd in ((sast[4], sast[2]), (sast[5], sast[3])) if inf and inf.get("trukst") and sd <= -5)
@@ -798,10 +830,18 @@ def lapa_prognozes():
     if v_mpt and v_mpt.get("speles"):
         lg = v_mpt["logloss"]
         kk.append(kpi_kartite(T("Season accuracy"), f'<span class="s">{lg["modelis"]:.3f}</span>',
-                              T("log loss 1X2 · market {} · {} games", f'{lg["tirgus_rits"]:.3f}', v_mpt["speles"])))
+                              T("log loss 1X2 · market {} · {} games", f'{lg["tirgus_rits"]:.3f}', v_mpt["speles"]) if adm else
+                              f'log loss 1X2 · {v_mpt["speles"]} games · lower = better'))
     else:
         kk.append(kpi_kartite(T("Season accuracy"), '<span class="s">–</span>', T("archive still building")))
-    if starpibas:
+    if not adm:                                         # (v1.1.87) publiski: lielākais favorīts pēc modeļa (bez tirgus)
+        fav_ = max(favoriti, default=None)
+        if fav_:
+            kk.append(kpi_kartite("Strongest favourite", f'<span class="s">{e(fav_[1])}</span><span class="n">{e("vs " + fav_[2])}</span>',
+                                  f"win incl. OT {fav_[0] * 100:.0f}%"))
+        else:
+            kk.append(kpi_kartite("Strongest favourite", '<span class="s">–</span>', "no games"))
+    elif starpibas:
         d, kom_, pret, pm_, pt_ = max(starpibas, key=lambda z: abs(z[0]))
         kk.append(kpi_kartite(T("Biggest gap vs market"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
                               T("incl. OT: model {}% · market {}% · {} pp", f"{pm_ * 100:.0f}", f"{pt_ * 100:.0f}", f"{d:+.0f}")))
