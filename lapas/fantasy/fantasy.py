@@ -23,7 +23,7 @@ def fan_bloks(atslega, virsraksts, lapa, saites_teksts, saturs):
 
 
 def fan_lapa_pec_url(url):
-    return next((p for p in VISAS_LAPAS if getattr(p, "url_path", None) == url), None)
+    return lapa_pec_url(url)                        # (v1.1.86) arī noklusējuma lapai (VPS režīmā /fantasy/)
 
 
 def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
