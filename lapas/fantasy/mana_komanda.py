@@ -442,11 +442,9 @@ def fan_iestatisana(atverts=False):
                 st.button("Disconnect league", on_click=_fan_atvienot, key="fan_liga_x")
         with cilnes[1]:
             vis = _fan_visi_speletaji(VERSIJA)
-            if "fan_man_sar" not in st.session_state:              # sākuma vērtība vienreiz (default mainot, Streamlit logrīku pārveido)
+            if not st.session_state.get("fan_man_sar") and ie.get("manual"):    # (v1.1.111) arī, ja iestatījumi no pārlūka atnāca vēlāk
                 st.session_state["fan_man_sar"] = [p for p in (ie.get("manual") or []) if p in vis]
-            st.multiselect("Your players (type a name)", list(vis),
-                           format_func=lambda k: vis.get(k, str(k)), key="fan_man_sar", on_change=_fan_manual_maina,
-                           placeholder="Start typing a player's name")
+            fan_mekl_lauks("fan_man_sar", "Add players – type a name or a team", virsraksts="Your players")    # (v1.1.111)
             st.markdown('<div class="fn-pop">Lineup slots</div>', unsafe_allow_html=True)
             v = dict(FAN_VIETAS_NOKL)
             v.update(ie.get("vietas") or {})
@@ -563,10 +561,9 @@ def _fan_try_josla(rindas0, vietas, nob, rez, t_in, t_out, avots):
                            "This happens only on this page – nothing changes in your league.") + '</div>', unsafe_allow_html=True)
             c = st.columns(2, gap="small")
             with c[0]:
-                st.multiselect("Add", [k for k in vis if k not in ids0], format_func=lambda k: vis.get(k, str(k)), key="fan_try_in",
-                               placeholder="Type a player's name")
+                fan_mekl_lauks("fan_try_in", "Search players to add", izsl=ids0, virsraksts="Add")          # (v1.1.111)
             with c[1]:
-                st.multiselect("Drop", ids0, format_func=lambda k: sav.get(k, str(k)), key="fan_try_out", placeholder="Choose players to drop")
+                fan_mekl_lauks("fan_try_out", "Search your roster", tikai=ids0, virsraksts="Drop")
             if aktivs:
                 r0 = fan_optimizet(rindas0, vietas, nob)
                 dp, ds = rez["proj"] - r0["proj"], rez["starti"] - r0["starti"]
@@ -739,33 +736,77 @@ _FAN_POZ_GARI = {"C": "Center", "L": "Left wing", "R": "Right wing", "D": "Defen
 
 
 @st.cache_data(show_spinner=False, ttl=3600)
-def _fan_mekl_indekss(versija):
-    """(v1.1.109) Lapas meklētāja dati (kā augšējai lupai): laukuma spēlētāji + komandas (komanda → viss sastāvs)."""
+def _fan_mekl_dati(versija):
+    """(v1.1.109/111) Lapas meklētāja dati (kā augšējai lupai): laukuma spēlētāji, vārtsargi, komandas → (JSON, {id: (vārds, komanda, poz)})."""
     import json as _json
     df = _fan_adv(versija)
-    it = []
+    it, nos = [], {}
     if not df.empty:
         for r in df.itertuples():
             ros = pd.to_numeric(getattr(r, "rostered", 0), errors="coerce")
             it.append(["p", str(int(r.player_id)), str(r.name), f"{_FAN_POZ_GARI.get(r.pos, r.pos)} · {r.team}", str(r.team),
                        int(ros) if pd.notna(ros) else 0])
+            nos[int(r.player_id)] = (str(r.name), str(r.team), FAN_POZ.get(r.pos, r.pos))
+    g = _fan_vartsargi_bazi(versija)
+    for r in (g.itertuples() if not g.empty else []):
+        if int(r.pid) not in nos:
+            it.append(["g", str(int(r.pid)), str(r.name), f"Goalie · {r.team}", str(r.team), 0])
+            nos[int(r.pid)] = (str(r.name), str(r.team), "G")
     for k in sorted(da.KOMANDAS):
         it.append(["t", k, da.pilns_nosaukums(k), f"Team · {k}", k, 1000])
-    return _json.dumps({"i": it, "l": {k: da.logo_url(k) for k in da.KOMANDAS}}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    js = _json.dumps({"i": it, "l": {k: da.logo_url(k) for k in da.KOMANDAS}}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return js, nos
+
+
+_FAN_MEKL_IELIKTS = [False]           # katrā izpildē fails tiek izpildīts no jauna → dati pārlūkā tiek ielikti vienreiz izpildē
+
+
+def _fan_mekl_dati_lapa():
+    """Dati pārlūkā (window.__nhlMeklFan) – vienreiz katrā lapas izpildē."""
+    import streamlit.components.v1 as components
+    if not _FAN_MEKL_IELIKTS[0]:
+        _FAN_MEKL_IELIKTS[0] = True
+        components.html(f"<script>window.parent.__nhlMeklFan = {_fan_mekl_dati(VERSIJA)[0]};</script>", height=0)
+    return _fan_mekl_dati(VERSIJA)[1]
+
+
+_MEKL_SVG = ('<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">'
+             '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>')
+
+
+def _fan_mekl_html(data_uz, vieta, veidi="pgt", tikai=None, izsl=None, cls=""):
+    e = _html.escape
+    atr = f' data-tikai="{",".join(str(int(x)) for x in tikai)}"' if tikai is not None else ""
+    atr += f' data-izsl="{",".join(str(int(x)) for x in izsl)}"' if izsl else ""
+    return (f'<div class="mekl-inl{cls}" data-avots="__nhlMeklFan" data-uz="{e(data_uz)}" data-veidi="{e(veidi)}"{atr}>'
+            f'<span class="mekl-lauks">{_MEKL_SVG}<input class="mekl-in" type="search" placeholder="{e(vieta)}" autocomplete="off" autocorrect="off" '
+            'autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="Search for a player">'
+            '<span class="mekl-x" role="button" tabindex="0" aria-label="Clear">×</span></span>'
+            '<span class="mekl-sar" role="listbox"></span></div>')
 
 
 def fan_meklesana(lapa_url, vieta="Search for a player…"):
-    """(v1.1.109) Meklētājs lapā tādā pašā stilā un loģikā kā augšējā lupa; izvēle → navIet("u:<lapa>?p=<id>")."""
-    import streamlit.components.v1 as components
-    components.html(f"<script>window.parent.__nhlMeklFan = {_fan_mekl_indekss(VERSIJA)};</script>", height=0)
+    """(v1.1.109) Meklētājs lapā (viens spēlētājs): izvēle → navIet("u:<lapa>?p=<id>"). Tikai laukuma spēlētāji un komandas."""
+    _fan_mekl_dati_lapa()
+    st.markdown(_fan_mekl_html(f"u:{lapa_url}?p=", vieta, veidi="pt"), unsafe_allow_html=True)
+
+
+def fan_mekl_lauks(atsl, vieta="Search for a player…", tikai=None, izsl=None, virsraksts=None):
+    """(v1.1.111) Meklētājs vairākiem spēlētājiem: izvēlētie – čipi ar × (session_state[atsl] = [id, ...]); pievieno / noņem caur
+    navIet("s:<atsl>:+<id>" / "-<id>") → kodols/meklesana.py _mekl_iet (MEKL_SARAKSTI). tikai – atļautie id; izsl – izslēgtie."""
     e = _html.escape
-    st.markdown(f'<div class="mekl-inl" data-avots="__nhlMeklFan" data-uz="u:{e(lapa_url)}?p=">'
-                '<span class="mekl-lauks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" '
-                'stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
-                f'<input class="mekl-in" type="search" placeholder="{e(vieta)}" autocomplete="off" autocorrect="off" autocapitalize="off" '
-                'spellcheck="false" enterkeyhint="go" aria-label="Search for a player">'
-                '<span class="mekl-x" role="button" tabindex="0" aria-label="Clear">×</span></span>'
-                '<span class="mekl-sar" role="listbox"></span></div>', unsafe_allow_html=True)
+    nos = _fan_mekl_dati_lapa()
+    vert = [int(x) for x in (st.session_state.get(atsl) or [])]
+    cipi = "".join(
+        f'<span class="mekl-cip"><img src="{e(da.logo_url(nos[x][1]))}" alt=""><b>{e(nos[x][0])}</b><small>{e(nos[x][1])} · {e(nos[x][2])}</small>'
+        f'<a class="nav-a mekl-cip-x" data-nav="s:{e(atsl)}:-{x}" href="#" title="Remove" aria-label="Remove">×</a></span>'
+        for x in vert if x in nos)
+    izsl_ = list(izsl or []) + vert
+    tik_ = [x for x in tikai if x not in vert] if tikai is not None else None
+    st.markdown((f'<div class="mekl-virs">{e(virsraksts)}</div>' if virsraksts else "")
+                + _fan_mekl_html(f"s:{atsl}:+", vieta, tikai=tik_, izsl=izsl_, cls=" pl")
+                + (f'<div class="mekl-cipi">{cipi}</div>' if cipi else ""), unsafe_allow_html=True)
+    return vert
 
 
 def _fan_karte_tuksa(df):
