@@ -717,14 +717,18 @@ IZVELNES_SKRIPTS = """
     return true;
   }
   function gaidaBeigas(a) {               // (v1.1.93) "ielādējas" pulsēšana beidzas, kad atvērts dialogs (spēlētāja kartīte), saite pazudusi vai pēc 10 s
-    var t0 = Date.now(), iv = w.setInterval(function () {
-      if (d.querySelector('[role="dialog"]') || !a.isConnected || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
+    var t0 = Date.now(), nav0 = a.getAttribute('data-nav'), iv = w.setInterval(function () {
+      // (v1.1.105) arī, ja React šo pašu elementu izmantoja citai saitei (TRY / DROP – nākamais spēlētājs sarakstā vairs nemirgo)
+      if (d.querySelector('[role="dialog"]') || !a.isConnected || a.getAttribute('data-nav') !== nav0 || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
     }, 200);
   }
   function navKlik(e) {
     var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     var a = t.closest('a.nav-a[data-nav]'); if (!a) return;
-    if (navIet(a.getAttribute('data-nav'))) { e.preventDefault(); e.stopPropagation(); a.classList.add('kal-gaida'); gaidaBeigas(a); }
+    if (navIet(a.getAttribute('data-nav'))) {
+      e.preventDefault(); e.stopPropagation();
+      if (!a.matches('.fn-try, .fn-try-z, .fn-drop')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) TRY/DROP nepulsē (React to pašu elementu atdod nākamajam spēlētājam)
+    }
   }
   var MEKL_VEIDI = { p: 'Player', g: 'Goalie', r: 'Referee', t: 'Team' };
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
