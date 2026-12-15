@@ -212,6 +212,8 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
              f'<div class="pk-sek"><div class="pk-h">Periodi: over (gaidāmie vārti)</div>'
              f'<table class="pk-t"><tr><th></th><th>0.5</th><th>1.5</th><th>2.5</th></tr>{per}</table></div>{nor_html}</div></details>')
     c = f'<div class="gk-c">{"".join(cipi)}</div>' if cipi else ""
+    if not ir_funkcija("pro"):                     # (v1.1.89) free: bez "kāpēc" (vārtsargi, sastāvi, atpūta) un visām varbūtībām
+        c, sikak = "", ""
     return f'<div class="gk">{galva}{kom}{josla}{tm}{flizes}{c}{sikak}</div>'
 
 
@@ -762,6 +764,9 @@ def lapa_prognozes():
     adm = ir_funkcija("tirgus")                          # (v1.1.87) publiski – statistikas modelis; koeficienti, picks, modelis pret tirgu – admin
     SADALAS = ["Spēles", "Accuracy"] + (["Picks", "Modelis pret tirgu"] if adm else [])
     dienas = _prognozu_dienas()
+    pro = ir_funkcija("pro")
+    if not pro:
+        dienas = dienas[:1]                              # (v1.1.89) free: tikai tuvākā spēļu diena
     with st.container(key="galva_prog"):
         st.markdown(lapas_galva("Modelis", "Prognozes", "Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · "
                                 "taisnīgais koeficients = 1 / varbūtība · pamatlaiks") if adm else
@@ -851,6 +856,9 @@ def lapa_prognozes():
                           T("teams missing key players") if brid_kom else T("no key players missing")))
     kk.append(kpi_kartite(T("Goalies confirmed"), f'<span class="s">{vg_apst} / {vg_kopa}</span>', T("checked every 30 min in the evening")))
     st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
+    if not pro:
+        st.markdown(pro_bloks("the next days' games, why the model thinks so (goalies, lineups, rest, travel) and all probabilities "
+                              "(totals, ±1.5, periods, exact scores)."), unsafe_allow_html=True)
     st.markdown(f'<div class="gk-r">{"".join(kartites)}</div>', unsafe_allow_html=True)
     st.caption("Predictions are a mathematical estimate from the available data (regulation), not a guarantee.")
     with st.expander("How the model works and how accurate it is", expanded=False):
