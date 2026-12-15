@@ -95,26 +95,32 @@ def lapa_fantasy():
     fan_bloks("ned", "This week", fan_lapa_pec_url("weekly-schedule"), "Full schedule", fan_nedelas_kartites(None, ned))
     st.markdown('<div style="height:14px"></div>', unsafe_allow_html=True)
 
+    pro = ir_funkcija("pro")
+    n_ = 5 if pro else FAN_FREE_RINDAS                  # (v1.1.91) free: sarakstos tikpat rindu, cik sadaļu lapās (nevis vairāk)
     c1, c2 = st.columns(2, gap="medium")
     with c1:
-        h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', "FP/G · 14d", fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(5).iterrows())
+        h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', "FP/G · 14d", fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(n_).iterrows())
         fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
         gv = fan_vartsargi(0)
         if not gv.empty:
-            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= 4) & (gv["trauma"] == "ACTIVE") & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(5)
+            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= 4) & (gv["trauma"] == "ACTIVE") & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
         h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{e(g.name)}</b><small>{fan_logo(g.team)}'
                     f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
                     f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
                     for g in (gv.itertuples() if not gv.empty else []))
         fan_bloks("vs", "Goalie streams", fan_lapa_pec_url("goalie-streams"), "Goalie streams", h or '<div class="fn-tuks">No goalies.</div>')
     with c2:
-        sr = fan_streameri(df).head(5)
+        sr = fan_streameri(df).head(n_)
         h = "".join(fan_rinda(r, "fantasy", f'{r["proj"]:.1f}', "proj. pts", f'<span class="fn-pl cy">{int(r["wk"])} GP</span>')
                     for _, r in sr.iterrows())
         fan_bloks("str", "Streamers this week", fan_lapa_pec_url("streamers"), "Streamers", h or '<div class="fn-tuks">No games left this week.</div>')
         buy, sell = fan_tirgus(df)
-        h = "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl z">BUY LOW</span>') for _, r in buy.head(3).iterrows())
-        h += "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl o">SELL HIGH</span>') for _, r in sell.head(2).iterrows())
+        h = "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl z">BUY LOW</span>')
+                    for _, r in buy.head(3 if pro else 2).iterrows())
+        h += "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl o">SELL HIGH</span>')
+                     for _, r in sell.head(2 if pro else 1).iterrows())
         fan_bloks("tr", "Trade targets", fan_lapa_pec_url("trade-targets"), "Buy low · Sell high", h)
+    if not pro:
+        st.markdown(pro_bloks("full lists, your own team (My team), player cards and the trade analyzer."), unsafe_allow_html=True)
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
                 'FP/G uses your scoring (Scoring button on Waiver wire / Streamers / My team). Tap a name for the player card.</div>', unsafe_allow_html=True)
