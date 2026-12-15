@@ -76,24 +76,26 @@ def lapa_fan_maina():
         opc_a = [k for k in mani if k in nosauk] or list(nosauk)
         if "fan_tr_a" in st.session_state:
             st.session_state["fan_tr_a"] = [k for k in st.session_state["fan_tr_a"] if k in opc_a]
-        a_ids = st.multiselect("Players you give", opc_a, format_func=lambda k: nosauk.get(k, str(k)), key="fan_tr_a",
-                               placeholder="Your players" if mani else "Type a name", label_visibility="collapsed")
+        a_ids = [k for k in fan_mekl_lauks("fan_tr_a", "Search your roster" if mani else "Search for a player…",
+                                            tikai=opc_a if mani else None) if k in opc_a]      # (v1.1.111) meklētājs kā lupai
     with c[1]:
         st.markdown('<div class="fn-sar-v" style="color:#34d399">You get</div>', unsafe_allow_html=True)
         opc_b = list(nosauk)
+        part_ = None
         if d:
             m_ = fan_espn_uz_nhl()
             li = fan_iest().get("liga") or {}
             kom = {t["id"]: t["nos"] for t in d["komandas"] if t["id"] != li.get("komanda")}
             part = st.selectbox("Trade partner", list(kom), format_func=lambda k: kom.get(k, str(k)), index=None, placeholder="Any team in your league",
                                 key="fan_tr_partn", on_change=_fan_maina_partneris)
+            part_ = part
             if part is not None:
                 t = next(t for t in d["komandas"] if t["id"] == part)
                 opc_b = [m_[p_["espn_id"]] for p_ in t["sastavs"] if p_["espn_id"] in m_ and m_[p_["espn_id"]] in nosauk]
         if "fan_tr_b" in st.session_state:
             st.session_state["fan_tr_b"] = [k for k in st.session_state["fan_tr_b"] if k in opc_b]
-        b_ids = st.multiselect("Players you get", opc_b, format_func=lambda k: nosauk.get(k, str(k)), key="fan_tr_b",
-                               placeholder="Players you get", label_visibility="collapsed")
+        b_ids = [k for k in fan_mekl_lauks("fan_tr_b", "Search players you get",
+                                            tikai=opc_b if part_ is not None else None, izsl=mani) if k in opc_b]
     with st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
     if not a_ids or not b_ids:
