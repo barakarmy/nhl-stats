@@ -35,7 +35,7 @@ def fan_ros_tabula():
         f14 = r.l14_fp if (pd.notna(r.l14_fp) and r.l14_gp >= 3) else fs
         bl = FAN_MAINA_SVARI[0] * fs + FAN_MAINA_SVARI[1] * f30 + FAN_MAINA_SVARI[2] * f14
         veiks = 0.0
-        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg):
+        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg) and not fan_kategorijas():     # (v1.1.133) kategoriju līgā – bez korekcijas
             veiks = FAN_VEIKSMES_DALA * (r.s_g - r.s_ixg) / r.s_gp * p["g"]
         adj = bl - veiks
         atl = max(0, 82 - aizv.get(str(r.team), 0))
