@@ -235,7 +235,8 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 .atj-r .adm { font-size: 9.5px; font-weight: 800; color: #fbbf24; border: 1px solid rgba(251,191,36,.45); border-radius: 5px; padding: 0 4px; margin-left: 6px; }
 html.gaiss .atj-r .adm { color: #b45309; border-color: rgba(180,83,9,.45); }
 .atj-ft { display: block; margin-top: 6px; font-size: 11px; color: var(--nav-apr, var(--nav-t)); }
-.cips.atj.izv .atj-pop { left: 0; right: auto; width: min(330px, calc(100vw - 56px)); }
+.cips.atj.izv .atj-pop { left: 0; right: auto; width: min(400px, calc(100vw - 58px)); }
+.cips.atj.izv:is(:hover, :focus, :focus-within) .atj-pop { display: none; } .cips.atj.izv.atv .atj-pop { display: block; }   /* (v1.1.130) izvēlnē – ar pieskārienu */
 .tema-poga, .izv-poga { position: relative; width: 38px; height: 38px; flex: none; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
   border-radius: 11px; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t); transition: color .15s ease, background .15s ease; }
 .tema-poga:hover, .izv-poga:hover { color: var(--nav-t-akt); background: var(--nav-hover); }
@@ -647,6 +648,22 @@ IZVELNES_SKRIPTS = """
   function klik(e) {                      // nospiežot saiti joslā: aizver izvēlni un noņem fokusu
     var t = e.target, b = josla();
     if (!b || !t || !t.closest) return;
+    var cz = t.closest('.cips.atj.izv');      // (v1.1.130) izvēlnē "Updated": 1. pieskāriens – atver sarakstu un izvēlni paritina uz augšu, 2. – aizver
+    if (cz) {
+      e.preventDefault();
+      var atv = !cz.classList.contains('atv');
+      cz.classList.toggle('atv', atv); nonemtFokusu();
+      var pp = cz.querySelector('.atj-pop'), vt = cz.closest('.izv-atj');
+      if (vt) vt.style.paddingBottom = atv && pp ? (pp.offsetHeight + 14) + 'px' : '';     // vieta sarakstam izvēlnes apakšā
+      if (atv) {
+        var l = b.querySelector('.st-key-navlinks');
+        if (l && pp) w.requestAnimationFrame(function () {
+          var dz = pp.getBoundingClientRect().bottom - l.getBoundingClientRect().bottom + 16;
+          if (dz > 0) l.scrollTo({ top: l.scrollTop + dz, behavior: 'smooth' });
+        });
+      }
+      return;
+    }
     var p = t.closest('.st-key-topbar .izv-poga, .st-key-topbar .tbg');
     if (p) {
       e.preventDefault();
