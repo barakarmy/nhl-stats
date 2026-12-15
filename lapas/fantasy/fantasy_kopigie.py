@@ -975,6 +975,7 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
 /* (v1.1.113) Team settings: soļi (B) un kompakta kartīte (D) */
 .st-key-fn_iest { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); padding: 14px 18px; margin: 4px 0 12px; gap: 10px; }
 .fn-iest-v { font: 700 15px 'Inter', sans-serif; color: var(--d-t); }
+.st-key-fn_iest [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }      /* (v1.1.115) vispārējā −16px atstarpe lika elementiem pārklāties */
 .st-key-fn_iest_galva > div:nth-child(2) { margin-left: auto; }
 .st-key-fn_iest_d > div:first-child { flex: 1 1 auto; min-width: 0; }
 .st-key-fn_iest [data-testid="stTextInput"] div:has(> input) { background: #0f1660 !important; border-color: var(--d-b) !important; border-radius: 12px; }
