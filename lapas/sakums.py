@@ -74,6 +74,14 @@ def _sk_prieksskats():
 
 def lapa_sakums():
     e = _html.escape
+    if SAKUMS_ADRESE:                              # (v1.1.86) VPS: pamatlapa ir atsevišķa lietotne (piem. "/") → pāradresē turp
+        import streamlit.components.v1 as components
+        # komponenta iframe (sandbox) pats nedrīkst pārvietot lapu – skriptu ievieto lietotnes lapā, tur location.replace ir atļauts
+        js = "location.replace(" + json.dumps(SAKUMS_ADRESE).replace("<", "\\u003c") + ")"
+        components.html("<script>try{var d=window.parent.document,s=d.createElement('script');s.textContent=" + json.dumps(js).replace("<", "\\u003c")
+                        + ";d.body.appendChild(s)}catch(e){}</script>", height=0)
+        st.markdown(f'<a href="{e(SAKUMS_ADRESE)}" target="_top">Home ›</a>', unsafe_allow_html=True)
+        return
     st.markdown(SAKUMS_CSS, unsafe_allow_html=True)
     st.markdown('<div class="sk-galva"><div class="sk-u">Ice Math</div><h1>NHL stats</h1>'
                 '<p>Choose a section – statistics, game predictions or fantasy hockey tools</p></div>', unsafe_allow_html=True)
