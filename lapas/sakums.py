@@ -88,7 +88,7 @@ def lapa_sakums():
     pr = _sk_prieksskats()
     kartes = [("stats", "Statistics", "Teams, players, goalies and referees: standings, form, xG, special teams, schedule and results.",
                ("Today" if pr["stats"] else ""), pr["stats"], LAPA_STATS, "Open statistics", False),
-              ("pred", "Predictions", "Game-by-game model predictions, picks with value against the market and the model's track record.",
+              ("pred", "Predictions", "Game-by-game win probabilities and expected goals from a statistical model – and how accurate it has been.",
                ("Schedule" if pr["pred"] else ""), pr["pred"], PROGNOZES_LAPA, "Open predictions", False),
               ("fan", "Fantasy", "Waiver pickups, streamers, goalie streams and buy-low / sell-high trade targets for your league.",
                "Tools", "Waiver wire · streamers · goalie streams · trade targets · schedule", FANTASY_LAPA, "Open fantasy", True)]
