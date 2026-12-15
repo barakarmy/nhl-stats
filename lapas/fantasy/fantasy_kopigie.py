@@ -455,9 +455,22 @@ def fan_tabula(rindas, kolonnas, klase=""):
     """Vienkārša HTML tabula: kolonnas = [(virsraksts, funkcija(rinda) → HTML, klase)]; pirmā kolonna pielīp pie kreisās malas."""
     e = _html.escape
     gal = "".join(fan_th(v, f'{c}{" c0" if i == 0 else ""}') for i, (v, _f, c) in enumerate(kolonnas))
-    rr = "".join("<tr>" + "".join(f'<td class="{c}{" c0" if i == 0 else ""}">{f(r)}</td>' for i, (_v, f, c) in enumerate(kolonnas)) + "</tr>"
-                 for r in rindas)
-    return fan_tabulas_ietvars(f'<thead><tr>{gal}</tr></thead><tbody>{rr}</tbody>', klase)
+    rindas = list(rindas)
+    free_ = not ir_funkcija("pro") and len(rindas) > FAN_FREE_RINDAS     # (v1.1.89) free: pirmās rindas + izplūdušas kopijas + Pro kartīte
+    redz = rindas[:FAN_FREE_RINDAS] if free_ else rindas
+
+    def rinda(r, kl=""):
+        return (f'<tr{kl}>' + "".join(f'<td class="{c}{" c0" if i == 0 else ""}">{f(r)}</td>' for i, (_v, f, c) in enumerate(kolonnas)) + "</tr>")
+    rr = "".join(rinda(r) for r in redz)
+    if free_:                                      # izplūdušas ir to pašu redzamo rindu kopijas – slēgtie dati HTML nenonāk
+        rr += "".join(rinda(r, ' class="fn-blur" aria-hidden="true"') for r in redz)
+    h = fan_tabulas_ietvars(f'<thead><tr>{gal}</tr></thead><tbody>{rr}</tbody>', klase)
+    if free_:
+        h += pro_bloks(f"see all {len(rindas)} rows – the free plan shows the top {FAN_FREE_RINDAS}.")
+    return h
+
+
+FAN_FREE_RINDAS = 3          # (v1.1.89) cik rindas fantasy tabulās redz free plāns
 
 
 def fan_tabulas_ietvars(saturs, klase=""):
