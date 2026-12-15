@@ -735,6 +735,39 @@ def fan_tava_nedela_bloks():
 
 
 # ---------------------------------------------------------------- lapa: Player card
+_FAN_POZ_GARI = {"C": "Center", "L": "Left wing", "R": "Right wing", "D": "Defenseman"}
+
+
+@st.cache_data(show_spinner=False, ttl=3600)
+def _fan_mekl_indekss(versija):
+    """(v1.1.109) Lapas meklētāja dati (kā augšējai lupai): laukuma spēlētāji + komandas (komanda → viss sastāvs)."""
+    import json as _json
+    df = _fan_adv(versija)
+    it = []
+    if not df.empty:
+        for r in df.itertuples():
+            ros = pd.to_numeric(getattr(r, "rostered", 0), errors="coerce")
+            it.append(["p", str(int(r.player_id)), str(r.name), f"{_FAN_POZ_GARI.get(r.pos, r.pos)} · {r.team}", str(r.team),
+                       int(ros) if pd.notna(ros) else 0])
+    for k in sorted(da.KOMANDAS):
+        it.append(["t", k, da.pilns_nosaukums(k), f"Team · {k}", k, 1000])
+    return _json.dumps({"i": it, "l": {k: da.logo_url(k) for k in da.KOMANDAS}}, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+
+
+def fan_meklesana(lapa_url, vieta="Search for a player…"):
+    """(v1.1.109) Meklētājs lapā tādā pašā stilā un loģikā kā augšējā lupa; izvēle → navIet("u:<lapa>?p=<id>")."""
+    import streamlit.components.v1 as components
+    components.html(f"<script>window.parent.__nhlMeklFan = {_fan_mekl_indekss(VERSIJA)};</script>", height=0)
+    e = _html.escape
+    st.markdown(f'<div class="mekl-inl" data-avots="__nhlMeklFan" data-uz="u:{e(lapa_url)}?p=">'
+                '<span class="mekl-lauks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" '
+                'stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
+                f'<input class="mekl-in" type="search" placeholder="{e(vieta)}" autocomplete="off" autocorrect="off" autocapitalize="off" '
+                'spellcheck="false" enterkeyhint="go" aria-label="Search for a player">'
+                '<span class="mekl-x" role="button" tabindex="0" aria-label="Clear">×</span></span>'
+                '<span class="mekl-sar" role="listbox"></span></div>', unsafe_allow_html=True)
+
+
 def _fan_karte_tuksa(df):
     """(v1.1.101) Fantasy card bez izvēlēta spēlētāja: "Hot right now" (FP/G 14 dienās) un "Rising" (ESPN rostered % pieaugums 7 dienās)."""
     e = _html.escape
@@ -768,26 +801,15 @@ def lapa_fan_karte():
     if df.empty:
         st.info("Fantasy data is not available yet.")
         return
-    vis = {int(r.player_id): f"{r.name} ({r.team} · {FAN_POZ.get(r.pos, r.pos)})" for r in df.sort_values("name").itertuples()}
+    ids = set(int(x) for x in df["player_id"])
     p = str(st.query_params.get("p") or "")
-    p_der = p.isdigit() and int(p) in vis
-    if st.session_state.get("_lapa_iepr") != "fantasy-card":        # (v1.1.102) ienākot lapā no citas lapas – sākuma stāvoklis (saraksti)
-        for k_ in ("fan_karte_sel", "fan_karte_pid", "_fan_karte_p"):
-            st.session_state.pop(k_, None)
-    if p_der and st.session_state.get("_fan_karte_p") != p:          # (v1.1.101) jauns ?p= (piem. no "Hot right now") → izvēlē
-        st.session_state["fan_karte_sel"] = int(p)
-        st.session_state["_fan_karte_p"] = p
-    st.markdown('<style>.st-key-fn_karte_mekl{max-width:560px;width:100%;margin:4px auto 10px}</style>', unsafe_allow_html=True)
-    if True:
-        with st.container(key="fn_karte_mekl"):
-            pid = st.selectbox("Search for a player", list(vis), index=None, format_func=lambda k: vis.get(k, str(k)),
-                               placeholder="Search for a player…", key="fan_karte_sel", label_visibility="collapsed")
+    pid = int(p) if p.isdigit() and int(p) in ids else None          # (v1.1.109) izvēle = ?p= (ienākot no citas lapas bez ?p= – saraksti)
+    fan_meklesana("fantasy-card")
     if pid is None:
-        if p:                                                          # izvēle notīrīta → noņem ?p=, lai to pašu spēlētāju var atvērt vēlreiz
-            st.query_params.pop("p", None)
-            st.session_state.pop("_fan_karte_p", None)
         _fan_karte_tuksa(df)
         return
-    st.session_state["fan_karte_pid"] = pid
+    st.markdown(f'<div style="max-width:560px;margin:-6px auto 10px;font-size:13px"><a class="nav-a fn-a" data-nav="u:fantasy-card" '
+                f'href="{_html.escape(iekseja_saite("fantasy-card"))}" target="_blank" rel="noopener" style="color:var(--d-c) !important;font-weight:700">'
+                '‹ Hot right now &amp; rising players</a></div>', unsafe_allow_html=True)
     with st.container(key="fn_karte_lapa"):
         fan_speletaja_karte(pid)
