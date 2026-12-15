@@ -20,6 +20,9 @@ Lietošana:
                        python metieni.py --bloketi --aktiva               → sezonas/bloketi.csv
                        python metieni.py --bloketi 20232024 20242025      → sezonas/vesture/<sezona>/bloketi.csv
                        (--max N – ne vairāk kā N spēles vienā palaišanā)
+  - iemetieni (fantasy kategorija FOW, kopš 15.12.2026):
+                       python metieni.py --iemetieni --aktiva --max 400   → sezonas/iemetieni.csv
+                       (katram spēlētājam un spēlei: uzvarētie / zaudētie iemetieni; ikdienas darbplūsma papildina jaunās spēles)
 """
 import csv
 import math
@@ -35,6 +38,7 @@ NEBLOKETI = {"shot-on-goal": "sog", "missed-shot": "miss", "goal": "goal"}
 BLOKETI_KOL = ["datums", "game_id", "period", "period_type", "sek", "komanda", "pretinieks", "majas", "saviem",
                "pretiniekiem", "tuksi", "sastavs", "metejs", "bloketajs", "iemesls"]
 VARTI_X = 89.0
+IEMETIENI_KOL = ["datums", "game_id", "playerId", "fow", "fol"]
 
 
 def _sek(laiks):
@@ -145,6 +149,20 @@ def bloketo_rindas(pbp, gid, datums):
     return rindas
 
 
+def iemetienu_rindas(pbp, gid, datums):
+    """Play-by-play → katram spēlētājam uzvarētie (fow) un zaudētie (fol) iemetieni šajā spēlē."""
+    sk = {}
+    for p in pbp.get("plays") or []:
+        if p.get("typeDescKey") != "faceoff":
+            continue
+        det = p.get("details") or {}
+        for k, i in (("winningPlayerId", 0), ("losingPlayerId", 1)):
+            pid = det.get(k)
+            if pid:
+                sk.setdefault(pid, [0, 0])[i] += 1
+    return [{"datums": datums, "game_id": gid, "playerId": pid, "fow": v[0], "fol": v[1]} for pid, v in sk.items()]
+
+
 # ----------------------------------------------------------------------------
 # VĒSTURES / AKTĪVĀS SEZONAS PAPILDINĀŠANA (lokāli)
 # ----------------------------------------------------------------------------
@@ -245,25 +263,76 @@ def papildinat_bloketos(mape, max_speles=None):
     return kludas
 
 
+def papildinat_iemetienus(mape, max_speles=None):
+    """Iemetieni spēlēm no <mape>/speles.csv, kurām vēl nav ierakstu <mape>/iemetieni.csv (+ atzīme iemetieni_gatavs.txt)."""
+    import requests
+    speles = _lasit(os.path.join(mape, "speles.csv"))
+    fails = os.path.join(mape, "iemetieni.csv")
+    gatavs_f = os.path.join(mape, "iemetieni_gatavs.txt")
+    gatavas = {r["game_id"] for r in _lasit(fails)}
+    if os.path.exists(gatavs_f):
+        with open(gatavs_f, encoding="utf-8") as f:
+            gatavas |= {x.strip() for x in f if x.strip()}
+    darbs = [(r["game_id"], r.get("datums", "")) for r in speles if r["game_id"] not in gatavas and r.get("home_total") not in ("", None)]
+    if max_speles:
+        darbs = darbs[:max_speles]
+    print(f"{os.path.relpath(mape, BASE)}: iemetieni – jāielādē {len(darbs)} spēles")
+    if not darbs:
+        return 0
+    jauns = not os.path.exists(fails)
+    sesija = requests.Session()
+    kludas = n_r = 0
+    with open(fails, "a", newline="", encoding="utf-8") as f, open(gatavs_f, "a", encoding="utf-8") as g:
+        w = csv.DictWriter(f, fieldnames=IEMETIENI_KOL)
+        if jauns:
+            w.writeheader()
+        for n, (gid, datums) in enumerate(darbs, 1):
+            dati = None
+            for m in range(3):
+                try:
+                    r = sesija.get(f"https://api-web.nhle.com/v1/gamecenter/{gid}/play-by-play", timeout=30)
+                    if r.status_code == 200:
+                        dati = r.json()
+                        break
+                except Exception:
+                    pass
+                time.sleep(2 * (m + 1))
+            if dati is None:
+                kludas += 1
+                continue
+            rindas = iemetienu_rindas(dati, gid, datums)
+            w.writerows(rindas)
+            g.write(f"{gid}\n")
+            n_r += len(rindas)
+            if n % 50 == 0:
+                f.flush()
+                g.flush()
+                print(f"  {n}/{len(darbs)}")
+            time.sleep(0.2)
+    print(f"  gatavs: {n_r} rindas (neizdevās: {kludas})")
+    return kludas
+
+
 def main():
     args = sys.argv[1:]
     if not args:
         print(__doc__)
         return 0
     bloketi = "--bloketi" in args
+    iemetieni = "--iemetieni" in args
     max_speles = None
     if "--max" in args:
         i = args.index("--max")
         max_speles = int(args[i + 1])
         args = args[:i] + args[i + 2:]
-    args = [x for x in args if x != "--bloketi"]
+    args = [x for x in args if x not in ("--bloketi", "--iemetieni")]
     mapes = [os.path.join(BASE, "sezonas")] if args and args[0] == "--aktiva" else [os.path.join(BASE, "sezonas", "vesture", s) for s in args]
     kl = 0
     for m in mapes:
         if not os.path.exists(os.path.join(m, "speles.csv")):
             print(f"Nav {os.path.relpath(m, BASE)}/speles.csv – izlaists.")
             continue
-        kl += papildinat_bloketos(m, max_speles) if bloketi else papildinat(m)
+        kl += papildinat_iemetienus(m, max_speles) if iemetieni else (papildinat_bloketos(m, max_speles) if bloketi else papildinat(m))
     return 1 if kl else 0
 
 
