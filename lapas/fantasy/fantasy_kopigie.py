@@ -841,6 +841,10 @@ html.gaiss .fn-try, html.gaiss .fn-try-z { color: #fff !important; background: #
 .fn-try:hover, a.fn-try-z:hover { filter: brightness(1.12); }
 .fn-try-z { margin-left: 6px; padding: 1px 6px; font-size: 10px; vertical-align: 1px; }
 a.fn-try-z::after { content: ' ×'; }
+/* (v1.1.106) vispārējais a.nav-a:hover (ciāns teksts + punktēta apakšējā līnija) pogām neder */
+a.nav-a.fn-try, a.nav-a.fn-try-z, a.nav-a.fn-drop { border-bottom: 0 !important; outline-offset: 2px; }
+a.nav-a.fn-try:hover, a.nav-a.fn-try-z:hover { color: #0b1f4a !important; }
+html.gaiss a.nav-a.fn-try:hover, html.gaiss a.nav-a.fn-try-z:hover, a.nav-a.fn-drop:hover { color: #fff !important; }
 .fn-drop { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em; vertical-align: 1px;
   color: #fff !important; background: #ef4444; text-decoration: none !important; opacity: 0; transition: opacity .15s; line-height: 1.35; }
 html.gaiss .fn-drop { background: #dc2626; }
