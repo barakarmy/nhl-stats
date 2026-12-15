@@ -37,6 +37,7 @@ SADALAS = {
     ]},
     "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
         "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
+        "lapas/fantasy/pieslegeji.py",            # līgu pieslēdzēji (ESPN; vēlāk Fantrax, Yahoo) → kopīgs līgas formāts – kopš v1.1.134
         "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
         "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Fantasy card (/fantasy-card)
         "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
