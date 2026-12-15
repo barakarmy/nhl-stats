@@ -555,6 +555,12 @@ def fan_speletaja_karte(pid):
     st.markdown(f'<div class="fn-kh">{fan_foto(r["player_id"], r["team"], True)}<div><div class="fn-u">{fan_logo(r["team"])}{e(da.pilns_nosaukums(r["team"]))} · '
                 f'{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}</div><div class="fn-kv">{e(r["name"])}{fan_statuss_html(r.get("status"))}</div>'
                 f'<div class="fn-ka">{fan_sk(r.get("rostered"), "{:.1f}")}% rostered on ESPN{d7_h}</div></div></div>', unsafe_allow_html=True)
+    if not ir_funkcija("pro"):                     # (v1.1.92) free: tikai kartītes augša + sezonas FP/G; pārējais – Pro
+        st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(r.get("s_fp"))}</b> FP/G with your scoring · '
+                    f'{fan_sk(r.get("s_gp"), "{:.0f}")} games</div>', unsafe_allow_html=True)
+        st.markdown(pro_bloks("the full player card – last 30 / 14 days, trend, per-game stats, this week's games and signals."),
+                    unsafe_allow_html=True)
+        return
 
     def per_sp(per, k):
         gp = r.get(f"{per}_gp")
