@@ -1975,13 +1975,20 @@ _FORMA_SEZONA = {"logs": 0.60,          # 60 % pēdējās N dienas + 40 % visa s
                  "P": 0.20, "ixG": 0.25, "SOG": 0.15, "PPP": 0.10, "TOI": 0.10, "TOI_d": 0.10,
                  "veiksme": 0.10}       # sods: vārti spēlē stipri virs ixG pēdējās N dienās (realizācija parasti atdziest)
 _FORMA_JAUNA = dict(_FORMA_SEZONA, logs=0.40)                     # 40 % pēdējās N dienas + 60 % visa sezona
+# (17.12.2026) divas pazīmes no lietotnes fantasy lapām, pārbaudītas ar fantasy_backtest.py --visas --ablacija (74 nedēļas):
+#   maz_k = 8  – mazas izlases korekcija: sezonas rādītāji "pievilkti" pie grupas vidējā ar svaru 8 spēles; arī 14 d. logs
+#                pret sezonu. Pickups: ADD10 2.26 → 2.29, ADD3 2.29 → 2.33, TOP25 69 → 73 %, ρ 0.330 → 0.329 (nemainīgs);
+#                streameri (--streameri): ADD10 1.66 → 1.68, ρ 0.302 → 0.298 – praktiski bez izmaiņām.
+#   TOI_d5     – laiks uz ledus pēdējās 5 spēlēs pret sezonu pirms tām. Pickups tas PASLIKTINĀJA (ADD10 2.22, ρ 0.321), tāpēc
+#                tikai DROP vērtējumā (drop_forma): DROP P̄ 1.33 → 1.23, GOOD 80 → 83 %, KĻŪDA 12 → 9 % (kopā ar maz_k).
+_FORMA_JAUNA.update({"TOI_d5": 0.0, "maz_k": 8})
 _PRET_TOP10 = {"pret": None, "b2b": 0.0, "viegl": 0.0, "viegl_stream": 0.15}      # +0.15 / −0.15 pret top/bottom 10 (xGA)
 _PRET_NEPARTR = {"pret": 0.15,          # katrai spēlei: pretinieka vājums (z, ±1.5; xGA + ielaistie)
                  "b2b": 0.10,           # katrai spēlei, kurā pretinieks spēlē 2. vakaru pēc kārtas
                  "viegl": 0.05, "viegl_stream": 0.15}     # spēle vieglajā dienā (≤ 7 NHL spēles)
 FANTASY_MODELI = {
     "jauns": {**_FORMA_JAUNA, **_PRET_TOP10,
-              "drop_forma": None,       # (var dot DROP grupai citus formas svarus – fantasy_drop_cfg)
+              "drop_forma": {"TOI_d5": 0.10},   # DROP grupai – arī lomas kritums pēdējās 5 spēlēs (17.12.2026, backtest)
               "drop_aizs": True,        # DROP aizsardzība: sezonas kvalitāte / metieni un ixG joprojām normā
               "drop_min": 0.0,          # DROP tikai, ja kopvērtējums (dscore) > 0 – ne spēlētājam ar 5 vieglām spēlēm nākamnedēļ
               "stream_min_sp": True},   # streameri: tikai komandas ar ≥ (maks. − 1) un ≥ 2 spēlēm līdz svētdienai
@@ -2043,6 +2050,11 @@ def fantasy_pazimes(sp, m, lidz, dienas, v_pp=None):
     g = g[g["pedeja"] >= g["team"].map(kom_ped)]
     g["TOI_vec"] = vec.groupby("playerId")["toi_m"].mean().reindex(g.index)
     g["TOI_d"] = (g["TOI"] - g["TOI_vec"]).fillna(0)
+    # (17.12.2026) pēdējās 5 spēles pret sezonu pirms tām (kā lietotnes ΔTOI)
+    sps = sp[sp["playerId"].isin(g.index)].sort_values("datums")
+    p5 = sps.groupby("playerId").tail(5)
+    pirms5 = sps.drop(p5.index)
+    g["TOI_d5"] = (p5.groupby("playerId")["toi_m"].mean() - pirms5.groupby("playerId")["toi_m"].mean()).reindex(g.index).fillna(0)
     # ixG (pēdējās N dienas, visas situācijas)
     mm = m[(m["datums"] >= no) & (m["datums"] <= lidz)]
     g["ixG"] = mm.groupby("metejs")["xg"].sum().reindex(g.index).fillna(0)
@@ -2149,15 +2161,24 @@ def fantasy_grafika_pazimes(g, grafiks, kal, ind, vajas, stipras, spelu_dienas):
 def fantasy_forma(g, cfg):
     """Forma (z pret visiem spēlētājiem savā grupā – uzbrucēji / aizsargi atsevišķi)."""
     w = cfg["logs"]
+    K = cfg.get("maz_k") or 0
+    grp = np.where(g["poz"] == "D", "D", "F")
 
     def mix(k):
         x = g[k + "_gp"]
-        return x if w >= 1 else w * x + (1 - w) * g[k + "_s_gp"].fillna(x)
+        s_ = g[k + "_s_gp"].fillna(x)
+        if K:                                                        # (17.12.2026) mazas izlases korekcija
+            vid = s_.groupby(grp).transform("mean")
+            n = g["GP_s"].fillna(g["GP"]).astype(float)
+            s_ = (s_ * n + vid * K) / (n + K)
+            x = (x * g["GP"] + s_ * K) / (g["GP"] + K)               # arī īsais logs – pret (sarauto) sezonu
+        return x if w >= 1 else w * x + (1 - w) * s_
     t = pd.DataFrame({"P": mix("P"), "ixG": mix("ixG"), "SOG": mix("SOG"), "PPP": mix("PPP"), "TOI": g["TOI"],
-                      "TOI_d": g["TOI_d"].clip(-4, 4), "veiksme": g["G_ixG_gp"]}, index=g.index)
+                      "TOI_d": g["TOI_d"].clip(-4, 4), "TOI_d5": g.get("TOI_d5", pd.Series(0.0, index=g.index)).clip(-4, 4),
+                      "veiksme": g["G_ixG_gp"]}, index=g.index)
     out = []
-    for _, x in t.groupby(np.where(g["poz"] == "D", "D", "F")):
-        f = sum(cfg[k] * _fz(x[k]) for k in ("P", "ixG", "SOG", "PPP", "TOI", "TOI_d") if cfg[k])
+    for _, x in t.groupby(grp):
+        f = sum(cfg.get(k, 0) * _fz(x[k]) for k in ("P", "ixG", "SOG", "PPP", "TOI", "TOI_d", "TOI_d5") if cfg.get(k, 0))
         if cfg["veiksme"]:
             f = f - cfg["veiksme"] * _fz(x["veiksme"]).clip(lower=0)
         out.append(f)
