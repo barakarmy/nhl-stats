@@ -524,7 +524,7 @@ def _fan_kat_iestatijumi(kats):
         st.session_state.setdefault("fan_kat_izv", list(kats))
         st.pills("Your league's categories", list(FAN_KAT), format_func=lambda k: FAN_KAT[k], selection_mode="multi", key="fan_kat_izv",
                  on_change=_fan_kat_maina)
-        st.markdown('<div class="fn-pop">Pick the categories your league counts (Yahoo default: G, A, +/-, PIM, PPP, SOG, W, GAA, SV%, SO). '
+        st.markdown('<div class="fn-pop">Pick the categories your league counts (Yahoo default: G, A, +/-, PPP, SOG, HIT, W, GAA, SV%, SO). '
                     'Value/G = each category per game compared with an average rostered player (1.0 = average, max 3), added up – '
                     'lineups, adds and trades use it instead of fantasy points.</div>', unsafe_allow_html=True)
 
@@ -568,7 +568,7 @@ FAN_KAT_NOS = {"g": "Goals", "a": "Assists", "pts": "Points", "pm": "Plus / minu
                "fow": "Faceoffs won", "w": "Wins", "so": "Shutouts",
                "sv": "Saves", "gaa": "Goals-against average", "svp": "Save %"}
 FAN_KAT_VARTS = ("w", "so", "sv", "gaa", "svp")
-FAN_KAT_NOKL = ["g", "a", "pm", "pim", "ppp", "sog", "w", "gaa", "svp", "so"]     # Yahoo standarta H2H kategorijas
+FAN_KAT_NOKL = ["g", "a", "pm", "ppp", "sog", "hit", "w", "gaa", "svp", "so"]     # Yahoo standarta H2H kategorijas (pārbaudīts 16.12.2026)
 
 
 def fan_kategorijas():
