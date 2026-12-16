@@ -59,6 +59,12 @@ def ablacijas():
         "+b2b": v(b2b=0.10),                          # pretinieks 2. vakaru pēc kārtas
         "+viegl": v(viegl=0.05),                      # vieglās dienas arī nedēļai
         "+visi3": v(pret=0.15, b2b=0.10, viegl=0.05),  # = "sezona" pickups
+        "+toi5": v(TOI_d5=0.10),                      # (17.12.2026) laiks uz ledus pēdējās 5 spēlēs pret sezonu
+        "+toi5x": v(TOI_d5=0.20),
+        "+maz4": v(maz_k=4),                          # mazas izlases korekcija K = 4 ("jauns" – K = 8)
+        "-maz-dT5": v(maz_k=0, drop_forma=None),     # kā "jauns" līdz 17.12.2026 (bez mazās izlases korekcijas un DROP TOI 5)
+        "+dT5x": v(drop_forma={"TOI_d5": 0.20}),
+        "+maz12": v(maz_k=12),
     }
 
 
