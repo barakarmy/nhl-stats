@@ -524,29 +524,42 @@ def _pk_pill(teksts, veids):
     return f'<span class="pl pl-{veids}">{_html.escape(teksts)}</span>'
 
 
+def _pk_saglabatie():
+    """(v1.1.158) Jau saglabātie (Telegram nosūtītie) picks spēlēm, kas vēl nav sākušās: {game_id: rinda}. Tie vairs nemainās, lai kā kustas koeficienti."""
+    a = picks_vesture_dati(VERSIJA)
+    if a is None or a.empty:
+        return {}
+    x = a[_pk_statuss(a) == "upcoming"].sort_values("ielade")
+    return {int(r["game_id"]): r for _, r in x.drop_duplicates("game_id").iterrows()}
+
+
 def _pk_speles_html(kk, pk_rinda, saglabats):
     """Viena spēle skatā Picks: kopsavilkuma rinda (laiks, komandas, vārtsargi, statuss) + atverama tabula ar visiem tirgiem."""
     e = _html.escape
     r0 = kk[0]
     sak = pd.Timestamp(r0["sakums_utc"]).tz_convert(da.LV_TZ)
+    atsl_pk = None if pk_rinda is None else (pk_rinda["tirgus"], str(pk_rinda["iznakums"]), picks._lin(pk_rinda["linija"]))
+    tagad = next((x for x in kk if (x["tirgus"], str(x["iznakums"]), picks._lin(x["linija"])) == atsl_pk), None) if saglabats else None
+    mainits = tagad is not None and abs(tagad["ev"] - float(pk_rinda["ev"])) >= 0.001       # (v1.1.158) kopš saglabāšanas EV mainījies
     if pk_rinda is not None:
         r = pk_rinda
         st_html = (_pk_pill("PICK", "pick") + f' <b>{e(r["izvele"])}</b> @ {r["koef"]:.2f} <span class="pos">EV {r["ev"] * 100:+.1f}%</span>'
                    f' · {r["likme_pct"] * 100:.1f}% '
-                   + (_pk_pill("✓ saved", "saved") if saglabats else _pk_pill("not saved yet", "wait")))
+                   + (_pk_pill("✓ saved", "saved") if saglabats else _pk_pill("not saved yet", "wait"))
+                   + (f' <span class="dim">now EV {tagad["ev"] * 100:+.1f}%</span>' if mainits else ""))
     elif any(x.get("iemesls") == picks.GAIDA_VARTSARGUS for x in kk):
         b = max((x for x in kk if x.get("iemesls") == picks.GAIDA_VARTSARGUS), key=lambda x: x["ev"])
         st_html = _pk_pill("Waiting for goalies", "wait") + f' <span class="dim">value now: {e(b["izvele"])} EV {b["ev"] * 100:+.1f}%</span>'
     else:
         b = max(kk, key=lambda x: x["ev"])
         st_html = _pk_pill("No value", "no") + f' <span class="dim">best: {e(b["izvele"])} EV {b["ev"] * 100:+.1f}%</span>'
-    atsl_pk = None if pk_rinda is None else (pk_rinda["tirgus"], str(pk_rinda["iznakums"]), picks._lin(pk_rinda["linija"]))
     rindas = sorted(kk, key=lambda x: (0 if (x["tirgus"], str(x["iznakums"]), picks._lin(x["linija"])) == atsl_pk else 1, -x["ev"]))
     tr = []
     for x in rindas:
         ir_pk = (x["tirgus"], str(x["iznakums"]), picks._lin(x["linija"])) == atsl_pk
-        kapec = ("pick – highest EV in this game" if ir_pk else
-                 "qualifies, but another pick in this game has a higher EV" if x["der"] else (x.get("iemesls") or ""))
+        kapec = ((f'saved pick (EV {float(pk_rinda["ev"]) * 100:+.1f}% when saved)' + ("" if x["der"] else f' · now {x.get("iemesls") or ""}') if saglabats
+                  else "pick – highest EV in this game") if ir_pk else
+                 ("qualifies, but this game already has a saved pick" if saglabats else "qualifies, but another pick in this game has a higher EV") if x["der"] else (x.get("iemesls") or ""))
         evk = "pos" if x["ev"] > 0 else "neg"
         pt = "–" if pd.isna(x["p_tirgus"]) else f'{x["p_tirgus"] * 100:.0f}%'
         tr.append(f'<tr class="{"pk-on" if ir_pk else ""}"><td>{e(picks.TIRGU_NOS.get(x["tirgus"], x["tirgus"]))}</td>'
@@ -564,7 +577,9 @@ def _pk_speles_html(kk, pk_rinda, saglabats):
         pin = "" if pd.isna(r["koef_pin"]) else f" · Pinnacle {r['koef_pin']:.2f}"
         tabula += (f'<div class="psl-pd">Pick: <b>{e(r["izvele"])}</b> @ {r["koef"]:.2f} ({e(_bk_nos(r["bukmeikers"]))}){pin} · '
                    f'stake {r["likme_pct"] * 100:.1f}% = {r["likme_pct"] * picks.BANKROLLS:.0f} of {picks.BANKROLLS:.0f} u. · '
-                   f'Kelly (full) {r["kelly"] * 100:.1f}% · confidence {e(PK_TICAMIBA.get(str(r["ticamiba"]), str(r["ticamiba"])))}</div>')
+                   f'Kelly (full) {r["kelly"] * 100:.1f}% · confidence {e(PK_TICAMIBA.get(str(r["ticamiba"]), str(r["ticamiba"])))}'
+                   + (f' · saved {pd.to_datetime(r["ielade"], utc=True).tz_convert(da.LV_TZ):%d.%m %H:%M} – the pick stays as saved even if odds move later'
+                      if saglabats and pd.notna(r.get("ielade")) else "") + '</div>')
     tabula += "</div>"
     return (f'<details class="psl-g"><summary class="psl-s"><div class="psl-tm"><b>{sak:%H:%M}</b><small>{PK_DIENAS[sak.weekday()]}</small></div>'
             f'<div class="psl-m"><div>{_pk_spele(r0["viesi"], r0["majas"])}</div><div class="psl-v">{r0.get("vartsargi_html", "")}</div></div>'
@@ -581,10 +596,13 @@ def picks_aktualie(md):
         cfg = picks_iestatijumi()
     visi, meta, n_sp = aktualie_kandidati(md, cfg)
     pk = picks.atlasit(visi, cfg) if visi else pd.DataFrame()
-    kopa = float(pk["likme_pct"].sum()) if not pk.empty else 0.0
+    sagl = _pk_saglabatie()                                # (v1.1.158) saglabātais pick paliek redzams, arī ja EV vairs nesasniedz slieksni
+    if not pk.empty and sagl:                              # spēlei ar saglabātu pick jauns vairs netiek pievienots (kā arhīvā)
+        pk = pk[~pk["game_id"].astype(int).isin(list(sagl))]
+    kopa = (float(pk["likme_pct"].sum()) if not pk.empty else 0.0) + sum(float(r["likme_pct"]) for r in sagl.values())
     with augsa:
-        _pk_kpi(a, ("Upcoming picks", f"{len(pk)}", f"total stake {kopa * 100:.1f}% · {kopa * picks.BANKROLLS:.0f} u.", ""))
-        _pk_saraksts(visi, meta, n_sp, pk)
+        _pk_kpi(a, ("Upcoming picks", f"{len(pk) + len(sagl)}", f"total stake {kopa * 100:.1f}% · {kopa * picks.BANKROLLS:.0f} u.", ""))
+        _pk_saraksts(visi, meta, n_sp, pk, sagl)
     # nenoskaidrotie: spēle sākusies, rezultāta vēl nav
     if a is not None and not a.empty:
         x = a[_pk_statuss(a) == "pending"].sort_values("sakums_utc")
@@ -597,14 +615,13 @@ def picks_aktualie(md):
                "can only be drawn after several hundred bets (see Pick history – especially CLV).")
 
 
-def _pk_saraksts(visi, meta, n_sp, pk):
+def _pk_saraksts(visi, meta, n_sp, pk, saglabatie):
     """Spēļu saraksts pa vakariem (skats Picks)."""
     if not n_sp:
         st.info("There are no upcoming games with odds right now. Odds are loaded 3× a day for 3 days ahead.")
     else:
-        arh = picks.ielasit_arhivu(str(da.DATU_MAPE / "picks_arhivs.csv"))
-        arh_atsl = {(int(r.game_id), str(r.tirgus), str(r.iznakums), picks._lin(r.linija)) for r in arh.itertuples()}
         pk_map = {int(r["game_id"]): r for _, r in pk.iterrows()} if not pk.empty else {}
+        pk_map.update(saglabatie)
         speles = {}
         for x in visi:
             speles.setdefault(int(x["game_id"]), []).append(x)
@@ -633,12 +650,10 @@ def _pk_saraksts(visi, meta, n_sp, pk):
             virs = ("Tonight · " if i == 0 else "") + _pk_diena(t0) + " evening"
             html_.append(f'<div class="psl-d"><b>{_html.escape(virs)}</b><span>{len(gg)} game{"s" if len(gg) != 1 else ""} · {n_pk} pick{"s" if n_pk != 1 else ""}{ielade if i == 0 else ""}{vg_t if i == 0 else ""}</span></div>')
             for g_ in gg:
-                r = pk_map.get(g_)
-                sagl = r is not None and (int(r["game_id"]), r["tirgus"], str(r["iznakums"]), picks._lin(r["linija"])) in arh_atsl
-                html_.append(_pk_speles_html(speles[g_], r, sagl))
+                html_.append(_pk_speles_html(speles[g_], pk_map.get(g_), g_ in saglabatie))
         st.markdown('<div class="psl">' + "".join(html_) + "</div>", unsafe_allow_html=True)
         st.caption("Tap a game to see every market the model checked and why it was or was not picked. "
-                   "“✓ saved” – the pick is in the history; “not saved yet” – the next goalie or odds update saves it (before the game starts).")
+                   "“✓ saved” – the pick is in the history and no longer changes; “now EV” – its value at the current odds; “not saved yet” – the next goalie or odds update saves it (before the game starts).")
 
 
 def _pk_kaa_izvelas():
