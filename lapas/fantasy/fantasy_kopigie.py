@@ -379,13 +379,25 @@ def fan_platformas_zime(sn):
 FAN_NOS_MAX = 30          # (v1.1.143) paša dotā līgas / komandas nosaukuma garums (garāki tiek saīsināti ar "…" kartītēs un filtrā)
 
 
-FAN_KRASAS = ["#22d3ee", "#a78bfa", "#fbbf24", "#fb7185", "#a3e635", "#60a5fa", "#f472b6", "#34d399", "#fb923c", "#e2e8f0"]   # (v1.1.147) līgu krāsas
+# (v1.1.155) līgu krāsas: "#krāsa" vai motīvs "#a+#b" (pāreja) → nosaukums; secība = automātiskās piešķiršanas secība
+FAN_KRASAS = {"#22d3ee": "Ice blue", "#a78bfa": "Violet", "#fbbf24": "Gold", "#fb7185": "Rose", "#a3e635": "Lime", "#60a5fa": "Sky", "#f472b6": "Pink",
+              "#34d399": "Mint", "#fb923c": "Orange", "#e2e8f0": "Silver", "#ff4d4d": "Red", "#fde047": "Yellow", "#e879f9": "Magenta",
+              "#34d399+#a78bfa": "Northern lights", "#fbbf24+#f43f5e": "Sunset", "#22d3ee+#f472b6": "Neon", "#fde047+#ff4d4d": "Lava",
+              "#a3e635+#22d3ee": "Tropic", "#ff4d4d+#60a5fa": "Fire and ice", "#fbbf24+#a78bfa": "Royal", "#f472b6+#fde047": "Candy",
+              "#e2e8f0+#22d3ee": "Fresh ice", "#fb923c+#e879f9": "Dusk"}
+FAN_KRASAS_SAR = list(FAN_KRASAS)
+
+
+def fan_ligas_krasa_id(sn, k=0):
+    """Līgas krāsas atslēga: lietotāja izvēlētā (sn["krasa"]) vai paletes krāsa pēc kārtas."""
+    c = str((sn or {}).get("krasa") or "")
+    return c if c in FAN_KRASAS else FAN_KRASAS_SAR[int(k or 0) % len(FAN_KRASAS_SAR)]
 
 
 def fan_ligas_krasa(sn, k=0):
-    """Līgas krāsa: lietotāja izvēlētā (sn["krasa"]) vai paletes krāsa pēc kārtas."""
-    c = str((sn or {}).get("krasa") or "")
-    return c if c in FAN_KRASAS else FAN_KRASAS[int(k or 0) % len(FAN_KRASAS)]
+    """CSS vērtība style="--k:…": galvenā krāsa un otrā (--k2; vienkrāsainām – tā pati)."""
+    a, _s, b = fan_ligas_krasa_id(sn, k).partition("+")
+    return f"{a};--k2:{b or a}"
 
 
 def fan_ligu_krasas_pieskirt():
@@ -404,7 +416,7 @@ def fan_ligu_krasas_pieskirt():
     for k, sn in enumerate(L):
         if fan_liga_tuksa(sn) or sn.get("krasa") in FAN_KRASAS:
             continue
-        c = next((c for c in FAN_KRASAS if c not in aiz), FAN_KRASAS[k % len(FAN_KRASAS)])
+        c = next((c for c in FAN_KRASAS if c not in aiz), FAN_KRASAS_SAR[k % len(FAN_KRASAS_SAR)])
         sn["krasa"] = c
         aiz.add(c)
         if k == akt:
@@ -554,7 +566,7 @@ def _fan_liga_atpakal():
 def fan_ligas_sakartot(iestatisana=False):
     """(v1.1.154) Aktīvā līga nekad nepaliek tukša, ja ir kāda pabeigta: aizejot no iestatīšanas (vai atverot lapu no jauna),
     nepabeigtā pazūd un izvēlas pabeigto. iestatisana=True (My team) – sesijas laikā iesāktu pievienošanu netraucē."""
-    if st.session_state.get("_fan_demo") or not st.session_state.get("_fan_kr_ok") or st.session_state.get("_fan_uz_my_team"):
+    if st.session_state.get("_fan_demo") or not st.session_state.get("_fan_kr_ok"):
         return
     pirmo = not st.session_state.get("_fan_ligas_sak")
     st.session_state["_fan_ligas_sak"] = True
@@ -623,7 +635,7 @@ def _fan_lsw_ren(i):
         ol, ok_ = _fan_lsw_orig(i)                               # (v1.1.148) laukos – pašreizējie nosaukumi (paša dotie vai oriģinālie)
         l_, k_ = (L[i].get("lnos") or ol), (L[i].get("knos") or ok_)
         st.session_state[f"fan_ren_l{i}"], st.session_state[f"fan_ren_k{i}"] = l_[:FAN_NOS_MAX], k_[:FAN_NOS_MAX]
-        st.session_state[f"fan_ren_c{i}"] = fan_ligas_krasa(L[i], i)
+        st.session_state[f"fan_ren_c{i}"] = fan_ligas_krasa_id(L[i], i)
 
 
 def _fan_lsw_orig(i):
@@ -656,16 +668,6 @@ def _fan_lsw_ren_sagl(i):
     k_ = str(st.session_state.get(f"fan_ren_k{i}") or "").strip()
     fan_liga_parsaukt(i, "" if l_ == ol[:FAN_NOS_MAX] else l_, "" if k_ == ok_[:FAN_NOS_MAX] else k_)   # oriģināls = bez paša nosaukuma
     st.session_state.pop("_fan_ren", None)
-    _fan_lsw_aizvert()
-
-
-def _fan_lsw_pievienot():
-    _fan_lsw_aizvert()
-    st.session_state.pop("_fan_ren", None)
-    fan_liga_pievienot()
-    lp_ = fan_lapa_pec_url("my-team") if "fan_lapa_pec_url" in globals() else None
-    if lp_ is not None and st.session_state.get("_lapa_iepr") != "my-team":
-        st.session_state["_fan_uz_my_team"] = True
 
 
 def _fan_akt_apraksts(sn):
@@ -723,12 +725,8 @@ def fan_kat_wlt(mani, pret):
 
 
 def fan_ligu_parslegs(sinh=""):
-    """(v1.1.142, variants B) Aktīvās līgas kartīte Fantasy lapu augšā; uzspiežot – izvēlne ar visām līgām: pārslēgt, ✎ pārsaukt
-    (oriģinālais platformas nosaukums redzams zem lauka), + Add league (Pro). Telefonā izvēlne atveras kā apakšējā lapa."""
-    if st.session_state.pop("_fan_uz_my_team", False):         # + Add league no citas lapas – uz My team (iestatīšana)
-        lp_ = fan_lapa_pec_url("my-team") if "fan_lapa_pec_url" in globals() else None
-        if lp_ is not None:
-            st.switch_page(lp_)
+    """Aktīvās līgas kartīte Fantasy lapu augšā; uzspiežot – saraksts, kurā tikai pārslēdz līgu (v1.1.155: pievienot, dzēst, nosaukums un
+    krāsa – tikai My team → Team settings). Ja līga ir viena – kartīte bez izvēlnes."""
     if st.session_state.get("_fan_demo"):
         return
     st.session_state["_fan_lsw_sinh"] = sinh or ""                 # (v1.1.151) My team – sinhronizācijas statuss kartītē
@@ -740,68 +738,38 @@ def fan_ligu_parslegs(sinh=""):
 
 @st.fragment
 def _fan_lsw_fragments():
-    """(v1.1.143) Pārslēgs kā fragments: izvēlnes atvēršana / aizvēršana un ✎ pārzīmē tikai šo daļu (bez visas lapas pārrēķina,
-    "Loading…" un lapas lēciena). Pēc līgas izvēles, nosaukuma saglabāšanas vai + Add league – visas lapas pārrēķins."""
+    """(v1.1.143) Pārslēgs kā fragments: izvēlnes atvēršana pārzīmē tikai šo daļu; pēc līgas izvēles – visas lapas pārrēķins."""
     if st.session_state.pop("_fan_lsw_full", False):
         st.rerun()
     e = _html.escape
     L, i = fan_ligas()
     if not L or i >= len(L):
         return
+    der = [k for k, sn in enumerate(L) if k == i or not fan_liga_tuksa(sn)] if fan_vairakas_ligas() else [i]
     nos, apr = _fan_akt_apraksts(fan_iest())
     zt, zk = fan_platformas_zime(fan_iest())
+    bult = ('<span class="fn-lsw-c"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" '
+            'stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>') if len(der) > 1 else ""
     with st.container(key="fn_lsw"):
         st.markdown(f'<div class="fn-lsw-k fn-kk" style="--k:{fan_ligas_krasa(fan_iest(), i)}"><span class="fn-pf {zk}">{e(zt)}</span><div class="fn-lsw-t"><b>{e(nos)}</b>'
                     f'<small>{apr}</small>' + (f'<small class="fn-lsw-s">{st.session_state["_fan_lsw_sinh"]}</small>' if st.session_state.get("_fan_lsw_sinh") else "")
-                    + '</div><span class="fn-lsw-c"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div>', unsafe_allow_html=True)
+                    + f'</div>{bult}</div>', unsafe_allow_html=True)
+        if len(der) < 2:
+            return
         try:                                                    # Streamlit ≥ 1.5x: stāvoklis atvērts / aizvērts (aizver pēc izvēles)
             pop = st.popover("Switch league", width="content", key="fn_lsw_pop", on_change="rerun")
         except TypeError:
             pop = st.popover("Switch league", width="content")
-        with pop:
-            with st.container(key="fn_lsw_menu"):
-                ren = st.session_state.get("_fan_ren")
-                for k, sn in enumerate(L):
-                    if (fan_liga_tuksa(sn) or not fan_vairakas_ligas()) and k != i:      # free – tikai viena (aktīvā) līga
-                        continue
-                    l_, t_ = fan_ligas_nos(sn)
-                    ol, ok_ = fan_ligas_nos_orig(sn)
-                    zt2, zk2 = fan_platformas_zime(sn)
-                    with st.container(key=f"fn_lsw_r{k}", horizontal=True, vertical_alignment="center", gap="small"):
-                        st.markdown(f'<div class="fn-lsw-i{" on" if k == i else ""}" style="--k:{fan_ligas_krasa(sn, k)}"><span class="fn-lsw-kr"></span>'
-                                    f'<span class="fn-pf {zk2}">{e(zt2)}</span><div><b>{e(l_)}</b>'
-                                    f'<small>{e(t_ or "")}{" · " if t_ else ""}{e(FAN_PLATFORMAS.get(sn.get("avots"), "by hand"))}</small></div>'
-                                    f'{"<i>✓</i>" if k == i else ""}</div>', unsafe_allow_html=True)
-                        st.button("Open", key=f"fn_lsw_o{k}", on_click=_fan_lsw_izv, args=(k,), disabled=k == i)
-                        st.button("✎", key=f"fn_lsw_e{k}", on_click=_fan_lsw_ren, args=(k,), help="Rename (only here – nothing changes in your league)")
-                    if ren == k:
-                        if fan_ir_platforma(sn.get("avots")) and not sn.get("orig_l") and (sn.get("liga") or {}).get("id"):
-                            d_ = fan_liga_ielasit(sn["avots"], str(sn["liga"]["id"]))
-                            if not d_.get("kluda"):
-                                ol = d_["nos"]
-                                ok_ = next((t["nos"] for t in d_["komandas"] if t["id"] == sn["liga"].get("komanda")), ok_)
-                        with st.container(key=f"fn_lsw_ren{k}"), st.form(key=f"fn_lsw_f{k}", border=False, enter_to_submit=True):
-                            c = st.columns(2, gap="small")              # (v1.1.145) forma – Enter saglabā
-                            with c[0]:
-                                st.text_input("League name", key=f"fan_ren_l{k}", max_chars=FAN_NOS_MAX, placeholder=ol[:60])
-                            with c[1]:
-                                st.text_input("Team name", key=f"fan_ren_k{k}", max_chars=FAN_NOS_MAX, placeholder=(ok_ or "My team")[:60])
-                            with st.container(key=f"fn_lsw_kr{k}"):          # (v1.1.147) līgas krāsa
-                                st.pills("League colour", FAN_KRASAS, format_func=lambda c_: "\u200b" * (FAN_KRASAS.index(c_) + 1), key=f"fan_ren_c{k}",
-                                         selection_mode="single")
-                            plat = FAN_PLATFORMAS.get(sn.get("avots"))
-                            st.markdown(f'<div class="fn-lsw-o">{e(plat + " name" if plat else "Original")}: “{e(ol)}”'
-                                        + (f' · team “{e(ok_)}”' if ok_ else "") + '. Changes apply after Save. Only the name shown here changes.</div>',
-                                        unsafe_allow_html=True)
-                            with st.container(horizontal=True, gap="small"):
-                                st.form_submit_button("Save", key=f"fn_lsw_s{k}", type="primary", on_click=_fan_lsw_ren_sagl, args=(k,),
-                                                      icon=":material/check:")
-                                st.form_submit_button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_orig, args=(k,),
-                                                      help="Fill in the original names – press Save to keep them")
-                if fan_vairakas_ligas():
-                    st.button("Add league", key="fn_lsw_add", on_click=_fan_lsw_pievienot, icon=":material/add:", width="stretch")
-                else:
-                    st.markdown('<div class="fn-lsw-o">More leagues at once – Pro plan.</div>', unsafe_allow_html=True)
+        with pop, st.container(key="fn_lsw_menu"):
+            for k in der:
+                sn = L[k]
+                l_, t_ = fan_ligas_nos(sn)
+                zt2, zk2 = fan_platformas_zime(sn)
+                with st.container(key=f"fn_lsw_r{k}"):
+                    st.markdown(f'<div class="fn-lsw-i{" on" if k == i else ""}" style="--k:{fan_ligas_krasa(sn, k)}"><span class="fn-lsw-kr"></span>'
+                                f'<span class="fn-pf {zk2}">{e(zt2)}</span><div><b>{e(l_)}</b>'
+                                f'<small>{e(t_ or "")}{" · " if t_ else ""}{e(FAN_PLATFORMAS.get(sn.get("avots"), "by hand"))}</small></div></div>', unsafe_allow_html=True)
+                    st.button(f"Switch to {l_}", key=f"fn_lsw_o{k}", on_click=_fan_lsw_izv, args=(k,), disabled=k == i)
 
 
 def fan_punkti():
@@ -1410,7 +1378,7 @@ def fan_liga_mazs(teksts):
     if not der:
         return
     with st.container(horizontal=True, gap="small", key="fn_lm", vertical_alignment="center"):
-        st.markdown(f'<div class="fn-lm"><i style="background:{fan_ligas_krasa(fan_iest(), i)}"></i>{teksts}'
+        st.markdown(f'<div class="fn-lm"><i style="--k:{fan_ligas_krasa(fan_iest(), i)}"></i>{teksts}'
                     + (f' <b>{e(fan_ligas_nos(L[i])[0])}</b>' if len(der) == 1 else "") + '</div>', unsafe_allow_html=True)
         if len(der) > 1:
             st.session_state["fan_lm_sel"] = i
@@ -1919,21 +1887,15 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 .fn-lsw-i b { display: block; font-size: 14px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lsw-i small { display: block; font-size: 11.5px; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lsw-i i { margin-left: auto; font-style: normal; font-weight: 900; color: var(--d-c); padding-right: 6px; }
-.fn-lsw-i.on b { color: var(--d-c); }
 /* "Open" poga pārklāj visu rindu (bez ✎) */
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] { position: absolute !important; left: 0; top: 0; bottom: 0; right: 52px; width: auto !important;
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] { position: absolute !important; left: 0; top: 0; bottom: 0; right: 0; width: auto !important;
   height: auto !important; z-index: 1; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] > div, .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] [data-testid="stButton"] {
   width: 100% !important; height: 100% !important; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button { width: 100% !important; height: 100% !important; opacity: 0; cursor: pointer; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }      /* teksts precīzi rindas vidū */
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button:disabled { cursor: default; }
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] { position: relative; z-index: 2; flex: none !important; }
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] button { min-height: 32px; padding: 2px 10px; border-radius: 9px; }
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_ren"] { padding: 4px 8px 10px 48px; }
 .fn-lsw-o { font-size: 11.5px; color: var(--d-d); line-height: 1.45; margin: 2px 0 6px; }
-.st-key-fn_lsw_add { margin-top: 6px; border-top: 1px solid var(--d-b); padding-top: 8px; }
-.st-key-fn_lsw_add button { justify-content: flex-start; color: var(--d-c); border-style: dashed; }
 /* (v1.1.142) Overview: līgu kartītes + To do */
 .fn-lcg { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 2px 0 14px; }
 a.fn-lc { display: block; padding: 14px; border-radius: 18px; border: 1px solid var(--d-b); background: var(--d-kart); box-shadow: var(--d-kart-ena);
@@ -2029,11 +1991,22 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 }
 /* (v1.1.147) līgas krāsa: tonis + stūru akcenti (augšā pa labi, apakšā pa kreisi) */
 .fn-kk { position: relative; overflow: hidden; border: 0 !important;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--k) 24%, var(--d-kart)), color-mix(in srgb, var(--k) 6%, var(--d-kart)) 70%) !important; }
-.fn-kk::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; border: 2px solid var(--k);
-  -webkit-mask: linear-gradient(#000 0 0) top right / min(120px, 40%) min(34px, 48%) no-repeat, linear-gradient(#000 0 0) bottom left / min(120px, 40%) min(34px, 48%) no-repeat;
-  mask: linear-gradient(#000 0 0) top right / min(120px, 40%) min(34px, 48%) no-repeat, linear-gradient(#000 0 0) bottom left / min(120px, 40%) min(34px, 48%) no-repeat; }
-.fn-kk::after { content: none; display: none; }
+  background: linear-gradient(135deg, color-mix(in srgb, var(--k) 28%, var(--d-kart)), color-mix(in srgb, var(--k2, var(--k)) 10%, var(--d-kart)) 80%) !important; }
+/* (v1.1.155) stūri: biezāki un košāki, motīviem – krāsu pāreja; k2 = otrā krāsa */
+.fn-kk { --ka: var(--k); --kb: var(--k2, var(--k)); }
+.fn-kk::before, .fn-kk::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: inherit; padding: 4px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.fn-kk::before { background: linear-gradient(90deg, transparent calc(100% - min(170px, 46%)), var(--ka) calc(100% - min(170px, 46%) + 1px), var(--kb)); clip-path: inset(0 0 calc(100% - min(50px, 58%)) 50%); }
+.fn-kk::after { background: linear-gradient(90deg, var(--kb), var(--ka) min(170px, 46%), transparent calc(min(170px, 46%) + 1px)); clip-path: inset(calc(100% - min(50px, 58%)) 50% 0 0); }
+html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color-mix(in srgb, var(--k2, var(--k)) 82%, #0b1f4a); }
+.fn-lk { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-radius: 14px; }
+.fn-lk > div { min-width: 0; } .fn-lk b { display: block; font-size: 15.5px; color: var(--d-t); } .fn-lk small { display: block; font-size: 12px; color: var(--d-d); }
+.st-key-fn_lk { gap: 10px !important; } .st-key-fn_lk_r > div:first-child { flex: 1 1 auto !important; min-width: 0; }
+.st-key-fn_lk [data-testid="stForm"] { padding: 12px 14px !important; border: 1px solid var(--d-b) !important; border-radius: 14px; background: var(--d-flise); }
+.st-key-fn_lk [data-testid="InputInstructions"] { display: none; }
+.st-key-fn_lk [data-testid="stBaseButton-secondaryFormSubmit"] { background: var(--d-flise) !important; color: var(--d-t) !important; border: 1px solid var(--d-b) !important; }
+.st-key-fn_lk label p { color: var(--d-d) !important; font-size: 12px !important; }
 /* (v1.1.149) My team: rīkjosla, mačs vienā kartītē, sastāva ESPN vieta, Best moves */
 [class*="st-key-fn_mt_tb"] { flex-wrap: wrap !important; row-gap: 8px !important; margin: -14px 0 2px !important; }
 [class*="st-key-fn_try_p"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; border-radius: 18px !important; box-shadow: var(--d-kart-ena); }
@@ -2056,7 +2029,7 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 .fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
 .fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { display: block; margin-top: 3px; color: var(--d-d); font-size: 12px; line-height: 1.4; } .fn-bm .tx b { line-height: 1.35; }
 .fn-bm a.fn-try { flex: none; }
-html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k) 5%, #fff) 70%) !important; }
+html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k2, var(--k)) 10%, #fff) 80%) !important; }
 .st-key-fn_lsw:hover .fn-lsw-k.fn-kk { filter: brightness(1.08); }
 /* (v1.1.151) My team: H2 josla, P3 mačs, C1 kategorijas, L3 labā kolonna */
 [class*="st-key-fn_mt_hd"] { flex-wrap: wrap !important; row-gap: 10px !important; padding: 0 !important; margin: -6px 0 2px !important;
@@ -2130,7 +2103,7 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
 .fn-side-af .fn-sec, [data-testid="stColumn"]:has(.fn-side) .fn-sec { margin-top: 0; }
 .fn-nowstrip { display: none; }
 .fn-lm { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--d-d); } .fn-lm b { color: var(--d-t); }
-.fn-lm i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.fn-lm i { background: linear-gradient(135deg, var(--k), var(--k2, var(--k))); width: 10px; height: 10px; border-radius: 50%; flex: none; }
 [class*="st-key-fn_lm"] { margin: -6px 0 6px; }
 .fn-kl-st { display: inline-block; margin-left: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
 .fn-kl-st.g { color: #34d399; background: rgba(52,211,153,.12); } .fn-kl-st.c { color: #22d3ee; background: rgba(34,211,238,.12); } .fn-kl-st.d { color: var(--d-d); background: var(--d-flise); }
@@ -2146,22 +2119,14 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
   .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; }
 }
 
-.fn-lsw-kr { flex: none; width: 5px; height: 34px; border-radius: 4px; background: var(--k); }
-.fn-lsw-i.on b { color: var(--k) !important; } .fn-lsw-i i { color: var(--k) !important; }
-[class*="st-key-fn_lsw_kr"] button { min-width: 28px !important; width: 28px; height: 28px; min-height: 28px !important; padding: 0 !important; border-radius: 50% !important;
-  border: 2px solid transparent !important; }
+.fn-lsw-kr { flex: none; width: 5px; height: 34px; border-radius: 4px; background: linear-gradient(var(--k), var(--k2, var(--k))); }
+.fn-lsw-i { padding-left: 10px !important; border-radius: 10px; } .fn-lsw-i.on { background: color-mix(in srgb, var(--k) 16%, transparent); }
+[class*="st-key-fn_lsw_kr"] button { min-width: 34px !important; width: 34px; height: 34px; min-height: 34px !important; padding: 0 !important; border-radius: 50% !important;
+  border: 3px solid transparent !important; background-origin: border-box !important; font-size: 0 !important; overflow: hidden; }
+[class*="st-key-fn_lsw_kr"] button * { font-size: 0 !important; }
 [class*="st-key-fn_lsw_kr"] button[data-testid*="Active"], [class*="st-key-fn_lsw_kr"] button[aria-pressed="true"], [class*="st-key-fn_lsw_kr"] button[aria-checked="true"] {
-  border-color: var(--d-t) !important; box-shadow: 0 0 0 2px var(--d-kart) inset; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(1) { background: #22d3ee !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(2) { background: #a78bfa !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(3) { background: #fbbf24 !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(4) { background: #fb7185 !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(5) { background: #a3e635 !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(6) { background: #60a5fa !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(7) { background: #f472b6 !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(8) { background: #34d399 !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(9) { background: #fb923c !important; }
-[class*="st-key-fn_lsw_kr"] button:nth-of-type(10) { background: #e2e8f0 !important; }
+  border-color: var(--d-t) !important; box-shadow: 0 0 0 3px var(--d-galva) inset !important; }
+/*KRASU_CSS*/
 /* Overview: Tonight josla ar nedēļas stabiņiem */
 .fn-band { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; align-items: center; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--d-b);
   background: linear-gradient(90deg, color-mix(in srgb, var(--d-c) 12%, var(--d-kart)), var(--d-kart)); margin: 0 0 14px; }
@@ -2187,7 +2152,7 @@ a.fn-gb:hover { filter: brightness(1.08); }
 html.gaiss .fn-gb .w { background: color-mix(in srgb, var(--k) 25%, #fff); color: color-mix(in srgb, var(--k) 60%, #0b1f4a); }
 .fn-gb .ft { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--d-d); margin-top: 8px; }
 .fn-gb .ft span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fn-gb .td { flex: none; font: 800 11px Inter, sans-serif; padding: 2px 8px; border-radius: 7px; background: var(--k); color: #081028; }
+.fn-gb .td { flex: none; font: 800 11px Inter, sans-serif; padding: 2px 8px; border-radius: 7px; background: linear-gradient(90deg, var(--k), var(--k2, var(--k))); color: #081028; }
 .fn-gb .td.z { background: color-mix(in srgb, var(--d-zals) 20%, transparent); color: var(--d-zals); }
 .fn-gr.compact .s { font-size: 18px; } .fn-gr.compact .tm, .fn-gr.compact small { display: none; }
 .fn-gr.mini a.fn-gb { padding: 10px 11px; } .fn-gr.mini .fn-pf, .fn-gr.mini .tm, .fn-gr.mini .s, .fn-gr.mini small, .fn-gr.mini .ft span:first-child { display: none; }
@@ -2199,7 +2164,7 @@ html.gaiss .fn-gb .w { background: color-mix(in srgb, var(--k) 25%, #fff); color
 .fn-tl .tg { position: relative; margin: 14px 0 6px; font: 800 11px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--p); }
 .fn-tl .tg::before { content: ""; position: absolute; left: -21px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--p); }
 .fn-ti { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b2); }
-.fn-ti .ch { flex: none; font: 800 10.5px Inter, sans-serif; padding: 3px 9px; border-radius: 20px; color: #081028; background: var(--k); max-width: 160px;
+.fn-ti .ch { flex: none; font: 800 10.5px Inter, sans-serif; padding: 3px 9px; border-radius: 20px; color: #081028; background: linear-gradient(90deg, var(--k), var(--k2, var(--k))); max-width: 160px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-ti .tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--d-t); } .fn-ti .tx b { font-weight: 700; }
 .fn-ti .tx p { margin: 2px 0 0; color: var(--d-d); font-size: 12px; } .fn-ti .tx small { color: var(--d-d); }
@@ -2405,3 +2370,6 @@ div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[rol
   .fn-mv:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "d p t" "a p t"; } .fn-mv > .fn-try { grid-area: t; align-self: center; }
 }
 </style>"""
+FAN_CSS = FAN_CSS.replace("/*KRASU_CSS*/", "\n".join(
+    f'[class*="st-key-fn_lsw_kr"] button:nth-of-type({n_ + 1}) {{ background: linear-gradient(135deg, {c_.split("+")[0]} 35%, {c_.split("+")[-1]} 65%) border-box !important; }}'
+    for n_, c_ in enumerate(FAN_KRASAS)))
