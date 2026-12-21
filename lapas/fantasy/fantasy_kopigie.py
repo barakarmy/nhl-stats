@@ -1831,6 +1831,47 @@ a.fn-td-go:hover { background: color-mix(in srgb, var(--d-c) 10%, transparent); 
   .fn-td-r { flex-wrap: wrap; padding: 10px 6px; } .fn-td-r .tx { flex: 1 1 calc(100% - 46px); } a.fn-td-go { margin-left: 44px; }
   .st-key-fn_td_h { flex-wrap: wrap; } .st-key-fn_td_h > div:last-child { margin-left: 0; width: 100%; overflow-x: auto; }
 }
+/* (v1.1.146) vienkāršotais Overview */
+.fn-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 12px 16px; border-radius: 16px; border: 1px solid var(--d-b);
+  background: var(--d-kart); margin: 0 0 14px; font-size: 13px; color: var(--d-d); }
+.fn-hero > b { font-size: 15px; color: var(--d-t); } .fn-hero span b { color: var(--d-t); }
+.fn-hero i.vg { font-style: normal; font: 800 11px Inter, sans-serif; padding: 3px 8px; border-radius: 8px;
+  background: color-mix(in srgb, var(--d-zals) 15%, transparent); color: var(--d-zals); }
+a.fn-hero-go { margin-left: auto; color: var(--d-c) !important; font-weight: 800; text-decoration: none !important; }
+.fn-sec { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap; }
+.fn-sec h3 { font: 800 18px Inter, sans-serif; margin: 0; padding: 0; color: var(--d-t); } .fn-sec > span { color: var(--d-d); font-size: 12.5px; }
+.fn-sec a { margin-left: auto; color: var(--d-c) !important; font-weight: 800; font-size: 13px; text-decoration: none !important; }
+.fn-dn, .fn-bp { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); box-shadow: var(--d-kart-ena); padding: 2px 6px; }
+.fn-dn-r { display: flex; gap: 12px; align-items: center; padding: 12px 8px; }
+.fn-dn-r + .fn-dn-r { border-top: 1px solid var(--d-b2); }
+.fn-dn-r .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.fn-dn-r .dot.r { background: var(--d-sark); } .fn-dn-r .dot.a { background: var(--d-dzelt); } .fn-dn-r .dot.g { background: var(--d-zals); } .fn-dn-r .dot.c { background: var(--d-c); }
+.fn-dn-r .lg { flex: none; width: 96px; font: 800 10px Inter, sans-serif; padding: 3px 6px; border-radius: 7px; background: var(--d-flise); color: var(--d-d);
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-dn-r .tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--d-t); } .fn-dn-r .tx b { font-weight: 700; }
+.fn-dn-r .tx p { margin: 3px 0 0; color: var(--d-d); font-size: 12px; line-height: 1.45; }
+.fn-dn-r .tx small { color: var(--d-d); }
+.st-key-fn_dn_vairak details { border: 0 !important; background: transparent !important; } .st-key-fn_dn_vairak summary { color: var(--d-c) !important; font-weight: 800; }
+.fn-bp-r { display: flex; align-items: center; gap: 11px; padding: 10px 8px; }
+.fn-bp-r + .fn-bp-r { border-top: 1px solid var(--d-b2); }
+.fn-bp-r img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; }
+.fn-bp-r .tx { flex: 1; min-width: 0; } .fn-bp-r .tx b { font-size: 14px; } .fn-bp-r .tx small { display: block; font-size: 11.5px; color: var(--d-d); }
+.fn-bp-r .v { text-align: right; font: 800 16px Inter, sans-serif; color: var(--d-zals); white-space: nowrap; }
+.fn-bp-r .v small { display: block; font: 600 10.5px Inter, sans-serif; color: var(--d-d); max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .06em; padding: 4px 8px; border-radius: 7px; text-decoration: none !important;
+  color: var(--d-c) !important; border: 1px solid color-mix(in srgb, var(--d-c) 45%, transparent); }
+.fn-ov-pogas { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.fn-ov-pogas a { border: 1px solid var(--d-b); border-radius: 12px; padding: 9px 14px; font-weight: 700; font-size: 13px; color: var(--d-t) !important;
+  background: var(--d-kart); text-decoration: none !important; }
+.fn-ov-pogas a:hover { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
+@media (max-width: 640px) {
+  .fn-dn-r { flex-wrap: wrap; padding: 11px 4px; gap: 6px 10px; } .fn-dn-r .lg { width: auto; max-width: 160px; }
+  .fn-dn-r .tx { flex: 1 1 100%; order: 3; } .fn-dn-r a.fn-td-go { order: 4; margin-left: 0; } a.fn-hero-go { margin-left: 0; }
+  .fn-bp-r .v small { max-width: 120px; }
+}
+/* pārsaukšanas formas pogas (tumšajā motīvā "Use original" bija balta) */
+.st-key-fn_lsw_menu [data-testid="stBaseButton-secondaryFormSubmit"] { background: var(--d-flise) !important; color: var(--d-t) !important;
+  border: 1px solid var(--d-b) !important; }
 @media (max-width: 640px) {      /* telefonā – apakšējā lapa */
   .st-key-fn_lsw { width: 100%; } .fn-lsw-k { min-width: 0; }
   [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important;
