@@ -312,9 +312,11 @@ def fan_saglabat(**kw):
 # Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
 FAN_PLATFORMAS = {"espn": "ESPN", "fantrax": "Fantrax", "yahoo": "Yahoo"}      # (v1.1.134) automātiski ielādējamas līgas
 FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat", "manual_ts",
-                  "lnos", "knos", "orig_l", "orig_k", "krasa")    # (v1.1.142) lnos / knos – paša dotie nosaukumi; orig_l / orig_k – platformas nosaukumi
+                  "lnos", "knos", "orig_l", "orig_k", "krasa",
+                  "adds_ned", "gs_min")    # (v1.1.156) papildinājumi nedēļā, vārtsargu startu minimums; (v1.1.142) lnos / knos – paša dotie nosaukumi; orig_l / orig_k – platformas nosaukumi
 FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
-                   "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv")
+                   "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv",
+                   "fan_adds_ned", "fan_gs_min")
 
 
 def _fan_kopija(x):
@@ -2029,6 +2031,31 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
 .fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { display: block; margin-top: 3px; color: var(--d-d); font-size: 12px; line-height: 1.4; } .fn-bm .tx b { line-height: 1.35; }
 .fn-bm a.fn-try { flex: none; }
+/* (v1.1.156) Best moves: uzvaras iespēja, kategoriju čipi, atlikušie papildinājumi, waivers; tabulā – forma, periods, vārtsarga statuss */
+.fn-bm .v i { display: block; font: 700 10px Inter, sans-serif; color: var(--d-d); font-style: normal; margin-top: 2px; white-space: nowrap; }
+.fn-kc { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.fn-kc i { font: 800 11px Inter, sans-serif; font-style: normal; padding: 3px 7px; border-radius: 6px; background: rgba(52,211,153,.13); color: #34d399; }
+.fn-kc i.m { background: rgba(248,113,113,.13); color: #f87171; }
+html.gaiss .fn-kc i { color: #047857; } html.gaiss .fn-kc i.m { color: #b91c1c; }
+.fn-wv { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .05em; padding: 3px 6px; border-radius: 5px; background: rgba(251,191,36,.16); color: #fbbf24; vertical-align: 2px; white-space: nowrap; }
+html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
+.fn-ti b small { font-weight: 500; }
+.fn-sec.fn-bmh { margin-top: 20px !important; }
+.fn-bmh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fn-al { font-size: 12px; font-weight: 700; color: var(--d-d); white-space: nowrap; } .fn-al b { color: var(--d-t); }
+.fn-al u { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: rgba(148,163,184,.3); text-decoration: none; }
+.fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: #f87171; }
+.fn-nd { font-size: 12px; color: var(--d-d); line-height: 1.5; margin-top: 2px; }
+.fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: #f87171; background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: #f87171; }
+html.gaiss .fn-mc-c.rr, html.gaiss .fn-mc-c.rr b { color: #b91c1c; }
+.fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: #34d399; }
+.fn-fo.h { background: rgba(251,146,60,.16); color: #fb923c; } .fn-fo.c { background: rgba(96,165,250,.16); color: #60a5fa; } .fn-fo.m { background: rgba(148,163,184,.16); color: var(--d-d); }
+html.gaiss .fn-fo { color: #047857; } html.gaiss .fn-fo.h { color: #c2410c; } html.gaiss .fn-fo.c { color: #1d4ed8; } html.gaiss .fn-fo.m { color: #475569; }
+.fn-per { display: block; font: 800 9px Inter, sans-serif; letter-spacing: .05em; color: var(--d-c); white-space: nowrap; margin-top: 2px; }
+.fn-ro.ok { background: rgba(52,211,153,.16); color: #34d399; } html.gaiss .fn-ro.ok { color: #047857; }
+.fn-ro.lk { background: transparent; border: 1px dashed rgba(251,191,36,.7); color: #fbbf24; padding: 2px 5px; } html.gaiss .fn-ro.lk { color: #b45309; border-color: rgba(180,83,9,.6); }
+.fn-ro sup { font-size: 8px; font-weight: 800; color: #fbbf24; margin-left: 2px; line-height: 0; } html.gaiss .fn-ro sup { color: #b45309; }
+.fn-lig { white-space: nowrap; }
 html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k2, var(--k)) 10%, #fff) 80%) !important; }
 .st-key-fn_lsw:hover .fn-lsw-k.fn-kk { filter: brightness(1.08); }
 /* (v1.1.151) My team: H2 josla, P3 mačs, C1 kategorijas, L3 labā kolonna */
@@ -2096,6 +2123,7 @@ html.gaiss .fn-mc-c.y { color: #b45309; }
 .fn-tug .p { font: 800 13px Inter, sans-serif; text-align: right; } .fn-tug .p.g { color: #34d399; } .fn-tug .p.r { color: #f87171; } .fn-tug .p.y { color: #fbbf24; }
 html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b45309; }
 .fn-tug-h { font: 800 10.5px Inter, sans-serif !important; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); border: 0; margin-top: 6px; }
+.fn-tug-h .p { font: inherit !important; } .fn-tug-h > div { white-space: nowrap; }
 .fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-testid="stHorizontalBlock"]:has(.fn-side) { align-items: flex-start; }
 /* (v1.1.153) labā kolonna ritinās kopā ar lapu; kad tās beigas redzamas, paliek uz vietas (pielīp pie ekrāna apakšas) – bez savas ritjoslas */
@@ -2116,7 +2144,7 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
   [data-testid="stColumn"]:has(.fn-side) { position: static; min-height: 0; }
   .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
   .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp b { font-size: 13.5px; }
-  .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; }
+  .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; } .fn-tug-h { font-size: 8.5px !important; letter-spacing: .02em; }
 }
 
 .fn-lsw-kr { flex: none; width: 5px; height: 34px; border-radius: 4px; background: linear-gradient(var(--k), var(--k2, var(--k))); }
