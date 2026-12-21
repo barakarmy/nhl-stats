@@ -33,19 +33,31 @@ def fan_espn_sezona():
         return d.year + (1 if d.month >= 8 else 0)
 
 
-@st.cache_data(show_spinner=False, ttl=600)
+FAN_ESPN_TTL = 120          # (v1.1.142) sekundes: ESPN sastāvs kešatmiņā max 2 min (agrāk 10 min); poga "Refresh" – uzreiz
+
+
+@st.cache_data(show_spinner=False, ttl=FAN_ESPN_TTL)
 def fan_espn_liga(liga_id, sezona):
-    """Nolasa publisku ESPN līgu. Atgriež {"nos", "komandas": [{"id", "nos", "abbr", "sastavs": [...]}], "vietas", "pts", "gpts"} vai {"kluda": ...}."""
+    """Nolasa publisku ESPN līgu. Atgriež {"nos", "komandas": [{"id", "nos", "abbr", "sastavs": [...]}], "vietas", "pts", "gpts"} vai {"kluda": ...}.
+    (v1.1.142) + "ielade" (UTC laiks, kad dati nolasīti), komandām "rek" (uzvaras, zaudējumi, neizšķirti) un "vieta" (vieta līgā)."""
     import requests
-    parauga = os.environ.get("NHL_ESPN_PARAUGS")              # tikai testiem: JSON fails ESPN atbildes vietā
+    parauga = os.environ.get("NHL_ESPN_PARAUGS")              # tikai testiem: JSON fails (vai mape ar <liga_id>.json) ESPN atbildes vietā
     try:
         if parauga:
+            if os.path.isdir(parauga):
+                parauga = os.path.join(parauga, f"{int(liga_id)}.json")
+                if not os.path.exists(parauga):
+                    return {"kluda": "notfound"}
             with open(parauga, encoding="utf-8") as f:
                 d = json.load(f)
         else:
-            r = requests.get(f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{int(sezona)}/segments/0/leagues/{int(liga_id)}",
-                             params=[("view", "mTeam"), ("view", "mRoster"), ("view", "mSettings"), ("view", "mMatchupScore")],   # (v1.1.131) + mači
-                             headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"}, timeout=15)
+            url = f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{int(sezona)}/segments/0/leagues/{int(liga_id)}"
+            prm = [("view", "mTeam"), ("view", "mRoster"), ("view", "mSettings"), ("view", "mMatchupScore")]   # (v1.1.131) + mači
+            hdr = {"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Cache-Control": "no-cache", "Pragma": "no-cache"}
+            # (v1.1.142) papildu parametrs ar laiku – lai starpniekserveri (CDN) neatgriež vecu sastāvu pēc izmaiņām ESPN
+            r = requests.get(url, params=prm + [("_", str(int(time.time())))], headers=hdr, timeout=15)
+            if r.status_code == 400:                          # ja ESPN nepieņem papildu parametru – bez tā
+                r = requests.get(url, params=prm, headers=hdr, timeout=15)
             if r.status_code in (401, 403):
                 return {"kluda": "private"}
             if r.status_code == 404:
@@ -92,7 +104,11 @@ def fan_espn_liga(liga_id, sezona):
             sast.append({"ext_id": eid, "espn_id": eid, "vards": pl.get("fullName", ""),
                          "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
                          "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or ""})
-        kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast})
+        ov = ((t.get("record") or {}).get("overall") or {})                  # (v1.1.142) bilance un vieta līgā
+        rek = (int(ov.get("wins") or 0), int(ov.get("losses") or 0), int(ov.get("ties") or 0)) if ov else None
+        vt = t.get("playoffSeed") or t.get("rankCalculatedFinal") or t.get("currentProjectedRank")
+        kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast, "rek": rek,
+                    "vieta": int(vt) if vt else None})
     if not kom:
         return {"kluda": "empty"}
     if (tips and "POINT" not in tips.upper()) or not any(v for v in list(pts.values()) + list(gpts.values())):
@@ -115,7 +131,7 @@ def fan_espn_liga(liga_id, sezona):
             maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": float(x_.get("totalPoints") or 0),
                                                            "pret_pts": float(y_.get("totalPoints") or 0), "kat": _kst(x_), "pret_kat": _kst(y_)}
     macu_per = int((d.get("status") or {}).get("currentMatchupPeriod") or 0)
-    return {"platforma": "espn", "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
+    return {"platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
             "maci": maci, "macu_per": macu_per, "kat": kat, "nezin_k": nezin_k}
 
 
