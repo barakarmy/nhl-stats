@@ -1,7 +1,8 @@
 """
 koeficienti.py – NHL koeficienti no The Odds API (the-odds-api.com) → sezonas/koeficienti.csv
 
-Palaiž darbplūsma "NHL Odds" 3 reizes dienā (~09:00, ~16:30, ~23:00 Rīgā). API atslēga – GitHub noslēpums ODDS_API_KEY
+Palaiž darbplūsma "NHL Odds" 4 reizes dienā caur cron-job.org (Rīgas laikā 09:10, 17:20, 23:40, 03:40; 21.12.2026).
+Nakts ielādes (23:40, 03:40) ar --speles-stundas=4: ja tuvāko 4 h laikā nesākas neviena spēle, API netiek izsaukts (kredīti netiek tērēti). API atslēga – GitHub noslēpums ODDS_API_KEY
 (vide: ODDS_API_KEY); kodā un žurnālos tā netiek rādīta.
 
 Viena ielāde = 1 pieprasījums: ES reģions, tirgi h2h + spreads + totals = 3 kredīti (bezmaksas plānā 500 mēnesī).
@@ -45,7 +46,7 @@ VARTSARGI = os.path.join(MAPE, "vartsargi_sakuma.csv")
 VARTSARGU_LOGS_H = 4             # papildu ielāde tikai spēlēm, kas sākas tuvāko 4 h laikā
 MAX_PAPILDU_DIENA = 2            # papildu ielādes dienā (katra = 3 kredīti)
 KREDITI_IELADE = 3
-PARASTAS_DIENA = 3               # parastās ielādes dienā (odds.yml)
+PARASTAS_DIENA = 4               # parastās ielādes dienā (odds.yml caur cron-job.org; 21.12.2026: 3 → 4)
 KREDITU_REZERVE = 15
 VARTSARGI_ZINAMI = ("Confirmed", "Expected")
 URL = "https://api.the-odds-api.com/v4/sports/icehockey_nhl/odds"
@@ -273,6 +274,14 @@ def vajag_papildu(tagad):
 
 def main():
     papildu = "--ja-vajag" in sys.argv
+    # (21.12.2026) --speles-stundas=N: ielādēt tikai, ja kāda kalendāra spēle sākas tuvāko N stundu laikā (nakts ielādēm)
+    st_h = next((float(a.split("=", 1)[1]) for a in sys.argv if a.startswith("--speles-stundas=") and a.split("=", 1)[1]), None)
+    if st_h:
+        tagad0 = datetime.now(timezone.utc)
+        if not any(tagad0 < t <= tagad0 + timedelta(hours=st_h) for _, _, _, t in kalendara_speles(tagad0)):
+            print(f"Tuvāko {st_h:g} h laikā nesākas neviena spēle – koeficienti netiek ielādēti (kredīti netiek tērēti).")
+            _gh_output(False)
+            return 0
     if papildu:
         ok, iemesls = vajag_papildu(datetime.now(timezone.utc))
         print(f"Papildu ielāde: {'jā' if ok else 'nē'} – {iemesls}")
