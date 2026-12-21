@@ -64,6 +64,34 @@ def _koef(x, bk, tirgus, izn, lin=None):
     return float(y["koef"].iloc[0]) if bk else float(y["koef"].max())
 
 
+def _tiesnesi(gid):
+    """Paziņotie galvenie tiesneši spēlei (sezonas/tiesnesi_planotie.csv) – Telegram ziņai."""
+    c = os.path.join(BASE, "sezonas", "tiesnesi_planotie.csv")
+    try:
+        t = pd.read_csv(c, encoding="utf-8-sig")
+        t = t[(pd.to_numeric(t["game_id"], errors="coerce") == int(gid)) & (t["loma"].astype(str).str.lower() == "referee")]
+        return [str(v) for v in t["vards"].dropna().unique()]
+    except Exception:                                     # noqa: BLE001
+        return []
+
+
+def _telegram_rinda(apskati):
+    """(21.12.2026) Jaunajiem picks sagatavo Telegram ziņas (telegram_picks.py --sutit tās nosūta pēc saglabāšanas GitHub)."""
+    if not picks.JAUNIE:
+        return
+    try:
+        import telegram_picks
+        zinas = []
+        for r in picks.JAUNIE:
+            info = dict(apskati.get(int(r["game_id"])) or {})
+            info["tiesnesi"] = _tiesnesi(r["game_id"])
+            zinas.append(telegram_picks.veidot_zinu(r, info))
+        telegram_picks.pievienot_rindai(zinas)
+        print(f"Telegram: {len(zinas)} ziņas rindā.")
+    except Exception as e_:                               # noqa: BLE001
+        print(f"Telegram ziņas netika sagatavotas: {e_}")
+
+
 def main(pec_vartsargiem=False):
     koef, meta = da.ielasit_koeficientus()
     if koef is None:
@@ -98,7 +126,7 @@ def main(pec_vartsargiem=False):
     kal["sakums_utc"] = pd.to_datetime(kal["sakuma_laiks_utc"], utc=True)
     pazimes = atputas_pazimes(g, kal, tagad)
     ielade = (meta or {}).get("ielade") or tagad.strftime("%Y-%m-%dT%H:%M:%SZ")
-    rindas, pick_kand = [], []
+    rindas, pick_kand, apskati = [], [], {}
     for gid, x in koef.groupby("game_id"):
         home, away = x["majas"].iloc[0], x["viesi"].iloc[0]
         f = pazimes.loc[int(gid)] if int(gid) in pazimes.index else None
@@ -114,6 +142,12 @@ def main(pec_vartsargiem=False):
         tot = x[(x["tirgus"] == "tot") & (x["bukmeikers"] == "pinnacle")]
         lin = float(tot["linija"].mode().iloc[0]) if not tot.empty else np.nan
         over_m = modelis.pilnas_speles_over(pr, lin) if not np.isnan(lin) else None
+        apskati[int(gid)] = {                             # (21.12.2026) spēles apskats Telegram ziņai
+            "lh": float(pr["lh"]), "la": float(pr["la"]), "x12": {k: float(v) for k, v in pr["1x2"].items()},
+            "ml": {k: float(v) for k, v in pr["ar_ot"].items()}, "ticamiba": pr["ticamiba"],
+            "tot_linija": None if np.isnan(lin) else float(lin), "over": None if over_m is None else float(over_m),
+            "vartsargi": [(away, max(vs_a, key=lambda z: z[2])[1] if vs_a else "", st_a), (home, max(vs_h, key=lambda z: z[2])[1] if vs_h else "", st_h)],
+        }
         try:                                              # Picks: visas izvēles ar šīs ielādes koeficientiem
             spele = {"game_id": int(gid), "sakums_utc": x["sakums_utc"].iloc[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "majas": home, "viesi": away,
                      "ticamiba": pr["ticamiba"], "vartsargi": (st_h, st_a)}
@@ -144,6 +178,7 @@ def main(pec_vartsargiem=False):
             tagad_txt = tagad.strftime("%Y-%m-%dT%H:%M:%SZ")
             n, kopa = picks.atjaunot_arhivu(picks.atlasit(pick_kand), [], tagad_txt, tagad=tagad, avots="vārtsargi")
             print(f"Picks pēc vārtsargiem (koeficienti {ielade}): {len(pick_kand)} izvēles novērtētas, +{n} jauni picks (vēsturē kopā {kopa}).")
+            _telegram_rinda(apskati)
         except Exception as e_:                           # noqa: BLE001
             print(f"Picks netika saglabāti: {e_}")
         return 0
@@ -156,6 +191,7 @@ def main(pec_vartsargiem=False):
     try:
         n, kopa = picks.atjaunot_arhivu(picks.atlasit(pick_kand), pick_kand, ielade, tagad=tagad)
         print(f"Picks: {len(pick_kand)} izvēles novērtētas, +{n} jauni picks (vēsturē kopā {kopa}).")
+        _telegram_rinda(apskati)
     except Exception as e_:                               # noqa: BLE001
         print(f"Picks netika saglabāti: {e_}")
     return 0
