@@ -1,8 +1,8 @@
 # NHL Odds: koeficienti no The Odds API (the-odds-api.com) → sezonas/koeficienti.csv (+ _meta.json, _arhivs.csv)
 # (21.12.2026) Palaiž TIKAI cron-job.org (Europe/Riga, workflow_dispatch) – GitHub grafiks noņemts, jo tas kavēja par 1–3 h,
 # un dubulta palaišana tērētu kredītus:
-#   09:10  rīta līnija (pēc ikdienas datiem)                       – body: {"ref":"main"}
-#   17:20  pirms brīvdienu dienas spēlēm, pirmās ziņas par vārtsargiem – body: {"ref":"main"}
+#   09:15  rīta līnija (pēc ikdienas datiem)                       – body: {"ref":"main"}
+#   17:15  pirms brīvdienu dienas spēlēm, pirmās ziņas par vārtsargiem – body: {"ref":"main"}
 #   23:40  ~noslēgums spēlēm 00:00–02:00                            – body: {"ref":"main","inputs":{"speles_stundas":"4"}}
 #   03:40  ~noslēgums rietumu krasta spēlēm 04:00–05:30            – body: {"ref":"main","inputs":{"speles_stundas":"4"}}
 # Ar speles_stundas ielāde notiek tikai, ja tuvāko N stundu laikā sākas kāda spēle (citādi kredīti netiek tērēti).
@@ -71,3 +71,11 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+
+      # (21.12.2026) jaunie picks → Telegram (tikai pēc veiksmīgas saglabāšanas GitHub, lai katrs pick tiktu nosūtīts vienreiz)
+      - name: Send new picks to Telegram
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python telegram_picks.py --sutit
