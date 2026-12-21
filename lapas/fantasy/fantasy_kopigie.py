@@ -1973,7 +1973,7 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 .fn-sl.w { background: rgba(248,113,113,.2); color: #f87171; } .fn-sl.t { background: rgba(34,211,238,.14); color: #22d3ee; }
 .fn-tb tr.fn-hl td { background: rgba(248,113,113,.07) !important; } html.gaiss .fn-tb tr.fn-hl td { background: rgba(220,38,38,.06) !important; }
 .fn-tb tr.fn-tr-t td { background: rgba(34,211,238,.06) !important; }
-.fn-tb td.sd, .fn-tb th.sd { background: rgba(34,211,238,.06); }
+.fn-tb td.sd { background: rgba(34,211,238,.06); } .fn-tb th.sd { background: linear-gradient(rgba(34,211,238,.08), rgba(34,211,238,.08)), var(--d-galva) !important; }
 .fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
 .fn-bm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b); margin-bottom: 8px; }
 .fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 52px; } html.gaiss .fn-bm .v { color: #059669; }
