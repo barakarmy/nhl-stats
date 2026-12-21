@@ -38,8 +38,16 @@ def lapa_fan_tirgus():
     def dif(r, krasa):
         return f'<span class="fn-pl {krasa}" style="font-size:13px">{r["dif"]:+.1f}</span>'
 
+    mani, aizn = fan_mani_ids(), fan_ligas_aiznemtie()                 # (v1.1.159) kurš ir tavs, kurš – brīvs tavā līgā
+
+    def vards(r):
+        h = fan_speletajs_suna(r, "trade-targets", ar_rost=False)
+        p_ = int(r["player_id"])
+        z = '<span class="fn-sgz tavs">yours</span>' if p_ in mani else ('<span class="fn-sgz fa">FA</span>' if aizn is not None and p_ not in aizn else "")
+        return h.replace("</small>", f" {z}</small>", 1) if z else h
+
     def kol(krasa):
-        return [("Player", lambda r: fan_speletajs_suna(r, "trade-targets", ar_rost=False), "l"),
+        return [("Player", vards, "l"),
                 ("Rost %", lambda r: fan_sk(r["rostered"], "{:.0f}"), ""),
                 ("G − xG", lambda r: dif(r, krasa), ""),
                 ("Goals", lambda r: fan_sk(r[f"{per}_g"], "{:.0f}"), "b"),
@@ -58,4 +66,5 @@ def lapa_fan_tirgus():
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)}, all situations. xG – expected goals from the player\'s own shots '
                 f'(ixG); G − xG below zero = fewer goals than his chances deserve. Sh % – goals / shots on goal (league {liga_sh:.1f}%). '
                 'PDO – 5v5 on-ice shooting % + save % (average ≈ 100; far above = lucky, far below = unlucky). Only players rostered in at least '
-                f'{min_rost}% of ESPN leagues – the ones you can actually trade for.</div>', unsafe_allow_html=True)
+                f'{min_rost}% of ESPN leagues – the ones you can actually trade for. '
+                + ("<b>yours</b> – on your roster, <b>FA</b> – free in your league: pick him up instead of trading. " if aizn is not None else "") + '</div>', unsafe_allow_html=True)
