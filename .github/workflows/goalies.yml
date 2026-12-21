@@ -97,3 +97,11 @@ jobs:
             sleep $((i * 10))
           done
           exit 1
+
+      # (21.12.2026) jaunie picks → Telegram (tikai pēc veiksmīgas saglabāšanas GitHub, lai katrs pick tiktu nosūtīts vienreiz)
+      - name: Send new picks to Telegram
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python telegram_picks.py --sutit
