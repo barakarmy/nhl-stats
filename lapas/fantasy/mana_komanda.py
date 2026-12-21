@@ -683,9 +683,9 @@ def fan_iestatisana(atverts=False):
             fan_mekl_lauks("fan_man_sar", "Add players – type a name or a team (e.g. rangers)", virsraksts="Your players")
             fan_ielimet("fan_man_sar", "your team")                                 # (v1.1.135) no iekopēta lapas teksta
             if fan_vairakas_ligas():                                               # (v1.1.132) nosaukums līgu sarakstam
-                st.text_input("League name (optional)", value=ie.get("nos_l") or "", key="fan_liga_nos", max_chars=40,
+                st.text_input("League name (optional)", value=ie.get("nos_l") or "", key="fan_liga_nos", max_chars=FAN_NOS_MAX,
                               placeholder="e.g. Yahoo – Friends league", on_change=lambda: fan_saglabat(
-                                  nos_l=str(st.session_state.get("fan_liga_nos") or "").strip()[:40]))
+                                  nos_l=str(st.session_state.get("fan_liga_nos") or "").strip()[:FAN_NOS_MAX]))
             if ie.get("avots") == "espn":
                 st.markdown('<div class="fn-pop">Your ESPN league is connected – adding players here switches the team to this hand-entered roster.</div>',
                             unsafe_allow_html=True)
@@ -1436,7 +1436,7 @@ def _fan_ligas_kopsavilkums(k, sn):
         if ms is None:
             o["darbi"].append((1, "a", "Setup", "✎", f"Finish setting up {e(l_)}", "Pick your team or add your players",
                                _fan_nav_saite("my-team", "Set up ›", **lg_)))
-            o["rinda"] = '<span class="s dim">–</span>'
+            o["rinda"] = '<span class="s dim">–</span><small>team not set up yet</small>'
             return o
         rindas, vietas, _a = ms
         rez = fan_optimizet(rindas, vietas, 0)
@@ -1464,16 +1464,18 @@ def _fan_ligas_kopsavilkums(k, sn):
                 mk, pk = md["kat_rez"]
                 w_, lz, nz = fan_kat_wlt(mk, pk)
                 o["rinda"] = (f'<span class="s">{w_} – {lz} – {nz}</span><span class="w {"g" if w_ > lz else ("r" if lz > w_ else "a")}">'
-                              f'{"leading" if w_ > lz else ("trailing" if lz > w_ else "tied")} · {w_} of {w_ + lz + nz} cats</span>')
+                              f'{"leading" if w_ > lz else ("trailing" if lz > w_ else "tied")}</span>'
+                              f'<small>categories won – lost – tied so far ({w_ + lz + nz})</small>')
                 atp = [FAN_KAT.get(c, c) for c in mk if c in pk and ((mk[c] > pk[c]) if c == "gaa" else (mk[c] < pk[c]))]
                 if atp:
                     o["darbi"].append((3, "a", "Categories", "▲", f'Trailing in {len(atp)} categor{"y" if len(atp) == 1 else "ies"}: {e(", ".join(atp[:5]))}',
                                        f'{e(l_)} · vs {e(md["pret_nos"])} – add players who help there', _fan_nav_saite("my-team", "Matchup ›", **lg_)))
             elif not (fan_kategorijas() and not md.get("espn")):
                 py, po, pp, ry, ro = _fan_maca_varb(md, rez, vietas)
-                now = f'<small>now {ry:.1f} – {ro:.1f}</small>' if md["rez"] else '<small>projected</small>'
-                o["rinda"] = (f'<span class="s">{py:.1f} – {po:.1f}</span>{now}<span class="w {"g" if pp >= 60 else ("r" if pp < 40 else "a")}">'
-                              f'Win {pp}%</span>')
+                now = (f'<small>projected final · now {ry:.1f} – {ro:.1f}</small>' if md["rez"] and (ry or ro)
+                       else '<small>projected final score</small>')
+                o["rinda"] = (f'<span class="s">{py:.1f} – {po:.1f}</span><span class="w {"g" if pp >= 60 else ("r" if pp < 40 else "a")}">'
+                              f'Win {pp}%</span>{now}')
                 if pp < 40:
                     o["darbi"].append((2, "a", "This week", "⚑", f'Behind in your matchup – {pp}% win chance',
                                        f'{e(l_)} · {py:.1f} vs {po:.1f} projected vs {e(md["pret_nos"])} – fill every open slot',
@@ -1556,12 +1558,21 @@ def fan_visas_ligas_bloks():
     darbi.sort(key=lambda x: (x[0], x[1]))
     c1, c2 = st.columns([1.55, 1], gap="medium")
     with c1, st.container(key="fn_td"):
-        opc = ["All leagues"] + [o["nos"] for o in kop] if len(kop) > 1 else []
+        sais = lambda t_: t_ if len(t_) <= 20 else t_[:19].rstrip() + "…"        # noqa: E731  (filtra pogās – īsi)
+        for n_, o in enumerate(kop):
+            o["fil"] = sais(o["nos"])
+            if any(o2.get("fil") == o["fil"] for o2 in kop[:n_]):
+                o["fil"] = f'{o["fil"]} ({n_ + 1})'
+        opc = ["All leagues"] + [o["fil"] for o in kop] if len(kop) > 1 else []
         with st.container(horizontal=True, vertical_alignment="center", key="fn_td_h"):
             st.markdown(f'<div class="fn-td-v">To do <span>{len(darbi)}</span></div>', unsafe_allow_html=True)
-            fil = izvele("", opc, default="All leagues", key="fan_td_fil") if opc else "All leagues"
+            if len(opc) > 4:                       # (v1.1.143) daudz līgu – izvēlne (segmentu pogas aizņemtu vairākas rindas)
+                with st.container(key="fn_td_sel"):
+                    fil = st.selectbox("League", opc, key="fan_td_fil_s", label_visibility="collapsed")
+            else:
+                fil = izvele("", opc, default="All leagues", key="fan_td_fil") if opc else "All leagues"
         if fil != "All leagues":
-            kf = next((o["k"] for o in kop if o["nos"] == fil), None)
+            kf = next((o["k"] for o in kop if o["fil"] == fil), None)
             darbi = [x for x in darbi if x[1] in (kf, -1)]
         rr = "".join(f'<div class="fn-td-r"><div class="ic {c_}">{ic}</div><div class="tx"><span class="pr {c_}">{e(w_)}</span><b>{t_}</b><p>{s_}</p></div>{g_}</div>'
                      for _p, _k, c_, w_, ic, t_, s_, g_ in darbi)
