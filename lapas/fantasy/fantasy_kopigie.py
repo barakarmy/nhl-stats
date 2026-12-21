@@ -1324,7 +1324,7 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True, v
     return "".join(out) or '<span class="fn-tuks">–</span>'
 
 
-def fan_tabula(rindas, kolonnas, klase=""):
+def fan_tabula(rindas, kolonnas, klase="", rklase=None):
     """Vienkārša HTML tabula: kolonnas = [(virsraksts, funkcija(rinda) → HTML, klase)]; pirmā kolonna pielīp pie kreisās malas."""
     e = _html.escape
     gal = "".join(fan_th(v, f'{c}{" c0" if i == 0 else ""}') for i, (v, _f, c) in enumerate(kolonnas))
@@ -1334,7 +1334,7 @@ def fan_tabula(rindas, kolonnas, klase=""):
 
     def rinda(r, kl=""):
         return (f'<tr{kl}>' + "".join(f'<td class="{c}{" c0" if i == 0 else ""}">{f(r)}</td>' for i, (_v, f, c) in enumerate(kolonnas)) + "</tr>")
-    rr = "".join(rinda(r) for r in redz)
+    rr = "".join(rinda(r, (f' class="{rklase(r)}"' if rklase and rklase(r) else "")) for r in redz)     # (v1.1.149) rindas klase
     if free_:                                      # izplūdušas ir to pašu redzamo rindu kopijas – slēgtie dati HTML nenonāk
         rr += "".join(rinda(r, ' class="fn-blur" aria-hidden="true"') for r in redz)
     h = fan_tabulas_ietvars(f'<thead><tr>{gal}</tr></thead><tbody>{rr}</tbody>', klase)
@@ -1953,11 +1953,32 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 /* (v1.1.147) līgas krāsa: tonis + stūru akcenti (augšā pa labi, apakšā pa kreisi) */
 .fn-kk { position: relative; overflow: hidden; border: 0 !important;
   background: linear-gradient(135deg, color-mix(in srgb, var(--k) 24%, var(--d-kart)), color-mix(in srgb, var(--k) 6%, var(--d-kart)) 70%) !important; }
-.fn-kk::before, .fn-kk::after { content: ""; position: absolute; width: 36%; height: 52%; pointer-events: none; border-radius: inherit; }
-.fn-kk::before { top: 0; right: 0; border-top: 2px solid var(--k); border-right: 2px solid var(--k);
-  -webkit-mask: linear-gradient(225deg, #000 25%, transparent 65%); mask: linear-gradient(225deg, #000 25%, transparent 65%); }
-.fn-kk::after { bottom: 0; left: 0; border-bottom: 2px solid var(--k); border-left: 2px solid var(--k);
-  -webkit-mask: linear-gradient(45deg, #000 25%, transparent 65%); mask: linear-gradient(45deg, #000 25%, transparent 65%); }
+.fn-kk::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; border: 2px solid var(--k);
+  -webkit-mask: linear-gradient(#000 0 0) top right / min(120px, 40%) min(34px, 48%) no-repeat, linear-gradient(#000 0 0) bottom left / min(120px, 40%) min(34px, 48%) no-repeat;
+  mask: linear-gradient(#000 0 0) top right / min(120px, 40%) min(34px, 48%) no-repeat, linear-gradient(#000 0 0) bottom left / min(120px, 40%) min(34px, 48%) no-repeat; }
+.fn-kk::after { content: none; display: none; }
+/* (v1.1.149) My team: rīkjosla, mačs vienā kartītē, sastāva ESPN vieta, Best moves */
+[class*="st-key-fn_mt_tb"] { flex-wrap: wrap !important; row-gap: 8px !important; margin: -14px 0 2px !important; }
+[class*="st-key-fn_try_p"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; border-radius: 18px !important; box-shadow: var(--d-kart-ena); }
+[class*="st-key-fn_mt_tb"] > div { width: auto !important; flex: none !important; }
+[class*="st-key-fn_mt_tb"] [class*="st-key-pg_fan_k_ned"] .pg-lab { display: none; }
+.fn-mt-st { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 40px; }
+.fn-mt-st .fn-sz { font-size: 11.5px; padding: 3px 9px; }
+.fn-iest-st .fn-iest-vecs { margin: 0 0 8px; }
+.fn-mc.fn-mc1 .fn-mc-sc { margin-top: 14px; border-top: 1px solid var(--d-b); padding-top: 4px; }
+.fn-mc-t2 th.l { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; }
+.fn-try-v { font-weight: 800; font-size: 15px; margin-bottom: 2px; } .fn-try-v span { font-size: 11px; color: #22d3ee; background: rgba(34,211,238,.12); padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
+.fn-sl { display: inline-block; font: 800 10px Inter, sans-serif; padding: 2px 6px; border-radius: 5px; background: var(--d-flise); color: var(--d-d); letter-spacing: .03em; }
+.fn-sl.bn { background: rgba(148,163,184,.14); } .fn-sl.ir { background: rgba(248,113,113,.10); color: #f87171; }
+.fn-sl.w { background: rgba(248,113,113,.2); color: #f87171; } .fn-sl.t { background: rgba(34,211,238,.14); color: #22d3ee; }
+.fn-tb tr.fn-hl td { background: rgba(248,113,113,.07) !important; } html.gaiss .fn-tb tr.fn-hl td { background: rgba(220,38,38,.06) !important; }
+.fn-tb tr.fn-tr-t td { background: rgba(34,211,238,.06) !important; }
+.fn-tb td.sd, .fn-tb th.sd { background: rgba(34,211,238,.06); }
+.fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
+.fn-bm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b); margin-bottom: 8px; }
+.fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 52px; } html.gaiss .fn-bm .v { color: #059669; }
+.fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { color: var(--d-d); font-size: 12px; }
+.fn-bm a.fn-try { flex: none; }
 html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k) 5%, #fff) 70%) !important; }
 .st-key-fn_lsw:hover .fn-lsw-k.fn-kk { filter: brightness(1.08); }
 .fn-lsw-kr { flex: none; width: 5px; height: 34px; border-radius: 4px; background: var(--k); }
@@ -2012,7 +2033,7 @@ html.gaiss .fn-gb .w { background: color-mix(in srgb, var(--k) 25%, #fff); color
 .fn-tl::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--d-b); }
 .fn-tl .tg { position: relative; margin: 14px 0 6px; font: 800 11px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--p); }
 .fn-tl .tg::before { content: ""; position: absolute; left: -21px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--p); }
-.fn-ti { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--d-kart); border: 1px solid var(--d-b2); }
+.fn-ti { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b2); }
 .fn-ti .ch { flex: none; font: 800 10.5px Inter, sans-serif; padding: 3px 9px; border-radius: 20px; color: #081028; background: var(--k); max-width: 160px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-ti .tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--d-t); } .fn-ti .tx b { font-weight: 700; }
