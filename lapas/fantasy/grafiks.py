@@ -5,8 +5,17 @@
 
 def lapa_fan_grafiks():
     e = _html.escape
-    fan_galva("Weekly schedule", "Games per team this week and the next two – light nights and easy matchups highlighted.")
+    fan_galva("Weekly schedule", "Games per team this week and the next two – light nights and easy matchups highlighted.", ligas=False)
     fan_karte_no_adreses()
+    mani_k = {}                                                        # (v1.1.151) tavu spēlētāju komandas – izceltas
+    try:
+        _ms = fan_mans_sastavs()
+        for _r in (_ms[0] if _ms else []):
+            mani_k[_r["team"]] = mani_k.get(_r["team"], 0) + 1
+    except Exception:
+        mani_k = {}
+    if mani_k:
+        fan_liga_mazs("Teams with your players are marked for")
     c = st.columns([1.6, 1.4], gap="small")
     with c[0]:
         v = izvele("Week", ["This week", "Next week", "In 2 weeks"], default="This week", key="fan_gr_ned")
@@ -34,7 +43,8 @@ def lapa_fan_grafiks():
             return fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}{" pg" if d < ned["sodien"] else ""}',
                                f'{"" if majas else "@"}{e(pret)}{sup}', fan_op_teksts(r["k"], d, pret, majas, ned, vart) + t)
         return f
-    kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b></div>', "l")]
+    kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b>'
+            + (f'<span class="fn-mk" title="Your players on this team">★ {mani_k[r["k"]]}</span>' if r["k"] in mani_k else "") + '</div>', "l")]
     for d in ned["dienas"]:
         kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""), diena(d), "c"))
     kol += [("GP", lambda r: f'<span class="fn-pl {"cy" if r["gp"] >= 4 else ("s" if r["gp"] <= 2 else "")}">{r["gp"]}</span>', "c"),
