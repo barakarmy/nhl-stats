@@ -186,6 +186,12 @@ def lapa_fan_celvedis():
          "line change. ΔTOI shows the last 5 games against his season average."),
         ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
          "points. Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
+        ("Best moves", "The best adds for your roster. In a category league they are sorted by how much they raise your win chance this week, with "
+         "the categories that change the most. If an injured player can go to a free IR slot, no drop is needed. Players rostered in 80% or more "
+         "of ESPN leagues are never suggested as drops."),
+        ("Adds and goalie minimum", "ESPN leagues: the add limit and the minimum goalie starts are read from your league. Other leagues: enter them "
+         "in Team settings. My team warns you when the goalie minimum is at risk."),
+        ("Waivers", "A free agent with a WAIVERS tag cannot play tonight – you put in a claim and, if you get him, he joins your team on that day."),
     ]
     h = '<dl class="fn-gd-v" style="margin-top:8px">' + "".join(f"<dt>{e(a)}</dt><dd>{e(b)}</dd>" for a, b in jed) + "</dl>"
     fan_bloks("gd_jed", "Key ideas", None, "", h)
@@ -205,6 +211,9 @@ def lapa_fan_celvedis():
         ('<span class="fn-sgs ok">✓ Confirmed</span> <span class="fn-sgs lk">Likely</span> <span class="fn-sgs pr">Projected</span>',
          "Starting goalies: announced / expected but not confirmed / no report yet – our guess from his share of the last 10 starts."),
         ('<span class="fn-ro st">BOS</span>', "My team: he starts – fits an open lineup slot that day."),
+        ('<span class="fn-ro ok">BOS ✓</span> <span class="fn-ro lk">BOS ?</span>', "My team: your goalie is the confirmed starter / likely but not confirmed."),
+        ('<span class="fn-fo h">▲ HOT</span> <span class="fn-fo c">▼ COLD</span> <span class="fn-fo">TOI +2:10</span>', "My team: last 14 days against his season "
+         "(FP/G up or down by half), or ice time changed by 2+ minutes per game."),
         ('<span class="fn-ro bn">BOS</span>', "My team: he plays but sits on the bench – no open slot."),
         ('<span class="fn-ro ns">BOS</span>', "My team: goalie not expected to start."),
         ('<span class="fn-ro out">BOS</span>', "My team: injured – will not play."),
