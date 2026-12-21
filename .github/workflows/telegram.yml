@@ -1,0 +1,35 @@
+# Telegram tests (21.12.2026): pārbauda bota žetonu un čata ID – nosūta testa ziņu vai parāda čatus, kuros bots ir.
+# Palaiž ar roku: Actions → "Telegram test" → Run workflow.
+name: Telegram test
+
+on:
+  workflow_dispatch:
+    inputs:
+      darbiba:
+        description: 'tests – nosūtīt testa ziņu; chat-id – parādīt čatus (TELEGRAM_CHAT_ID atrašanai)'
+        required: true
+        default: 'tests'
+        type: choice
+        options:
+          - 'tests'
+          - 'chat-id'
+
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          pip install requests
+          python telegram_picks.py --${{ inputs.darbiba }}
