@@ -165,7 +165,7 @@ def lapa_fan_maina():
     maxv = max(a_ros, b_ros, 1)
     st.markdown(
         f'<div class="fn-k" style="margin:12px 0 14px"><div class="fn-kh2"><b>{e(verd)}</b><span class="fn-pl {kr}" style="font-size:14px">'
-        f'{dif:+.0f} ROS pts · {pc:+.0f}%</span></div>'
+        f'{dif:+.0f} {fan_t("ROS pts")} · {pc:+.0f}%</span></div>'
         f'<div class="fn-bar"><span>You give</span><div><i style="width:{a_ros / maxv * 100:.1f}%;background:#f87171"></i></div><b>{a_ros:.0f}</b></div>'
         f'<div class="fn-bar"><span>You get</span><div><i style="width:{b_ros / maxv * 100:.1f}%;background:#34d399"></i></div><b>{b_ros:.0f}</b></div>'
         '</div>', unsafe_allow_html=True)
