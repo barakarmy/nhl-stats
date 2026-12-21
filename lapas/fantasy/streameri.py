@@ -76,20 +76,19 @@ def _fan_sakuma_rindas():
 
 
 def _fan_lv_laiks(t_):
-    """(v1.1.125) Laiks Rīgā: šodien – "19:56", vakar – "yesterday 19:56", senāk – "Dec 13 19:56". Iepriekš rādīja tikai HH:MM,
-    tāpēc vakardienas apstiprinājums izskatījās kā laiks nākotnē."""
+    """(v1.1.141) Laiks Rīgā: šodien – "19:56", senāk – "19:56 · 16 h ago" (bez "yesterday"; ja tikai HH:MM, vakardienas
+    apstiprinājums izskatītos kā laiks nākotnē)."""
     try:
         t = pd.Timestamp(t_)
         t = (t if t.tzinfo else t.tz_localize("UTC")).tz_convert(da.LV_TZ)
     except Exception:
         return ""
-    sod = pd.Timestamp.now(tz=da.LV_TZ).date()
+    tagad = pd.Timestamp.now(tz=da.LV_TZ)
     hm = t.strftime("%H:%M")
-    if t.date() == sod:
+    if t.date() == tagad.date():
         return hm
-    if (sod - t.date()).days == 1:
-        return "yesterday " + hm
-    return f"{t.strftime('%b')} {t.day} {hm}"
+    h = max(0, int((tagad - t).total_seconds() // 3600))
+    return f"{hm} · {h} h ago" if h < 48 else f"{hm} · {h // 24} days ago"
 
 
 def _fan_sakuma_dati():
