@@ -70,7 +70,8 @@ import pandas as pd
 BASE = os.path.dirname(os.path.abspath(__file__))
 FAILS = os.path.join(BASE, "sezonas", "picks_arhivs.csv")
 PARAMETRU_FAILS = os.path.join(BASE, "sezonas", "vesture", "picks_parametri.json")
-VARTSARGI_ZINAMI = ("Confirmed", "Expected")      # Daily Faceoff statusi, ar kuriem vārtsargs uzskatāms par paziņotu
+VARTSARGI_ZINAMI = ("Confirmed", "Expected")
+GAIDA_VARTSARGUS = "qualifies, waiting for both starting goalies"   # (v1.1.137) iemesls, kad viss der, bet vārtsargi nav paziņoti      # Daily Faceoff statusi, ar kuriem vārtsargs uzskatāms par paziņotu
 
 NOKLUSETIE = {
     "min_ev": 0.04,             # vismaz +4 % EV
@@ -124,7 +125,7 @@ BANKROLLS = 1000.0              # virtuālais sākuma bankrolls vēsturē (vien�
 KOLONNAS = ["game_id", "ielade", "sakums_utc", "majas", "viesi", "tirgus", "iznakums", "linija", "izvele", "koef", "bukmeikers",
             "koef_pin", "p_modelis", "p_lemums", "p_tirgus", "implied", "ev", "kelly", "likme_pct", "ticamiba", "avots", "koef_nosl", "p_tirgus_nosl",
             "nosl_ielade", "vartsargi"]
-TIRGU_NOS = {"1x2": "Pamatlaikā", "ml": "Uzvarētājs (ar OT)", "tot": "Totāls (ar OT)", "pm": "±1.5 (ar OT)"}
+TIRGU_NOS = {"1x2": "Regulation 1X2", "ml": "Winner (incl. OT)", "tot": "Total (incl. OT)", "pm": "±1.5 (incl. OT)"}   # (v1.1.137) angliski
 
 
 # ----------------------------------------------------------------------------
@@ -175,11 +176,11 @@ def likmes_dala(p, koef, ticamiba=None, cfg=None, tirgus=None):
 
 
 def izveles_nosaukums(tirgus, izn, lin, majas, viesi):
-    """Saprotams izvēles teksts, piem., 'BOS uzvara pamatlaikā', 'Over 5.5', 'UTA +1.5'."""
+    """Saprotams izvēles teksts (angliski), piem., 'BOS win (regulation)', 'Over 5.5', 'UTA +1.5'."""
     if tirgus == "1x2":
-        return {"1": f"{majas} uzvara pamatlaikā", "X": "Neizšķirts pamatlaikā", "2": f"{viesi} uzvara pamatlaikā"}[str(izn)]
+        return {"1": f"{majas} win (regulation)", "X": "Draw (regulation)", "2": f"{viesi} win (regulation)"}[str(izn)]
     if tirgus == "ml":
-        return f"{majas if str(izn) == '1' else viesi} uzvara (ar OT)"
+        return f"{majas if str(izn) == '1' else viesi} win (incl. OT)"
     if tirgus == "tot":
         return f"{'Over' if izn == 'over' else 'Under'} {lin:g}"
     if tirgus == "pm":
@@ -285,20 +286,20 @@ def kandidati(game, probs, koef_rindas, cfg=None, papildu=None):
         e = ev(pl, o)
         iemesls = ""
         if not ir_tirgus:
-            iemesls = "nav tirgus atsauces (trūkst pretējā iznākuma koeficienta)"
+            iemesls = "no market reference (odds for the other side are missing)"
         elif e < _min_ev(c, tirgus):
             iemesls = f"EV {e * 100:+.1f}% < {_min_ev(c, tirgus) * 100:.0f}%"
         elif pl < c["min_p"]:
-            iemesls = f"varbūtība {pl * 100:.0f}% < {c['min_p'] * 100:.0f}%"
+            iemesls = f"probability {pl * 100:.0f}% < {c['min_p'] * 100:.0f}%"
         elif o > c["max_koef"]:
-            iemesls = f"koeficients {o:.2f} > {c['max_koef']:g}"
+            iemesls = f"odds {o:.2f} > {c['max_koef']:g}"
         elif abs(p - p_t) > c["max_novirze"]:
-            iemesls = f"modelis pret tirgu {(p - p_t) * 100:+.0f} pp – pārāk liela atšķirība"
+            iemesls = f"model vs market {(p - p_t) * 100:+.0f} pp – gap too large"
         elif pl < p_t:
-            iemesls = "modelis nav optimistiskāks par tirgu"
+            iemesls = "model is not above the market"
         elif c.get("prasit_vartsargus") and game.get("vartsargi") is not None \
                 and not all(str(v) in VARTSARGI_ZINAMI for v in game["vartsargi"]):
-            iemesls = "der, bet gaida paziņotus sākuma vārtsargus"
+            iemesls = GAIDA_VARTSARGUS
         out.append({
             "game_id": int(game["game_id"]), "sakums_utc": game.get("sakums_utc"), "majas": game["majas"], "viesi": game["viesi"],
             "tirgus": tirgus, "iznakums": izn, "linija": lin, "izvele": izveles_nosaukums(tirgus, izn, lin, game["majas"], game["viesi"]),
