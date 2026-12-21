@@ -13,6 +13,29 @@ def _izv_set(key, v):
     st.session_state[key] = v
 
 
+def izv_adrese(key, param, slugi):
+    """(v1.1.137) Pogu izvēle (izvele / sledzis / _izv_vertiba ar šo key) tiek glabāta arī adresē (?param=slug), lai pēc lapas
+    atsvaidzināšanas (F5) vai atverot saiti atvērtos tas pats skats. slugi: {vērtība: slug} (sledzis neitrālajai pogai – None).
+    Jāizsauc PIRMS vērtības nolasīšanas (izvele / _izv_vertiba)."""
+    inv = {s_: v_ for v_, s_ in slugi.items()}
+    q_ = st.query_params.get(param)
+    if q_ in inv and st.session_state.get(f"_{key}_qp") != q_:       # adrese mainīta (saite, F5, atpakaļ poga) → tā vērtība
+        st.session_state[f"_{key}_qp"] = q_
+        st.session_state[key] = inv[q_]
+    v_ = st.session_state.get(key)
+    if v_ in slugi:
+        st.session_state[f"_{key}_qp"] = slugi[v_]
+        if st.query_params.get(param) != slugi[v_]:
+            st.query_params[param] = slugi[v_]
+
+
+def adrese_nonemt(*params):
+    """(v1.1.137) Noņem adreses parametrus, kas attiecas uz citu skatu (piem., Picks filtrus, kad atvērts skats Games)."""
+    for p_ in params:
+        if p_ in st.query_params:
+            del st.query_params[p_]
+
+
 ETIKETES = {"Izbraukumā": "Viesos",          # redzamie nosaukumi pogām (iekšējā vērtība paliek nemainīta)
             **({k: v for k, v in picks.TIRGU_NOS.items()} if picks is not None else {})}    # Picks tirgu kodi (1x2, ml, tot, pm) → nosaukumi
 
@@ -238,5 +261,3 @@ def tabula(res, kolonnas, sort_col, ascending=False, config=None, grafiks=False,
     pg = {kolonnas[k]: v for k, v in (prog or {}).items() if k in kolonnas}
     df_html(t, config=cfg_ar_help(list(t.columns), cfg, paskaidr), formati=fm, prog=pg, burbuli=bur, bur_kol=kolonnas.get("GP"),
             numurs_no=numurs_no, vienadiem=sek, vienadiem_dati=sek_dati, pielip_kol=2)
-
-
