@@ -70,8 +70,8 @@ def fan_tirgus(df, per="s", min_rost=40, min_gp=10):
 
 def lapa_fantasy():
     e = _html.escape
-    fan_galva("Fantasy overview", "Your leagues at a glance and what to do next – plus pickups, streamers, goalies and trade targets. "
-                                  "Updates every morning, goalie news before games.", ligas=False)   # (v1.1.142) Overview – neitrāls, bez līgas pārslēga
+    fan_galva("Fantasy overview", "What to do in your leagues tonight and this week. Updates every morning, goalie news before games.",
+              ligas=False)   # (v1.1.142) Overview – neitrāls, bez līgas pārslēga
     ir_ligas = any(not fan_liga_tuksa(sn) for sn in fan_ligas()[0]) and not st.session_state.get("_fan_demo")
     fan_karte_no_adreses()
     df = fan_speletaji()
@@ -84,10 +84,13 @@ def lapa_fantasy():
             with st.container(key="fn_saite_gd_ov"):
                 st.page_link(lp_gd, label="New here? How to start ›")
     try:
-        if not (ir_ligas and fan_visas_ligas_bloks()):  # (v1.1.142) visas līgas + To do; bez līgām – "Make it yours"
+        if ir_ligas and fan_visas_ligas_bloks():    # (v1.1.146) vienkāršotais Overview – tikai svarīgākais visām līgām
+            st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Projections use each league\'s scoring. Tap a name for the player card.</div>',
+                        unsafe_allow_html=True)
+        else:                                       # bez līgām – vispārīgais Overview ar "Make it yours"
             fan_tava_nedela_bloks()
-        with fan_ar_ligu({}):                       # (v1.1.142) pārējais Overview – visām līgām kopā (nav piesaistīts vienai līgai)
-            _fan_overview_parejais(df)
+            with fan_ar_ligu({}):
+                _fan_overview_parejais(df)
     finally:
         st.session_state.pop("_fan_ov_filtrs", None)
 
