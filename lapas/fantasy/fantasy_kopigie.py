@@ -693,7 +693,7 @@ def fan_kat_wlt(mani, pret):
     return w_, l_, t_
 
 
-def fan_ligu_parslegs():
+def fan_ligu_parslegs(sinh=""):
     """(v1.1.142, variants B) Aktīvās līgas kartīte Fantasy lapu augšā; uzspiežot – izvēlne ar visām līgām: pārslēgt, ✎ pārsaukt
     (oriģinālais platformas nosaukums redzams zem lauka), + Add league (Pro). Telefonā izvēlne atveras kā apakšējā lapa."""
     if st.session_state.pop("_fan_uz_my_team", False):         # + Add league no citas lapas – uz My team (iestatīšana)
@@ -702,6 +702,7 @@ def fan_ligu_parslegs():
             st.switch_page(lp_)
     if st.session_state.get("_fan_demo"):
         return
+    st.session_state["_fan_lsw_sinh"] = sinh or ""                 # (v1.1.151) My team – sinhronizācijas statuss kartītē
     L, i = fan_ligas()
     if not L or fan_liga_tuksa(L[i] if i < len(L) else {}):
         return
@@ -722,7 +723,8 @@ def _fan_lsw_fragments():
     zt, zk = fan_platformas_zime(fan_iest())
     with st.container(key="fn_lsw"):
         st.markdown(f'<div class="fn-lsw-k fn-kk" style="--k:{fan_ligas_krasa(fan_iest(), i)}"><span class="fn-pf {zk}">{e(zt)}</span><div class="fn-lsw-t"><b>{e(nos)}</b>'
-                    f'<small>{apr}</small></div><span class="fn-lsw-c">⌄</span></div>', unsafe_allow_html=True)
+                    f'<small>{apr}</small>' + (f'<small class="fn-lsw-s">{st.session_state["_fan_lsw_sinh"]}</small>' if st.session_state.get("_fan_lsw_sinh") else "")
+                    + '</div><span class="fn-lsw-c">⌄</span></div>', unsafe_allow_html=True)
         try:                                                    # Streamlit ≥ 1.5x: stāvoklis atvērts / aizvērts (aizver pēc izvēles)
             pop = st.popover("Switch league", width="content", key="fn_lsw_pop", on_change="rerun")
         except TypeError:
@@ -1361,6 +1363,32 @@ def fan_sk(x, f="{:.2f}", tuks="–"):
         return tuks
 
 
+def _fan_lm_izv():
+    v = st.session_state.get("fan_lm_sel")
+    L, i = fan_ligas()
+    if isinstance(v, int) and v != i and 0 <= v < len(L):
+        fan_liga_parslegt(v)
+
+
+def fan_liga_mazs(teksts):
+    """(v1.1.151) Kompakta līgas rinda lapām, kurās līga maina tikai nedaudz (Fantasy card, Schedule): krāsains punkts,
+    teksts un – ja līgu vairākas – maza izvēle. Pilnais pārslēgs – My team / Overview / Pickups / Trade."""
+    e = _html.escape
+    if st.session_state.get("_fan_demo"):
+        return
+    L, i = fan_ligas()
+    der = [k for k, sn in enumerate(L) if not fan_liga_tuksa(sn)] if fan_vairakas_ligas() else ([i] if L and not fan_liga_tuksa(L[i]) else [])
+    if not der:
+        return
+    with st.container(horizontal=True, gap="small", key="fn_lm", vertical_alignment="center"):
+        st.markdown(f'<div class="fn-lm"><i style="background:{fan_ligas_krasa(fan_iest(), i)}"></i>{teksts}'
+                    + (f' <b>{e(fan_ligas_nos(L[i])[0])}</b>' if len(der) == 1 else "") + '</div>', unsafe_allow_html=True)
+        if len(der) > 1:
+            st.session_state["fan_lm_sel"] = i
+            st.selectbox("League", der, format_func=lambda k: fan_ligas_nos(L[k])[0], key="fan_lm_sel", on_change=_fan_lm_izv,
+                         label_visibility="collapsed", width=220)
+
+
 def fan_galva(virsraksts, apraksts, ligas=True):
     st.markdown(FAN_CSS, unsafe_allow_html=True)
     st.session_state["_fan_izpilde"] = st.session_state.get("_fan_izpilde", 0) + 1
@@ -1495,6 +1523,25 @@ def _fan_trends(jauns, vecs):
     return '<span class="fn-pl cy">=</span>'
 
 
+def _fan_kartes_liga(pid):
+    """(v1.1.151) Spēlētāja statuss aktīvajā līgā: tavā komandā / brīvs / citā komandā."""
+    try:
+        L, i = fan_ligas()
+        if not L or fan_liga_tuksa(L[i]):
+            return ""
+        nos = _html.escape(fan_ligas_nos(L[i])[0])
+        if pid in fan_mani_ids():
+            t, k = "on your team", "g"
+        else:
+            az = fan_ligas_aiznemtie()
+            if az is None:
+                return ""
+            t, k = ("on another team", "d") if pid in az else ("free agent", "c")
+        return f' <span class="fn-kl-st {k}">In {nos}: {t}</span>'
+    except Exception:
+        return ""
+
+
 def fan_speletaja_karte(pid):
     e = _html.escape
     df = fan_speletaji()
@@ -1508,7 +1555,7 @@ def fan_speletaja_karte(pid):
     d7_h = f' <span class="fn-pl {"z" if d7 > 0 else "s"}">{d7:+.1f} in 7 days</span>' if pd.notna(d7) and abs(d7) >= 0.1 else ""
     st.markdown(f'<div class="fn-kh">{fan_foto(r["player_id"], r["team"], True)}<div><div class="fn-u">{fan_logo(r["team"])}{e(da.pilns_nosaukums(r["team"]))} · '
                 f'{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}</div><div class="fn-kv">{e(r["name"])}{fan_statuss_html(r.get("status"))}</div>'
-                f'<div class="fn-ka">{fan_sk(r.get("rostered"), "{:.1f}")}% rostered on ESPN{d7_h}</div></div></div>', unsafe_allow_html=True)
+                f'<div class="fn-ka">{fan_sk(r.get("rostered"), "{:.1f}")}% rostered on ESPN{d7_h}{_fan_kartes_liga(int(pid))}</div></div></div>', unsafe_allow_html=True)
     if not ir_funkcija("pro"):                     # (v1.1.92) free: tikai kartītes augša + sezonas FP/G; pārējais – Pro
         st.markdown(f'<div class="fn-ka" style="margin:-4px 0 4px">Season: <b style="color:var(--d-t)">{fan_sk(r.get("s_fp"))}</b> {fan_t("FP/G")} with your scoring · '
                     f'{fan_sk(r.get("s_gp"), "{:.0f}")} games</div>', unsafe_allow_html=True)
@@ -1981,6 +2028,87 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 .fn-bm a.fn-try { flex: none; }
 html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k) 5%, #fff) 70%) !important; }
 .st-key-fn_lsw:hover .fn-lsw-k.fn-kk { filter: brightness(1.08); }
+/* (v1.1.151) My team: H2 josla, P3 mačs, C1 kategorijas, L3 labā kolonna */
+[class*="st-key-fn_mt_hd"] { flex-wrap: wrap !important; row-gap: 10px !important; padding: 0 !important; margin: -6px 0 2px !important;
+  border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-galva); box-shadow: var(--d-kart-ena); overflow: visible; }
+[class*="st-key-fn_mt_hd"] > div { width: auto !important; }
+[class*="st-key-fn_mt_hd"] > div:last-child { margin-left: auto; }
+[class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopover"] { margin: 0 !important; }
+[class*="st-key-fn_mt_hd"] > div:first-child { flex: 0 1 470px !important; min-width: 0; }
+[class*="st-key-fn_mt_hd"] .st-key-fn_lsw { margin: 0 !important; width: 100%; min-width: 0; }
+[class*="st-key-fn_mt_hd"] .fn-lsw-k { border-radius: 17px 0 0 17px; min-height: 64px; border: 0 !important; }
+[class*="st-key-fn_mt_tb"] { margin: 0 12px 0 auto !important; padding: 8px 0; flex-wrap: wrap !important; row-gap: 8px !important; }
+[class*="st-key-fn_mt_tb"] > div { width: auto !important; flex: none !important; }
+[class*="st-key-fn_mt_tb"] [class*="st-key-pg_fan_k_ned"] .pg-lab { display: none; }
+.st-key-fan_liga_atj button p, .st-key-fan_iest_mainit button p, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopover"] button p { display: none; }
+.st-key-fan_liga_atj button, .st-key-fan_iest_mainit button, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopover"] button { min-width: 42px; padding-left: 10px; padding-right: 10px; }
+[class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] { margin-top: 0 !important; }
+[class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] > div > div:last-child:not(:first-child) { display: none; }
+.fn-lsw-s { margin-top: 3px; } .fn-mt-s { color: #34d399; font-weight: 700; } .fn-mt-s.k { color: #fbbf24; } .fn-mt-s.l { color: var(--d-d); font-weight: 600; }
+.fn-mt-s i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #34d399; margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
+html.gaiss .fn-mt-s { color: #059669; } html.gaiss .fn-mt-s i { background: #059669; }
+.fn-mc2 { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 20px; padding: 16px 18px; box-shadow: var(--d-kart-ena); margin-bottom: 8px; }
+.fn-sb { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; margin-top: 8px; }
+.fn-sb .tp { display: flex; align-items: center; gap: 11px; min-width: 0; } .fn-sb .tp.r { flex-direction: row-reverse; text-align: right; }
+.fn-sb .av { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 900 14px Inter, sans-serif; flex: none;
+  background: color-mix(in srgb, var(--k, #22d3ee) 22%, transparent); color: var(--k, #22d3ee); }
+.fn-sb .av.o { background: rgba(248,113,113,.18); color: #f87171; }
+.fn-sb .tp b { display: block; font-size: 15px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-sb .tp b em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--d-d); }
+.fn-sb .tp > div { min-width: 0; } .fn-sb .tp small { color: var(--d-d); font-size: 12px; display: block; line-height: 1.35; } .fn-sb .tp small b { display: inline; font-size: 12px; }
+.fn-sb .big { text-align: center; } .fn-sb .big .n { white-space: nowrap; font: 900 40px Inter, sans-serif; letter-spacing: -.04em; line-height: 1; color: var(--d-t); }
+.fn-sb .big .n i { font-style: normal; font-size: 20px; font-weight: 600; color: var(--d-d); margin: 0 10px; }
+.fn-sb .big .g { color: #34d399; } html.gaiss .fn-sb .big .g { color: #059669; } .fn-sb .big small { color: var(--d-d); font-size: 12px; }
+.fn-mc-ch { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+.fn-mc-c { font-size: 12px; padding: 6px 11px; border-radius: 99px; background: var(--d-flise); border: 1px solid var(--d-b); color: var(--d-d); }
+.fn-mc-c b { color: var(--d-t); } .fn-mc-c b.g { color: #34d399; } .fn-mc-c b.r { color: #f87171; } .fn-mc-c b.y { color: #fbbf24; }
+.fn-mc-c.y { border-color: rgba(251,191,36,.45); color: #fbbf24; background: rgba(251,191,36,.06); } .fn-mc-c.g { color: #34d399; } .fn-mc-c.r { color: #f87171; }
+html.gaiss .fn-mc-c.y { color: #b45309; }
+.fn-rc-sc { overflow-x: auto; margin-top: 8px; } .fn-rc-in { min-width: 600px; }
+.fn-rc text { font: 700 11px Inter, sans-serif; text-anchor: middle; fill: var(--d-d); } .fn-rc text.vl { fill: var(--d-t); font-size: 12px; }
+.fn-rc text.nt { font-weight: 500; font-size: 10.5px; opacity: .7; } .fn-rc text.ah { fill: #34d399; text-anchor: start; font-weight: 800; } .fn-rc text.bh { fill: #f87171; text-anchor: start; font-weight: 800; }
+.fn-rc .nl { stroke: var(--d-x); stroke-dasharray: 4 5; } .fn-rc .ln { fill: none; stroke: #22d3ee; stroke-width: 3; stroke-linejoin: round; }
+.fn-rc circle.g { fill: #34d399; } .fn-rc circle.r { fill: #f87171; }
+.fn-rds { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
+.fn-rd { text-align: center; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-flise); display: flex; flex-direction: column; gap: 1px; }
+.fn-rd small { font: 800 10.5px Inter, sans-serif; letter-spacing: .06em; color: var(--d-d); text-transform: uppercase; }
+.fn-rd b { font: 800 14px Inter, sans-serif; color: var(--d-t); } .fn-rd span { font-size: 11px; color: var(--d-d); }
+.fn-rd em { font-style: normal; font: 800 10.5px Inter, sans-serif; color: #fbbf24; } .fn-rd em.z { color: var(--d-d); font-weight: 600; }
+.fn-rd.sd { border-color: rgba(34,211,238,.5); background: rgba(34,211,238,.07); } .fn-rd.pg { opacity: .45; }
+.fn-mc-lg { color: var(--d-d); font-size: 11.5px; margin: 6px 0 2px; }
+.fn-mc2 .fn-mc-tip { margin-top: 12px; }
+.fn-tug { display: grid; grid-template-columns: minmax(110px,1.1fr) 64px minmax(120px,3fr) 64px 64px; gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--d-b2); font-size: 13px; }
+.fn-tug .c b { display: block; color: var(--d-t); } .fn-tug .c small { color: var(--d-d); font-size: 11px; }
+.fn-tug .v { text-align: center; color: var(--d-m); } .fn-tug .v.tt { color: var(--d-t); font-weight: 800; }
+.fn-tug .tr { position: relative; height: 12px; border-radius: 99px; background: var(--d-sliede); }
+.fn-tug .tr::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--d-x); }
+.fn-tug .tr i { position: absolute; top: 0; bottom: 0; border-radius: 99px; min-width: 6px; }
+.fn-tug .tr i.g { background: #34d399; } .fn-tug .tr i.r { background: #f87171; } .fn-tug .tr i.y { background: #fbbf24; }
+.fn-tug .p { font: 800 13px Inter, sans-serif; text-align: right; } .fn-tug .p.g { color: #34d399; } .fn-tug .p.r { color: #f87171; } .fn-tug .p.y { color: #fbbf24; }
+html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b45309; }
+.fn-tug-h { font: 800 10.5px Inter, sans-serif !important; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); border: 0; margin-top: 6px; }
+.fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-testid="stHorizontalBlock"]:has(.fn-side) { align-items: flex-start; }
+[data-testid="stColumn"]:has(.fn-side) { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow-y: auto; scrollbar-width: thin; }
+.fn-side-af .fn-sec, [data-testid="stColumn"]:has(.fn-side) .fn-sec { margin-top: 0; }
+.fn-nowstrip { display: none; }
+.fn-lm { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--d-d); } .fn-lm b { color: var(--d-t); }
+.fn-lm i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+[class*="st-key-fn_lm"] { margin: -6px 0 6px; }
+.fn-kl-st { display: inline-block; margin-left: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
+.fn-kl-st.g { color: #34d399; background: rgba(52,211,153,.12); } .fn-kl-st.c { color: #22d3ee; background: rgba(34,211,238,.12); } .fn-kl-st.d { color: var(--d-d); background: var(--d-flise); }
+.fn-mk { display: inline-block; margin-left: 6px; font: 800 10px Inter, sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,.18); color: #a78bfa; }
+@media (max-width: 640px) {
+  [class*="st-key-fn_mt_hd"] > div:first-child { flex: 1 1 100% !important; } [class*="st-key-fn_mt_hd"] .fn-lsw-k { border-radius: 17px 17px 0 0; }
+  [class*="st-key-fn_mt_tb"] { margin: 0 10px !important; padding: 0 0 10px; }
+  .fn-nowstrip { display: block; margin-bottom: 6px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
+  .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck { display: none; }
+  [data-testid="stColumn"]:has(.fn-side) { position: static; max-height: none; overflow: visible; }
+  .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
+  .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp b { font-size: 13.5px; }
+  .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; }
+}
+
 .fn-lsw-kr { flex: none; width: 5px; height: 34px; border-radius: 4px; background: var(--k); }
 .fn-lsw-i.on b { color: var(--k) !important; } .fn-lsw-i i { color: var(--k) !important; }
 [class*="st-key-fn_lsw_kr"] button { min-width: 28px !important; width: 28px; height: 28px; min-height: 28px !important; padding: 0 !important; border-radius: 50% !important;
