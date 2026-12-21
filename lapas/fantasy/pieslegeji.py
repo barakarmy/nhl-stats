@@ -103,7 +103,8 @@ def fan_espn_liga(liga_id, sezona):
             eid = int(en.get("playerId") or pl.get("id") or 0)
             sast.append({"ext_id": eid, "espn_id": eid, "vards": pl.get("fullName", ""),
                          "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
-                         "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or ""})
+                         "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or "",
+                         "drop_ok": pl.get("droppable", True) is not False})          # (v1.1.150) ESPN "Can't drop"
         ov = ((t.get("record") or {}).get("overall") or {})                  # (v1.1.142) bilance un vieta līgā
         rek = (int(ov.get("wins") or 0), int(ov.get("losses") or 0), int(ov.get("ties") or 0)) if ov else None
         vt = t.get("playoffSeed") or t.get("rankCalculatedFinal") or t.get("currentProjectedRank")
