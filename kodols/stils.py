@@ -561,6 +561,61 @@ html:not(.gaiss) .pk-d summary { color: var(--t-zils); }
 .pc-s { margin-top: .45rem; font-size: .74rem; opacity: .65; }
 .pr-w { color: #15803d; font-weight: 800; } .pr-l { color: #b91c1c; font-weight: 800; } .pr-p { opacity: .7; font-weight: 700; }
 .pc-spark { width: 100%; height: 70px; display: block; margin: .2rem 0 .6rem; }
+/* (v1.1.138) Picks: spēļu saraksts (A) un vēstures žurnāls (C) */
+.pk-kpi .kpi-v.pos, .psl .pos, .lg-w .pos { color: var(--d-zals); } .pk-kpi .kpi-v.neg, .psl .neg, .lg-w .neg { color: var(--d-sark); }
+.psl .dim, .lg-w .dim { color: var(--d-d); } .lg-w .sm { font-size: .72rem; } .lg-w .nw, .psl .nw { white-space: nowrap; }
+.psl .pl, .lg-w .pl { display: inline-flex; align-items: center; padding: .12rem .55rem; border-radius: 99px; font-size: .72rem; font-weight: 800;
+  white-space: nowrap; border: 1px solid transparent; vertical-align: 1px; }
+.pl-pick { color: var(--d-zals); background: color-mix(in srgb, var(--d-zals) 14%, transparent); border-color: color-mix(in srgb, var(--d-zals) 40%, transparent) !important; }
+.pl-saved { color: var(--d-c); background: color-mix(in srgb, var(--d-c) 12%, transparent); border-color: color-mix(in srgb, var(--d-c) 35%, transparent) !important; }
+.pl-wait { color: var(--d-dzelt-t); background: color-mix(in srgb, var(--d-dzelt) 13%, transparent); border-color: color-mix(in srgb, var(--d-dzelt) 38%, transparent) !important; }
+.pl-no { color: var(--d-d); background: var(--d-flise); border-color: var(--d-b) !important; }
+.pl-pend { color: var(--d-v); background: color-mix(in srgb, var(--d-v) 15%, transparent); }
+.pl-w { color: var(--d-zals); background: color-mix(in srgb, var(--d-zals) 17%, transparent); }
+.pl-l { color: var(--d-sark); background: color-mix(in srgb, var(--d-sark) 15%, transparent); }
+.pl-p { color: var(--d-d); background: var(--d-flise); }
+.psl { margin: .2rem 0 .6rem; }
+.psl-d { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin: 1.1rem 0 .5rem; }
+.psl-d b { font-size: 1.05rem; font-weight: 800; color: var(--d-t); } .psl-d span { font-size: .8rem; color: var(--d-d); }
+.psl-g { border: 1px solid var(--d-b); border-radius: 16px; background: var(--d-kart); box-shadow: var(--d-kart-ena); margin-bottom: .55rem; overflow: hidden; }
+.psl-s { display: grid; grid-template-columns: 3.6rem minmax(0, 1.15fr) minmax(0, 1.75fr) 1rem; gap: .4rem .9rem; align-items: center;
+  padding: .7rem 1rem; cursor: pointer; list-style: none; }
+.psl-s::-webkit-details-marker { display: none; }
+.psl-s:hover { background: var(--d-seg-h); }
+.psl-tm b { display: block; font-size: .98rem; font-variant-numeric: tabular-nums; } .psl-tm small { font-size: .72rem; color: var(--d-d); }
+.psl-k { display: inline-flex; align-items: center; gap: .3rem; font-weight: 800; }
+.psl-k img { width: 1.35rem; height: 1.35rem; object-fit: contain; }
+.psl-at { margin: 0 .35rem; color: var(--d-d); font-size: .8rem; }
+.psl-v { margin-top: .2rem; font-size: .75rem; color: var(--d-d); }
+.psl-v i { font-style: normal; font-weight: 800; margin-right: .2rem; } .psl-v i.ok { color: var(--d-zals); } .psl-v i.gd, .psl-v i.nz { color: var(--d-dzelt-t); }
+.psl-st { font-size: .88rem; line-height: 1.7; }
+.psl-ar::before { content: "▾"; color: var(--d-d); font-size: 1.05rem; display: inline-block; transition: transform .15s; }
+.psl-g[open] .psl-ar::before { transform: rotate(180deg); }
+.psl-x { padding: 0 1rem .8rem; overflow-x: auto; }
+.psl-t, .lg-t { width: 100%; border-collapse: collapse; font-size: .82rem; }
+.psl-t th, .lg-t th { font-size: .66rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); text-align: left;
+  padding: .45rem .55rem; border-bottom: 1px solid var(--d-b); white-space: nowrap; }
+.psl-t td, .lg-t td { padding: .45rem .55rem; border-bottom: 1px solid var(--d-b2); vertical-align: middle; }
+.psl-t .n, .lg-t .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.psl-t tr.pk-on td { background: color-mix(in srgb, var(--d-zals) 9%, transparent); }
+.psl-pd { font-size: .78rem; color: var(--d-d); margin-top: .5rem; }
+html.gaiss .psl-t td, html.gaiss .psl-t th, html.gaiss .lg-t td, html.gaiss .lg-t th { border-left: 0 !important; border-right: 0 !important; }
+.lg-w { border: 1px solid var(--d-b); border-radius: 16px; background: var(--d-kart); box-shadow: var(--d-kart-ena); overflow-x: auto; margin: .3rem 0 .8rem; }
+.lg-t { min-width: 820px; }
+.lg-t tr.lg-day td { background: var(--d-flise); font-size: .84rem; padding-top: .55rem; padding-bottom: .55rem; }
+.lg-t tr.lg-day b { color: var(--d-t); }
+.lg-t a { color: inherit; text-decoration: underline dotted; }
+@media (min-width: 900px) { .kpi-grid.pk-kpi { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.psl-m > div:first-child { display: flex; align-items: center; flex-wrap: wrap; }
+.psl-sp { display: inline-flex; align-items: center; white-space: nowrap; }
+@media (max-width: 640px) {
+  .psl-s { grid-template-columns: 3rem minmax(0, 1fr) 1rem; padding: .65rem .75rem; }
+  .psl-st { grid-column: 1 / -1; }
+  .psl-ar { grid-row: 1; grid-column: 3; }
+  .psl-t td { white-space: nowrap; }
+  .psl-t { min-width: 600px; }
+  .psl-x { padding: 0 .6rem .7rem; }
+}
 /* bankrola līkne: uzejot ar peli (vai pieskaroties) – informācija par konkrēto likmi */
 .bk { position: relative; height: 130px; margin: .4rem 0 .8rem; padding-left: 2.6rem; }
 .bk-g { position: relative; height: 100%; }
