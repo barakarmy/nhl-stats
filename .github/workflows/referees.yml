@@ -1,5 +1,5 @@
 # NHL Referees: pirms spēlēm paziņotie tiesneši no Scouting The Refs (rezerve: NHL right-rail) → sezonas/tiesnesi_planotie.csv.
-# Palaiž: cron-job.org ik 30 min 14:00–23:30 (Europe/Riga, workflow_dispatch) + GitHub grafiks zemāk (rezerve).
+# Palaiž: cron-job.org ik 30 min 14:15–04:45 (Europe/Riga, :15 un :45, workflow_dispatch; 21.12.2026 – līdz rietumu krasta spēlēm) + GitHub grafiks zemāk (rezerve).
 # Katra palaišana vispirms ātri pārbauda, vai ielāde vajadzīga. !!! cron-job.org žetons derīgs līdz 2027-07-30.
 name: NHL Referees (pirms spēlēm)
 
@@ -10,6 +10,7 @@ on:
     # Pati ielāde notiek tikai tad, ja kādai spēlei tuvāko 6 stundu laikā vēl nav paziņoti tiesneši.
     # Tāpat darbojas arī ārējā taimera (cron-job.org) palaišanas: ja nekas nav vajadzīgs, darbs ilgst ~10 s (bez Python instalēšanas).
     - cron: '7,22,37,52 12-23 * * *'
+    - cron: '7,37 0-2 * * *'          # (21.12.2026) rezerve arī naktī (UTC 00–02 = 02–04 Rīgā ziemā)
   workflow_dispatch:   # ārējais taimeris (cron-job.org) un palaišana ar roku
     inputs:
       piespiest:
