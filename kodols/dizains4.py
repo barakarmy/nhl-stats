@@ -283,6 +283,8 @@ html.gaiss .mekl-inl .mekl-sar, html.gaiss .mekl-inl .mekl-lauks { background: #
 /* (v1.1.111) lauks visā kolonnas platumā, virsraksts, izvēlētie spēlētāji (čipi) */
 .mekl-inl.pl { max-width: none; margin: 0 0 8px; }
 .mekl-virs { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); margin: 2px 0 6px; }
+/* (v1.1.153) datorā saraksts atveras lapā (pabīda saturu uz leju), nevis pāri tam – tāpēc nekad nav ārpus ekrāna */
+@media (min-width: 761px) { .mekl-inl.pl .mekl-sar { position: static; margin-top: 8px; max-height: min(50vh, 400px); box-shadow: none; scroll-margin: 80px 0 24px; } }
 .mekl-cipi { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .mekl-cip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 10px; font-size: 13px; max-width: 100%;
   background: color-mix(in srgb, var(--d-c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-c) 30%, transparent); }
