@@ -90,6 +90,7 @@ NOKLUSETIE = {
     "prasit_vartsargus": True,  # pick tikai ar paziņotiem abu komandu sākuma vārtsargiem
 }
 PARBAUDE = None                 # vēsturiskās pārbaudes rezultāts (picks_parametri.json), ja tāds ir
+JAUNIE = []                     # (21.12.2026) atjaunot_arhivu() pēdējā reizē pievienotie picks
 
 
 def ielasit_parametrus(fails=PARAMETRU_FAILS):
@@ -374,6 +375,8 @@ def atjaunot_arhivu(picks_df, visi_kandidati, ielade, tagad=None, fails=FAILS, a
             skaits[int(r["game_id"])] = skaits.get(int(r["game_id"]), 0) + 1
             jaunie.append({**{k: r.get(k) for k in KOLONNAS if k in r}, "ielade": ielade, "avots": avots,
                            "koef_nosl": r.get("koef"), "p_tirgus_nosl": r.get("p_tirgus"), "nosl_ielade": ielade})
+    global JAUNIE
+    JAUNIE = list(jaunie)                                # (21.12.2026) pēdējā saglabāšanā pievienotie picks (Telegram ziņām)
     if jaunie:
         a = pd.concat([a, pd.DataFrame(jaunie)], ignore_index=True)
     a = a.reindex(columns=KOLONNAS)
