@@ -1743,8 +1743,12 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 .fn-lsw-i i { margin-left: auto; font-style: normal; font-weight: 900; color: var(--d-c); padding-right: 6px; }
 .fn-lsw-i.on b { color: var(--d-c); }
 /* "Open" poga pārklāj visu rindu (bez ✎) */
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] { position: absolute !important; left: 0; top: 0; bottom: 0; right: 52px; z-index: 1; }
-.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button { width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] { position: absolute !important; left: 0; top: 0; bottom: 0; right: 52px; width: auto !important;
+  height: auto !important; z-index: 1; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] > div, .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] [data-testid="stButton"] {
+  width: 100% !important; height: 100% !important; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button { width: 100% !important; height: 100% !important; opacity: 0; cursor: pointer; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }      /* teksts precīzi rindas vidū */
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button:disabled { cursor: default; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] { position: relative; z-index: 2; flex: none !important; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] button { min-height: 32px; padding: 2px 10px; border-radius: 9px; }
