@@ -67,6 +67,105 @@ def beigu_etikete(beigas):
     return {"OT": "OT", "SO": "SO", "OT/SO": "OT/SO"}.get(str(beigas), "")
 
 
+# ----------------------------------------------------------------------------
+# (v1.1.152) DATU SINHRONIZĀCIJA NO GITHUB
+# Streamlit Cloud lietotnes kopiju atjauno tikai, kad pienāk ziņa par jaunu commit (pēc repo privāts → publisks tā var pārtrūkt).
+# Tāpēc lietotne pati ik minūti pārbauda GitHub (raw) un ieraksta jaunākos datu failus mapē sezonas/:
+#   bieži mainīgie (vārtsargi, koeficienti, picks, tiesneši) – ik 60 s; dienas dati – kad mainās pedeja_atjaunosana.json (pārbaude ik 5 min).
+# Tikai lejupielāde (ETag → ja nekas nav mainījies, GitHub atbild 304 bez satura). Kods (.py) šādi netiek atjaunots – tam vajag Reboot.
+# Izslēgt: vides mainīgais NHL_SINH=0 (lokāliem testiem ar parauga datiem).
+# ----------------------------------------------------------------------------
+SINH_RAW = "https://raw.githubusercontent.com/barakarmy/nhl-stats/main/sezonas/"
+SINH_BIEZI = ("vartsargi_sakuma.csv", "koeficienti.csv", "koeficienti_meta.json", "picks_arhivs.csv", "prognozes_arhivs.csv",
+              "tiesnesi_planotie.csv", "koeficienti_arhivs.csv")
+SINH_DIENAS_ZIME = "pedeja_atjaunosana.json"
+SINH_INTERVALS, SINH_DIENAS_INTERVALS = 60, 300
+_SINH = {"t": 0.0, "t_d": 0.0, "etag": {}, "statuss": {}, "slegts": None}
+
+
+def _sinh_fails(nos, timeout=6):
+    """Lejupielādē vienu failu, ja GitHub versija atšķiras. Atgriež True, ja fails mainīts."""
+    import urllib.request
+    import time as _t
+    url = f"{SINH_RAW}{nos}?cb={int(_t.time() // 30)}"           # garām CDN kešam (max-age 300 s)
+    req = urllib.request.Request(url, headers={"User-Agent": "nhl-stats-app"})
+    et = _SINH["etag"].get(nos)
+    if et:
+        req.add_header("If-None-Match", et)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            dati = r.read()
+            jauns_et = r.headers.get("ETag")
+    except Exception as e:                                          # 304 (nav mainīts) arī nonāk šeit kā HTTPError
+        if getattr(e, "code", None) == 304:
+            return False
+        _SINH["statuss"][nos] = f"kļūda: {e}"[:120]
+        return False
+    if jauns_et:
+        _SINH["etag"][nos] = jauns_et
+    if len(dati) < 10:
+        return False
+    c = DATU_MAPE / nos
+    try:
+        if c.exists() and c.read_bytes() == dati:
+            return False
+        tmp = c.with_suffix(c.suffix + ".sinh")
+        tmp.write_bytes(dati)
+        tmp.replace(c)                                              # atomāri – lasītājs neredz pusē ierakstītu failu
+        _SINH["statuss"][nos] = datetime.utcnow().strftime("%H:%M:%S")
+        return True
+    except OSError as e:
+        _SINH["statuss"][nos] = f"neizdevās ierakstīt: {e}"[:120]
+        return False
+
+
+def sinhronizet_no_github(speciali=False):
+    """Atjauno sezonas/ datus no GitHub (sk. augstāk). Izsauc lietotne katrā palaišanā; pati ierobežo biežumu.
+    Atgriež mainīto failu sarakstu."""
+    import os
+    import time as _t
+    from concurrent.futures import ThreadPoolExecutor
+    if _SINH["slegts"] is None:
+        _SINH["slegts"] = os.environ.get("NHL_SINH", "1") == "0" or bool(os.environ.get("GITHUB_ACTIONS"))
+    if _SINH["slegts"]:
+        return []
+    tagad = _t.time()
+    if not speciali and tagad - _SINH["t"] < SINH_INTERVALS:
+        return []
+    _SINH["t"] = tagad
+    mainiti = []
+    try:
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            for nos, m in zip(SINH_BIEZI, ex.map(_sinh_fails, SINH_BIEZI)):
+                if m:
+                    mainiti.append(nos)
+        if speciali or tagad - _SINH["t_d"] >= SINH_DIENAS_INTERVALS:
+            _SINH["t_d"] = tagad
+            zime = DATU_MAPE / SINH_DIENAS_ZIME
+            vecais = zime.read_bytes() if zime.exists() else b""
+            if _sinh_fails(SINH_DIENAS_ZIME):                       # ikdienas darbs ir beidzies → visi pārējie sezonas faili
+                jaunais = zime.read_bytes()
+                zime.write_bytes(vecais) if vecais else None        # zīmi atjauno pēdējo – ja kāds fails neielādējas, mēģinās vēlreiz
+                citi = [c.name for c in sorted(DATU_MAPE.glob("*.csv")) if c.name not in SINH_BIEZI]
+                citi += [c.name for c in sorted(DATU_MAPE.glob("*.json")) if c.name not in SINH_BIEZI + (SINH_DIENAS_ZIME,)]
+                with ThreadPoolExecutor(max_workers=6) as ex:
+                    rez = list(ex.map(lambda n: (n, _sinh_fails(n, 30)), citi))
+                mainiti += [n for n, m in rez if m]
+                if not any(str(_SINH["statuss"].get(n, "")).startswith(("kļūda", "neizdevās")) for n in citi):
+                    zime.write_bytes(jaunais)
+                    mainiti.append(SINH_DIENAS_ZIME)
+                else:
+                    _SINH["etag"].pop(SINH_DIENAS_ZIME, None)
+    except Exception as e:
+        _SINH["statuss"]["_"] = f"kļūda: {e}"[:120]
+    return mainiti
+
+
+def sinh_statuss():
+    """Pēdējā sinhronizācija: {fails: laiks vai kļūda} (admin informācijai)."""
+    return dict(_SINH["statuss"])
+
+
 def datu_versija():
     """Faila izmaiņu laiki (kešatmiņas atslēga: kad fails mainās, dati tiek pārlasīti)."""
     celi = [DATU_MAPE / n for n in ("speles.csv", "speletaji.csv", "vartsargi.csv", "varti.csv", "pedeja_atjaunosana.json",
