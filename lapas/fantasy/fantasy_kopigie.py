@@ -277,7 +277,15 @@ def fan_kratuve_sinh():
                         fan_gist_rakstit(d)
             except Exception:
                 pass
+    _fan_kr_rakstit_tagad()
+
+
+def _fan_kr_rakstit_tagad():
+    """Ieraksta iestatījumus (kontā un pārlūkā), ja tie mainīti. Vienā izpildē – ne vairāk kā vienu reizi (komponenta atslēga)."""
+    if st.session_state.get("_fan_kr_rakstits_izp") == st.session_state.get("_fan_izpilde"):
+        return
     if st.session_state.pop("_fan_kr_rakstit", False):
+        st.session_state["_fan_kr_rakstits_izp"] = st.session_state.get("_fan_izpilde")
         if st.session_state.pop("_fan_gist_rakstit", False):
             fan_gist_rakstit(fan_iest())
         try:
@@ -318,8 +326,10 @@ def _fan_liga_snap(ie):
 
 
 def fan_liga_tuksa(sn):
+    """Līga nav iestatīta līdz galam: nav avota, sastāvs ar roku tukšs vai platformas līgai nav ID / izvēlētas komandas (v1.1.145)."""
     a_ = sn.get("avots")
-    return not a_ or (a_ == "manual" and not sn.get("manual")) or (a_ in FAN_PLATFORMAS and not (sn.get("liga") or {}).get("id"))
+    li = sn.get("liga") or {}
+    return not a_ or (a_ == "manual" and not sn.get("manual")) or (a_ in FAN_PLATFORMAS and (not li.get("id") or li.get("komanda") is None))
 
 
 def fan_ligas():
@@ -504,11 +514,14 @@ def fan_lg_no_adreses():
     v = str(st.query_params.get("lg") or "")
     if not v:
         return
+    if not st.session_state.get("_fan_kr_ok"):                # (v1.1.145) iestatījumi vēl nav nolasīti – parametru apstrādā nākamajā izpildē
+        return
     st.query_params.pop("lg", None)
     if v.isdigit() and not st.session_state.get("_fan_demo"):
         L, i = fan_ligas()
         if 0 <= int(v) < len(L) and int(v) != i:
             fan_liga_parslegt(int(v))
+            _fan_kr_rakstit_tagad()                             # (v1.1.145) saglabā uzreiz (agrāk – tikai pēc nākamās darbības lapā)
 
 
 def _fan_lsw_aizvert():
@@ -573,10 +586,10 @@ def _fan_akt_apraksts(sn):
                 dala.append(f"this week {w_}-{l2}-{t2}")
             elif mm and (mm["pts"] or mm["pret_pts"]):
                 dala.append(f'this week {mm["pts"]:.1f} – {mm["pret_pts"]:.1f}')
-            if t_ is not None and t_.get("rek"):
+            if t_ is not None and t_.get("rek") and sum(t_["rek"]):          # (v1.1.145) bilance un vieta – tikai pēc aizvadītiem mačiem
                 dala.append("-".join(str(x) for x in (t_["rek"] if t_["rek"][2] else t_["rek"][:2])))
-            if t_ is not None and t_.get("vieta"):
-                dala.append(f'{fan_kartas(t_["vieta"])} of {len(d["komandas"])}')
+                if t_.get("vieta"):
+                    dala.append(f'{fan_kartas(t_["vieta"])} of {len(d["komandas"])}')
     elif sn.get("avots") == "manual":
         dala.append(f'{len(sn.get("manual") or [])} players · entered by hand')
     return l_, " · ".join(e(x) for x in dala)
@@ -660,8 +673,8 @@ def _fan_lsw_fragments():
                             if not d_.get("kluda"):
                                 ol = d_["nos"]
                                 ok_ = next((t["nos"] for t in d_["komandas"] if t["id"] == sn["liga"].get("komanda")), ok_)
-                        with st.container(key=f"fn_lsw_ren{k}"):
-                            c = st.columns(2, gap="small")
+                        with st.container(key=f"fn_lsw_ren{k}"), st.form(key=f"fn_lsw_f{k}", border=False, enter_to_submit=True):
+                            c = st.columns(2, gap="small")              # (v1.1.145) forma – Enter saglabā
                             with c[0]:
                                 st.text_input("League name", key=f"fan_ren_l{k}", max_chars=FAN_NOS_MAX, placeholder=ol[:60])
                             with c[1]:
@@ -671,8 +684,9 @@ def _fan_lsw_fragments():
                                         + (f' · team “{e(ok_)}”' if ok_ else "") + '. Leave empty to use the original. Only the name shown here changes.</div>',
                                         unsafe_allow_html=True)
                             with st.container(horizontal=True, gap="small"):
-                                st.button("Save", key=f"fn_lsw_s{k}", type="primary", on_click=_fan_lsw_ren_sagl, args=(k,), icon=":material/check:")
-                                st.button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_sagl, args=(k, True))
+                                st.form_submit_button("Save", key=f"fn_lsw_s{k}", type="primary", on_click=_fan_lsw_ren_sagl, args=(k,),
+                                                      icon=":material/check:")
+                                st.form_submit_button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_sagl, args=(k, True))
                 if fan_vairakas_ligas():
                     st.button("Add league", key="fn_lsw_add", on_click=_fan_lsw_pievienot, icon=":material/add:", width="stretch")
                 else:
@@ -1269,6 +1283,7 @@ def fan_sk(x, f="{:.2f}", tuks="–"):
 
 def fan_galva(virsraksts, apraksts, ligas=True):
     st.markdown(FAN_CSS, unsafe_allow_html=True)
+    st.session_state["_fan_izpilde"] = st.session_state.get("_fan_izpilde", 0) + 1
     fan_kratuve_sinh()
     fan_lg_no_adreses()                                         # (v1.1.142) ?lg=<n> – saite uz konkrētu līgu
     ned = fan_nedela(0)
@@ -1728,6 +1743,11 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { padding: 8px 8px 10px; }
 .st-key-fn_lsw_menu { gap: 2px !important; min-width: min(430px, 86vw); }
 .st-key-fn_lsw_menu [data-testid="stTextInput"] input { background: var(--d-flise) !important; color: var(--d-t) !important; }
+.st-key-fn_lsw_menu [data-testid="stTextInput"] input::placeholder { color: var(--d-d) !important; opacity: .85 !important; }
+.st-key-fn_lsw_menu [data-testid="InputInstructions"] { display: none; }
+.st-key-fn_lsw_menu [data-testid="stForm"] { padding: 0; border: 0; }
+.fn-kl { margin: 6px 0; padding: 10px 14px; border-radius: 12px; font-size: 13.5px; color: var(--d-t);
+  background: color-mix(in srgb, var(--d-dzelt) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-dzelt) 45%, transparent); }
 .st-key-fn_lsw_menu [data-testid="stTextInput"] > div > div, .st-key-fn_lsw_menu [data-baseweb="input"] { background: var(--d-flise) !important;
   border-color: var(--d-b) !important; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] { position: relative; border-radius: 12px; padding: 2px 4px; }
