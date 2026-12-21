@@ -591,19 +591,41 @@ def _fan_lsw_ren(i):
     st.session_state["_fan_ren"] = None if st.session_state.get("_fan_ren") == i else i
     L, _a = fan_ligas()
     if 0 <= i < len(L):
-        l_, k_ = (L[i].get("lnos") or ""), (L[i].get("knos") or "")
-        st.session_state[f"fan_ren_l{i}"], st.session_state[f"fan_ren_k{i}"] = l_, k_
+        ol, ok_ = _fan_lsw_orig(i)                               # (v1.1.148) laukos – pašreizējie nosaukumi (paša dotie vai oriģinālie)
+        l_, k_ = (L[i].get("lnos") or ol), (L[i].get("knos") or ok_)
+        st.session_state[f"fan_ren_l{i}"], st.session_state[f"fan_ren_k{i}"] = l_[:FAN_NOS_MAX], k_[:FAN_NOS_MAX]
         st.session_state[f"fan_ren_c{i}"] = fan_ligas_krasa(L[i], i)
 
 
-def _fan_lsw_ren_sagl(i, atjaunot=False):
+def _fan_lsw_orig(i):
+    """Platformas (oriģinālie) līgas un komandas nosaukumi līgai i (ja vēl nav saglabāti – no ielādētās līgas)."""
+    L, _a = fan_ligas()
+    if not 0 <= i < len(L):
+        return "", ""
+    sn = L[i]
+    ol, ok_ = fan_ligas_nos_orig(sn)
+    if fan_ir_platforma(sn.get("avots")) and not sn.get("orig_l") and (sn.get("liga") or {}).get("id"):
+        d_ = fan_liga_ielasit(sn["avots"], str(sn["liga"]["id"]))
+        if not d_.get("kluda"):
+            ol = d_["nos"]
+            ok_ = next((t["nos"] for t in d_["komandas"] if t["id"] == sn["liga"].get("komanda")), ok_)
+    return ol, ok_
+
+
+def _fan_lsw_ren_orig(i):
+    """(v1.1.148) "Use original" – tikai ieliek laukos oriģinālos nosaukumus; spēkā stājas tikai pēc Save."""
+    ol, ok_ = _fan_lsw_orig(i)
+    st.session_state[f"fan_ren_l{i}"], st.session_state[f"fan_ren_k{i}"] = ol[:FAN_NOS_MAX], ok_[:FAN_NOS_MAX]
+
+
+def _fan_lsw_ren_sagl(i):
     c = st.session_state.get(f"fan_ren_c{i}")
     if c:
         fan_liga_krasa_iestatit(i, c)
-    if atjaunot:
-        fan_liga_parsaukt(i, "", "")
-    else:
-        fan_liga_parsaukt(i, st.session_state.get(f"fan_ren_l{i}"), st.session_state.get(f"fan_ren_k{i}"))
+    ol, ok_ = _fan_lsw_orig(i)
+    l_ = str(st.session_state.get(f"fan_ren_l{i}") or "").strip()
+    k_ = str(st.session_state.get(f"fan_ren_k{i}") or "").strip()
+    fan_liga_parsaukt(i, "" if l_ == ol[:FAN_NOS_MAX] else l_, "" if k_ == ok_[:FAN_NOS_MAX] else k_)   # oriģināls = bez paša nosaukuma
     st.session_state.pop("_fan_ren", None)
     _fan_lsw_aizvert()
 
@@ -738,12 +760,13 @@ def _fan_lsw_fragments():
                                          selection_mode="single")
                             plat = FAN_PLATFORMAS.get(sn.get("avots"))
                             st.markdown(f'<div class="fn-lsw-o">{e(plat + " name" if plat else "Original")}: “{e(ol)}”'
-                                        + (f' · team “{e(ok_)}”' if ok_ else "") + '. Leave empty to use the original. Only the name shown here changes.</div>',
+                                        + (f' · team “{e(ok_)}”' if ok_ else "") + '. Changes apply after Save. Only the name shown here changes.</div>',
                                         unsafe_allow_html=True)
                             with st.container(horizontal=True, gap="small"):
                                 st.form_submit_button("Save", key=f"fn_lsw_s{k}", type="primary", on_click=_fan_lsw_ren_sagl, args=(k,),
                                                       icon=":material/check:")
-                                st.form_submit_button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_sagl, args=(k, True))
+                                st.form_submit_button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_orig, args=(k,),
+                                                      help="Fill in the original names – press Save to keep them")
                 if fan_vairakas_ligas():
                     st.button("Add league", key="fn_lsw_add", on_click=_fan_lsw_pievienot, icon=":material/add:", width="stretch")
                 else:
