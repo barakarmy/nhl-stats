@@ -366,6 +366,9 @@ def fan_platformas_zime(sn):
     return {"espn": ("ESPN", "e"), "yahoo": ("YAH", "y"), "fantrax": ("FTX", "f")}.get(sn.get("avots"), ("✎", "m"))
 
 
+FAN_NOS_MAX = 30          # (v1.1.143) paša dotā līgas / komandas nosaukuma garums (garāki tiek saīsināti ar "…" kartītēs un filtrā)
+
+
 def fan_liga_parsaukt(i, lnos, knos):
     """(v1.1.142) Līgas / komandas nosaukums, ko lietotājs pats izvēlējies (tukšs = platformas nosaukums). Oriģināls paliek orig_l / orig_k."""
     if st.session_state.get("_fan_demo"):
@@ -374,7 +377,7 @@ def fan_liga_parsaukt(i, lnos, knos):
     if not 0 <= i < len(L):
         return
     for k_, v_ in (("lnos", lnos), ("knos", knos)):
-        v_ = str(v_ or "").strip()[:40]
+        v_ = str(v_ or "").strip()[:FAN_NOS_MAX]
         if v_:
             L[i][k_] = v_
             if i == ie["akt"]:
@@ -509,6 +512,7 @@ def fan_lg_no_adreses():
 
 
 def _fan_lsw_aizvert():
+    st.session_state["_fan_lsw_full"] = True                    # pēc izvēles – visas lapas pārrēķins (fragments → st.rerun)
     try:
         st.session_state["fn_lsw_pop"] = False                  # izvēlne aizveras
     except Exception:
@@ -610,9 +614,21 @@ def fan_ligu_parslegs():
             st.switch_page(lp_)
     if st.session_state.get("_fan_demo"):
         return
-    e = _html.escape
     L, i = fan_ligas()
     if not L or fan_liga_tuksa(L[i] if i < len(L) else {}):
+        return
+    _fan_lsw_fragments()
+
+
+@st.fragment
+def _fan_lsw_fragments():
+    """(v1.1.143) Pārslēgs kā fragments: izvēlnes atvēršana / aizvēršana un ✎ pārzīmē tikai šo daļu (bez visas lapas pārrēķina,
+    "Loading…" un lapas lēciena). Pēc līgas izvēles, nosaukuma saglabāšanas vai + Add league – visas lapas pārrēķins."""
+    if st.session_state.pop("_fan_lsw_full", False):
+        st.rerun()
+    e = _html.escape
+    L, i = fan_ligas()
+    if not L or i >= len(L):
         return
     nos, apr = _fan_akt_apraksts(fan_iest())
     zt, zk = fan_platformas_zime(fan_iest())
@@ -647,9 +663,9 @@ def fan_ligu_parslegs():
                         with st.container(key=f"fn_lsw_ren{k}"):
                             c = st.columns(2, gap="small")
                             with c[0]:
-                                st.text_input("League name", key=f"fan_ren_l{k}", max_chars=40, placeholder=ol)
+                                st.text_input("League name", key=f"fan_ren_l{k}", max_chars=FAN_NOS_MAX, placeholder=ol[:60])
                             with c[1]:
-                                st.text_input("Team name", key=f"fan_ren_k{k}", max_chars=40, placeholder=ok_ or "My team")
+                                st.text_input("Team name", key=f"fan_ren_k{k}", max_chars=FAN_NOS_MAX, placeholder=(ok_ or "My team")[:60])
                             plat = FAN_PLATFORMAS.get(sn.get("avots"))
                             st.markdown(f'<div class="fn-lsw-o">{e(plat + " name" if plat else "Original")}: “{e(ol)}”'
                                         + (f' · team “{e(ok_)}”' if ok_ else "") + '. Leave empty to use the original. Only the name shown here changes.</div>',
@@ -1697,9 +1713,9 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 /* (v1.1.142) līgu pārslēgs B: aktīvās līgas kartīte; neredzama popover poga pārklāj visu kartīti */
 .st-key-fn_lsw { position: relative; width: max-content; max-width: 100%; margin: -4px 0 14px; }
 .fn-lsw-k { display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 10px; border-radius: 16px; border: 1px solid var(--d-b);
-  background: var(--d-kart); box-shadow: var(--d-kart-ena); min-width: 260px; }
+  background: var(--d-kart); box-shadow: var(--d-kart-ena); min-width: 260px; max-width: min(520px, 100%); }
 .fn-lsw-t { min-width: 0; } .fn-lsw-t b { display: block; font-size: 15.5px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fn-lsw-t small { display: block; font-size: 12px; color: var(--d-d); }
+.fn-lsw-t small { display: block; font-size: 12px; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lsw-c { margin-left: auto; padding-left: 10px; color: var(--d-d); font-size: 18px; line-height: 1; }
 .st-key-fn_lsw:hover .fn-lsw-k { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
 .st-key-fn_lsw [data-testid="stPopover"] { position: absolute !important; inset: 0; margin: 0 !important; z-index: 2; }
@@ -1716,9 +1732,14 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
   border-color: var(--d-b) !important; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] { position: relative; border-radius: 12px; padding: 2px 4px; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"]:hover { background: var(--d-seg-h); }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] { flex-wrap: nowrap !important; }
 .st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] > div:first-child { flex: 1 1 auto; min-width: 0; }
-.fn-lsw-i { display: flex; align-items: center; gap: 11px; padding: 8px 4px; min-height: 48px; }
-.fn-lsw-i b { display: block; font-size: 14px; color: var(--d-t); } .fn-lsw-i small { display: block; font-size: 11.5px; color: var(--d-d); }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] > div:first-child [data-testid="stMarkdownContainer"],
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] > div:first-child [data-testid="stMarkdown"] { min-width: 0; max-width: 100%; }
+.fn-lsw-i { display: flex; align-items: center; gap: 11px; padding: 8px 4px; min-height: 48px; max-width: 100%; overflow: hidden; }
+.fn-lsw-i > div { min-width: 0; }
+.fn-lsw-i b { display: block; font-size: 14px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-lsw-i small { display: block; font-size: 11.5px; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lsw-i i { margin-left: auto; font-style: normal; font-weight: 900; color: var(--d-c); padding-right: 6px; }
 .fn-lsw-i.on b { color: var(--d-c); }
 /* "Open" poga pārklāj visu rindu (bez ✎) */
@@ -1739,10 +1760,11 @@ a.fn-lc:hover { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
 .fn-lc .hd { display: flex; gap: 10px; align-items: center; } .fn-lc .hd > div { min-width: 0; }
 .fn-lc .hd b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lc .hd small { display: block; color: var(--d-d); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fn-lc .mu { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-flise); }
-.fn-lc .mu .s { font: 800 19px Inter, sans-serif; font-variant-numeric: tabular-nums; }
-.fn-lc .mu small { color: var(--d-d); font-size: 11.5px; }
-.fn-lc .mu .w { margin-left: auto; font: 800 11.5px Inter, sans-serif; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+.fn-lc .mu { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 2px; margin-top: 12px;
+  padding: 10px 12px; border-radius: 12px; background: var(--d-flise); min-height: 62px; }
+.fn-lc .mu .s { grid-column: 1; grid-row: 1; font: 800 19px Inter, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fn-lc .mu small { grid-column: 1 / -1; grid-row: 2; color: var(--d-d); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-lc .mu .w { grid-column: 2; grid-row: 1; justify-self: end; font: 800 11.5px Inter, sans-serif; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
 .fn-lc .w.g { background: color-mix(in srgb, var(--d-zals) 16%, transparent); color: var(--d-zals); }
 .fn-lc .w.r { background: color-mix(in srgb, var(--d-sark) 16%, transparent); color: var(--d-sark); }
 .fn-lc .w.a { background: color-mix(in srgb, var(--d-dzelt) 16%, transparent); color: var(--d-dzelt-t); }
@@ -1753,6 +1775,8 @@ a.fn-lc:hover { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
 .st-key-fn_td { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); box-shadow: var(--d-kart-ena); padding: 10px 8px 6px; gap: 4px !important; }
 .st-key-fn_td_h { padding: 0 8px; }
 .st-key-fn_td_h > div:last-child { margin-left: auto; }
+.st-key-fn_td_sel { width: 240px; max-width: 100%; margin-left: auto; }
+.st-key-fn_td_sel [data-baseweb="select"] > div { background: var(--d-flise) !important; border-color: var(--d-b) !important; border-radius: 12px; }
 .fn-td-v { font: 800 18px Inter, sans-serif; color: var(--d-t); white-space: nowrap; }
 .fn-td-v span { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 7px; background: var(--d-flise); color: var(--d-d); vertical-align: 3px; margin-left: 4px; }
 .fn-td-r { display: flex; gap: 12px; align-items: flex-start; padding: 11px 10px; }
@@ -1776,7 +1800,11 @@ a.fn-td-go:hover { background: color-mix(in srgb, var(--d-c) 10%, transparent); 
 .fn-ov-fa { padding: 6px 0; } .fn-ov-fa + .fn-ov-fa { border-top: 1px solid var(--d-b2); }
 .fn-ov-fa b { font-size: 13.5px; } .fn-ov-fa small { display: block; font-size: 11.5px; color: var(--d-d); } .fn-ov-fa .g { color: var(--d-zals); }
 @media (max-width: 640px) {
-  .fn-td-r { flex-wrap: wrap; padding: 10px 6px; } a.fn-td-go { margin-left: 44px; }
+  .fn-lcg { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; margin-right: -16px; padding-right: 16px; scrollbar-width: none; }
+  .fn-lcg::-webkit-scrollbar { display: none; }
+  .fn-lcg > a.fn-lc { flex: 0 0 84%; scroll-snap-align: start; }
+  .fn-lcg > a.fn-lc:only-child { flex-basis: 100%; }
+  .fn-td-r { flex-wrap: wrap; padding: 10px 6px; } .fn-td-r .tx { flex: 1 1 calc(100% - 46px); } a.fn-td-go { margin-left: 44px; }
   .st-key-fn_td_h { flex-wrap: wrap; } .st-key-fn_td_h > div:last-child { margin-left: 0; width: 100%; overflow-x: auto; }
 }
 @media (max-width: 640px) {      /* telefonā – apakšējā lapa */
