@@ -28,6 +28,12 @@ def fan_lapa_pec_url(url):
 
 def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
     """Brīvie aģenti: ja pievienota ESPN līga – tie, kas nav nevienā līgas komandā; citādi – ESPN rostered ≤ max_rost."""
+    ov = st.session_state.get("_fan_ov_filtrs")
+    if ov is not None:                              # (v1.1.142) Overview: visas manas līgas – bez maniem spēlētājiem, brīvs vismaz vienā līgā
+        df = df[~df["player_id"].isin(ov["mani"])]
+        if ov["aizn"] is not None and st.session_state.get("fan_ligas_fa", True):
+            return df[~df["player_id"].isin(ov["aizn"])]
+        return df[df["rostered"] <= max_rost]
     aizn = fan_ligas_aiznemtie() if "fan_ligas_aiznemtie" in globals() else None
     mani = fan_mani_ids() if "fan_mani_ids" in globals() else set()      # (v1.1.105) paša sastāvs nekad nav "brīvais aģents"
     if mani:
@@ -64,19 +70,30 @@ def fan_tirgus(df, per="s", min_rost=40, min_gp=10):
 
 def lapa_fantasy():
     e = _html.escape
-    fan_galva("Fantasy overview", "Everything that changes this week – pickups, streamers, goalies and trade targets. "
-                                  "Updates every morning, goalie news before games.")
+    fan_galva("Fantasy overview", "Your leagues at a glance and what to do next – plus pickups, streamers, goalies and trade targets. "
+                                  "Updates every morning, goalie news before games.", ligas=False)   # (v1.1.142) Overview – neitrāls, bez līgas pārslēga
+    ir_ligas = any(not fan_liga_tuksa(sn) for sn in fan_ligas()[0]) and not st.session_state.get("_fan_demo")
     fan_karte_no_adreses()
     df = fan_speletaji()
     if df.empty:
         st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
         return
-    if not fan_iest().get("avots"):                 # kopš v1.1.83: komanda vēl nav iestatīta → saite uz ceļvedi
+    if not ir_ligas:                                # kopš v1.1.83: komanda vēl nav iestatīta → saite uz ceļvedi
         lp_gd = fan_lapa_pec_url("getting-started")
         if lp_gd is not None:
             with st.container(key="fn_saite_gd_ov"):
                 st.page_link(lp_gd, label="New here? How to start ›")
-    fan_tava_nedela_bloks()                         # kopš v1.1.79: mana komanda (ja iestatīta) – mana_komanda.py
+    try:
+        if not (ir_ligas and fan_visas_ligas_bloks()):  # (v1.1.142) visas līgas + To do; bez līgām – "Make it yours"
+            fan_tava_nedela_bloks()
+        with fan_ar_ligu({}):                       # (v1.1.142) pārējais Overview – visām līgām kopā (nav piesaistīts vienai līgai)
+            _fan_overview_parejais(df)
+    finally:
+        st.session_state.pop("_fan_ov_filtrs", None)
+
+
+def _fan_overview_parejais(df):
+    e = _html.escape
     ned = fan_nedela(0)
     sod = ned["sodien"]
     sk_sod = ned["sk"].get(sod, 0)
