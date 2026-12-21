@@ -74,7 +74,7 @@ FAN_GD_SAISIN = [
 
 def lapa_fan_celvedis():
     e = _html.escape
-    fan_galva("How to start", "New here? Three steps to set up your team, what every page is for, and what all the abbreviations mean.")
+    fan_galva("How to start", "New here? Three steps to set up your team, what every page is for, and what all the abbreviations mean.", ligas=False)
     st.markdown(FAN_GD_CSS, unsafe_allow_html=True)
 
     # ---- 1. trīs soļi (v1.1.120 – pēc tā, kā lapa strādā tagad)
