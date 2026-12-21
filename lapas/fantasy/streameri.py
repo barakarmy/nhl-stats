@@ -17,7 +17,7 @@ def lapa_fan_streamers():
     if df.empty:
         st.info("Fantasy data is not available yet.")
         return
-    c = st.columns([1, 1.5, 1], gap="small")
+    c = st.columns([1, 1, 1.5], gap="small")
     with c[0]:
         nob = _fan_ned_izvele("fan_s_ned")
     with c[1]:
@@ -105,7 +105,7 @@ def _fan_sakuma_dati():
         s["_d"] = pd.to_datetime(s["datums_et"], errors="coerce").dt.date
         s = s[s["_d"] == d0]
         for r in s.sort_values("ielade").itertuples():
-            info[str(r.komanda)] = (str(r.vartsargs), str(r.statuss), str(getattr(r, "statusa_laiks", "") or ""))
+            info[str(r.komanda)] = (_fan_vartsargu_vardi(VERSIJA).get(fan_vards_norm(r.vartsargs), str(r.vartsargs)), str(r.statuss), str(getattr(r, "statusa_laiks", "") or ""))
         if "ielade" in s and not s.empty:
             parb = _fan_lv_laiks(pd.to_datetime(s["ielade"], utc=True, errors="coerce").max())
     gb = _fan_vartsargi_bazi(VERSIJA)
@@ -142,7 +142,7 @@ def _fan_sakuma_dati():
     for t_, v, m in speles:
         ier[v] = ieraksts(v, m, t_)
         ier[m] = ieraksts(m, v, t_)
-    apst = sum(1 for k_ in info.values() if k_[1].lower().startswith("confirm"))
+    apst = sum(1 for k_ in ier.values() if k_ and k_["kl"] == "ok")            # (v1.1.159) tikai vēl nebeigušās spēles, kas ir tabulā
     return d0, speles, ier, apst, parb
 
 
@@ -286,5 +286,5 @@ def lapa_fan_vartsargi():
         st.markdown(fan_tabula([r for _, r in g.iterrows()], kol), unsafe_allow_html=True)
     st.markdown('<div class="fn-piez">Proj starts – confirmed starter (Daily Faceoff) counts as 1 start (✓ and a green frame on that game), '
                 'another confirmed goalie as 0 (game crossed out); '
-                'otherwise the goalie\'s share of his team\'s last 10 starts. Opponent colour: green – scores few goals, red – scores many. '
+                'otherwise the goalie\'s share of his team\'s last 10 starts. On the second night of a back-to-back the other goalie almost always starts. Opponent colour: green – scores few goals, red – scores many. '
                 'Rostered % from ESPN, updated every morning.</div>', unsafe_allow_html=True)
