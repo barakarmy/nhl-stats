@@ -351,13 +351,32 @@ def _prognozu_dienas():
 
 
 # ============================================================================
-# PROGNOZES → PICKS: likmes ar vērtību (picks.py) un vēsture "picks pret realitāti"
+# PROGNOZES → PICKS (v1.1.138): skats "Picks" (A – šovakara spēles, katrā visi pārbaudītie tirgi) un "Pick history"
+# (C – žurnāls pa dienām: gaidāmie, nenoskaidrotie, izšķirtie). Teksti – angliski tieši kodā.
 # ============================================================================
 BK_NOS_PICKS = {"labakais": "best (EU)"}
+PK_DIENAS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+PK_MENESI = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+PK_STATUSI = {"Upcoming": "upcoming", "Pending": "pending", "Settled": "settled", "All": "all"}
+PK_TICAMIBA = {"Augsta": "high", "Vidēja": "medium", "Zema": "low"}
 
 
 def _bk_nos(bk):
     return BK_NOS_PICKS.get(bk) or BUKMEIKERU_NOS.get(bk, str(bk))
+
+
+def _pk_diena(t):
+    """'Mon, Dec 21' (Rīgas laiks)."""
+    return f"{PK_DIENAS[t.weekday()]}, {PK_MENESI[t.month - 1]} {t.day}"
+
+
+def _pk_logo(kom):
+    e = _html.escape
+    return f'<span class="psl-k"><img src="{e(da.logo_url(kom))}" alt="">{e(kom)}</span>'
+
+
+def _pk_spele(viesi, majas):
+    return f'<span class="psl-sp">{_pk_logo(viesi)}<span class="psl-at">@</span>{_pk_logo(majas)}</span>'
 
 
 def picks_iestatijumi():
@@ -367,29 +386,27 @@ def picks_iestatijumi():
     mev0 = n["min_ev"] if not isinstance(n["min_ev"], dict) else float(n["min_ev"].get("ml", 0.04))
     w0 = float(n["modela_svars"].get("ml", 0.5))
     ml0 = max(n["max_likme"].values()) if isinstance(n["max_likme"], dict) else float(n["max_likme"])
-    with st.expander("Algorithm settings (this view only)", expanded=False):
-        c1, c2, c3 = st.columns(3)
-        min_ev = c1.slider("Min. EV %", 1.0, 15.0, round(mev0 * 100, 1), 0.5, key="pk_min_ev",
-                           help="Likme tiek ieteikta tikai, ja sagaidāmā vērtība ir vismaz tik liela (p × koef − 1). "
-                                "Ja nepārvieto – katram tirgum tiek lietots vēsturiskajā pārbaudē izvēlētais slieksnis")
-        min_p = c2.slider("Min. probability %", 5, 50, int(n["min_p"] * 100), 1, key="pk_min_p",
+    with st.expander("Algorithm settings (this view only)", icon=":material/tune:"):
+        st.caption("Changes only this view – the history always uses the standard settings.")
+        min_ev = st.slider("Min. EV %", 1.0, 15.0, round(mev0 * 100, 1), 0.5, key="pk_min_ev",
+                           help="A pick is suggested only if the expected value is at least this large (p × odds − 1). "
+                                "If not moved, each market uses the threshold chosen in the historical backtest")
+        min_p = st.slider("Min. probability %", 5, 50, int(n["min_p"] * 100), 1, key="pk_min_p",
                           help="Excludes “miracles”: picks with a low model probability (high variance)")
-        max_nov = c3.slider("Max. difference from market (pp)", 4, 25, int(n["max_novirze"] * 100), 1, key="pk_nov",
+        max_nov = st.slider("Max. difference from market (pp)", 4, 25, int(n["max_novirze"] * 100), 1, key="pk_nov",
                             help="If the model strongly disagrees with the sharpest market (Pinnacle without margin), the model most likely does not know something")
-        c4, c5, c6 = st.columns(3)
-        kd = c4.slider("Kelly fraction", 0.1, 1.0, n["kelly_dala"], 0.05, key="pk_kelly",
+        kd = st.slider("Kelly fraction", 0.1, 1.0, n["kelly_dala"], 0.05, key="pk_kelly",
                        help="Fraction of full Kelly (¼ = 0.25 – the professional standard, reduces swings and the impact of model errors)")
-        max_l = c5.slider("Max. stake % of bankroll", 1.0, 5.0, round(ml0 * 100, 1), 0.5, key="pk_maxl",
+        max_l = st.slider("Max. stake % of bankroll", 1.0, 5.0, round(ml0 * 100, 1), 0.5, key="pk_maxl",
                           help="If not moved – each market uses the backtest limit (2 % in observation mode)")
-        uz_sp = c6.slider("Max. picks per game", 1, 3, int(n["max_uz_speli"]), 1, key="pk_uzsp",
+        uz_sp = st.slider("Max. picks per game", 1, 3, int(n["max_uz_speli"]), 1, key="pk_uzsp",
                           help="1X2, incl. OT and ±1.5 on the same team are correlated bets – usually only one per game")
-        c7, c8 = st.columns([1, 2])
-        w_1x2 = c7.slider("Model weight (winner)", 0.0, 1.0, w0, 0.05, key="pk_w1x2",
-                          help="1X2, uzvarētājs ar OT un ±1.5: lēmuma varbūtība = svars × modelis + (1 − svars) × tirgus. 1.0 = tikai modelis, "
-                               "0.5 = puse modelis, puse tirgus. Ja nepārvieto – tiek lietots vēsturiskajā pārbaudē izvēlētais svars katram tirgum")
-        tirgi = c8.multiselect("Tirgi", list(picks.TIRGU_NOS), default=list(n["tirgi"]), key="pk_tirgi",
+        w_1x2 = st.slider("Model weight (winner markets)", 0.0, 1.0, w0, 0.05, key="pk_w1x2",
+                          help="1X2, winner incl. OT and ±1.5: decision probability = weight × model + (1 − weight) × market. 1.0 = model only, "
+                               "0.5 = half model, half market. If not moved – the weight chosen in the historical backtest is used for each market")
+        tirgi = st.multiselect("Markets", list(picks.TIRGU_NOS), default=list(n["tirgi"]), key="pk_tirgi",
                                format_func=lambda t: picks.TIRGU_NOS[t],
-                               help="By default – markets that were profitable in the historical backtest (if a backtest was run)")
+                               help="By default – markets that were profitable in the historical backtest")
         vg_ = st.checkbox("Only with announced starting goalies", value=bool(n.get("prasit_vartsargus", True)), key="pk_vg",
                           help="A pick is selected only when both teams' goalies are Confirmed / Expected (the history works the same way)")
     cfg = {"min_p": min_p / 100, "max_novirze": max_nov / 100, "kelly_dala": kd,
@@ -403,11 +420,13 @@ def picks_iestatijumi():
     return cfg
 
 
-def _vartsarga_txt(kom, vs, statuss):
-    """'BOS: Jeremy Swayman ✓' – ticamākais sākuma vārtsargs un paziņojuma statuss."""
+def _vartsarga_html(kom, vs, statuss):
+    """'✓ Jeremy Swayman' – ticamākais sākuma vārtsargs ar paziņojuma statusu (✓ Confirmed, ~ Expected, ? nav paziņots)."""
+    e = _html.escape
     vards = max(vs, key=lambda z: z[2])[1]
-    zime = {"Confirmed": " ✓", "Expected": " " + i18n.T("(gaidāms)")}.get(statuss, " " + i18n.T("(nav paziņots)"))   # EN: (expected)
-    return f"{kom}: {vards}{zime}"
+    zime = {"Confirmed": '<i class="ok" title="Confirmed">✓</i>', "Expected": '<i class="gd" title="Expected">~</i>'}.get(
+        statuss, '<i class="nz" title="Not announced yet">?</i>')
+    return f'{zime}<span title="{e(kom)}">{e(vards)}</span>'
 
 
 def aktualie_kandidati(md, cfg):
@@ -428,115 +447,11 @@ def aktualie_kandidati(md, cfg):
             pr, vs_h, st_h, vs_a, st_a = speles_prognoze(home, away, sak, int(gid in po_ids), md)
             spele = {"game_id": int(gid), "sakums_utc": str(x["sakums_utc"].iloc[0]), "majas": home, "viesi": away, "ticamiba": pr["ticamiba"],
                      "vartsargi": (st_h, st_a)}
-            vtxt = " · ".join(_vartsarga_txt(kom, vs, s_) for kom, vs, s_ in ((away, vs_a, st_a), (home, vs_h, st_h)) if vs)
-            visi += [dict(k_, vartsargi_txt=vtxt) for k_ in picks.kandidati(spele, picks.modela_varbutibas(pr, x), x, cfg)]
+            vhtml = " · ".join(_vartsarga_html(kom, vs, s_) for kom, vs, s_ in ((away, vs_a, st_a), (home, vs_h, st_h)) if vs)
+            visi += [dict(k_, vartsargi_html=vhtml) for k_ in picks.kandidati(spele, picks.modela_varbutibas(pr, x), x, cfg)]
         except Exception:
             continue
     return visi, meta, k["game_id"].nunique()
-
-
-def pick_karte_html(r, arh_atsl):
-    e = _html.escape
-    sak = pd.Timestamp(r["sakums_utc"]).tz_convert(da.LV_TZ)
-    lin = None if pd.isna(r["linija"]) else r["linija"]
-    saglabats = (int(r["game_id"]), r["tirgus"], str(r["iznakums"]), lin) in arh_atsl
-    likme_v = r["likme_pct"] * picks.BANKROLLS
-    p_t = "–" if pd.isna(r["p_tirgus"]) else f"{r['p_tirgus'] * 100:.0f}%"
-    pin_t = "" if pd.isna(r["koef_pin"]) else f" · Pinnacle {r['koef_pin']:.2f}"
-    vg_html = f'<div class="pc-s">Vārtsargi: {e(str(r["vartsargi_txt"]))}</div>' if r.get("vartsargi_txt") else ""
-    w_ = r.get("modela_svars", 1.0)
-    lem_t = ("Varbūtība, pēc kuras rēķināts EV un likme: " + ("tikai modelis" if w_ >= 1 else
-             f"{w_ * 100:.0f}% modelis + {(1 - w_) * 100:.0f}% tirgus"))
-    # EV zīmīte – vienā rindā ar spēles nosaukumu (agrāk absolūti augšējā labajā stūrī → šaurā kartītē pārklāja laiku)
-    return (f'<div class="kpi pc"><div class="pc-h">'
-            f'<div class="pc-t"><img src="{e(da.logo_url(r["viesi"]))}" alt="">{e(r["viesi"])} @ {e(r["majas"])}'
-            f'<img src="{e(da.logo_url(r["majas"]))}" alt=""><span class="pc-d">{i18n.datums(sak, "%d.%m %H:%M")}</span></div>'
-            f'<span class="pc-ev" title="Expected Value: p × (koef − 1) − (1 − p)">EV {r["ev"] * 100:+.1f}%</span></div>'
-            f'<div class="pc-iz">{e(r["izvele"])}</div>'
-            f'<div class="pc-k">{e(picks.TIRGU_NOS.get(r["tirgus"], r["tirgus"]))} · <b>{r["koef"]:.2f}</b> ({e(_bk_nos(r["bukmeikers"]))})'
-            f'{pin_t}</div>'
-            f'<div class="pc-r"><div title="Puasona modeļa varbūtība"><small>Modelis</small><b>{r["p_modelis"] * 100:.0f}%</b></div>'
-            f'<div title="{e(lem_t)}"><small>Lēmums</small><b>{r["p_lemums"] * 100:.0f}%</b></div>'
-            f'<div title="Tirgus taisnīgā varbūtība ({e(r["tirgus_avots"])} bez uzcenojuma)"><small>Tirgus</small><b>{p_t}</b></div>'
-            f'<div title="¼ Kelly × ticamība, robežās 1–5 % bankrola"><small>Likme</small><b>{r["likme_pct"] * 100:.1f}%</b></div></div>'
-            f'{vg_html}<div class="pc-s">Implied {r["implied"] * 100:.0f}% · ticamība: {e(str(r["ticamiba"]))} · Kelly (pilns) {r["kelly"] * 100:.1f}% · '
-            f'{likme_v:.0f} no {picks.BANKROLLS:.0f} vien.'
-            f'{" · ✓ saglabāts vēsturē" if saglabats else ""}</div></div>')
-
-
-def picks_aktualie(md):
-    cfg = picks_iestatijumi()
-    if picks.PARBAUDE and not picks.NOKLUSETIE["tirgi"]:
-        st.warning("No market was profitable in the historical backtest – the algorithm does not suggest picks right now (see History → Historical backtest).")
-    visi, meta, n_sp = aktualie_kandidati(md, cfg)
-    if not n_sp:
-        st.info("There are currently no upcoming games with odds. Odds are loaded 3× a day (~09:00, ~16:30, ~23:00) for 3 days ahead.")
-        return
-    pk = picks.atlasit(visi, cfg)
-    der = sum(1 for x in visi if x["der"])
-    gaida_vg = sum(1 for x in visi if str(x.get("iemesls", "")).startswith("der, bet gaida"))
-    kopa = float(pk["likme_pct"].sum()) if not pk.empty else 0.0
-    ielade = ""
-    if meta and meta.get("ielade"):
-        try:
-            ielade = f" · koeficienti: {pd.Timestamp(meta['ielade']).tz_convert(da.LV_TZ):%d.%m %H:%M}"
-        except Exception:
-            pass
-    st.markdown('<div class="kpi-grid">' + "".join(
-        f'<div class="kpi"><div class="kpi-l">{l}</div><div class="kpi-v">{v}</div><div class="kpi-s">{s_}</div></div>' for l, v, s_ in (
-            ("Spēles ar koeficientiem", n_sp, f"novērtētas {len(visi)} izvēles{ielade}"),
-            ("Ar pietiekamu vērtību", der, "izturēja visus filtrus" + (f" · vēl {gaida_vg} gaida vārtsargus" if gaida_vg else "")),
-            ("Picks", len(pk), "pēc korelācijas filtra (spēlē)"),
-            ("Kopējā likme", f"{kopa * 100:.1f}%", f"bankrola · {kopa * picks.BANKROLLS:.0f} no {picks.BANKROLLS:.0f} vien.")))
-        + "</div>", unsafe_allow_html=True)
-    arh = picks.ielasit_arhivu(str(da.DATU_MAPE / "picks_arhivs.csv"))
-    arh_atsl = {(int(r.game_id), str(r.tirgus), str(r.iznakums), None if pd.isna(r.linija) else round(float(r.linija), 2)) for r in arh.itertuples()}
-    if pk.empty:
-        st.markdown('<div class="fk-liga">Šobrīd neviena izvēle neiztur filtrus – tas ir normāli: profesionāls spēlētājs liek likmes tikai tad, '
-                    'kad ir vērtība. Iemeslus var redzēt zemāk.</div>', unsafe_allow_html=True)
-    else:
-        st.markdown('<div class="pc-grid">' + "".join(pick_karte_html(r, arh_atsl) for _, r in pk.sort_values("sakums_utc").iterrows())
-                    + "</div>", unsafe_allow_html=True)
-    with st.expander(f"Visas novērtētās izvēles ({len(visi)}) un kāpēc tās netika izvēlētas"):
-        if visi:
-            d = pd.DataFrame(visi).sort_values("ev", ascending=False)
-            atl = set(zip(pk["game_id"], pk["tirgus"], pk["iznakums"], pk["linija"].map(picks._lin))) if not pk.empty else set()
-            d["Statuss"] = [("✓ pick" if (g_, t_, i_, picks._lin(l_)) in atl else ("qualifies (another pick in this game)" if d_ else iem))
-                            for g_, t_, i_, l_, d_, iem in zip(d["game_id"], d["tirgus"], d["iznakums"], d["linija"], d["der"], d["iemesls"])]
-            rtabula(pd.DataFrame({
-                "Spēle": d["viesi"] + " @ " + d["majas"], "Izvēle": d["izvele"], "Koef.": d["koef"], "Bukmeikers": d["bukmeikers"].map(_bk_nos),
-                "Modelis %": d["p_modelis"] * 100, "Lēmums %": d["p_lemums"] * 100, "Tirgus %": d["p_tirgus"] * 100, "EV %": d["ev"] * 100,
-                "Statuss": d["Statuss"]}),
-                hide_index=True, column_config={"Koef.": st.column_config.NumberColumn(format="%.2f"),
-                                                **{k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Modelis %", "Lēmums %", "Tirgus %", "EV %")}},
-                paskaidr={"Tirgus %": "Fair probability from Pinnacle (or average) odds without the margin",
-                          "Statuss": "✓ pick – suggested bet; otherwise – why the pick was not suggested",
-                          "Lēmums %": "Probability used for EV: 1X2, incl. OT and ±1.5 – model pulled toward the market (weight in settings), totals – model",
-                          "EV %": "Expected value at the best available odds: p × (odds − 1) − (1 − p), p – decision probability"})
-    with st.expander("How picks are selected"):
-        n = picks.NOKLUSETIE
-        ml_txt = f"{(max(n['max_likme'].values()) if isinstance(n['max_likme'], dict) else n['max_likme']) * 100:.0f}"
-        ev_txt = (" / ".join(f"{T(picks.TIRGU_NOS.get(t_, t_))} {v_ * 100:.0f}%" for t_, v_ in n["min_ev"].items())
-                  if isinstance(n["min_ev"], dict) else f"{n['min_ev'] * 100:.0f}%")
-        st.markdown(
-            "1. **Implied probability** = 1 / koeficients – ko paredz bukmeikers (ar uzcenojumu). **Tirgus taisnīgā varbūtība** – Pinnacle "
-            "(asākais tirgus) koeficienti bez uzcenojuma; ja Pinnacle nav – vidējais.\n"
-            "2. **Koeficients likmei** – labākais ES bukmeikeru koeficients, bet ne vairāk kā +10 % virs Pinnacle (lielāka atšķirība parasti ir novecojis koeficients).\n"
-            "3. **Lēmuma varbūtība** p = svars × modelis + (1 − svars) × tirgus: uzvarētāja tirgiem (1X2, ar OT, ±1.5) svars "
-            f"{n['modela_svars']['1x2']:g} (modelis sistemātiski vērtē autsaiderus augstāk par tirgu; visi trīs nāk no tā paša vārtu sadalījuma), "
-            "totāliem – tikai modelis. "
-            "**EV** = p × (koef − 1) − (1 − p).\n"
-            f"4. **Filtri:** EV ≥ {ev_txt}, varbūtība ≥ {n['min_p'] * 100:.0f}%, koeficients ≤ {n['max_koef']:g}, "
-            f"modelis nedrīkst atšķirties no tirgus vairāk par {n['max_novirze'] * 100:.0f} pp (tad visticamāk modelis kaut ko nezina – traumas, sastāvs) "
-            "un tam jābūt optimistiskākam par taisnīgo tirgu.\n"
-            "5. **Vārtsargi:** pick tiek atlasīts tikai, kad abu komandu sākuma vārtsargi ir paziņoti (Confirmed / Expected). "
-            "Kad vārtsargi tiek paziņoti, darbplūsma ielādē jaunus koeficientus un picks tiek pārrēķināti.\n"
-            "6. **Korelācija:** vienā spēlē tikai viena izvēle (ar lielāko EV).\n"
-            f"7. **Likme:** Kelly f* = (p × koef − 1) / (koef − 1); tiek likts ¼ Kelly × ticamība (Augsta 1 / Vidēja 0.75 / Zema 0.5), "
-            f"robežās {n['min_likme'] * 100:.0f}–{ml_txt}% bankrola (novērošanas režīmā esošam tirgum max {picks.NOVEROSANAS_MAX_LIKME * 100:.0f}%); vienā dienā kopā ne vairāk par {n['max_dienas_risks'] * 100:.0f}%.\n\n"
-            "Vēsture tiek krāta automātiski (darbplūsma “NHL Odds”, 3× dienā) ar standarta iestatījumiem; iestatījumi augstāk maina tikai šo skatu.")
-    st.caption("Picks ir matemātisks novērtējums, nevis garantija vai ieteikums likt likmes. Ticamus secinājumus par algoritmu var izdarīt tikai pēc "
-               "vairākiem simtiem likmju (skat. Vēsture – īpaši CLV).")
 
 
 @st.cache_data(show_spinner=False)
@@ -544,7 +459,185 @@ def picks_vesture_dati(versija):
     arh = picks.ielasit_arhivu(str(da.DATU_MAPE / "picks_arhivs.csv"))
     raw_ = globals().get("RAW_VISS")
     raw_ = RAW if raw_ is None else raw_
-    return picks.rezultati(arh, raw_)
+    a = picks.rezultati(arh, raw_)
+    if a is not None and not a.empty:                      # (v1.1.137) izvēles teksts angliski arī vecajiem ierakstiem
+        a["izvele"] = [picks.izveles_nosaukums(t_, str(i_), None if pd.isna(l_) else float(l_), m_, v_)
+                       for t_, i_, l_, m_, v_ in zip(a["tirgus"], a["iznakums"], a["linija"], a["majas"], a["viesi"])]
+    return a
+
+
+def _pk_statuss(a, tagad=None):
+    """Katram vēstures pick: 'upcoming' (spēle vēl nav sākusies), 'pending' (sākusies, rezultāta vēl nav), 'settled'."""
+    tagad = tagad or pd.Timestamp.now(tz="UTC")
+    sak = pd.to_datetime(a["sakums_utc"], utc=True, errors="coerce")
+    return np.where(a["rezultats"].isin(["W", "L", "P"]), "settled", np.where(sak > tagad, "upcoming", "pending"))
+
+
+def _pk_kpi(a, pirma=None):
+    """KPI josla abiem skatiem: pirmā kartīte (šovakars / gaidāmie) + sezonas rekords, ROI, bankrols, CLV."""
+    e = _html.escape
+    kartes = [pirma] if pirma else []
+    k = picks.kopsavilkums(a) if a is not None and not a.empty else {"likmes": 0}
+    if k.get("likmes", 0):
+        bank = picks.BANKROLLS + k["pelna_bank"]
+        kl = lambda v: "pos" if v > 0 else ("neg" if v < 0 else "")                                 # noqa: E731
+        kartes += [
+            ("Season record", f"{k['uzvaras']}-{k['zaud']}-{k['atgriezti']}", f"{k['likmes']} settled · {k['gaida']} not settled", ""),
+            ("ROI (flat stakes)", f"{k['roi_vien'] * 100:+.1f}%", f"{k['pelna_vien']:+.2f} u. · avg EV {k['vid_ev'] * 100:+.1f}%", kl(k["roi_vien"])),
+            ("Bankroll (Kelly)", f"{bank:.0f}", f"from {picks.BANKROLLS:.0f} · {k['roi_bank'] * 100:+.1f}% of stakes", kl(k["pelna_bank"])),
+            ("CLV", "–" if pd.isna(k["clv"]) else f"{k['clv'] * 100:+.1f}%",
+             "–" if pd.isna(k["clv_poz"]) else f"beat the closing line in {k['clv_poz'] * 100:.0f}%", "" if pd.isna(k["clv"]) else kl(k["clv"])),
+        ]
+    else:
+        kartes += [("Season record", "–", "no settled picks yet", "")]
+    st.markdown('<div class="kpi-grid pk-kpi">' + "".join(
+        f'<div class="kpi"><div class="kpi-l">{e(l)}</div><div class="kpi-v {c}">{e(v)}</div><div class="kpi-s">{e(s_)}</div></div>'
+        for l, v, s_, c in kartes) + "</div>", unsafe_allow_html=True)
+
+
+def _pk_pill(teksts, veids):
+    return f'<span class="pl pl-{veids}">{_html.escape(teksts)}</span>'
+
+
+def _pk_speles_html(kk, pk_rinda, saglabats):
+    """Viena spēle skatā Picks: kopsavilkuma rinda (laiks, komandas, vārtsargi, statuss) + atverama tabula ar visiem tirgiem."""
+    e = _html.escape
+    r0 = kk[0]
+    sak = pd.Timestamp(r0["sakums_utc"]).tz_convert(da.LV_TZ)
+    if pk_rinda is not None:
+        r = pk_rinda
+        st_html = (_pk_pill("PICK", "pick") + f' <b>{e(r["izvele"])}</b> @ {r["koef"]:.2f} <span class="pos">EV {r["ev"] * 100:+.1f}%</span>'
+                   f' · {r["likme_pct"] * 100:.1f}% '
+                   + (_pk_pill("✓ saved", "saved") if saglabats else _pk_pill("not saved yet", "wait")))
+    elif any(x.get("iemesls") == picks.GAIDA_VARTSARGUS for x in kk):
+        b = max((x for x in kk if x.get("iemesls") == picks.GAIDA_VARTSARGUS), key=lambda x: x["ev"])
+        st_html = _pk_pill("Waiting for goalies", "wait") + f' <span class="dim">value now: {e(b["izvele"])} EV {b["ev"] * 100:+.1f}%</span>'
+    else:
+        b = max(kk, key=lambda x: x["ev"])
+        st_html = _pk_pill("No value", "no") + f' <span class="dim">best: {e(b["izvele"])} EV {b["ev"] * 100:+.1f}%</span>'
+    atsl_pk = None if pk_rinda is None else (pk_rinda["tirgus"], str(pk_rinda["iznakums"]), picks._lin(pk_rinda["linija"]))
+    rindas = sorted(kk, key=lambda x: (0 if (x["tirgus"], str(x["iznakums"]), picks._lin(x["linija"])) == atsl_pk else 1, -x["ev"]))
+    tr = []
+    for x in rindas:
+        ir_pk = (x["tirgus"], str(x["iznakums"]), picks._lin(x["linija"])) == atsl_pk
+        kapec = ("pick – highest EV in this game" if ir_pk else
+                 "qualifies, but another pick in this game has a higher EV" if x["der"] else (x.get("iemesls") or ""))
+        evk = "pos" if x["ev"] > 0 else "neg"
+        pt = "–" if pd.isna(x["p_tirgus"]) else f'{x["p_tirgus"] * 100:.0f}%'
+        tr.append(f'<tr class="{"pk-on" if ir_pk else ""}"><td>{e(picks.TIRGU_NOS.get(x["tirgus"], x["tirgus"]))}</td>'
+                  f'<td><b>{e(x["izvele"])}</b>{" ★" if ir_pk else ""}</td>'
+                  f'<td class="n">{x["koef"]:.2f} <small class="dim">{e(_bk_nos(x["bukmeikers"]))}</small></td>'
+                  f'<td class="n">{x["p_modelis"] * 100:.0f}%</td><td class="n">{x["p_lemums"] * 100:.0f}%</td><td class="n">{pt}</td>'
+                  f'<td class="n {evk}">{x["ev"] * 100:+.1f}%</td><td class="dim">{e(kapec)}</td></tr>')
+    tabula = ('<div class="psl-x"><table class="psl-t"><thead><tr><th>Market</th><th>Selection</th><th class="n">Odds</th>'
+              '<th class="n" title="Poisson model probability">Model</th>'
+              '<th class="n" title="Probability used for EV and stake (winner markets: model pulled toward the market)">Decision</th>'
+              '<th class="n" title="Fair probability from Pinnacle (or average) odds without the margin">Market</th>'
+              '<th class="n" title="Expected value at the best available odds">EV</th><th>Why</th></tr></thead><tbody>' + "".join(tr) + "</tbody></table>")
+    if pk_rinda is not None:
+        r = pk_rinda
+        pin = "" if pd.isna(r["koef_pin"]) else f" · Pinnacle {r['koef_pin']:.2f}"
+        tabula += (f'<div class="psl-pd">Pick: <b>{e(r["izvele"])}</b> @ {r["koef"]:.2f} ({e(_bk_nos(r["bukmeikers"]))}){pin} · '
+                   f'stake {r["likme_pct"] * 100:.1f}% = {r["likme_pct"] * picks.BANKROLLS:.0f} of {picks.BANKROLLS:.0f} u. · '
+                   f'Kelly (full) {r["kelly"] * 100:.1f}% · confidence {e(PK_TICAMIBA.get(str(r["ticamiba"]), str(r["ticamiba"])))}</div>')
+    tabula += "</div>"
+    return (f'<details class="psl-g"><summary class="psl-s"><div class="psl-tm"><b>{sak:%H:%M}</b><small>{PK_DIENAS[sak.weekday()]}</small></div>'
+            f'<div class="psl-m"><div>{_pk_spele(r0["viesi"], r0["majas"])}</div><div class="psl-v">{r0.get("vartsargi_html", "")}</div></div>'
+            f'<div class="psl-st">{st_html}</div><div class="psl-ar" aria-hidden="true"></div></summary>{tabula}</details>')
+
+
+def picks_aktualie(md):
+    """Skats Picks (A): šovakara (un nākamo dienu) spēles ar koeficientiem; katrā – statuss un visi pārbaudītie tirgi."""
+    a = picks_vesture_dati(VERSIJA)
+    if picks.PARBAUDE and not picks.NOKLUSETIE["tirgi"]:
+        st.warning("No market was profitable in the historical backtest – the algorithm does not suggest picks right now (see Pick history → Historical backtest).")
+    augsa = st.container()                                 # KPI un spēles – virs iestatījumiem (iestatījumi jānolasa pirms aprēķina)
+    with st.container(key="pk_rinda_iest"):
+        cfg = picks_iestatijumi()
+    visi, meta, n_sp = aktualie_kandidati(md, cfg)
+    pk = picks.atlasit(visi, cfg) if visi else pd.DataFrame()
+    kopa = float(pk["likme_pct"].sum()) if not pk.empty else 0.0
+    with augsa:
+        _pk_kpi(a, ("Upcoming picks", f"{len(pk)}", f"total stake {kopa * 100:.1f}% · {kopa * picks.BANKROLLS:.0f} u.", ""))
+        _pk_saraksts(visi, meta, n_sp, pk)
+    # nenoskaidrotie: spēle sākusies, rezultāta vēl nav
+    if a is not None and not a.empty:
+        x = a[_pk_statuss(a) == "pending"].sort_values("sakums_utc")
+        if not x.empty:
+            st.markdown(f'<div class="psl-d"><b>Pending</b><span>saved picks waiting for the final score · {len(x)}</span></div>'
+                        + _pk_zurnals_html(x, grupet=False), unsafe_allow_html=True)
+    with st.expander("How picks are selected"):
+        _pk_kaa_izvelas()
+    st.caption("Picks are a mathematical estimate, not a guarantee or a recommendation to bet. Reliable conclusions about the algorithm "
+               "can only be drawn after several hundred bets (see Pick history – especially CLV).")
+
+
+def _pk_saraksts(visi, meta, n_sp, pk):
+    """Spēļu saraksts pa vakariem (skats Picks)."""
+    if not n_sp:
+        st.info("There are no upcoming games with odds right now. Odds are loaded 3× a day for 3 days ahead.")
+    else:
+        arh = picks.ielasit_arhivu(str(da.DATU_MAPE / "picks_arhivs.csv"))
+        arh_atsl = {(int(r.game_id), str(r.tirgus), str(r.iznakums), picks._lin(r.linija)) for r in arh.itertuples()}
+        pk_map = {int(r["game_id"]): r for _, r in pk.iterrows()} if not pk.empty else {}
+        speles = {}
+        for x in visi:
+            speles.setdefault(int(x["game_id"]), []).append(x)
+        ielade = ""
+        if meta and meta.get("ielade"):
+            try:
+                ielade = f" · odds {pd.Timestamp(meta['ielade']).tz_convert(da.LV_TZ):%d.%m %H:%M}"
+            except Exception:
+                pass
+        svs = da.ielasit_sakuma_vartsargus()
+        vg_t = ""
+        if svs is not None and "ielade" in svs and svs["ielade"].notna().any():
+            try:
+                vg_t = f" · goalies checked {pd.to_datetime(svs['ielade'], utc=True, errors='coerce').max().tz_convert(da.LV_TZ):%d.%m %H:%M}"
+            except Exception:
+                pass
+        kartiba = sorted(speles, key=lambda g_: (speles[g_][0]["sakums_utc"], g_))
+        pa_dienam = {}
+        for g_ in kartiba:
+            d_ = pd.Timestamp(speles[g_][0]["sakums_utc"]).tz_convert(da.LV_TZ) - pd.Timedelta(hours=9)    # nakts spēles (00:00–08:59) – iepriekšējā vakara bloks
+            pa_dienam.setdefault(d_.date(), []).append(g_)
+        html_ = []
+        for i, (d_, gg) in enumerate(pa_dienam.items()):
+            t0 = pd.Timestamp(d_)
+            n_pk = sum(1 for g_ in gg if g_ in pk_map)
+            virs = ("Tonight · " if i == 0 else "") + _pk_diena(t0) + " evening"
+            html_.append(f'<div class="psl-d"><b>{_html.escape(virs)}</b><span>{len(gg)} game{"s" if len(gg) != 1 else ""} · {n_pk} pick{"s" if n_pk != 1 else ""}{ielade if i == 0 else ""}{vg_t if i == 0 else ""}</span></div>')
+            for g_ in gg:
+                r = pk_map.get(g_)
+                sagl = r is not None and (int(r["game_id"]), r["tirgus"], str(r["iznakums"]), picks._lin(r["linija"])) in arh_atsl
+                html_.append(_pk_speles_html(speles[g_], r, sagl))
+        st.markdown('<div class="psl">' + "".join(html_) + "</div>", unsafe_allow_html=True)
+        st.caption("Tap a game to see every market the model checked and why it was or was not picked. "
+                   "“✓ saved” – the pick is in the history; “not saved yet” – the next goalie or odds update saves it (before the game starts).")
+
+
+def _pk_kaa_izvelas():
+    n = picks.NOKLUSETIE
+    ml_txt = f"{(max(n['max_likme'].values()) if isinstance(n['max_likme'], dict) else n['max_likme']) * 100:.0f}"
+    ev_txt = (" / ".join(f"{picks.TIRGU_NOS.get(t_, t_)} {v_ * 100:.0f}%" for t_, v_ in n["min_ev"].items())
+              if isinstance(n["min_ev"], dict) else f"{n['min_ev'] * 100:.0f}%")
+    st.markdown(
+        "1. **Implied probability** = 1 / odds – what the bookmaker predicts (with margin). **Market fair probability** – Pinnacle "
+        "(the sharpest market) odds without the margin; if Pinnacle is missing – the average.\n"
+        "2. **Odds for the bet** – the best EU bookmaker odds, but no more than +10 % above Pinnacle (a bigger gap is usually stale odds).\n"
+        "3. **Decision probability** p = weight × model + (1 − weight) × market: for winner markets (1X2, incl. OT, ±1.5) the weight is "
+        f"{n['modela_svars']['1x2']:g} (the model rates underdogs higher than the market; all three come from the same goal distribution), "
+        "for totals – the model only. **EV** = p × (odds − 1) − (1 − p).\n"
+        f"4. **Filters:** EV ≥ {ev_txt}, probability ≥ {n['min_p'] * 100:.0f}%, odds ≤ {n['max_koef']:g}, "
+        f"the model must not differ from the market by more than {n['max_novirze'] * 100:.0f} pp (then the model most likely does not know something – "
+        "injuries, lineup) and it must be more optimistic than the fair market.\n"
+        "5. **Goalies:** a pick is selected only when both teams' starting goalies are announced (Confirmed / Expected). "
+        "As soon as a goalie status changes, the workflow saves the picks to the history with the latest odds.\n"
+        "6. **Correlation:** only one pick per game (the one with the highest EV).\n"
+        f"7. **Stake:** Kelly f* = (p × odds − 1) / (odds − 1); the stake is ¼ Kelly × confidence (High 1 / Medium 0.75 / Low 0.5), "
+        f"within {n['min_likme'] * 100:.0f}–{ml_txt}% of the bankroll (max {picks.NOVEROSANAS_MAX_LIKME * 100:.0f}% for a market in observation mode); "
+        f"no more than {n['max_dienas_risks'] * 100:.0f}% in total per day.\n\n"
+        "The history is saved automatically with the standard settings; the settings above only change this view.")
 
 
 def _bankrola_svg(a):
@@ -566,11 +659,10 @@ def _bankrola_svg(a):
     pts = " ".join(f"{xs[i]:.1f},{ypc(v) * h / 100:.1f}" for i, v in enumerate(y))
     y0 = ypc(B) * h / 100
     kr = "#16a34a" if y[-1] >= B else "#dc2626"
-    svg = (f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="Bankrola līkne">'
+    svg = (f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" role="img" aria-label="Bankroll curve">'
            f'<polygon points="0,{y0:.1f} {pts} {w},{y0:.1f}" fill="{kr}" fill-opacity=".08"/>'
            f'<line x1="0" y1="{y0:.1f}" x2="{w}" y2="{y0:.1f}" stroke="currentColor" stroke-opacity=".3" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>'
            f'<polyline points="{pts}" fill="none" stroke="{kr}" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>')
-    # ass: maksimums, sākuma bankrols, minimums (bez pārklāšanās)
     ass = [(y.max(), f"{y.max():.0f}"), (B, f"{B:.0f}"), (y.min(), f"{y.min():.0f}")]
     ylab, bij = "", []
     for v, t in ass:
@@ -578,21 +670,21 @@ def _bankrola_svg(a):
             bij.append(ypc(v))
             ylab += f'<span class="bk-y" style="top:{ypc(v):.1f}%">{t}</span>'
     sak = pd.to_datetime(x["sakums_utc"], utc=True).dt.tz_convert(da.LV_TZ).to_list()
-    rk = {"W": ("#16a34a", "Uzvara"), "L": ("#dc2626", "Loss"), "P": ("#64748b", "Push")}
+    rk = {"W": ("#16a34a", "Win"), "L": ("#dc2626", "Loss"), "P": ("#64748b", "Push")}
     solis = 100 / (n - 1)
     joslas = []
     for i in range(n):
         if i == 0:
-            saturs = f'<div class="bk-h">SĀKUMS</div><div class="bk-b">Bankrols {B:.0f}</div>'
+            saturs = f'<div class="bk-h">START</div><div class="bk-b">Bankroll {B:.0f}</div>'
         else:
             r = x.iloc[i - 1]
             k_, rt = rk.get(r["rezultats"], ("#64748b", ""))
             gala = f' · {e(str(r["gala"]))}' if isinstance(r.get("gala"), str) and r["gala"] else ""
             saturs = (f'<div class="bk-h">#{i} · {sak[i - 1]:%d.%m %H:%M}</div>'
                       f'<div>{e(str(r["viesi"]))} @ {e(str(r["majas"]))}</div>'
-                      f'<div><b>{e(str(r["izvele"]))}</b> @ {float(r["koef"]):.2f} · likme {float(r["likme_pct"]) * 100:.1f}%</div>'
-                      f'<div><b style="color:{k_}">{rt}</b>{gala} · {float(r["pelna_bank"]):+.1f} vien.</div>'
-                      f'<div class="bk-b">Bankrols {y[i]:.0f} <small style="opacity:.6;font-weight:600">({y[i] - B:+.0f})</small></div>')
+                      f'<div><b>{e(str(r["izvele"]))}</b> @ {float(r["koef"]):.2f} · stake {float(r["likme_pct"]) * 100:.1f}%</div>'
+                      f'<div><b style="color:{k_}">{rt}</b>{gala} · {float(r["pelna_bank"]):+.1f} u.</div>'
+                      f'<div class="bk-b">Bankroll {y[i]:.0f} <small style="opacity:.6;font-weight:600">({y[i] - B:+.0f})</small></div>')
         poz = "pa-k" if i < n * 0.2 else "pa-l" if i > n * 0.8 else ""
         kr_i = rk.get(x.iloc[i - 1]["rezultats"], (kr,))[0] if i else kr
         joslas.append(f'<div class="bk-s" tabindex="0" style="left:{i * solis - solis / 2:.3f}%;width:{solis:.3f}%;--bk-k:{kr_i}">'
@@ -600,85 +692,93 @@ def _bankrola_svg(a):
     return f'<div class="bk">{ylab}<div class="bk-g">{svg}{"".join(joslas)}</div></div>'
 
 
+def _pk_zurnals_html(y, grupet=True):
+    """Pick history (C): tabula pa dienām (jaunākā augšā), dienas virsrakstā – rezultāts un peļņa."""
+    e = _html.escape
+    stat = _pk_statuss(y)
+    y = y.assign(_st=stat, _sak=pd.to_datetime(y["sakums_utc"], utc=True).dt.tz_convert(da.LV_TZ))
+    y = y.assign(_d=(y["_sak"] - pd.Timedelta(hours=9)).dt.date)
+    y = y.sort_values(["_sak", "game_id"], ascending=not grupet)
+    galva = ('<thead><tr><th>Time</th><th>Game</th><th>Pick</th><th class="n">Odds</th><th class="n" title="Decision probability / market fair probability">Model / mkt</th>'
+             '<th class="n" title="Expected value when the pick was saved">EV</th><th class="n" title="Share of bankroll (¼ Kelly × confidence)">Stake</th>'
+             '<th>Result</th><th class="n" title="Profit in units with the Kelly stake (bankroll 1000)">P/L u.</th>'
+             '<th class="n" title="Our odds vs the market fair odds at the last load before the game: + = we beat the closing line">CLV</th></tr></thead>')
+    tr = []
+    for d_, x in (y.groupby("_d", sort=False) if grupet else [(None, y)]):
+        if grupet:
+            iz = x[x["_st"] == "settled"]
+            if len(iz):
+                pl = float(iz["pelna_bank"].sum())
+                rez = (f'<span class="{"pos" if pl > 0 else "neg" if pl < 0 else ""}">{(iz["rezultats"] == "W").sum()}-{(iz["rezultats"] == "L").sum()}'
+                       f'{"-" + str((iz["rezultats"] == "P").sum()) if (iz["rezultats"] == "P").any() else ""} · {pl:+.1f} u.</span>')
+            else:
+                rez = f'{len(x)} pick{"s" if len(x) != 1 else ""} · stake {x["likme_pct"].sum() * 100:.1f}%'
+            tr.append(f'<tr class="lg-day"><td colspan="10"><b>{_pk_diena(pd.Timestamp(d_))}</b> · {rez}</td></tr>')
+        for _, r in x.iterrows():
+            s_ = r["_st"]
+            if s_ == "settled":
+                rz = {"W": ("W", "w"), "L": ("L", "l"), "P": ("Push", "p")}[r["rezultats"]]
+                gala = f' <a href="{e(speles_saite(int(r["game_id"])))}" target="_blank" rel="noopener">{e(str(r["gala"]))}</a>' if r.get("gala") else ""
+                rez_html = _pk_pill(rz[0], rz[1]) + gala
+            elif s_ == "pending":
+                rez_html = _pk_pill("pending", "pend")
+            else:
+                rez_html = _pk_pill("upcoming · saved", "saved")
+            pl_txt = "–" if pd.isna(r["pelna_bank"]) else f'{r["pelna_bank"]:+.1f}'
+            pl_k = "" if pd.isna(r["pelna_bank"]) else ("pos" if r["pelna_bank"] > 0 else "neg" if r["pelna_bank"] < 0 else "")
+            clv = "–" if pd.isna(r["clv"]) or s_ == "upcoming" else f'{r["clv"] * 100:+.1f}%'      # gaidāmajiem CLV vēl nav galīgs
+            pl_ = pd.to_numeric(r.get("p_lemums"), errors="coerce")
+            pl_ = r["p_modelis"] if pd.isna(pl_) else pl_
+            pt_ = "–" if pd.isna(r["p_tirgus"]) else f'{r["p_tirgus"] * 100:.0f}%'
+            tr.append(f'<tr><td>{r["_sak"]:%H:%M}' + ("" if grupet else f' <small class="dim">{r["_sak"]:%d.%m}</small>') + '</td>'
+                      f'<td class="nw">{_pk_spele(r["viesi"], r["majas"])}</td><td><b>{e(str(r["izvele"]))}</b>'
+                      f'<div class="dim sm">{e(picks.TIRGU_NOS.get(r["tirgus"], r["tirgus"]))}</div></td>'
+                      f'<td class="n">{float(r["koef"]):.2f}<div class="dim sm">{e(_bk_nos(r["bukmeikers"]))}</div></td>'
+                      f'<td class="n">{pl_ * 100:.0f} / {pt_}</td><td class="n pos">{r["ev"] * 100:+.1f}%</td>'
+                      f'<td class="n">{r["likme_pct"] * 100:.1f}%</td><td class="nw">{rez_html}</td><td class="n {pl_k}">{pl_txt}</td><td class="n">{clv}</td></tr>')
+    return f'<div class="lg-w"><table class="lg-t">{galva}<tbody>{"".join(tr)}</tbody></table></div>'
+
+
 def picks_vesture():
+    """Skats Pick history (C): KPI, filtri (statuss, tirgus), bankrola līkne, žurnāls pa dienām."""
     a = picks_vesture_dati(VERSIJA)
     if a is None or a.empty:
-        st.info("Vēsture vēl ir tukša. Picks tiek saglabāti automātiski pēc katras koeficientu ielādes (3× dienā), un rezultāti "
-                "tiem tiek pievienoti, tiklīdz spēle ir aizvadīta.")
+        st.info("The history is still empty. Picks are saved automatically when odds are loaded and when goalies are announced; "
+                "results are added as soon as the game is over.")
         return
+    stat = _pk_statuss(a)
+    n_up = int((stat == "upcoming").sum())
+    _pk_kpi(a, ("Upcoming (saved)", f"{n_up}", f"stake {a.loc[stat == 'upcoming', 'likme_pct'].sum() * 100:.1f}% · pending {int((stat == 'pending').sum())}", ""))
+    izv_adrese("pkv_st", "status", PK_STATUSI)
+    izv_adrese("pkv_t", "market", {None: "all", **{t_: t_ for t_ in picks.TIRGU_NOS}})
     with st.container(key="frinda_pkv"):
-        tirgus_f = sledzis("Tirgus", list(picks.TIRGU_NOS), "Visi", key="pkv_t")
-        stat_f = sledzis("Statuss", ["Izšķirti", "Gaida"], "Visi", key="pkv_s")
-    x = a if tirgus_f == "Visi" else a[a["tirgus"] == tirgus_f]
-    k = picks.kopsavilkums(x)
-    e = _html.escape
-    if k.get("likmes", 0):
-        bank = picks.BANKROLLS + k["pelna_bank"]
-        kartes = [
-            ("Picks (settled)", f"{k['likmes']}", f"{k['uzvaras']}-{k['zaud']}-{k['atgriezti']} (W-L-P) · gaida {k['gaida']}"),
-            ("Hits", f"{k['uzvaras'] / max(1, k['uzvaras'] + k['zaud']) * 100:.0f}%", f"vidēji lēmuma varbūtība {k['vid_p'] * 100:.0f}% · koef. {k['vid_koef']:.2f}"),
-            ("ROI (vienādas likmes)", f"{k['roi_vien'] * 100:+.1f}%", f"{k['pelna_vien']:+.2f} vien. · vidējais EV {k['vid_ev'] * 100:+.1f}%"),
-            ("Bankroll (Kelly)", f"{bank:.0f}", f"no {picks.BANKROLLS:.0f} · {k['pelna_bank']:+.0f} vien. ({k['roi_bank'] * 100:+.1f}% no likmēm)"),
-            ("CLV", "–" if pd.isna(k["clv"]) else f"{k['clv'] * 100:+.1f}%",
-             "–" if pd.isna(k["clv_poz"]) else f"pozitīvs {k['clv_poz'] * 100:.0f}% picks · koef. pret tirgu pirms spēles"),
-        ]
-        st.markdown('<div class="kpi-grid">' + "".join(
-            f'<div class="kpi"><div class="kpi-l">{e(l)}</div><div class="kpi-v">{e(v)}</div><div class="kpi-s">{e(s_)}</div></div>' for l, v, s_ in kartes)
-            + "</div>" + _bankrola_svg(x), unsafe_allow_html=True)
-        if k["likmes"] < 200:
-            st.caption(f"Tikai {k['likmes']} izšķirtas likmes – ROI vēl ir ļoti nejaušs (svārstības ±{100 / max(1, k['likmes']) ** 0.5:.0f}%). "
-                       "Ticamākais agrīnais rādītājs ir CLV: vai mūsu koeficients bija labāks par tirgus taisnīgo koeficientu tieši pirms spēles.")
-    else:
-        st.markdown(f'<div class="fk-liga">Izšķirtu picks vēl nav · gaida rezultātu: {k.get("gaida", 0)}</div>', unsafe_allow_html=True)
-    # pa tirgiem
-    iz = a[a["rezultats"].isin(["W", "L", "P"])]
-    if not iz.empty and tirgus_f == "Visi" and iz["tirgus"].nunique() > 1:
-        t = iz.groupby("tirgus").agg(n=("rezultats", "size"), w=("rezultats", lambda s_: (s_ == "W").sum()), roi=("pelna_vien", "mean"),
-                                     ev=("ev", "mean"), clv=("clv", "mean"))
-        rtabula(pd.DataFrame({"Tirgus": [picks.TIRGU_NOS.get(i, i) for i in t.index], "Picks": t["n"].to_numpy(),
-                              "Uzvaras %": (t["w"] / t["n"] * 100).to_numpy(), "ROI %": (t["roi"] * 100).to_numpy(),
-                              "Vid. EV %": (t["ev"] * 100).to_numpy(), "CLV %": (t["clv"] * 100).to_numpy()}),
-                hide_index=True, kartot=False,
-                column_config={k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Uzvaras %", "ROI %", "Vid. EV %", "CLV %")})
-    # saraksts: jaunākās augšā
-    y = x.copy()
-    if stat_f == "Izšķirti":
-        y = y[y["rezultats"].isin(["W", "L", "P"])]
-    elif stat_f == "Gaida":
-        y = y[y["rezultats"].isna()]
+        stat_f = izvele("", list(PK_STATUSI), default="All", key="pkv_st")
+        tirgus_f = sledzis("", list(picks.TIRGU_NOS), "All markets", key="pkv_t")
+    x = a if tirgus_f == "All markets" else a[a["tirgus"] == tirgus_f]
+    if len(x) and x["rezultats"].isin(["W", "L", "P"]).sum() >= 2:
+        st.markdown(_bankrola_svg(x), unsafe_allow_html=True)
+        n_iz = int(x["rezultats"].isin(["W", "L", "P"]).sum())
+        if n_iz < 200:
+            st.caption(f"Only {n_iz} settled bets – ROI is still very random (swings ±{100 / max(1, n_iz) ** 0.5:.0f}%). "
+                       "The most reliable early indicator is CLV: whether our odds were better than the market's fair odds right before the game.")
+    y = x if stat_f == "All" else x[_pk_statuss(x) == PK_STATUSI[stat_f]]
     if y.empty:
         st.info("No picks in this selection.")
-        return
-    y = y.sort_values(["sakums_utc", "game_id"], ascending=False)
-    sak = pd.to_datetime(y["sakums_utc"], utc=True).dt.tz_convert(da.LV_TZ)
-    rez_html = {"W": '<span class="pr-w">W</span>', "L": '<span class="pr-l">L</span>', "P": '<span class="pr-p">P</span>'}
-
-    def gala_html(gid, gala):
-        if not gala:
-            return HtmlSuna('<span class="fb"></span>–')
-        return HtmlSuna(f'<span class="fb"></span><a href="{e(speles_saite(gid))}" target="_blank" rel="noopener">{e(gala)}</a>')
-    tab = pd.DataFrame({
-        "Datums": [i18n.datums(s_, "%d.%m %H:%M") for s_ in sak], "Spēle": (y["viesi"] + " @ " + y["majas"]).to_numpy(), "Izvēle": y["izvele"].to_numpy(),
-        "Koef.": pd.to_numeric(y["koef"]).to_numpy(), "Modelis %": (y["p_modelis"] * 100).to_numpy(),
-        "Lēmums %": (pd.to_numeric(y["p_lemums"], errors="coerce").fillna(y["p_modelis"]) * 100).to_numpy(), "EV %": (y["ev"] * 100).to_numpy(),
-        "Likme %": (y["likme_pct"] * 100).to_numpy(),
-        "Rezultāts": [HtmlSuna('<span class="fb"></span>' + rez_html.get(r_, "–")) if isinstance(r_, str) else HtmlSuna('<span class="fb"></span>gaida')
-                      for r_ in y["rezultats"]],
-        "Gala": [gala_html(g_, gl) for g_, gl in zip(y["game_id"], y["gala"])],
-        "Peļņa (vien.)": y["pelna_bank"].to_numpy(), "CLV %": (y["clv"] * 100).to_numpy()})
-    rtabula(tab, hide_index=True,
-            column_config={"Koef.": st.column_config.NumberColumn(format="%.2f"), "Modelis %": st.column_config.NumberColumn(format="%.0f"),
-                           "Lēmums %": st.column_config.NumberColumn(format="%.0f"), "EV %": st.column_config.NumberColumn(format="%+.1f"), "Likme %": st.column_config.NumberColumn(format="%.1f"),
-                           "Peļņa (vien.)": st.column_config.NumberColumn(format="%+.1f"), "CLV %": st.column_config.NumberColumn(format="%+.1f")},
-            paskaidr={"Izvēle": "The bet the algorithm selected (saved before the game, not changed later)",
-                      "Koef.": "Odds at the time of selection (best available EU bookmaker odds)",
-                      "Lēmums %": "Probability used for EV and stake (1X2, incl. OT, ±1.5 – model pulled toward the market)",
-                      "EV %": "Expected value at the time of selection", "Likme %": "Share of bankroll (¼ Kelly × confidence, 1–5 %)",
-                      "Rezultāts": "W – win, L – loss, P – push (stake returned); totals and ±1.5 – full game incl. OT/SO, 1X2 – regulation",
-                      "Gala": "Final score (home:away); link to the game summary",
-                      "Peļņa (vien.)": f"Peļņa vienībās ar Kelly likmi (bankrols {picks.BANKROLLS:.0f})",
-                      "CLV %": "Our odds vs the market's fair odds at the last load before the game: + = we beat the closing line"})
-    st.download_button("Download history (CSV)", data=a.to_csv(index=False).encode("utf-8"), file_name="nhl_picks_vesture.csv",
+    else:
+        st.markdown(_pk_zurnals_html(y), unsafe_allow_html=True)
+    iz = a[a["rezultats"].isin(["W", "L", "P"])]
+    if not iz.empty and iz["tirgus"].nunique() > 1:
+        with st.expander("By market"):
+            t = iz.groupby("tirgus").agg(n=("rezultats", "size"), w=("rezultats", lambda s_: (s_ == "W").sum()), roi=("pelna_vien", "mean"),
+                                         ev=("ev", "mean"), clv=("clv", "mean"))
+            rtabula(pd.DataFrame({"Market": [picks.TIRGU_NOS.get(i, i) for i in t.index], "Picks": t["n"].to_numpy(),
+                                  "Hit %": (t["w"] / t["n"] * 100).to_numpy(), "ROI %": (t["roi"] * 100).to_numpy(),
+                                  "Avg EV %": (t["ev"] * 100).to_numpy(), "CLV %": (t["clv"] * 100).to_numpy()}),
+                    hide_index=True, kartot=False,
+                    column_config={k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Hit %", "ROI %", "Avg EV %", "CLV %")})
+    with st.expander("Historical backtest (previous seasons)"):
+        picks_parbaudes_bloks()
+    st.download_button("Download history (CSV)", data=a.to_csv(index=False).encode("utf-8"), file_name="nhl_picks_history.csv",
                        mime="text/csv", key="picks_csv")
 
 
@@ -686,63 +786,54 @@ def picks_parbaudes_bloks():
     """Vēsturiskās pārbaudes rezultāts (picks.py --parbaude → sezonas/vesture/picks_parametri.json)."""
     d = picks.PARBAUDE
     if not d:
-        st.caption("Vēsturiskā pārbaude vēl nav veikta. Lokāli: `python vesturiskie_koef.py` (iepriekšējo sezonu koeficienti), tad "
-                   "`python picks.py --parbaude` → `sezonas/vesture/picks_parametri.json` (augšupielādē GitHub). Līdz tam tiek lietoti "
-                   "noklusējuma iestatījumi, kas nav pārbaudīti pret vēsturi.")
+        st.caption("No historical backtest yet. Locally: `python vesturiskie_koef.py` (previous seasons' odds), then "
+                   "`python picks.py --parbaude` → `sezonas/vesture/picks_parametri.json` (upload to GitHub). Until then the "
+                   "default settings are used, which are not checked against history.")
         return
     sez = lambda x: f"{str(x)[:4]}/{str(x)[6:]}"                                                    # noqa: E731
-    st.markdown(f"Parametri izvēlēti uz **{', '.join(sez(x) for x in d.get('apmacibas_sezonas', []))}**, godīgi pārbaudīti uz "
-                f"**{sez(d.get('parbaudes_sezona'))}** (katra spēle prognozēta tikai no datiem pirms tās). Koeficienti: {d.get('avots', '')}. "
-                f"Izveidots: {d.get('izveidots', '')}.")
+    st.markdown(f"Parameters chosen on **{', '.join(sez(x) for x in d.get('apmacibas_sezonas', []))}**, honestly tested on "
+                f"**{sez(d.get('parbaudes_sezona'))}** (each game predicted only from data before it). Odds: US closing odds (SportsbookReview). "
+                f"Created: {d.get('izveidots', '')}.")
     if d.get("bez_nopludes"):
-        st.caption(f"Bez noplūdes: modeļa iestatījumi – {d.get('modela_parametri')}; xG modelis – {d.get('xg_modelis')}. "
-                   "Pārbaudes sezona netika izmantota ne parametru izvēlē, ne modeļa kalibrēšanā.")
+        st.caption("No leakage: the test season was used neither for the parameter choice nor for the model calibration.")
     elif d.get("modela_parametri"):
-        st.caption(f"⚠ Pārbaudes sezona var būt daļēji izmantota modeļa kalibrēšanā ({d.get('modela_parametri')}; xG – {d.get('xg_modelis')}).")
+        st.caption("⚠ The test season may have been partly used in the model calibration.")
     rindas = []
     for t, x in (d.get("tirgi") or {}).items():
         a_, b_ = x.get("apmaciba") or {}, x.get("parbaude") or {}
         lim = x.get("limenis") or ("pilns" if x.get("iesl") else "izslēgts")
-        statuss = {"pilns": "✓ on", "novērošana": "◐ observation (max 2 % stake)"}.get(lim, f"izslēgts – {x.get('iemesls', '')}")
+        statuss = {"pilns": "✓ on", "novērošana": "◐ observation (max 2 % stake)"}.get(lim, "off")
         k_ = x.get("kopa") or {}
-        rindas.append({"Tirgus": picks.TIRGU_NOS.get(t, t), "Statuss": statuss,
-                       "Modeļa svars": x.get("svars"), "Min. EV %": (x["min_ev"] * 100) if x.get("min_ev") is not None else None,
-                       "Apmācība: likmes": a_.get("likmes"), "Apmācība: ROI %": a_["roi"] * 100 if a_.get("likmes") else None,
-                       "Pārbaude: likmes": b_.get("likmes"), "Pārbaude: ROI %": b_["roi"] * 100 if b_.get("likmes") else None,
+        rindas.append({"Market": picks.TIRGU_NOS.get(t, t), "Status": statuss,
+                       "Model weight": x.get("svars"), "Min. EV %": (x["min_ev"] * 100) if x.get("min_ev") is not None else None,
+                       "Training: bets": a_.get("likmes"), "Training: ROI %": a_["roi"] * 100 if a_.get("likmes") else None,
+                       "Test: bets": b_.get("likmes"), "Test: ROI %": b_["roi"] * 100 if b_.get("likmes") else None,
                        "± (1 SE) %": b_["se"] * 100 if b_.get("likmes") else None,
-                       "Kopā: ROI %": k_["roi"] * 100 if k_.get("likmes") else None})
+                       "All: ROI %": k_["roi"] * 100 if k_.get("likmes") else None})
     if rindas:
         rtabula(pd.DataFrame(rindas), hide_index=True, kartot=False,
-                column_config={k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Min. EV %", "Apmācība: ROI %", "Pārbaude: ROI %", "± (1 SE) %", "Kopā: ROI %")},
-                paskaidr={"Modeļa svars": "Decision probability = weight × model + (1 − weight) × market",
-                          "Apmācība: ROI %": "Flat stakes at closing odds in the seasons used to choose the parameters",
-                          "Pārbaude: ROI %": "The same in the latest season, which was not used for parameter selection (the honest result)",
+                column_config={k_: st.column_config.NumberColumn(format="%.1f") for k_ in ("Min. EV %", "Training: ROI %", "Test: ROI %", "± (1 SE) %", "All: ROI %")},
+                paskaidr={"Model weight": "Decision probability = weight × model + (1 − weight) × market",
+                          "Training: ROI %": "Flat stakes at closing odds in the seasons used to choose the parameters",
+                          "Test: ROI %": "The same in the latest season, which was not used for parameter selection (the honest result)",
                           "± (1 SE) %": "Standard error: the ROI randomness margin – if ROI is smaller than this, the result may be random",
-                          "Kopā: ROI %": "All seasons together (for information; optimistic, because the settings were chosen as the best on the training part)",
-                          "Statuss": "✓ on – profitable in both stages and test-season ROI > 1 standard error; ◐ observation – profitable in both stages but not yet reliable, stakes max 2 %"})
+                          "All: ROI %": "All seasons together (for information; optimistic, because the settings were chosen as the best on the training part)",
+                          "Status": "✓ on – profitable in both stages and test-season ROI > 1 standard error; ◐ observation – profitable in both stages but not yet reliable, stakes max 2 %"})
     b = d.get("bankrols_parbaudes_sezona") or {}
     tirgi = (d.get("parametri") or {}).get("tirgi") or []
     if tirgi:
-        st.caption(f"Pilns algoritms pārbaudes sezonā (1 pick spēlē, ¼ Kelly): bankrols {picks.BANKROLLS:.0f} → {b.get('bankrols', 0):.0f}, "
-                   f"{b.get('likmes', 0)} likmes, lielākais kritums {b.get('max_kritums', 0) * 100:.0f}%. 1X2 pamatlaikā vēsturē nav "
-                   "koeficientu – tas seko tirgum “Uzvarētājs (ar OT)”.")
+        st.caption(f"Full algorithm in the test season (1 pick per game, ¼ Kelly): bankroll {picks.BANKROLLS:.0f} → {b.get('bankrols', 0):.0f}, "
+                   f"{b.get('likmes', 0)} bets, max drawdown {b.get('max_kritums', 0) * 100:.0f}%. Regulation 1X2 has no historical odds – "
+                   "it follows the “Winner (incl. OT)” market.")
     else:
-        st.warning("Vēsturiskajā pārbaudē neviens tirgus nebija pelnošs pret noslēguma koeficientiem – Picks vēsturē netiek krāti. "
-                   "Iestatījumos tirgus var ieslēgt skatam, bet ilgtermiņā tas nozīmē zaudējumu.")
+        st.warning("No market was profitable against closing odds in the historical backtest – picks are not collected in the history.")
 
 
 def lapa_picks(md):
     if picks is None:
         st.info("This section needs the file picks.py.")
         return
-    with st.container(key="frinda_pks"):
-        skats = izvele("Picks", ["Aktuālie", "Vēsture"], key="pk_skats")
-    if skats == "Vēsture":
-        picks_vesture()
-        with st.expander("Historical backtest (previous seasons)"):
-            picks_parbaudes_bloks()
-    else:
-        picks_aktualie(md)
+    picks_aktualie(md)
 
 
 def speles_prognoze(home, away, sak, po, md):
@@ -762,7 +853,7 @@ def speles_prognoze(home, away, sak, po, md):
 def lapa_prognozes():
     md = modela_dati(da.modela_versija())                # pārrēķina tikai, kad mainās spēles / vārtsargi / metieni / iestatījumi
     adm = ir_funkcija("tirgus")                          # (v1.1.87) publiski – statistikas modelis; koeficienti, picks, modelis pret tirgu – admin
-    SADALAS = ["Spēles", "Accuracy"] + (["Picks", "Modelis pret tirgu"] if adm else [])
+    SADALAS = ["Spēles"] + (["Picks", "Pick history"] if adm else []) + ["Accuracy"] + (["Modelis pret tirgu"] if adm else [])   # (v1.1.138)
     dienas = _prognozu_dienas()
     pro = ir_funkcija("pro")
     if not pro:
@@ -773,7 +864,14 @@ def lapa_prognozes():
                     lapas_galva("Statistical model", "Game predictions", "Win probabilities and expected goals from team strength, xG, "
                                 "goalies, rest, travel and lineups · regulation time"), unsafe_allow_html=True)
         with st.container(key="gdala_prog"):
+            if st.query_params.get("picks") == "history":                    # (v1.1.138) v1.1.137 saites ?view=picks&picks=history
+                st.query_params["view"] = "history"
+                adrese_nonemt("picks")
+            izv_adrese("prog_sad2", "view", {"Spēles": "games", "Accuracy": "accuracy", "Picks": "picks",     # (v1.1.137) F5 saglabā skatu
+                                             "Pick history": "history", "Modelis pret tirgu": "model-vs-market"})
             sadala = _izv_vertiba("prog_sad2", SADALAS, "Spēles")
+            if sadala != "Pick history":
+                adrese_nonemt("market", "status")
             if sadala == "Spēles" and dienas:
                 etik = {d: et for d, et, _ in dienas}     # pogu redzamie nosaukumi (vērtība – datums)
                 diena = izvele("", list(etik), key="prog_diena", etiketes=etik)
@@ -790,6 +888,12 @@ def lapa_prognozes():
         return
     if sadala == "Picks" and adm:
         lapa_picks(md)
+        return
+    if sadala == "Pick history" and adm:
+        if picks is None:
+            st.info("This section needs the file picks.py.")
+        else:
+            picks_vesture()
         return
     if sadala == "Modelis pret tirgu" and adm:
         with st.container(key="karte_mpt"):
