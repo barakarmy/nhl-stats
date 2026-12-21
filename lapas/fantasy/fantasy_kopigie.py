@@ -724,7 +724,7 @@ def _fan_lsw_fragments():
     with st.container(key="fn_lsw"):
         st.markdown(f'<div class="fn-lsw-k fn-kk" style="--k:{fan_ligas_krasa(fan_iest(), i)}"><span class="fn-pf {zk}">{e(zt)}</span><div class="fn-lsw-t"><b>{e(nos)}</b>'
                     f'<small>{apr}</small>' + (f'<small class="fn-lsw-s">{st.session_state["_fan_lsw_sinh"]}</small>' if st.session_state.get("_fan_lsw_sinh") else "")
-                    + '</div><span class="fn-lsw-c">⌄</span></div>', unsafe_allow_html=True)
+                    + '</div><span class="fn-lsw-c"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></div>', unsafe_allow_html=True)
         try:                                                    # Streamlit ≥ 1.5x: stāvoklis atvērts / aizvērts (aizver pēc izvēles)
             pop = st.popover("Switch league", width="content", key="fn_lsw_pop", on_change="rerun")
         except TypeError:
@@ -809,7 +809,7 @@ def fan_punktu_poga():
     kats = fan_kategorijas()
     espn_l = ie.get("avots") in FAN_PLATFORMAS and "fan_liga" in globals() and bool(fan_liga())
     if kats:                                                   # (v1.1.133) kategoriju līga
-        with st.popover("Scoring · categories", icon=":material/tune:"):
+        with st.popover("Scoring · categories", icon=":material/scoreboard:"):
             if espn_l:
                 st.markdown('<div class="fn-pop">Category league – categories loaded from your ESPN league:</div>'
                             + '<div class="fn-kat-l">' + "".join(f'<span title="{_html.escape(FAN_KAT_NOS[k])}">{FAN_KAT[k]}</span>' for k in kats)
@@ -823,7 +823,7 @@ def fan_punktu_poga():
                 _fan_kat_iestatijumi(kats)
         return
     nos = "Scoring · ESPN league" if avots == "espn" else ("Scoring" if p == FAN_PUNKTI_NOKL and gp == FAN_GPUNKTI_NOKL else "Scoring · custom")
-    with st.popover(nos, icon=":material/tune:"):
+    with st.popover(nos, icon=":material/scoreboard:"):
         if not espn_l:
             _fan_kat_iestatijumi(None)
         st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy and saved in this browser. '
@@ -1776,7 +1776,7 @@ html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626;
   transform: translateY(3px); }
 .fn-sov-r.s i { background: rgba(248,113,113,.18); color: var(--d-sark); } .fn-sov-r.o i { background: rgba(251,191,36,.16); color: var(--d-dzelt); }
 .fn-sov-r.i i { background: var(--d-flise); color: var(--d-d); } .fn-sov-r.z i { background: rgba(52,211,153,.16); color: var(--d-zals); }
-.fn-sov-r small { color: var(--d-d); } .fn-sov-r .fn-try { margin-left: 6px; vertical-align: 1px; padding: 1px 7px; font-size: 10px; }
+.fn-sov-r small { color: var(--d-d); }
 .fn-sg-n { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; } .fn-sg small { display: block; font-size: 12px; color: var(--d-d); margin-top: 2px; }
 .fn-sgs { font-weight: 800; } .fn-sgs.ok { color: var(--d-zals); } .fn-sgs.lk { color: var(--d-dzelt); } .fn-sgs.un, .fn-sgs.pr { color: var(--d-d); font-weight: 600; }
 .fn-sgz { font: 800 10px 'Inter', sans-serif; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px; background: var(--d-flise); color: var(--d-d); }
@@ -1859,7 +1859,7 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
   background: var(--d-kart); box-shadow: var(--d-kart-ena); min-width: 260px; max-width: min(520px, 100%); }
 .fn-lsw-t { min-width: 0; } .fn-lsw-t b { display: block; font-size: 15.5px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-lsw-t small { display: block; font-size: 12px; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fn-lsw-c { margin-left: auto; padding-left: 10px; color: var(--d-d); font-size: 18px; line-height: 1; }
+.fn-lsw-c { margin-left: auto; padding-left: 10px; color: var(--d-d); display: flex; align-items: center; }
 .st-key-fn_lsw:hover .fn-lsw-k { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
 .st-key-fn_lsw [data-testid="stPopover"] { position: absolute !important; inset: 0; margin: 0 !important; z-index: 2; }
 .st-key-fn_lsw [data-testid="stPopover"] > div, .st-key-fn_lsw [data-testid="stPopover"] button { width: 100% !important; height: 100% !important; }
@@ -2023,8 +2023,8 @@ a.fn-bp-try { flex: none; font: 800 10.5px Inter, sans-serif; letter-spacing: .0
 .fn-tb td.sd { background: rgba(34,211,238,.06); } .fn-tb th.sd { background: linear-gradient(rgba(34,211,238,.08), rgba(34,211,238,.08)), var(--d-galva) !important; }
 .fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
 .fn-bm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b); margin-bottom: 8px; }
-.fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 52px; } html.gaiss .fn-bm .v { color: #059669; }
-.fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { color: var(--d-d); font-size: 12px; }
+.fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
+.fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { display: block; margin-top: 3px; color: var(--d-d); font-size: 12px; line-height: 1.4; } .fn-bm .tx b { line-height: 1.35; }
 .fn-bm a.fn-try { flex: none; }
 html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(--k) 20%, #fff), color-mix(in srgb, var(--k) 5%, #fff) 70%) !important; }
 .st-key-fn_lsw:hover .fn-lsw-k.fn-kk { filter: brightness(1.08); }
@@ -2040,10 +2040,16 @@ html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(-
 [class*="st-key-fn_mt_tb"] { margin: 0 12px 0 auto !important; padding: 8px 0; flex-wrap: wrap !important; row-gap: 8px !important; }
 [class*="st-key-fn_mt_tb"] > div { width: auto !important; flex: none !important; }
 [class*="st-key-fn_mt_tb"] [class*="st-key-pg_fan_k_ned"] .pg-lab { display: none; }
-.st-key-fan_liga_atj button p, .st-key-fan_iest_mainit button p, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopover"] button p { display: none; }
-.st-key-fan_liga_atj button, .st-key-fan_iest_mainit button, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopover"] button { min-width: 42px; padding-left: 10px; padding-right: 10px; }
-[class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] { margin-top: 0 !important; }
-[class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] > div > div:last-child:not(:first-child) { display: none; }
+/* (v1.1.153) ikonu pogas: kvadrāts 42×42, ikona tieši centrā (teksts paslēpts pavisam, arī tā atstarpe) */
+.st-key-fan_liga_atj button, .st-key-fan_iest_mainit button, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"] { width: 42px !important; min-width: 42px !important; height: 42px !important; min-height: 42px !important; padding: 0 !important; margin: 0 !important;
+  display: grid !important; place-items: center !important; border-radius: 12px !important; }
+.st-key-fan_liga_atj button [data-testid="stMarkdownContainer"], .st-key-fan_iest_mainit button [data-testid="stMarkdownContainer"], [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"] [data-testid="stMarkdownContainer"] { display: none !important; }
+.st-key-fan_liga_atj button *, .st-key-fan_iest_mainit button *, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"] * { gap: 0 !important; margin: 0 !important; }
+.st-key-fan_liga_atj button [data-testid="stIconMaterial"], .st-key-fan_iest_mainit button [data-testid="stIconMaterial"], [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"] [data-testid="stIconMaterial"] { font-size: 21px !important; width: 21px !important; height: 21px !important; line-height: 21px !important; color: var(--d-c) !important; }
+.st-key-fan_iest_mainit button[data-testid="stBaseButton-primary"] [data-testid="stIconMaterial"] { color: inherit !important; }
+.st-key-fan_liga_atj button:hover, .st-key-fan_iest_mainit button:hover, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"]:hover { border-color: color-mix(in srgb, var(--d-c) 60%, transparent) !important; background: color-mix(in srgb, var(--d-c) 10%, transparent); }
+[class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] > div > div:last-child:not(:first-child) { display: none !important; }
+[class*="st-key-fn_mt_tb"] { gap: 10px !important; align-items: center !important; }
 .fn-lsw-s { margin-top: 3px; } .fn-mt-s { color: #34d399; font-weight: 700; } .fn-mt-s.k { color: #fbbf24; } .fn-mt-s.l { color: var(--d-d); font-weight: 600; }
 .fn-mt-s i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #34d399; margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
 html.gaiss .fn-mt-s { color: #059669; } html.gaiss .fn-mt-s i { background: #059669; }
@@ -2089,7 +2095,8 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
 .fn-tug-h { font: 800 10.5px Inter, sans-serif !important; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); border: 0; margin-top: 6px; }
 .fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-testid="stHorizontalBlock"]:has(.fn-side) { align-items: flex-start; }
-[data-testid="stColumn"]:has(.fn-side) { position: sticky; top: 72px; max-height: calc(100vh - 84px); overflow-y: auto; scrollbar-width: thin; }
+/* (v1.1.153) labā kolonna ritinās kopā ar lapu; kad tās beigas redzamas, paliek uz vietas (pielīp pie ekrāna apakšas) – bez savas ritjoslas */
+[data-testid="stColumn"]:has(.fn-side) { position: sticky; bottom: 16px; align-self: flex-end; min-height: calc(100vh - 88px); }
 .fn-side-af .fn-sec, [data-testid="stColumn"]:has(.fn-side) .fn-sec { margin-top: 0; }
 .fn-nowstrip { display: none; }
 .fn-lm { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--d-d); } .fn-lm b { color: var(--d-t); }
@@ -2103,7 +2110,7 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
   [class*="st-key-fn_mt_tb"] { margin: 0 10px !important; padding: 0 0 10px; }
   .fn-nowstrip { display: block; margin-bottom: 6px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
   .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck { display: none; }
-  [data-testid="stColumn"]:has(.fn-side) { position: static; max-height: none; overflow: visible; }
+  [data-testid="stColumn"]:has(.fn-side) { position: static; min-height: 0; }
   .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
   .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp b { font-size: 13.5px; }
   .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; }
@@ -2180,7 +2187,7 @@ html.gaiss .fn-gb .w { background: color-mix(in srgb, var(--k) 25%, #fff); color
   .fn-gr.tel3 .fn-pf, .fn-gr.tel3 .s, .fn-gr.tel3 .tm, .fn-gr.tel3 small, .fn-gr.tel3 .ft span:first-child { display: none; }
   .fn-gr.compact .h, .fn-gr.tel3 .h { padding-right: 0; }
   .fn-gr.compact .w, .fn-gr.tel3 .w { position: static; display: inline-block; margin-top: 6px; }
-  .fn-ti { flex-wrap: wrap; } .fn-ti .tx { flex-basis: 100%; order: 3; } .fn-ti a.fn-td-go { order: 2; margin-left: auto; }
+  .fn-ti { flex-wrap: wrap; } .fn-ti .tx { flex-basis: 100%; order: 3; } .fn-ti a.fn-td-go, .fn-ti a.fn-try { order: 4; margin-left: auto; }
 }
 /* pārsaukšanas formas pogas (tumšajā motīvā "Use original" bija balta) */
 .st-key-fn_lsw_menu [data-testid="stBaseButton-secondaryFormSubmit"] { background: var(--d-flise) !important; color: var(--d-t) !important;
@@ -2275,15 +2282,22 @@ a.nav-a.fn-mvb-t:hover { text-decoration: underline !important; }
 .fn-mvb-r small { color: var(--d-d); font-size: 12px; white-space: nowrap; flex: none; }
 @media (max-width: 900px) { .fn-mvb { grid-template-columns: 1fr; gap: 8px; } }
 /* (v1.1.103) Try: poga sarakstos, zīme tabulā, salīdzinājuma rinda */
-.fn-try, .fn-try-z { display: inline-block; padding: 3px 9px; border-radius: 7px; font: 800 11px 'Inter', sans-serif; letter-spacing: .06em;
-  color: #0b1f4a !important; background: var(--d-c); text-decoration: none !important; white-space: nowrap; line-height: 1.35; }
-html.gaiss .fn-try, html.gaiss .fn-try-z { color: #fff !important; background: #0e7490; }
-.fn-try:hover, a.fn-try-z:hover { filter: brightness(1.12); }
-.fn-try-z { margin-left: 6px; padding: 1px 6px; font-size: 10px; vertical-align: 1px; }
-a.fn-try-z::after { content: ' ×'; }
+/* (v1.1.153) viena TRY poga visur: vienāds izmērs, teksts centrā */
+.fn-try { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: center; box-sizing: border-box; width: 56px; height: 30px; padding: 0;
+  border-radius: 10px; font: 800 11.5px/1 'Inter', sans-serif; letter-spacing: .08em; text-indent: .08em; white-space: nowrap; vertical-align: middle;
+  color: var(--d-c) !important; background: color-mix(in srgb, var(--d-c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-c) 50%, transparent) !important;
+  text-decoration: none !important; transition: background .15s, color .15s; }
+.fn-try-z { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; margin-left: 6px; padding: 0 6px; border-radius: 6px; font: 800 10px/1 'Inter', sans-serif;
+  letter-spacing: .06em; white-space: nowrap; color: #0b1f4a !important; background: var(--d-c); text-decoration: none !important; }
+html.gaiss .fn-try-z { color: #fff !important; background: #0e7490; }
+[data-testid="stMarkdownContainer"] a.nav-a.fn-try:not(:hover) { color: var(--d-c) !important; }
+html.gaiss [data-testid="stMarkdownContainer"] a.nav-a.fn-try:not(:hover) { color: #0e7490 !important; }
+[data-testid="stMarkdownContainer"] a.nav-a.fn-try { font-weight: 800 !important; font-size: 11.5px !important; line-height: 1 !important; }
+a.fn-try-z:hover { filter: brightness(1.12); }
+a.fn-try-z::after { content: '×'; margin-left: 4px; font-size: 12px; }
 /* (v1.1.106) vispārējais a.nav-a:hover (ciāns teksts + punktēta apakšējā līnija) pogām neder */
-a.nav-a.fn-try, a.nav-a.fn-try-z, a.nav-a.fn-drop { border-bottom: 0 !important; outline-offset: 2px; }
-a.nav-a.fn-try:hover, a.nav-a.fn-try-z:hover { color: #0b1f4a !important; }
+a.nav-a.fn-try-z, a.nav-a.fn-drop { border-bottom: 0 !important; } a.nav-a.fn-try, a.nav-a.fn-try-z, a.nav-a.fn-drop { outline-offset: 2px; }
+a.nav-a.fn-try:hover { color: #0b1f4a !important; background: var(--d-c); } a.nav-a.fn-try-z:hover { color: #0b1f4a !important; }
 html.gaiss a.nav-a.fn-try:hover, html.gaiss a.nav-a.fn-try-z:hover, a.nav-a.fn-drop:hover { color: #fff !important; }
 .fn-drop { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em; vertical-align: 1px;
   color: #fff !important; background: #ef4444; text-decoration: none !important; opacity: 0; transition: opacity .15s; line-height: 1.35; }
