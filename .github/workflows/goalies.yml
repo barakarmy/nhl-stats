@@ -1,7 +1,7 @@
 # NHL Starting Goalies: paziņotie sākuma vārtsargi līdz spēlei → sezonas/vartsargi_sakuma.csv
 # Avots: Daily Faceoff "Starting Goalies" (NHL oficiālie dati apstiprinātos vārtsargus pirms spēles nepublicē).
-# Laiki (UTC; Rīgā ziemā +2 h, vasarā +3 h): ik 30 min 14:05–00:35 UTC → ~16:05–02:35 Rīgā (ziemā),
-# kad komandas pēc rīta treniņa paziņo vārtsargus. Viens pieprasījums palaišanā.
+# Laiki: cron-job.org ik 30 min 15:05–05:35 Rīgā (kad komandas pēc rīta treniņa paziņo vārtsargus, līdz pēdējai spēlei).
+# Viens pieprasījums palaišanā.
 # Prognožu lapa nolasa failu katrā atvēršanas reizē: apstiprināts vārtsargs aizstāj rotācijas varbūtības.
 # Pēc tam: ja kādai tuvākajai spēlei abi vārtsargi paziņoti pēc pēdējās koeficientu ielādes, tiek ielādēti jauni koeficienti
 # (koeficienti.py --ja-vajag, ar kredītu sargu) un atjaunināti prognožu arhīvs un Picks (prognozes_arhivs.py).
@@ -10,9 +10,8 @@
 name: NHL Starting Goalies
 
 on:
-  schedule:
-    - cron: '5,35 14-23 * * *'
-    - cron: '5,35 0 * * *'
+  # (21.12.2026) Palaiž TIKAI cron-job.org (Europe/Riga): ik 30 min :05 un :35 no 15:05 līdz 05:35 (pēdējās rietumu krasta spēles
+  # sākas ~05:00). GitHub grafiks noņemts – tas kavējās un dublēja cron-job.org palaišanas. Body: {"ref":"main"}
   workflow_dispatch:
 
 concurrency:
@@ -90,4 +89,11 @@ jobs:
           git add sezonas/vartsargi_sakuma.csv 2>/dev/null || true
           git add sezonas/koeficienti.csv sezonas/koeficienti_meta.json sezonas/koeficienti_arhivs.csv 2>/dev/null || true
           git add sezonas/prognozes_arhivs.csv sezonas/picks_arhivs.csv 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "Starting goalies update" && git pull --rebase && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "Starting goalies update"
+          for i in 1 2 3; do                                   # (21.12.2026) ja vienlaikus ierakstīja cita darbplūsma – mēģina vēlreiz
+            git pull --rebase && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          exit 1
