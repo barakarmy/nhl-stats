@@ -863,6 +863,7 @@ def _fan_try_josla(rindas0, vietas, nob, rez, t_in, t_out, avots):
             st.markdown('<div class="fn-piez" style="margin:0 0 8px">Add or drop players to see how your week changes. '
                         + ("This happens only on this page – press <b>Keep</b> to save it to your roster." if ar_roku else
                            "This happens only on this page – nothing changes in your league.") + '</div>', unsafe_allow_html=True)
+            _fan_mekl_dati_lapa()                                       # (v1.1.153) datu iframe ārpus kolonnām – Add / Drop vienā augstumā
             c = st.columns(2, gap="small")
             with c[0]:
                 fan_mekl_lauks("fan_try_in", "Search players to add", izsl=ids0, virsraksts="Add")          # (v1.1.111)
@@ -1033,7 +1034,7 @@ def lapa_fan_komanda():
                 if g2 <= 0.5:
                     continue
                 gaj.append((g2, f'Add {fan_karte_saite(r.player_id, r.name, "my-team")}, drop {fan_karte_saite(m_["pid"], m_["name"], "my-team")}',
-                            f'{e(r.team)} · {e(FAN_POZ.get(r.pos, r.pos))} · {n_} game{"s" if n_ != 1 else ""} fit your open slots · roster is full',
+                            f'{e(r.team)} · {e(FAN_POZ.get(r.pos, r.pos))} · {n_} game{"s" if n_ != 1 else ""} fit your open slots',
                             fan_try_poga(r.player_id, m_["pid"])))
                 continue
             gaj.append((p_, f'Add {fan_karte_saite(r.player_id, r.name, "my-team")}',
@@ -1048,7 +1049,7 @@ def lapa_fan_komanda():
         h = "".join(f'<div class="fn-bm"><span class="v">+{p_:.1f}</span><div class="tx"><b>{t_}</b><small>{s_}</small></div>{tr_}</div>'
                     for p_, t_, s_, tr_ in gaj[:6])
         st.markdown(f'<div class="fn-sec"><h3>Best moves</h3><span>{"free agents in your league" if aizn is not None else "free agents"} · '
-                    f'+ = extra projected {"value" if fan_kategorijas() else "points"} this week</span></div>'
+                    f'+ = extra projected {"value" if fan_kategorijas() else "points"} this week{" · your roster is full, so each add needs a drop" if pilns else ""}</span></div>'
                     + (h or '<div class="fn-tuks">No move gains more than 0.5 this week.</div>'), unsafe_allow_html=True)
 
 
@@ -1562,8 +1563,8 @@ def fan_tava_nedela_bloks():
     # (v1.1.108) variants B: trīs kartītes – liels ieguvums, IN / OUT, "Try ›" atver My team ar šo maiņu izmēģinātu
     def _try_saite(a_pid, d_pid):
         href = iekseja_saite("my-team", tadd=int(a_pid), tdrop=int(d_pid))
-        return (f'<a class="nav-a fn-mvb-t" data-nav="u:my-team?tadd={int(a_pid)}&amp;tdrop={int(d_pid)}" href="{e(href)}" '
-                f'target="_blank" rel="noopener" title="Open My team with this swap tried – nothing changes in your league">Try ›</a>')
+        return (f'<a class="nav-a fn-try" data-nav="u:my-team?tadd={int(a_pid)}&amp;tdrop={int(d_pid)}" href="{e(href)}" '
+                f'target="_blank" rel="noopener" title="Open My team with this swap tried – nothing changes in your league">TRY</a>')
     mv = "".join(f'<div class="fn-mvb-k"><div class="fn-mvb-v"><span title="Extra projected points this week">+{g_:.1f}</span>{_try_saite(a.player_id, m["pid"])}</div>'
                  f'<div class="fn-mvb-r"><i class="in">IN</i><b>{fan_karte_saite(a.player_id, a.name, "fantasy")}</b>'
                  f'<small>{e(a.team)} · {e(FAN_POZ.get(a.pos, a.pos))}</small></div>'
@@ -1603,6 +1604,9 @@ def _fan_maca_varb(md, rez, vietas):
     sd = math.sqrt(max(rez["disp"] + r2["disp"], 1.0)) if rez["dienas"] else 0.01
     p_ = min(0.99, max(0.01, 0.5 * (1 + math.erf((py - po) / (sd * math.sqrt(2))))))
     return py, po, round(p_ * 100), ry, ro
+
+
+import re as _re_af
 
 
 def _fan_ligas_kopsavilkums(k, sn):
@@ -1653,7 +1657,9 @@ def _fan_ligas_kopsavilkums(k, sn):
             if lv in lim:
                 sov.append((lim[lv], h))
         for (p_, c_), h0 in sov:                           # (v1.1.147) katrs šovakara brīdinājums – sava rinda laika līnijā
-            o["darbi"].append((p_, c_, "Tonight", "", h0, "", _fan_nav_saite("my-team", "Fix lineup ›" if p_ == 0 else "Lineup ›", **lg_)))
+            tr = _re_af.search(r'\s*<a class="nav-a fn-try".*?</a>', h0, _re_af.S)      # (v1.1.153) TRY – rindas labajā malā, kā visur
+            go = tr.group(0).strip() if tr else _fan_nav_saite("my-team", "Fix lineup ›" if p_ == 0 else "Lineup ›", **lg_)
+            o["darbi"].append((p_, c_, "Tonight", "", h0.replace(tr.group(0), "") if tr else h0, "", go))
         # labākie papildinājumi tavam sastāvam (Overview "Best pickups for you")
         o["adds"] = []
         o["vien"] = "value" if fan_kategorijas() else "pts"
@@ -1704,13 +1710,13 @@ def _fan_ligas_kopsavilkums(k, sn):
             m, a, g_ = idejas[0]
             o["adds"].append((float(g_), int(a.player_id), a.name, a.team, FAN_POZ.get(a.pos, a.pos), f'swap for {m["name"]}', int(m["pid"])))
             o["darbi"].append((3, "g", "This week", "＋", f'Best move: add {fan_karte_saite(a.player_id, a.name, "fantasy")}, drop {e(m["name"])}',
-                               f'+{g_:.1f} projected {"value" if fan_kategorijas() else "points"} this week', _fan_nav_saite("my-team", "Try ›", lg=k, tadd=int(a.player_id), tdrop=int(m["pid"]))))
+                               f'+{g_:.1f} projected {"value" if fan_kategorijas() else "points"} this week', _fan_nav_saite("my-team", "TRY", cls="fn-try", lg=k, tadd=int(a.player_id), tdrop=int(m["pid"]))))
         elif o["brivas"] and not kand.empty:
             lab = fan_labakie_papildinajumi(rez, kand, 0, 1)
             if lab:
                 r_, n_, p_, _d = lab[0]
                 o["darbi"].append((3, "g", "This week", "＋", f'Best add: {fan_karte_saite(r_.player_id, r_.name, "fantasy")} (+{p_:.1f} {"value" if fan_kategorijas() else "pts"} in your open slots)',
-                                   f'{n_} game{"s" if n_ != 1 else ""} fit', _fan_nav_saite("my-team", "Try ›", lg=k, tadd=int(r_.player_id))))
+                                   f'{n_} game{"s" if n_ != 1 else ""} fit', _fan_nav_saite("my-team", "TRY", cls="fn-try", lg=k, tadd=int(r_.player_id))))
         # sastāvs ar roku – vecs
         if sn.get("avots") == "manual":
             try:
