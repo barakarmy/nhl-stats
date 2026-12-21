@@ -5,6 +5,8 @@
 # Prognožu lapa nolasa failu katrā atvēršanas reizē: apstiprināts vārtsargs aizstāj rotācijas varbūtības.
 # Pēc tam: ja kādai tuvākajai spēlei abi vārtsargi paziņoti pēc pēdējās koeficientu ielādes, tiek ielādēti jauni koeficienti
 # (koeficienti.py --ja-vajag, ar kredītu sargu) un atjaunināti prognožu arhīvs un Picks (prognozes_arhivs.py).
+# (v1.1.137) Ja jauni koeficienti netika ielādēti, bet kāds vārtsargu statuss mainījās, Picks tiek saglabāti ar esošajiem koeficientiem
+# (prognozes_arhivs.py --pec-vartsargiem) – lai lietotnē redzamie picks vienmēr nonāk vēsturē.
 name: NHL Starting Goalies
 
 on:
@@ -39,6 +41,25 @@ jobs:
       - name: Check starting goalies
         run: python sakuma_vartsargi.py
 
+      # (v1.1.137) vai mainījies kāds vārtsargs vai statuss (ne tikai ielādes laiks)? → tad picks jāpārrēķina
+      - name: Did any goalie status change?
+        id: vs
+        run: |
+          python - <<'PY'
+          import csv, io, os, subprocess
+          def k(t):
+              return {(r.get("sakums_utc"), r.get("komanda"), r.get("vartsargs"), r.get("statuss")) for r in csv.DictReader(io.StringIO(t))}
+          vecais = subprocess.run(["git", "show", "HEAD:sezonas/vartsargi_sakuma.csv"], capture_output=True, text=True).stdout
+          try:
+              jaunais = open("sezonas/vartsargi_sakuma.csv", encoding="utf-8").read()
+          except OSError:
+              jaunais = ""
+          mainits = bool(jaunais) and k(vecais) != k(jaunais)
+          print("Vārtsargu statusi mainījušies:", mainits)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"mainijies={'true' if mainits else 'false'}\n")
+          PY
+
       - name: Fetch odds after goalie news (only if needed)
         id: odds
         continue-on-error: true
@@ -52,6 +73,15 @@ jobs:
         run: |
           pip install pandas numpy scipy
           python prognozes_arhivs.py
+
+      # (v1.1.137) jauni koeficienti netika ielādēti, bet vārtsargi mainījās → picks ar esošajiem koeficientiem saglabā vēsturē,
+      # lai lietotnē redzamais pick nepazustu, kad spēle sākas (vakara koeficientu ielāde mēdz nokavēt)
+      - name: Save picks after goalie news (existing odds)
+        if: steps.odds.outputs.ieladets != 'true' && steps.vs.outputs.mainijies == 'true'
+        continue-on-error: true
+        run: |
+          pip install pandas numpy scipy
+          python prognozes_arhivs.py --pec-vartsargiem
 
       - name: Commit and push changes if any
         run: |
