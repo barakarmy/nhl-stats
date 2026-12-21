@@ -43,7 +43,7 @@ def lapa_fan_grafiks():
             return fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}{" pg" if d < ned["sodien"] else ""}',
                                f'{"" if majas else "@"}{e(pret)}{sup}', fan_op_teksts(r["k"], d, pret, majas, ned, vart) + t)
         return f
-    kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b>{e(r["k"])}</b>'
+    kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b class="fn-km">{e(r["k"])}</b>'
             + (f'<span class="fn-mk" title="Your players on this team">★ {mani_k[r["k"]]}</span>' if r["k"] in mani_k else "") + '</div>', "l")]
     for d in ned["dienas"]:
         kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""), diena(d), "c"))
