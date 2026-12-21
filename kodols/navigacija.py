@@ -443,11 +443,8 @@ def _atjaunosanas_saraksts():
 
 
 def _atj_laiks(t, tagad):
-    """Rīgas laiks: šodien "19:05", vakar "yesterday 19:05", senāk "Dec 13 19:05"."""
-    t = t.tz_convert(da.LV_TZ)
-    hm = t.strftime("%H:%M")
-    d = (tagad.date() - t.date()).days
-    return hm if d == 0 else ("yesterday " + hm if d == 1 else f"{t.strftime('%b')} {t.day} {hm}")
+    """Rīgas laiks "19:05" (v1.1.141: bez "yesterday" / datuma – cik sen, redzams blakus ailē "16 h ago")."""
+    return t.tz_convert(da.LV_TZ).strftime("%H:%M")
 
 
 def _atj_pirms(t, tagad):
