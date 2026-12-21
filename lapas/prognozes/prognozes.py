@@ -379,6 +379,31 @@ def _pk_spele(viesi, majas):
     return f'<span class="psl-sp">{_pk_logo(viesi)}<span class="psl-at">@</span>{_pk_logo(majas)}</span>'
 
 
+def _pk_gala(gala):
+    """picks 'gala' ir "mājas:viesi [OT|SO]" → (viesi, mājas, "OT"/"SO"/"") – tādā pašā secībā kā spēle (viesi @ mājas)."""
+    try:
+        d = str(gala).split()
+        h, a = (int(v) for v in d[0].split(":"))
+        return a, h, (d[1] if len(d) > 1 else "")
+    except Exception:
+        return None
+
+
+def _pk_spele_rez(r):
+    """Spēle ar rezultātu viesi–mājas starp komandām (SEA 2–4 COL), zaudētāja komanda pelēka; bez rezultāta – SEA @ COL."""
+    g = _pk_gala(r.get("gala")) if isinstance(r.get("gala"), str) and r.get("gala") else None
+    if g is None:
+        return _pk_spele(r["viesi"], r["majas"])
+    a, h, b = g
+    e = _html.escape
+    kv = "" if a > h else " zd"
+    km = "" if h > a else " zd"
+    pap = f'<small>{e(b)}</small>' if b else ""
+    return (f'<span class="psl-sp"><span class="lg-tk{kv}">{_pk_logo(r["viesi"])}</span>'
+            f'<a class="lg-sc" href="{e(speles_saite(int(r["game_id"])))}" target="_blank" rel="noopener">{a}–{h}{pap}</a>'
+            f'<span class="lg-tk{km}">{_pk_logo(r["majas"])}</span></span>')
+
+
 def picks_iestatijumi():
     """Lietotāja iestatījumi aktuālajiem picks (vēsturē vienmēr tiek lietoti standarta iestatījumi no picks.NOKLUSETIE
     un vēsturiskās pārbaudes faila). Min. EV un modeļa svars tiek mainīti tikai, ja lietotājs tos pārvieto."""
@@ -679,9 +704,13 @@ def _bankrola_svg(a):
         else:
             r = x.iloc[i - 1]
             k_, rt = rk.get(r["rezultats"], ("#64748b", ""))
-            gala = f' · {e(str(r["gala"]))}' if isinstance(r.get("gala"), str) and r["gala"] else ""
+            g_ = _pk_gala(r["gala"]) if isinstance(r.get("gala"), str) and r["gala"] else None
+            gala = ""
+            spele_t = f'{e(str(r["viesi"]))} @ {e(str(r["majas"]))}'
+            if g_:
+                spele_t = f'{e(str(r["viesi"]))} {g_[0]}–{g_[1]}{" " + e(g_[2]) if g_[2] else ""} {e(str(r["majas"]))}'
             saturs = (f'<div class="bk-h">#{i} · {sak[i - 1]:%d.%m %H:%M}</div>'
-                      f'<div>{e(str(r["viesi"]))} @ {e(str(r["majas"]))}</div>'
+                      f'<div>{spele_t}</div>'
                       f'<div><b>{e(str(r["izvele"]))}</b> @ {float(r["koef"]):.2f} · stake {float(r["likme_pct"]) * 100:.1f}%</div>'
                       f'<div><b style="color:{k_}">{rt}</b>{gala} · {float(r["pelna_bank"]):+.1f} u.</div>'
                       f'<div class="bk-b">Bankroll {y[i]:.0f} <small style="opacity:.6;font-weight:600">({y[i] - B:+.0f})</small></div>')
@@ -718,8 +747,7 @@ def _pk_zurnals_html(y, grupet=True):
             s_ = r["_st"]
             if s_ == "settled":
                 rz = {"W": ("W", "w"), "L": ("L", "l"), "P": ("Push", "p")}[r["rezultats"]]
-                gala = f' <a href="{e(speles_saite(int(r["game_id"])))}" target="_blank" rel="noopener">{e(str(r["gala"]))}</a>' if r.get("gala") else ""
-                rez_html = _pk_pill(rz[0], rz[1]) + gala
+                rez_html = _pk_pill(rz[0], rz[1])
             elif s_ == "pending":
                 rez_html = _pk_pill("pending", "pend")
             else:
@@ -731,7 +759,7 @@ def _pk_zurnals_html(y, grupet=True):
             pl_ = r["p_modelis"] if pd.isna(pl_) else pl_
             pt_ = "–" if pd.isna(r["p_tirgus"]) else f'{r["p_tirgus"] * 100:.0f}%'
             tr.append(f'<tr><td>{r["_sak"]:%H:%M}' + ("" if grupet else f' <small class="dim">{r["_sak"]:%d.%m}</small>') + '</td>'
-                      f'<td class="nw">{_pk_spele(r["viesi"], r["majas"])}</td><td><b>{e(str(r["izvele"]))}</b>'
+                      f'<td class="nw">{_pk_spele_rez(r)}</td><td><b>{e(str(r["izvele"]))}</b>'
                       f'<div class="dim sm">{e(picks.TIRGU_NOS.get(r["tirgus"], r["tirgus"]))}</div></td>'
                       f'<td class="n">{float(r["koef"]):.2f}<div class="dim sm">{e(_bk_nos(r["bukmeikers"]))}</div></td>'
                       f'<td class="n">{pl_ * 100:.0f} / {pt_}</td><td class="n pos">{r["ev"] * 100:+.1f}%</td>'
