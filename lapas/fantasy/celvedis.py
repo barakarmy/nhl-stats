@@ -104,7 +104,7 @@ def lapa_fan_celvedis():
         'category with your chance to win it and the expected categories won.</p>'
         '<p><b>Several leagues (Pro):</b> tap <b>Add league</b> on that card and set up the next one the same way – an ESPN league or a '
         'roster entered by hand (give it a name, e.g. <i>Yahoo – Friends</i>). A <b>League</b> switch then appears at the top of every '
-        'Fantasy page; each league keeps its own roster, lineup slots, scoring and opponent. <b>Change → Remove league</b> deletes one.</p></div>'
+        'Fantasy page; each league keeps its own roster, lineup slots, scoring and opponent. <b>Team settings → Remove league</b> removes one (nothing changes in ESPN).</p></div>'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">2</div><h4>Check your scoring</h4>'
         '<p>Every number here – FP/G, projections, best adds – uses <b>your</b> scoring. A points league on ESPN brings it along; otherwise '
         'press <b>Scoring</b> on any page and type the points your league gives.</p>'
