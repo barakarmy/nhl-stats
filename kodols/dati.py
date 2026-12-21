@@ -4,6 +4,8 @@
 # ============================================================================
 # DATI
 # ============================================================================
+if hasattr(da, "sinhronizet_no_github"):             # (v1.1.152) jaunākie dati no GitHub ik minūti (neatkarīgi no Streamlit Cloud atjaunošanas)
+    da.sinhronizet_no_github()
 VERSIJA = da.datu_versija()
 
 
@@ -246,5 +248,3 @@ if RAW is None or DF.empty:
     st.stop()
 
 LOGI = {"Visa sezona": None, "Pēdējās 5": 5, "Pēdējās 10": 10}
-
-
