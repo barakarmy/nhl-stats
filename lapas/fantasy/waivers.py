@@ -10,7 +10,7 @@ FAN_TOI_LEC = 1.5            # min/spēlē: pēdējās 5 spēlēs vairāk nekā 
 
 def lapa_fan_waivers():
     e = _html.escape
-    fan_galva("Waiver wire", "Free agents with your scoring – rostered in few ESPN leagues. Tap a name for the player card.")
+    fan_galva("Waiver wire", "The best free agents with your scoring. Tap a name for the player card.")
     fan_karte_no_adreses()
     df = fan_speletaji()
     if df.empty:
