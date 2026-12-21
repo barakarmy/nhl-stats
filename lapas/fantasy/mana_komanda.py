@@ -355,6 +355,8 @@ def fan_ligas_vieta(nobide=0):
 
 # ---------------------------------------------------------------- iestatīšana (ESPN / ar roku)
 def _fan_ielade_liga():
+    if _fan_iest_pabeigts(fan_iest()):                               # (v1.1.154) lauks jau pazudis (atjaunota iepriekšējā līga) – novēlots izsaukums
+        return
     st.session_state["_fan_iest_atv"] = True
     lid = _fan_liga_id(st.session_state.get("fan_liga_id"))      # (v1.1.113) arī vesela līgas saite
     if not lid:
@@ -394,12 +396,24 @@ def _fan_ielade_liga():
     fan_saglabat(**upd)
 
 
-def _fan_liga_cita():
-    """(v1.1.145) Pieslēgtās līgas vietā – cita (League ID ievade no jauna; nosaukumi un līgas iestatījumi notīrīti)."""
-    st.session_state["_fan_iest_atv"] = True
-    for k_ in ("fan_liga_kom", "fan_liga_id", "_fan_liga_kl"):
-        st.session_state.pop(k_, None)
-    fan_saglabat(liga={}, lnos=None, knos=None, orig_l=None, orig_k=None, pts_avots=None)
+@st.dialog("Remove league?")
+def _fan_liga_dzest_dialogs():
+    """(v1.1.154) Apstiprinājums: Cancel / Remove. Dzēš tikai šeit – platformā nekas nemainās."""
+    e = _html.escape
+    L, i = fan_ligas()
+    if not L or i >= len(L):
+        st.rerun()
+    sn = L[i]
+    citas = [k for k, x in enumerate(L) if k != i and not fan_liga_tuksa(x)]
+    plat = FAN_PLATFORMAS.get(sn.get("avots"))
+    st.markdown(f'<div class="fn-dz" style="line-height:1.55">Remove <b>{e(fan_ligas_nos(sn)[0])}</b> from your leagues here?<small>'
+                + (f'Nothing changes in {e(plat)} – you can add it back any time.' if plat else 'The roster you entered by hand will be deleted.')
+                + ('' if citas else ' This is your only league, so you will start with an empty setup.') + '</small></div>', unsafe_allow_html=True)
+    with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+        if st.button("Cancel", key="fan_liga_dz_n"):
+            st.rerun()
+        if st.button("Yes, remove", key="fan_liga_dz", on_click=fan_liga_dzest, type="primary", icon=":material/delete:"):
+            st.rerun()
 
 
 def _fan_liga_atjaunot():
@@ -644,17 +658,15 @@ def fan_iestatisana(atverts=False):
             return
         # B: soļi
         with st.container(horizontal=True, key="fn_iest_galva", vertical_alignment="center"):
-            st.markdown('<div class="fn-iest-v">Team settings</div>', unsafe_allow_html=True)
-            st.markdown(fan_sinh_zime(), unsafe_allow_html=True)
-            L_, _i = fan_ligas()
-            if not gatavs and len(L_) > 1 and "_fan_liga_iepr" in st.session_state:
-                st.button("Cancel", key="fan_liga_atc", on_click=fan_liga_atcelt, icon=":material/close:")
-            if gatavs:                                                     # (v1.1.145) arī vienīgo līgu (tad – iestatīšana no sākuma)
-                with st.popover("Remove league", icon=":material/delete:"):
-                    st.markdown(f'Remove <b>{_html.escape(fan_liga_nosaukums(L_[_i]))}</b> from your leagues?'
-                                + (" Your other leagues stay." if len(L_) > 1 else " You can add a league again right after."),
-                                unsafe_allow_html=True)
-                    st.button("Remove", key="fan_liga_dz", on_click=fan_liga_dzest, type="primary")
+            atp = None if gatavs else _fan_liga_atpakal()                  # (v1.1.154) iesākta jauna līga, bet ir jau pabeigta
+            st.markdown(f'<div class="fn-iest-v">{"Team settings" if atp is None else "Add a league"}</div>', unsafe_allow_html=True)
+            if atp is not None:
+                st.button(f"Cancel – back to {fan_ligas_nos(fan_ligas()[0][atp])[0]}", key="fan_liga_atc", on_click=fan_liga_atcelt, icon=":material/arrow_back:")
+            if gatavs and fan_vairakas_ligas():                            # visām līgām (ESPN un ar roku)
+                st.button("Add another league", key="fan_liga_cita", on_click=fan_liga_pievienot, icon=":material/add:",
+                          help="This league stays – switch between leagues in the menu at the top")
+            if gatavs and st.button("Remove league", key="fan_liga_dz_v", icon=":material/delete:"):
+                _fan_liga_dzest_dialogs()
             if gatavs:
                 st.button("Done", key="fan_iest_gatavs", on_click=_fan_iest_aizvert, type="primary", icon=":material/check:")
         avots_d = "Enter roster by hand" if ie.get("avots") == "manual" else "ESPN league"
@@ -662,9 +674,10 @@ def fan_iestatisana(atverts=False):
         if avots == "ESPN league":
             li = ie.get("liga") or {}
             sav = bool(d)
-            st.markdown(_fan_soli_html([("ESPN league", "ok"), ("Connect league", "ok" if sav else "ak"),
-                                        ("Pick your team", "ok" if sav and li.get("komanda") is not None else ("ak" if sav else ""))]),
-                        unsafe_allow_html=True)
+            if not gatavs:                                                 # (v1.1.154) pabeigtai līgai soļus vairs nerāda
+                st.markdown(_fan_soli_html([("ESPN league", "ok"), ("Connect league", "ok" if sav else "ak"),
+                                            ("Pick your team", "ok" if sav and li.get("komanda") is not None else ("ak" if sav else ""))]),
+                            unsafe_allow_html=True)
             if not sav:
                 c = st.columns([3, 2], gap="medium")
                 with c[0]:
@@ -688,8 +701,6 @@ def fan_iestatisana(atverts=False):
                     st.markdown(f'<div class="fn-iest-k"><div class="fn-iz espn">ESPN</div><div><b>{e(d["nos"])}</b>'
                                 f'<small>{len(kom)} teams · {"category league" if kat else "points league"}{" · " + e(vt) if vt else ""} · '
                                 f'League ID {e(str(li.get("id")))}</small></div></div>', unsafe_allow_html=True)
-                    st.button("Use another league", key="fan_liga_cita", on_click=_fan_liga_cita, icon=":material/swap_horiz:",
-                              help="Connect a different ESPN league instead of this one")
                 if not kat and d.get("nezin"):
                     st.markdown(f'<div class="fn-pop">{d["nezin"]} of your league\'s scoring rules are not counted here (e.g. faceoffs, '
                                 'game-winning goals) – projections may be slightly lower than in ESPN.</div>', unsafe_allow_html=True)
@@ -888,7 +899,7 @@ def lapa_fan_komanda():
     """(v1.1.149) My team: līgas kartīte (pārslēgs) + rīkjosla (nedēļa, Refresh, Scoring, Try changes, Team settings) →
     mačs (tablo + starti / punkti pa dienām) → sastāvs pa dienām → Action feed (šī līga) + Best moves."""
     e = _html.escape
-    fan_galva("My team", "Who actually fits your lineup each day – open slots, bench games and the best adds for your league.", ligas=False)
+    fan_galva("My team", "Who actually fits your lineup each day – open slots, bench games and the best adds for your league.", ligas=False, iestatisana=True)
     fan_karte_no_adreses()
     ms = fan_mans_sastavs()
     if ms is None:                                                      # (v1.1.145) iestatīšana ir atvērta augšā – bez lieka bloka
