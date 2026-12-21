@@ -2161,7 +2161,9 @@ def fan_visas_ligas_bloks():
     sk = ned["sk"].get(sod, 0)
     sk_v = fan_sakuma_kopsavilkums() if "fan_sakuma_kopsavilkums" in globals() else None
     pv, pirma = _fan_puck()
-    sakas = len(fan_sakusas()[0]) // 2
+    sakusas_ = fan_sakusas()[0]
+    n_beig = len(fan_beigusas() & sakusas_) // 2                    # (v1.1.158) beigušās un notiekošās atsevišķi
+    n_live = len(sakusas_) // 2 - n_beig
     mani_sod = set().union(*[o["sodien"] for o in kop]) if kop else set()
     mx = max([ned["sk"].get(d, 0) for d in ned["dienas"]] + [1])
     stab = "".join(
@@ -2170,8 +2172,8 @@ def fan_visas_ligas_bloks():
         for d in ned["dienas"])
     st.markdown(
         f'<div class="fn-band"><div><h3>Tonight · {DN_EN[sod.weekday()]} {sod.strftime("%b")} {sod.day}</h3><div class="m">'
-        f'<span><b>{sk}</b> game{"s" if sk != 1 else ""}{" · <em>light night</em>" if sod in ned["vieglas"] else ""}{f" · {sakas} started" if sakas and pv != "done" else ""}</span>'
-        + (f'<span>{pv} puck <b>{e(pirma)}</b></span>' if pirma else ('<span>all games started</span>' if pv == "done" else ""))
+        f'<span><b>{sk}</b> game{"s" if sk != 1 else ""}{" · <em>light night</em>" if sod in ned["vieglas"] else ""}{f" · {n_beig} final" if n_beig and n_beig < sk else ""}{f" · {n_live} live" if n_live else ""}</span>'
+        + (f'<span>{pv} puck <b>{e(pirma)}</b></span>' if pirma else (f'<span>{"all games finished" if not n_live else "no more games to start"}</span>' if pv == "done" else ""))
         + (f'<span>goalies <b>{sk_v[1]}/{sk_v[2]}</b></span>' if sk_v else "")
         + f'<span>your players <b>{len(mani_sod)}</b></span></div></div><div class="fn-bars">{stab}</div></div>', unsafe_allow_html=True)
     # 2) līgu kartītes – vienmēr vienā rindā
@@ -2214,6 +2216,22 @@ def fan_sakusas():
     tg = pd.Timestamp.now(tz="UTC")
     x = {k for k, t in sk.items() if t <= tg}
     return x, bool(sk) and len(x) == len(sk)
+
+
+def fan_beigusas():
+    """(v1.1.158) Komandas, kuru šodienas spēle ir beigusies: rezultāts jau ir datos vai kopš sākuma pagājušas 3 h 15 min."""
+    try:
+        d0 = fan_sodien()
+        sk = _fan_sodien_sakumi(VERSIJA, d0)
+    except Exception:
+        return set()
+    tg = pd.Timestamp.now(tz="UTC")
+    out = {k for k, t in sk.items() if tg - t >= pd.Timedelta(minutes=195)}
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    if raw is not None and not raw.empty and "datums" in raw:
+        x = raw[pd.to_datetime(raw["datums"], errors="coerce").dt.date == d0]
+        out |= set(x["home_team"].astype(str)) | set(x["away_team"].astype(str))
+    return out
 
 
 def _fan_puck():
