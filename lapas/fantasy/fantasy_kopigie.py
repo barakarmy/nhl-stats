@@ -119,7 +119,19 @@ def _fan_kr_komponents():
     return _deklaret_komponentu(f"nhl_fan_kr_{h}", path=mape)
 
 
+import threading as _fan_threading
+_FAN_CTX = _fan_threading.local()          # (v1.1.159) īslaicīgā līga (fan_ar_ligu) – tikai šīs izpildes pavedienā, nekad sesijas stāvoklī
+
+
+def fan_ctx_akt():
+    """Vai šobrīd rēķina ar īslaicīgu līgu (Overview – visas līgas pēc kārtas)."""
+    return getattr(_FAN_CTX, "ie", None) is not None
+
+
 def fan_iest():
+    ie_ = getattr(_FAN_CTX, "ie", None)
+    if ie_ is not None:
+        return ie_
     if st.session_state.get("_fan_demo"):                    # (v1.1.117) Pro priekšskatījums free plānā – demo sastāvs, nekas netiek saglabāts
         return st.session_state["_fan_demo"]
     return st.session_state.setdefault("fan_iest", {})
@@ -297,7 +309,7 @@ def _fan_kr_rakstit_tagad():
 
 def fan_saglabat(**kw):
     """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā. (v1.1.132) Aktīvās līgas kopija sarakstā "ligas" tiek atjaunota."""
-    if st.session_state.get("_fan_demo") or st.session_state.get("_fan_ctx"):
+    if st.session_state.get("_fan_demo") or fan_ctx_akt():
         return
     ie = fan_iest()
     ie.update(kw)
@@ -469,24 +481,17 @@ class fan_ar_ligu:
     def __init__(self, sn):
         self.sn = sn
 
+    # (v1.1.159) Agrāk līga uz brīdi tika ielikta st.session_state – ja lietotājs klikšķināja tieši aprēķina laikā, Streamlit izpildi pārtrauca
+    # un sesijā varēja palikt cita līga. Tagad sesiju neaiztiek vispār.
     def __enter__(self):
-        self.ie0 = st.session_state.get("fan_iest")
-        self.ctx0 = st.session_state.get("_fan_ctx")
-        ie = {k: v for k, v in (self.ie0 or {}).items() if k not in FAN_LIGAS_ATSL}
+        self.ie0 = getattr(_FAN_CTX, "ie", None)
+        ie = {k: v for k, v in fan_iest().items() if k not in FAN_LIGAS_ATSL}
         ie.update(_fan_kopija(self.sn or {}))
-        st.session_state["fan_iest"] = ie
-        st.session_state["_fan_ctx"] = True
+        _FAN_CTX.ie = ie
         return ie
 
     def __exit__(self, *a):
-        if self.ie0 is None:
-            st.session_state.pop("fan_iest", None)
-        else:
-            st.session_state["fan_iest"] = self.ie0
-        if self.ctx0:
-            st.session_state["_fan_ctx"] = self.ctx0
-        else:
-            st.session_state.pop("_fan_ctx", None)
+        _FAN_CTX.ie = self.ie0
         return False
 
 
@@ -691,7 +696,8 @@ def _fan_akt_apraksts(sn):
             mm = ((d.get("maci") or {}).get(d.get("macu_per")) or {}).get(kid) if d.get("macu_per") else None
             if mm and (mm.get("kat") or mm.get("pret_kat")):
                 w_, l2, t2 = fan_kat_wlt(mm.get("kat") or {}, mm.get("pret_kat") or {})
-                dala.append(f"this week {w_}-{l2}-{t2}")
+                if w_ or l2:                                      # (v1.1.159) kamēr nekas nav nospēlēts, 0-0-8 nerāda
+                    dala.append(f"this week {w_}-{l2}-{t2}")
             elif mm and (mm["pts"] or mm["pret_pts"]):
                 dala.append(f'this week {mm["pts"]:.1f} – {mm["pret_pts"]:.1f}')
             if t_ is not None and t_.get("rek") and sum(t_["rek"]):          # (v1.1.145) bilance un vieta – tikai pēc aizvadītiem mačiem
@@ -817,7 +823,7 @@ def fan_punktu_poga():
                             unsafe_allow_html=True)
                 if (fan_liga() or {}).get("nezin_k"):
                     st.markdown(f'<div class="fn-pop" style="color:#fbbf24">{fan_liga()["nezin_k"]} of your league\'s categories are not '
-                                'counted yet (e.g. faceoffs won, game-winning goals).</div>', unsafe_allow_html=True)
+                                'counted yet, so the projection leaves them out.</div>', unsafe_allow_html=True)
             else:
                 _fan_kat_iestatijumi(kats)
         return
@@ -897,11 +903,11 @@ def _fan_espn(versija):
 # Spēlētāja vērtība = katras līgas kategorijas devums uz spēli, salīdzinot ar vidējo rostered spēlētāju (1.0 = vidēji šajā kategorijā,
 # robežās 0–3, lai retas kategorijas, piem. SHP, nepārspīlē). Summa pa kategorijām = "Value/G" – to lieto tāpat kā FP/G visur.
 FAN_KAT = {"g": "G", "a": "A", "pts": "PTS", "pm": "+/-", "pim": "PIM", "ppp": "PPP", "shp": "SHP", "sog": "SOG", "hit": "HIT", "blk": "BLK",
-           "gwg": "GWG", "fow": "FOW",
+           "gwg": "GWG", "fow": "FOW", "atoi": "ATOI",
            "w": "W", "so": "SO", "sv": "SV", "gaa": "GAA", "svp": "SV%"}
 FAN_KAT_NOS = {"g": "Goals", "a": "Assists", "pts": "Points", "pm": "Plus / minus", "pim": "Penalty minutes", "ppp": "Power-play points",
                "shp": "Shorthanded points", "sog": "Shots on goal", "hit": "Hits", "blk": "Blocked shots", "gwg": "Game-winning goals",
-               "fow": "Faceoffs won", "w": "Wins", "so": "Shutouts",
+               "fow": "Faceoffs won", "atoi": "Average time on ice", "w": "Wins", "so": "Shutouts",
                "sv": "Saves", "gaa": "Goals-against average", "svp": "Save %"}
 FAN_KAT_VARTS = ("w", "so", "sv", "gaa", "svp")
 FAN_KAT_NOKL = ["g", "a", "pm", "ppp", "sog", "hit", "w", "gaa", "svp", "so"]     # Yahoo standarta H2H kategorijas (pārbaudīts 16.12.2026)
@@ -949,6 +955,8 @@ def _fan_kat_baze(versija):
             if k == "fow":                                     # (v1.1.134) iemetieni – tikai tie, kas tos ņem (centri)
                 v = v[v > 1]
             out[k] = (float(v.mean()), float(v.std() or 1.0))
+        v = pd.to_numeric(x.get("s_toi_gp"), errors="coerce")               # (v1.1.159) vidējais spēles laiks (minūtes)
+        out["atoi"] = (float(v.mean()), float(v.std() or 1.0))
     g = _fan_vartsargi_bazi(versija)
     if not g.empty:
         x = g[g["gs"] >= 10]
@@ -962,7 +970,7 @@ def _fan_kat_baze(versija):
 def _fan_kat_devums(k, v, b):
     """Viena kategorija: vērtība uz spēli → devums (1.0 = vidēji), 0–3."""
     m, s = b.get(k, (0.0, 1.0))
-    if k in ("pm", "gaa", "svp"):
+    if k in ("pm", "gaa", "svp", "atoi"):
         d = 1 + ((m - v) if k == "gaa" else (v - m)) / (s or 1.0)
     else:
         d = v / m if m else 0
@@ -977,7 +985,8 @@ def fan_kat_vertiba_df(df, per, kats):
     for k in kats:
         if k in FAN_KAT_VARTS:
             continue
-        v = pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) / gp
+        v = (pd.to_numeric(df.get(f"{per}_toi_gp"), errors="coerce").fillna(0) if k == "atoi"
+             else pd.to_numeric(df.get(f"{per}_{k}", 0), errors="coerce").fillna(0) / gp)
         s_ = s_ + _fan_kat_devums(k, v, b)
     return s_ if not isinstance(s_, int) else pd.Series(0.0, index=df.index)
 
@@ -1005,6 +1014,7 @@ def fan_kat_likmes(df=None):
         out[int(r["player_id"])] = {k: float(r.get(f"{src}_{k}") or 0) / gp
                                     for k in ("g", "a", "pts", "pm", "pim", "ppp", "shp", "sog", "hit", "blk", "gwg", "fow")
                                     if pd.notna(r.get(f"{src}_{k}", 0))}
+        out[int(r["player_id"])]["atoi"] = float(r.get(f"{src}_toi_gp") or 0)
     g = _fan_vartsargi_bazi(VERSIJA)
     for x in (g.to_dict("records") if not g.empty else []):
         gs = float(x["gs"] or 0)
@@ -1145,12 +1155,42 @@ def _fan_sakuma_vartsargi(versija):
     if s is None or s.empty:
         return {}
     out = {}
+    kan = _fan_vartsargu_vardi(versija)                       # (v1.1.159) "Leevi Merilainen" → "Leevi Meriläinen", kā mūsu datos
     for x in s.itertuples():
         try:
-            out[(pd.to_datetime(x.datums_et).date(), str(x.komanda))] = (str(x.vartsargs), str(x.statuss))
+            out[(pd.to_datetime(x.datums_et).date(), str(x.komanda))] = (kan.get(fan_vards_norm(x.vartsargs), str(x.vartsargs)), str(x.statuss))
         except Exception:
             continue
     return out
+
+
+def fan_vards_norm(v):
+    """Vārds salīdzināšanai: bez diakritikas zīmēm un lielajiem burtiem."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", str(v)) if not unicodedata.combining(c)).lower().replace("-", " ").strip()
+
+
+@st.cache_data(show_spinner=False, ttl=900)
+def _fan_vartsargu_vardi(versija):
+    g = _fan_vartsargi_bazi(versija)
+    return {fan_vards_norm(n): n for n in g["name"]} if not g.empty else {}
+
+
+def fan_starta_varb(vards, dala, kom, d, ned, sak):
+    """(v1.1.159) Varbūtība, ka vārtsargs sāks spēli dienā d: paziņots (Confirmed 1 / 0, Likely 0.85 / 0.15), citādi startu daļa pēdējās
+    10 spēlēs. Otrajā vakarā pēc kārtas tas pats vārtsargs sāk reti (šosezon ~4 % gadījumu) – tad gandrīz vienmēr spēlē otrs."""
+    dala = float(dala or 0)
+    info = sak.get((d, kom))
+    if info and info[1].lower().startswith("confirm"):
+        return 1.0 if info[0] == vards else 0.0
+    if info and info[1].lower().startswith(("likely", "expected", "probable")):
+        return 0.85 if info[0] == vards else 0.15 * min(1.0, dala * 2)
+    vakar = d - datetime.timedelta(days=1)
+    if vakar in ned["kom"].get(kom, {}):
+        iv = sak.get((vakar, kom))
+        q = (1.0 if iv[0] == vards else 0.0) if iv and iv[1].lower().startswith("confirm") else dala
+        return 0.05 * q + (0.95 * (1 - q) if dala >= 0.2 else dala * (1 - q))
+    return dala
 
 
 def fan_vartsargi(nobide=0):
@@ -1170,14 +1210,9 @@ def fan_vartsargi(nobide=0):
                 continue
             p_.append(d)
             info = sak.get((d, x.team))
-            if info and info[1].lower().startswith("confirm"):
-                if info[0] == x.name:
-                    s_ += 1
-                    a_ += 1
-            elif info and info[1].lower().startswith(("likely", "expected", "probable")):
-                s_ += 0.85 if info[0] == x.name else 0.15
-            else:
-                s_ += x.dala
+            s_ += fan_starta_varb(x.name, x.dala, x.team, d, ned, sak)
+            if info and info[1].lower().startswith("confirm") and info[0] == x.name:
+                a_ += 1
         prog.append(round(s_, 1))
         apst.append(a_)
         pret.append(len(p_))
@@ -1227,7 +1262,8 @@ def fan_speletajs_suna(r, lapa_url, ar_rost=True):
     gpz = (f'<span class="fn-gpz" title="Only {gp_:.0f} games this season – small sample, FP/G can be inflated">{gp_:.0f} GP</span>'
            if pd.notna(gp_) and 0 < gp_ < 15 else "")
     return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
-            f'</b>{fan_statuss_html(r.get("status"))}{gpz}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}</small></div></div>')
+            f'</b>{fan_statuss_html(r.get("status"))}{gpz}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}'
+            f'{_fan_waiver_birka(r["player_id"], fan_waivers()) if lapa_url in ("waivers", "streamers") else ""}</small></div></div>')
 
 
 def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
@@ -1388,14 +1424,19 @@ def fan_liga_mazs(teksts):
                          label_visibility="collapsed", width=220)
 
 
+# (v1.1.159) tumšajā motīvā – NHL logo tumšam fonam (citādi, piem., TBL un TOR gandrīz nav redzami)
+FAN_LOGO_CSS = "<style>" + "".join(
+    f'html:not(.gaiss) img[src$="/{k_}_light.svg"]{{content:url("https://assets.nhle.com/logos/nhl/svg/{k_}_dark.svg")}}' for k_ in da.KOMANDAS) + "</style>"
+
+
 def fan_galva(virsraksts, apraksts, ligas=True, iestatisana=False):
-    st.markdown(FAN_CSS, unsafe_allow_html=True)
+    st.markdown(FAN_CSS + FAN_LOGO_CSS, unsafe_allow_html=True)
     st.session_state["_fan_izpilde"] = st.session_state.get("_fan_izpilde", 0) + 1
     fan_kratuve_sinh()
     fan_lg_no_adreses()                                         # (v1.1.142) ?lg=<n> – saite uz konkrētu līgu
     fan_ligas_sakartot(iestatisana)                             # (v1.1.154) vienmēr izvēlēta kāda pabeigta līga
     fan_ligu_krasas_pieskirt()                                  # (v1.1.147) līgu krāsas
-    ned = fan_nedela(0)
+    ned = fan_nedela(1 if iestatisana and st.session_state.get("fan_k_ned") == "Next week" else 0)      # (v1.1.159) My team → Next week
     d0, d1 = ned["dienas"][0], ned["dienas"][-1]
     uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
     st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
@@ -1650,7 +1691,7 @@ FAN_CSS = """<style>
 .fn-pc { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .fn-ft { flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(148,163,184,.18) center / cover no-repeat; }
 .fn-ft-l { width: 78px; height: 78px; }
-.fn-lg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+.fn-lg { width: 20px; height: 20px; vertical-align: -5px; margin-right: 4px; }
 .fn-nm { min-width: 0; } .fn-nm b { display: block; font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-nm small { display: block; color: var(--d-d); font-size: 12px; white-space: nowrap; }
 .fn-a, .fn-a:visited { color: inherit !important; text-decoration: none !important; } .fn-a:hover { color: var(--d-c) !important; text-decoration: underline !important; }
@@ -1713,7 +1754,9 @@ html:not(.gaiss) .fn-tb .tip .bubble, html:not(.gaiss) .fn-st .bubble { backgrou
 [data-testid="stMultiSelectTagsContainer"], [data-testid="stMultiSelectTagsContainer"] > span[role="group"] {
   flex-wrap: wrap !important; overflow: visible !important; max-height: none !important; -webkit-mask-image: none !important; mask-image: none !important; }
 [data-testid="stMultiSelect"] [role="group"] { height: auto !important; max-height: none !important; }
-.fn-tw.tb-wrap.der .fn-tb th { top: var(--tb-top, 0px); z-index: 2; }
+.fn-tw.tb-wrap.der .fn-tb th { top: var(--tb-top, 0px); z-index: 2; box-shadow: 0 -7px 0 var(--d-galva); }   /* (v1.1.159) bez spraugas zem joslas */
+.st-key-fn_popi { flex-wrap: wrap; row-gap: 8px !important; }
+[data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> iframe[height="0"]), [data-testid="stMainBlockContainer"] [data-testid="stElementContainer"]:has(> div > iframe[height="0"]) { position: absolute !important; }
 .fn-tw.tb-wrap.der .fn-tb th:first-child { z-index: 3; }
 @media (max-width: 900px), (hover: none) { .fn-tw.tb-wrap:not(.der) .fn-tb :is(td, th).c0 { touch-action: none; } }
 /* izkrītošie saraksti (multiselect / selectbox) tumšajā motīvā – nevis balti */
@@ -2048,6 +2091,7 @@ html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
 .fn-nd { font-size: 12px; color: var(--d-d); line-height: 1.5; margin-top: 2px; }
 .fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: #f87171; background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: #f87171; }
 html.gaiss .fn-mc-c.rr, html.gaiss .fn-mc-c.rr b { color: #b91c1c; }
+.fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { white-space: normal !important; overflow: visible !important; }
 .fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: #34d399; }
 .fn-fo.h { background: rgba(251,146,60,.16); color: #fb923c; } .fn-fo.c { background: rgba(96,165,250,.16); color: #60a5fa; } .fn-fo.m { background: rgba(148,163,184,.16); color: var(--d-d); }
 html.gaiss .fn-fo { color: #047857; } html.gaiss .fn-fo.h { color: #c2410c; } html.gaiss .fn-fo.c { color: #1d4ed8; } html.gaiss .fn-fo.m { color: #475569; }
