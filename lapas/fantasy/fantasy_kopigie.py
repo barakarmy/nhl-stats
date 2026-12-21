@@ -2095,7 +2095,10 @@ html.gaiss .fn-mt-s { color: #059669; } html.gaiss .fn-mt-s i { background: #059
 .fn-sb .big { text-align: center; } .fn-sb .big .n { white-space: nowrap; font: 900 40px Inter, sans-serif; letter-spacing: -.04em; line-height: 1; color: var(--d-t); }
 .fn-sb .big .n i { font-style: normal; font-size: 20px; font-weight: 600; color: var(--d-d); margin: 0 10px; }
 .fn-sb .big .g { color: #34d399; } html.gaiss .fn-sb .big .g { color: #059669; } .fn-sb .big small { color: var(--d-d); font-size: 12px; }
-.fn-mc-ch { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+.fn-mc-ch { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 18px 0 16px; }
+.fn-mc-ch + .fn-tug-h { border-top: 1px solid var(--d-b2); padding-top: 14px; margin-top: 0; }
+/* (v1.1.157) līgas kartīte tieši joslas augstumā arī tad, ja līga ir tikai viena (Streamlit teksta blokam ir -16px apakšā) */
+.st-key-fn_lsw { gap: 0 !important; } .st-key-fn_lsw [data-testid="stMarkdownContainer"]:has(> .fn-lsw-k) { margin-bottom: 0 !important; }
 .fn-mc-c { font-size: 12px; padding: 6px 11px; border-radius: 99px; background: var(--d-flise); border: 1px solid var(--d-b); color: var(--d-d); }
 .fn-mc-c b { color: var(--d-t); } .fn-mc-c b.g { color: #34d399; } .fn-mc-c b.r { color: #f87171; } .fn-mc-c b.y { color: #fbbf24; }
 .fn-mc-c.y { border-color: rgba(251,191,36,.45); color: #fbbf24; background: rgba(251,191,36,.06); } .fn-mc-c.g { color: #34d399; } .fn-mc-c.r { color: #f87171; }
@@ -2135,10 +2138,12 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
 [class*="st-key-fn_lm"] { margin: -6px 0 6px; }
 .fn-kl-st { display: inline-block; margin-left: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
 .fn-kl-st.g { color: #34d399; background: rgba(52,211,153,.12); } .fn-kl-st.c { color: #22d3ee; background: rgba(34,211,238,.12); } .fn-kl-st.d { color: var(--d-d); background: var(--d-flise); }
-.fn-mk { display: inline-block; margin-left: 6px; font: 800 10px Inter, sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,.18); color: #a78bfa; }
+.fn-km { display: inline-block; width: 38px; flex: none; }      /* (v1.1.157) Schedule: zvaigznītes vienā kolonnā */
+.fn-mk { display: inline-block; min-width: 34px; box-sizing: border-box; text-align: center; margin-left: 0; font: 800 10px Inter, sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,.18); color: #a78bfa; }
 @media (max-width: 640px) {
   [class*="st-key-fn_mt_hd"] > div:first-child { flex: 1 1 100% !important; } [class*="st-key-fn_mt_hd"] .fn-lsw-k { border-radius: 17px 17px 0 0; }
   [class*="st-key-fn_mt_tb"] { margin: 0 10px !important; padding: 0 0 10px; }
+  .fn-km { width: 29px; } .fn-tb td.c0 .fn-pc:has(.fn-km) { min-width: 98px !important; } .fn-pc .fn-mk { min-width: 28px; padding: 2px 4px; }
   .fn-nowstrip { display: block; margin-bottom: 6px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
   .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck { display: none; }
   [data-testid="stColumn"]:has(.fn-side) { position: static; min-height: 0; }
