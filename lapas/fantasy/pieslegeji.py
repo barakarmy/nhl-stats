@@ -19,7 +19,7 @@ FAN_ESPN_STATI = {13: ("pts", "g"), 14: ("pts", "a"), 15: ("pts", "pm"), 17: ("p
                   32: ("pts", "blk"), 38: ("pts", "ppp"), 39: ("pts", "shp"), 22: ("pts", "gwg"), 23: ("pts", "fow"),
                   0: ("gpts", "gs"), 1: ("gpts", "w"), 4: ("gpts", "ga"), 6: ("gpts", "sv"), 7: ("gpts", "so"), 9: ("gpts", "otl")}
 FAN_ESPN_KAT = {13: "g", 14: "a", 15: "pm", 16: "pts", 17: "pim", 29: "sog", 31: "hit", 32: "blk", 38: "ppp", 39: "shp",
-                22: "gwg", 23: "fow", 1: "w", 6: "sv", 7: "so", 10: "gaa", 11: "svp"}        # (v1.1.133) ESPN statId → kategorija
+                22: "gwg", 23: "fow", 27: "atoi", 1: "w", 6: "sv", 7: "so", 10: "gaa", 11: "svp"}        # (v1.1.133) ESPN statId → kategorija
 # (v1.1.134) 22 GWG, 23 FOW – pēc espn-api bibliotēkas numerācijas; jāpārbauda ar īstu līgu, kurā tās ir
 FAN_ESPN_POZ = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
 
@@ -136,6 +136,8 @@ def fan_espn_liga(liga_id, sezona):
                 k_ = FAN_ESPN_KAT.get(int(sid)) if str(sid).lstrip("-").isdigit() else None
                 if k_ and isinstance(v_, dict) and v_.get("score") is not None and not (gs0 and k_ in ("gaa", "svp")):
                     x_v = float(v_["score"])
+                    if k_ == "atoi" and x_v > 100:             # (v1.1.159) vidējais spēles laiks – ESPN sekundēs → minūtes
+                        x_v /= 60
                     if x_v == x_v and abs(x_v) != float("inf"):
                         o_[k_] = x_v
             return o_
