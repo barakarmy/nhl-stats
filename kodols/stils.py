@@ -609,8 +609,10 @@ html.gaiss .psl-t td, html.gaiss .psl-t th, html.gaiss .lg-t td, html.gaiss .lg-
 .psl-m > div:first-child { display: flex; align-items: center; flex-wrap: wrap; }
 .psl-sp { display: inline-flex; align-items: center; white-space: nowrap; }
 .psl-sp > * { flex-shrink: 0; } .lg-t .psl-sp { width: max-content; }
+.lg-tk { display: inline-flex; align-items: center; } .lg-tk .psl-k, .lg-t .psl-sp .psl-k { line-height: 1.2; }
+.lg-t .psl-sp { line-height: 1.2; vertical-align: middle; } .lg-t td:has(> .psl-sp) { line-height: 1; }
 .lg-tk.zd { opacity: .5; } .lg-t td .sm { white-space: nowrap; }
-.lg-t a.lg-sc { margin: 0 .45rem; padding: .08rem .45rem; border-radius: 6px; background: var(--d-flise); border: 1px solid var(--d-b2);
+.lg-t a.lg-sc { display: inline-flex; align-items: baseline; line-height: 1.2; margin: 0 .45rem; padding: .08rem .45rem; border-radius: 6px; background: var(--d-flise); border: 1px solid var(--d-b2);
   font-weight: 800; font-variant-numeric: tabular-nums; text-decoration: none; color: var(--d-t); }
 .lg-t a.lg-sc small { margin-left: .25rem; font-size: .62rem; font-weight: 700; color: var(--d-d); }
 .lg-t a.lg-sc:hover { border-color: var(--d-d); }
