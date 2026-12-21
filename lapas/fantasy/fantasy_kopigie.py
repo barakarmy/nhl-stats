@@ -536,21 +536,50 @@ def fan_liga_pievienot():
 
 
 def fan_liga_atcelt():
-    """Jaunas līgas pievienošana atcelta – atpakaļ uz iepriekšējo."""
-    fan_liga_parslegt(int(st.session_state.get("_fan_liga_iepr") or 0))
+    """Jaunas līgas pievienošana atcelta – atpakaļ uz iepriekšējo (vai pirmo pabeigto) līgu."""
+    k = _fan_liga_atpakal()
+    if k is not None:
+        fan_liga_parslegt(k)
     st.session_state["_fan_iest_atv"] = False
 
 
+def _fan_liga_atpakal():
+    """(v1.1.154) Indekss līgai, uz kuru atgriezties no nepabeigtas: iepriekšējā, ja tā ir pabeigta, citādi pirmā pabeigtā; None – citas nav."""
+    L, i = fan_ligas()
+    der = [k for k, sn in enumerate(L) if k != i and not fan_liga_tuksa(sn)]
+    v = st.session_state.get("_fan_liga_iepr")
+    return v if v in der else (der[0] if der else None)
+
+
+def fan_ligas_sakartot(iestatisana=False):
+    """(v1.1.154) Aktīvā līga nekad nepaliek tukša, ja ir kāda pabeigta: aizejot no iestatīšanas (vai atverot lapu no jauna),
+    nepabeigtā pazūd un izvēlas pabeigto. iestatisana=True (My team) – sesijas laikā iesāktu pievienošanu netraucē."""
+    if st.session_state.get("_fan_demo") or not st.session_state.get("_fan_kr_ok") or st.session_state.get("_fan_uz_my_team"):
+        return
+    pirmo = not st.session_state.get("_fan_ligas_sak")
+    st.session_state["_fan_ligas_sak"] = True
+    L, i = fan_ligas()
+    if (iestatisana and not pirmo) or not L or not fan_liga_tuksa(L[i]):
+        return
+    k = _fan_liga_atpakal()
+    if k is not None:
+        fan_liga_parslegt(k)
+        _fan_kr_rakstit_tagad()
+
+
 def fan_liga_dzest():
-    """Izdzēš aktīvo līgu no saraksta un pārslēdz uz pirmo atlikušo."""
+    """Izdzēš aktīvo līgu un uzreiz izvēlas nākamo pabeigto (v1.1.154); ja citas nav – iestatīšana no sākuma."""
     if st.session_state.get("_fan_demo"):
         return
     ie, L = _fan_ligas_init()
-    L.pop(ie["akt"])
-    if not L:
-        L.append({})
-    _fan_liga_ielikt(ie, L[0], 0)
-    st.session_state["_fan_iest_atv"] = fan_liga_tuksa(L[0])
+    a_ = ie["akt"]
+    L.pop(a_)
+    a_ = sum(1 for sn in L[:a_] if not fan_liga_tuksa(sn))
+    L[:] = [sn for sn in L if not fan_liga_tuksa(sn)] or [{}]
+    a_ = min(a_, len(L) - 1)
+    _fan_liga_ielikt(ie, L[a_], a_)
+    st.session_state.pop("_fan_liga_iepr", None)
+    st.session_state["_fan_iest_atv"] = fan_liga_tuksa(L[a_])
 
 
 def fan_vairakas_ligas():
@@ -1389,11 +1418,12 @@ def fan_liga_mazs(teksts):
                          label_visibility="collapsed", width=220)
 
 
-def fan_galva(virsraksts, apraksts, ligas=True):
+def fan_galva(virsraksts, apraksts, ligas=True, iestatisana=False):
     st.markdown(FAN_CSS, unsafe_allow_html=True)
     st.session_state["_fan_izpilde"] = st.session_state.get("_fan_izpilde", 0) + 1
     fan_kratuve_sinh()
     fan_lg_no_adreses()                                         # (v1.1.142) ?lg=<n> – saite uz konkrētu līgu
+    fan_ligas_sakartot(iestatisana)                             # (v1.1.154) vienmēr izvēlēta kāda pabeigta līga
     fan_ligu_krasas_pieskirt()                                  # (v1.1.147) līgu krāsas
     ned = fan_nedela(0)
     d0, d1 = ned["dienas"][0], ned["dienas"][-1]
@@ -2215,6 +2245,16 @@ html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
 .fn-iest-v { font: 700 15px 'Inter', sans-serif; color: var(--d-t); }
 .st-key-fn_iest [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }      /* (v1.1.115) vispārējā −16px atstarpe lika elementiem pārklāties */
 .st-key-fn_iest_galva > div:nth-child(2) { margin-left: auto; }
+.st-key-fn_iest_galva { align-items: center !important; }
+[data-testid="stDialog"]:has(.fn-dz) > div { background: var(--d-galva) !important; color: var(--d-t) !important; }
+[data-testid="stDialog"]:has(.fn-dz) > div { border: 1px solid var(--d-b); border-radius: 18px; }
+[data-testid="stDialog"]:has(.fn-dz) h1, [data-testid="stDialog"]:has(.fn-dz) h2, [data-testid="stDialog"]:has(.fn-dz) .fn-dz, [data-testid="stDialog"]:has(.fn-dz) .fn-dz b, [data-testid="stDialog"]:has(.fn-dz) button[aria-label="Close"] { color: var(--d-t) !important; }
+[data-testid="stDialog"]:has(.fn-dz) .fn-dz small { display: block; margin-top: 4px; color: var(--d-d) !important; font-size: 13px; margin-bottom: 10px; }
+[data-testid="stDialog"] .st-key-fan_liga_dz button * { color: #fff !important; }
+.st-key-fan_liga_dz_v button { color: #f87171 !important; } .st-key-fan_liga_dz_v button:hover { border-color: rgba(248,113,113,.6) !important; background: rgba(248,113,113,.1) !important; }
+html.gaiss .st-key-fan_liga_dz_v button { color: #dc2626 !important; }
+.st-key-fan_liga_dz button { background: #dc2626 !important; border-color: #dc2626 !important; color: #fff !important; } .st-key-fan_liga_dz button:hover { background: #b91c1c !important; }
+.st-key-fan_liga_dz button p { color: #fff !important; }
 .st-key-fn_iest_d > div:first-child { flex: 1 1 auto; min-width: 0; }
 .st-key-fn_iest [data-testid="stTextInput"] div:has(> input), .st-key-fn_pret_red [data-testid="stTextInput"] div:has(> input) { background: #0f1660 !important; border-color: var(--d-b) !important; border-radius: 12px; }
 html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input), html.gaiss .st-key-fn_pret_red [data-testid="stTextInput"] div:has(> input) { background: #fff !important; }
@@ -2258,6 +2298,7 @@ html.gaiss .fn-soli .ak i, html.gaiss .fn-soli .ok i { color: #fff; }
   .fn-soli span { display: none; } .fn-soli .ak span { display: inline; }
   /* (v1.1.120) kompaktā kartīte telefonā: 1. rinda – ikona + nosaukums; 2. rinda – statuss pa kreisi, poga pa labi */
   .st-key-fn_iest { padding: 12px 14px; }
+  .st-key-fn_iest_galva { flex-wrap: wrap !important; row-gap: 8px !important; } .st-key-fn_iest_galva > div:first-child { flex: 1 1 100% !important; } .st-key-fn_iest_galva > div:nth-child(2) { margin-left: 0; }
   .st-key-fn_iest_d { flex-wrap: wrap !important; row-gap: 10px !important; }
   .st-key-fn_iest_d > div:first-child { flex: 1 1 100% !important; }
   .st-key-fn_iest_d > div:last-child { flex: 0 0 auto !important; width: auto !important; margin-left: auto; }
