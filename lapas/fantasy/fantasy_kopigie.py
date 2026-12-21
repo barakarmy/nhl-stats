@@ -289,7 +289,7 @@ def fan_kratuve_sinh():
 
 def fan_saglabat(**kw):
     """Maina iestatījumus un atzīmē, ka tie jāieraksta pārlūkā. (v1.1.132) Aktīvās līgas kopija sarakstā "ligas" tiek atjaunota."""
-    if st.session_state.get("_fan_demo"):
+    if st.session_state.get("_fan_demo") or st.session_state.get("_fan_ctx"):
         return
     ie = fan_iest()
     ie.update(kw)
@@ -303,7 +303,8 @@ def fan_saglabat(**kw):
 # ---------------------------------------------------------------- (v1.1.132) vairākas līgas: saraksts "ligas" + aktīvā "akt"
 # Aktīvās līgas iestatījumi glabājas augšējā līmenī (kā līdz šim – visas lapas tos lieto bez izmaiņām); "ligas" – visu līgu kopijas.
 FAN_PLATFORMAS = {"espn": "ESPN", "fantrax": "Fantrax", "yahoo": "Yahoo"}      # (v1.1.134) automātiski ielādējamas līgas
-FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat", "manual_ts")
+FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat", "manual_ts",
+                  "lnos", "knos", "orig_l", "orig_k")    # (v1.1.142) lnos / knos – paša dotie nosaukumi; orig_l / orig_k – platformas nosaukumi
 FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
                    "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv")
 
@@ -332,14 +333,85 @@ def fan_ligas():
     return L, (i if 0 <= i < len(L) else 0)
 
 
+def fan_ligas_nos_orig(sn):
+    """(v1.1.142) Platformas (oriģinālie) nosaukumi (līga, komanda). Vecajiem iestatījumiem – no "nos_l" ("Līga · Komanda")."""
+    ol, ok_ = sn.get("orig_l"), sn.get("orig_k")
+    if not ol and sn.get("avots") in FAN_PLATFORMAS and " · " in str(sn.get("nos_l") or ""):
+        ol, ok_ = str(sn["nos_l"]).split(" · ", 1)
+    if not ol:
+        if sn.get("avots") in FAN_PLATFORMAS:
+            ol = f'{FAN_PLATFORMAS[sn["avots"]]} league {(sn.get("liga") or {}).get("id", "")}'.strip()
+        elif sn.get("avots") == "manual":
+            ol = str(sn.get("nos_l") or "") or "Roster by hand"
+        else:
+            ol = "New league"
+    if not ok_:
+        ok_ = "My team" if sn.get("avots") == "manual" else ""
+    return str(ol), str(ok_ or "")
+
+
+def fan_ligas_nos(sn):
+    """(v1.1.142) Rādāmie nosaukumi (līga, komanda): paša dotie, ja ir, citādi platformas."""
+    ol, ok_ = fan_ligas_nos_orig(sn)
+    return str(sn.get("lnos") or ol), str(sn.get("knos") or ok_)
+
+
 def fan_liga_nosaukums(sn):
-    if sn.get("nos_l"):
-        return str(sn["nos_l"])
-    if sn.get("avots") in FAN_PLATFORMAS:
-        return f'{FAN_PLATFORMAS[sn["avots"]]} league {(sn.get("liga") or {}).get("id", "")}'.strip()
-    if sn.get("avots") == "manual":
-        return f'Roster by hand · {len(sn.get("manual") or [])} players'
-    return "New league"
+    l_, k_ = fan_ligas_nos(sn)
+    return f"{l_} · {k_}" if k_ else l_
+
+
+def fan_platformas_zime(sn):
+    """(v1.1.142) Platformas nozīmīte: (teksts, klase)."""
+    return {"espn": ("ESPN", "e"), "yahoo": ("YAH", "y"), "fantrax": ("FTX", "f")}.get(sn.get("avots"), ("✎", "m"))
+
+
+def fan_liga_parsaukt(i, lnos, knos):
+    """(v1.1.142) Līgas / komandas nosaukums, ko lietotājs pats izvēlējies (tukšs = platformas nosaukums). Oriģināls paliek orig_l / orig_k."""
+    if st.session_state.get("_fan_demo"):
+        return
+    ie, L = _fan_ligas_init()
+    if not 0 <= i < len(L):
+        return
+    for k_, v_ in (("lnos", lnos), ("knos", knos)):
+        v_ = str(v_ or "").strip()[:40]
+        if v_:
+            L[i][k_] = v_
+            if i == ie["akt"]:
+                ie[k_] = v_
+        else:
+            L[i].pop(k_, None)
+            if i == ie["akt"]:
+                ie.pop(k_, None)
+    st.session_state["_fan_kr_rakstit"] = True
+    st.session_state["_fan_gist_rakstit"] = True
+
+
+class fan_ar_ligu:
+    """(v1.1.142) Konteksts: visas fan_ funkcijas īslaicīgi strādā ar līgu sn (Overview – visas līgas vienlaikus).
+    Nekas netiek saglabāts (fan_saglabat šajā laikā neko nedara); sn={} – bez līgas (neitrāli: brīvie aģenti pēc ESPN rostered %)."""
+    def __init__(self, sn):
+        self.sn = sn
+
+    def __enter__(self):
+        self.ie0 = st.session_state.get("fan_iest")
+        self.ctx0 = st.session_state.get("_fan_ctx")
+        ie = {k: v for k, v in (self.ie0 or {}).items() if k not in FAN_LIGAS_ATSL}
+        ie.update(_fan_kopija(self.sn or {}))
+        st.session_state["fan_iest"] = ie
+        st.session_state["_fan_ctx"] = True
+        return ie
+
+    def __exit__(self, *a):
+        if self.ie0 is None:
+            st.session_state.pop("fan_iest", None)
+        else:
+            st.session_state["fan_iest"] = self.ie0
+        if self.ctx0:
+            st.session_state["_fan_ctx"] = self.ctx0
+        else:
+            st.session_state.pop("_fan_ctx", None)
+        return False
 
 
 def _fan_ligas_init():
@@ -424,18 +496,171 @@ def fan_vairakas_ligas():
     return ir_funkcija("pro")
 
 
+def fan_lg_no_adreses():
+    """(v1.1.142) ?lg=<n> – atver lapu ar šo līgu (saites no Overview "To do")."""
+    v = str(st.query_params.get("lg") or "")
+    if not v:
+        return
+    st.query_params.pop("lg", None)
+    if v.isdigit() and not st.session_state.get("_fan_demo"):
+        L, i = fan_ligas()
+        if 0 <= int(v) < len(L) and int(v) != i:
+            fan_liga_parslegt(int(v))
+
+
+def _fan_lsw_aizvert():
+    try:
+        st.session_state["fn_lsw_pop"] = False                  # izvēlne aizveras
+    except Exception:
+        pass
+
+
+def _fan_lsw_izv(i):
+    _fan_lsw_aizvert()
+    st.session_state.pop("_fan_ren", None)
+    fan_liga_parslegt(i)
+
+
+def _fan_lsw_ren(i):
+    st.session_state["_fan_ren"] = None if st.session_state.get("_fan_ren") == i else i
+    L, _a = fan_ligas()
+    if 0 <= i < len(L):
+        l_, k_ = (L[i].get("lnos") or ""), (L[i].get("knos") or "")
+        st.session_state[f"fan_ren_l{i}"], st.session_state[f"fan_ren_k{i}"] = l_, k_
+
+
+def _fan_lsw_ren_sagl(i, atjaunot=False):
+    if atjaunot:
+        fan_liga_parsaukt(i, "", "")
+    else:
+        fan_liga_parsaukt(i, st.session_state.get(f"fan_ren_l{i}"), st.session_state.get(f"fan_ren_k{i}"))
+    st.session_state.pop("_fan_ren", None)
+    _fan_lsw_aizvert()
+
+
+def _fan_lsw_pievienot():
+    _fan_lsw_aizvert()
+    st.session_state.pop("_fan_ren", None)
+    fan_liga_pievienot()
+    lp_ = fan_lapa_pec_url("my-team") if "fan_lapa_pec_url" in globals() else None
+    if lp_ is not None and st.session_state.get("_lapa_iepr") != "my-team":
+        st.session_state["_fan_uz_my_team"] = True
+
+
+def _fan_akt_apraksts(sn):
+    """Aktīvās līgas apakšvirsraksts kartītē: komanda · šīs nedēļas rezultāts · bilance / vieta (ESPN). Saglabā arī platformas nosaukumus."""
+    e = _html.escape
+    l_, k_ = fan_ligas_nos(sn)
+    dala = [k_] if k_ else []
+    if fan_ir_platforma(sn.get("avots")) and (sn.get("liga") or {}).get("id"):
+        d = fan_liga_ielasit(sn["avots"], str(sn["liga"]["id"]))
+        if d.get("kluda"):
+            dala.append({"private": "league is private", "notfound": "league not found"}.get(d["kluda"], "could not load the league"))
+        else:
+            kid = (sn.get("liga") or {}).get("komanda")
+            t_ = next((t for t in d.get("komandas") or [] if t["id"] == kid), None)
+            if t_ is not None and (sn.get("orig_l") != d["nos"] or sn.get("orig_k") != t_["nos"]):
+                fan_saglabat(orig_l=d["nos"], orig_k=t_["nos"])         # platformas nosaukumi (oriģināls zem paša dotā)
+                l_, k_ = fan_ligas_nos(fan_iest())
+                dala = [k_] if k_ else []
+            mm = ((d.get("maci") or {}).get(d.get("macu_per")) or {}).get(kid) if d.get("macu_per") else None
+            if mm and (mm.get("kat") or mm.get("pret_kat")):
+                w_, l2, t2 = fan_kat_wlt(mm.get("kat") or {}, mm.get("pret_kat") or {})
+                dala.append(f"this week {w_}-{l2}-{t2}")
+            elif mm and (mm["pts"] or mm["pret_pts"]):
+                dala.append(f'this week {mm["pts"]:.1f} – {mm["pret_pts"]:.1f}')
+            if t_ is not None and t_.get("rek"):
+                dala.append("-".join(str(x) for x in (t_["rek"] if t_["rek"][2] else t_["rek"][:2])))
+            if t_ is not None and t_.get("vieta"):
+                dala.append(f'{fan_kartas(t_["vieta"])} of {len(d["komandas"])}')
+    elif sn.get("avots") == "manual":
+        dala.append(f'{len(sn.get("manual") or [])} players · entered by hand')
+    return l_, " · ".join(e(x) for x in dala)
+
+
+def fan_kartas(n):
+    n = int(n)
+    return f'{n}{"th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")}'
+
+
+def fan_kat_wlt(mani, pret):
+    """Kategoriju mačs: (uzvarētās, zaudētās, neizšķirtās) kategorijas pēc līdzšinējām vērtībām (GAA – mazāk ir labāk)."""
+    w_ = l_ = t_ = 0
+    for k in set(mani) | set(pret):
+        a_, b_ = mani.get(k), pret.get(k)
+        if a_ is None or b_ is None:
+            continue
+        if k == "gaa":
+            a_, b_ = -a_, -b_
+        if abs(a_ - b_) < 1e-9:
+            t_ += 1
+        elif a_ > b_:
+            w_ += 1
+        else:
+            l_ += 1
+    return w_, l_, t_
+
+
 def fan_ligu_parslegs():
-    """Līgu pārslēgs Fantasy lapu augšā – tikai, ja ir vairākas līgas un plāns to atļauj."""
-    if st.session_state.get("_fan_demo") or not fan_vairakas_ligas():
+    """(v1.1.142, variants B) Aktīvās līgas kartīte Fantasy lapu augšā; uzspiežot – izvēlne ar visām līgām: pārslēgt, ✎ pārsaukt
+    (oriģinālais platformas nosaukums redzams zem lauka), + Add league (Pro). Telefonā izvēlne atveras kā apakšējā lapa."""
+    if st.session_state.pop("_fan_uz_my_team", False):         # + Add league no citas lapas – uz My team (iestatīšana)
+        lp_ = fan_lapa_pec_url("my-team") if "fan_lapa_pec_url" in globals() else None
+        if lp_ is not None:
+            st.switch_page(lp_)
+    if st.session_state.get("_fan_demo"):
         return
+    e = _html.escape
     L, i = fan_ligas()
-    if len(L) < 2:
+    if not L or fan_liga_tuksa(L[i] if i < len(L) else {}):
         return
-    st.session_state["fan_liga_izv"] = i
-    with st.container(key="fn_liga_parsl", horizontal=True, vertical_alignment="center", gap="small"):
-        st.markdown('<div class="fn-lp-l">League</div>', unsafe_allow_html=True)
-        st.selectbox("League", list(range(len(L))), format_func=lambda k: fan_liga_nosaukums(L[k]),
-                     key="fan_liga_izv", on_change=_fan_liga_izv_cb, label_visibility="collapsed")
+    nos, apr = _fan_akt_apraksts(fan_iest())
+    zt, zk = fan_platformas_zime(fan_iest())
+    with st.container(key="fn_lsw"):
+        st.markdown(f'<div class="fn-lsw-k"><span class="fn-pf {zk}">{e(zt)}</span><div class="fn-lsw-t"><b>{e(nos)}</b>'
+                    f'<small>{apr}</small></div><span class="fn-lsw-c">⌄</span></div>', unsafe_allow_html=True)
+        try:                                                    # Streamlit ≥ 1.5x: stāvoklis atvērts / aizvērts (aizver pēc izvēles)
+            pop = st.popover("Switch league", width="content", key="fn_lsw_pop", on_change="rerun")
+        except TypeError:
+            pop = st.popover("Switch league", width="content")
+        with pop:
+            with st.container(key="fn_lsw_menu"):
+                ren = st.session_state.get("_fan_ren")
+                for k, sn in enumerate(L):
+                    if (fan_liga_tuksa(sn) or not fan_vairakas_ligas()) and k != i:      # free – tikai viena (aktīvā) līga
+                        continue
+                    l_, t_ = fan_ligas_nos(sn)
+                    ol, ok_ = fan_ligas_nos_orig(sn)
+                    zt2, zk2 = fan_platformas_zime(sn)
+                    with st.container(key=f"fn_lsw_r{k}", horizontal=True, vertical_alignment="center", gap="small"):
+                        st.markdown(f'<div class="fn-lsw-i{" on" if k == i else ""}"><span class="fn-pf {zk2}">{e(zt2)}</span><div><b>{e(l_)}</b>'
+                                    f'<small>{e(t_ or "")}{" · " if t_ else ""}{e(FAN_PLATFORMAS.get(sn.get("avots"), "by hand"))}</small></div>'
+                                    f'{"<i>✓</i>" if k == i else ""}</div>', unsafe_allow_html=True)
+                        st.button("Open", key=f"fn_lsw_o{k}", on_click=_fan_lsw_izv, args=(k,), disabled=k == i)
+                        st.button("✎", key=f"fn_lsw_e{k}", on_click=_fan_lsw_ren, args=(k,), help="Rename (only here – nothing changes in your league)")
+                    if ren == k:
+                        if fan_ir_platforma(sn.get("avots")) and not sn.get("orig_l") and (sn.get("liga") or {}).get("id"):
+                            d_ = fan_liga_ielasit(sn["avots"], str(sn["liga"]["id"]))
+                            if not d_.get("kluda"):
+                                ol = d_["nos"]
+                                ok_ = next((t["nos"] for t in d_["komandas"] if t["id"] == sn["liga"].get("komanda")), ok_)
+                        with st.container(key=f"fn_lsw_ren{k}"):
+                            c = st.columns(2, gap="small")
+                            with c[0]:
+                                st.text_input("League name", key=f"fan_ren_l{k}", max_chars=40, placeholder=ol)
+                            with c[1]:
+                                st.text_input("Team name", key=f"fan_ren_k{k}", max_chars=40, placeholder=ok_ or "My team")
+                            plat = FAN_PLATFORMAS.get(sn.get("avots"))
+                            st.markdown(f'<div class="fn-lsw-o">{e(plat + " name" if plat else "Original")}: “{e(ol)}”'
+                                        + (f' · team “{e(ok_)}”' if ok_ else "") + '. Leave empty to use the original. Only the name shown here changes.</div>',
+                                        unsafe_allow_html=True)
+                            with st.container(horizontal=True, gap="small"):
+                                st.button("Save", key=f"fn_lsw_s{k}", type="primary", on_click=_fan_lsw_ren_sagl, args=(k,), icon=":material/check:")
+                                st.button("Use original", key=f"fn_lsw_a{k}", on_click=_fan_lsw_ren_sagl, args=(k, True))
+                if fan_vairakas_ligas():
+                    st.button("Add league", key="fn_lsw_add", on_click=_fan_lsw_pievienot, icon=":material/add:", width="stretch")
+                else:
+                    st.markdown('<div class="fn-lsw-o">More leagues at once – Pro plan.</div>', unsafe_allow_html=True)
 
 
 def fan_punkti():
@@ -1026,14 +1251,16 @@ def fan_sk(x, f="{:.2f}", tuks="–"):
         return tuks
 
 
-def fan_galva(virsraksts, apraksts):
+def fan_galva(virsraksts, apraksts, ligas=True):
     st.markdown(FAN_CSS, unsafe_allow_html=True)
     fan_kratuve_sinh()
+    fan_lg_no_adreses()                                         # (v1.1.142) ?lg=<n> – saite uz konkrētu līgu
     ned = fan_nedela(0)
     d0, d1 = ned["dienas"][0], ned["dienas"][-1]
     uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
     st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
-    fan_ligu_parslegs()                                         # (v1.1.132) vairākas līgas
+    if ligas:
+        fan_ligu_parslegs()                                     # (v1.1.142) aktīvās līgas kartīte + izvēlne (B); Overview – neitrāls
 
 
 def fan_svaigums():
@@ -1467,10 +1694,101 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
   .fn-mc-sb .sc div { font-size: 28px; } .st-key-fn_mc_tuks { flex-wrap: wrap; } }
 .fn-kat-l { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; } .fn-kat-l span { font-size: 12px; font-weight: 800; padding: 3px 9px;
   border-radius: 8px; border: 1px solid var(--d-b); color: var(--d-t); }
-.st-key-fn_liga_parsl { margin: -6px 0 12px; max-width: 460px; }      /* (v1.1.132) līgu pārslēgs */
-.st-key-fn_liga_parsl > div:last-child { flex: 1 1 auto; min-width: 0; }
-.fn-lp-l { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); }
-.st-key-fn_liga_parsl [data-baseweb="select"] > div { background: var(--d-galva) !important; border-color: var(--d-b) !important; border-radius: 12px; }
+/* (v1.1.142) līgu pārslēgs B: aktīvās līgas kartīte; neredzama popover poga pārklāj visu kartīti */
+.st-key-fn_lsw { position: relative; width: max-content; max-width: 100%; margin: -4px 0 14px; }
+.fn-lsw-k { display: flex; align-items: center; gap: 12px; padding: 9px 14px 9px 10px; border-radius: 16px; border: 1px solid var(--d-b);
+  background: var(--d-kart); box-shadow: var(--d-kart-ena); min-width: 260px; }
+.fn-lsw-t { min-width: 0; } .fn-lsw-t b { display: block; font-size: 15.5px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-lsw-t small { display: block; font-size: 12px; color: var(--d-d); }
+.fn-lsw-c { margin-left: auto; padding-left: 10px; color: var(--d-d); font-size: 18px; line-height: 1; }
+.st-key-fn_lsw:hover .fn-lsw-k { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
+.st-key-fn_lsw [data-testid="stPopover"] { position: absolute !important; inset: 0; margin: 0 !important; z-index: 2; }
+.st-key-fn_lsw [data-testid="stPopover"] > div, .st-key-fn_lsw [data-testid="stPopover"] button { width: 100% !important; height: 100% !important; }
+.st-key-fn_lsw [data-testid="stPopover"] button { opacity: 0; cursor: pointer; }
+.fn-pf { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; font: 900 9.5px/1 Inter, sans-serif; letter-spacing: .02em;
+  color: #fff; flex: none; }
+.fn-pf.e { background: #e11d48; } .fn-pf.y { background: #7c3aed; } .fn-pf.f { background: #0284c7; } .fn-pf.m { background: #475569; font-size: 14px; }
+/* izvēlne */
+[data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { padding: 8px 8px 10px; }
+.st-key-fn_lsw_menu { gap: 2px !important; min-width: min(430px, 86vw); }
+.st-key-fn_lsw_menu [data-testid="stTextInput"] input { background: var(--d-flise) !important; color: var(--d-t) !important; }
+.st-key-fn_lsw_menu [data-testid="stTextInput"] > div > div, .st-key-fn_lsw_menu [data-baseweb="input"] { background: var(--d-flise) !important;
+  border-color: var(--d-b) !important; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] { position: relative; border-radius: 12px; padding: 2px 4px; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"]:hover { background: var(--d-seg-h); }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_r"] > div:first-child { flex: 1 1 auto; min-width: 0; }
+.fn-lsw-i { display: flex; align-items: center; gap: 11px; padding: 8px 4px; min-height: 48px; }
+.fn-lsw-i b { display: block; font-size: 14px; color: var(--d-t); } .fn-lsw-i small { display: block; font-size: 11.5px; color: var(--d-d); }
+.fn-lsw-i i { margin-left: auto; font-style: normal; font-weight: 900; color: var(--d-c); padding-right: 6px; }
+.fn-lsw-i.on b { color: var(--d-c); }
+/* "Open" poga pārklāj visu rindu (bez ✎) */
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] { position: absolute !important; left: 0; top: 0; bottom: 0; right: 52px; z-index: 1; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button { width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_o"] button:disabled { cursor: default; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] { position: relative; z-index: 2; flex: none !important; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_e"] button { min-height: 32px; padding: 2px 10px; border-radius: 9px; }
+.st-key-fn_lsw_menu [class*="st-key-fn_lsw_ren"] { padding: 4px 8px 10px 48px; }
+.fn-lsw-o { font-size: 11.5px; color: var(--d-d); line-height: 1.45; margin: 2px 0 6px; }
+.st-key-fn_lsw_add { margin-top: 6px; border-top: 1px solid var(--d-b); padding-top: 8px; }
+.st-key-fn_lsw_add button { justify-content: flex-start; color: var(--d-c); border-style: dashed; }
+/* (v1.1.142) Overview: līgu kartītes + To do */
+.fn-lcg { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 2px 0 14px; }
+a.fn-lc { display: block; padding: 14px; border-radius: 18px; border: 1px solid var(--d-b); background: var(--d-kart); box-shadow: var(--d-kart-ena);
+  color: var(--d-t) !important; text-decoration: none !important; transition: border-color .15s; }
+a.fn-lc:hover { border-color: color-mix(in srgb, var(--d-c) 55%, transparent); }
+.fn-lc .hd { display: flex; gap: 10px; align-items: center; } .fn-lc .hd > div { min-width: 0; }
+.fn-lc .hd b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-lc .hd small { display: block; color: var(--d-d); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-lc .mu { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-flise); }
+.fn-lc .mu .s { font: 800 19px Inter, sans-serif; font-variant-numeric: tabular-nums; }
+.fn-lc .mu small { color: var(--d-d); font-size: 11.5px; }
+.fn-lc .mu .w { margin-left: auto; font: 800 11.5px Inter, sans-serif; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+.fn-lc .w.g { background: color-mix(in srgb, var(--d-zals) 16%, transparent); color: var(--d-zals); }
+.fn-lc .w.r { background: color-mix(in srgb, var(--d-sark) 16%, transparent); color: var(--d-sark); }
+.fn-lc .w.a { background: color-mix(in srgb, var(--d-dzelt) 16%, transparent); color: var(--d-dzelt-t); }
+.fn-lc .ft { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 12px; color: var(--d-d); }
+.fn-lc .ft b { color: var(--d-t); }
+.fn-lc .ft .td { margin-left: auto; font-weight: 800; font-size: 11px; padding: 2px 8px; border-radius: 7px; background: color-mix(in srgb, var(--d-dzelt) 16%, transparent); color: var(--d-dzelt-t); }
+.fn-lc .ft .td.z { background: color-mix(in srgb, var(--d-zals) 14%, transparent); color: var(--d-zals); }
+.st-key-fn_td { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); box-shadow: var(--d-kart-ena); padding: 10px 8px 6px; gap: 4px !important; }
+.st-key-fn_td_h { padding: 0 8px; }
+.st-key-fn_td_h > div:last-child { margin-left: auto; }
+.fn-td-v { font: 800 18px Inter, sans-serif; color: var(--d-t); white-space: nowrap; }
+.fn-td-v span { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 7px; background: var(--d-flise); color: var(--d-d); vertical-align: 3px; margin-left: 4px; }
+.fn-td-r { display: flex; gap: 12px; align-items: flex-start; padding: 11px 10px; }
+.fn-td-r + .fn-td-r { border-top: 1px solid var(--d-b2); }
+.fn-td-r .ic { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 15px; font-weight: 900; }
+.fn-td-r .ic.r { background: color-mix(in srgb, var(--d-sark) 15%, transparent); color: var(--d-sark); }
+.fn-td-r .ic.a { background: color-mix(in srgb, var(--d-dzelt) 15%, transparent); color: var(--d-dzelt-t); }
+.fn-td-r .ic.g { background: color-mix(in srgb, var(--d-zals) 15%, transparent); color: var(--d-zals); }
+.fn-td-r .ic.c { background: color-mix(in srgb, var(--d-c) 15%, transparent); color: var(--d-c); }
+.fn-td-r .tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--d-t); }
+.fn-td-r .tx b { font-weight: 700; } .fn-td-r .tx p { margin: 3px 0 0; color: var(--d-d); font-size: 12px; line-height: 1.45; }
+.fn-td-r .tx small { color: var(--d-d); }
+.fn-td-r .pr { font: 800 9.5px Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; margin-right: 7px; }
+.fn-td-r .pr.r { color: var(--d-sark); } .fn-td-r .pr.a { color: var(--d-dzelt-t); } .fn-td-r .pr.g { color: var(--d-zals); } .fn-td-r .pr.c { color: var(--d-c); }
+a.fn-td-go { flex: none; align-self: center; color: var(--d-c) !important; font-weight: 800; font-size: 12px; white-space: nowrap; text-decoration: none !important;
+  border: 1px solid color-mix(in srgb, var(--d-c) 45%, transparent); padding: 5px 10px; border-radius: 10px; }
+a.fn-td-go:hover { background: color-mix(in srgb, var(--d-c) 10%, transparent); }
+.fn-ov-x { margin-bottom: 12px; }
+.fn-ov-l > div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--d-d); }
+.fn-ov-l > div + div { border-top: 1px solid var(--d-b2); } .fn-ov-l b { color: var(--d-t); text-align: right; }
+.fn-ov-fa { padding: 6px 0; } .fn-ov-fa + .fn-ov-fa { border-top: 1px solid var(--d-b2); }
+.fn-ov-fa b { font-size: 13.5px; } .fn-ov-fa small { display: block; font-size: 11.5px; color: var(--d-d); } .fn-ov-fa .g { color: var(--d-zals); }
+@media (max-width: 640px) {
+  .fn-td-r { flex-wrap: wrap; padding: 10px 6px; } a.fn-td-go { margin-left: 44px; }
+  .st-key-fn_td_h { flex-wrap: wrap; } .st-key-fn_td_h > div:last-child { margin-left: 0; width: 100%; overflow-x: auto; }
+}
+@media (max-width: 640px) {      /* telefonā – apakšējā lapa */
+  .st-key-fn_lsw { width: 100%; } .fn-lsw-k { min-width: 0; }
+  [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { position: fixed !important; left: 0 !important; right: 0 !important; top: auto !important;
+    bottom: 0 !important; transform: none !important; inset: auto 0 0 0 !important; width: 100vw !important; max-width: 100vw !important;
+    border-radius: 22px 22px 0 0 !important; max-height: 80vh; overflow-y: auto; padding: 16px 10px calc(84px + env(safe-area-inset-bottom)) !important;
+    z-index: 1000060 !important; box-shadow: 0 -20px 50px rgba(0,0,0,.45) !important; }
+  [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu)::before { content: ""; display: block; width: 42px; height: 4px; border-radius: 4px;
+    background: var(--d-b); margin: -6px auto 8px; }
+  .st-key-fn_lsw_menu { min-width: 0; }
+}
 .st-key-fn_iest_lig { margin-left: auto; flex: 0 0 auto !important; width: auto !important; justify-content: flex-end; }
 .fn-ov-sg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 0 0 14px; align-items: stretch; }   /* (v1.1.127) */
 .fn-ov-sg .fn-g4.fn-g22 { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
