@@ -10,6 +10,15 @@ Viena rinda = spēle × ielāde; vecās rindas netiek mainītas (godīga pārbau
 
 Tajā pašā reizē tiek atlasīti arī "Picks" (picks.py): izvēles ar pietiekamu vērtību (EV) visos tirgos (1X2, ar OT, totāli, ±1.5)
 → sezonas/picks_arhivs.csv (vēsture "picks pret realitāti"). Ja picks atlase neizdodas, prognožu arhīvs tik un tā tiek saglabāts.
+
+(v1.1.137) python prognozes_arhivs.py --pec-vartsargiem
+  Palaiž darbplūsma "NHL Starting Goalies", kad mainījies kāds sākuma vārtsarga statuss, bet jauni koeficienti netika ielādēti.
+  Picks tiek atlasīti ar PĒDĒJIEM ielādētajiem koeficientiem un jaunajiem vārtsargiem – tieši tā, kā tos tobrīd rāda lietotne –
+  un saglabāti vēsturē (ielade = šī brīža laiks, avots "vārtsargi"). Prognožu arhīvs šajā režīmā netiek papildināts (tas paliek
+  "viena rinda = spēle × koeficientu ielāde"), un noslēguma koeficienti netiek mainīti (koeficienti nav jauni).
+  Iemesls: agrāk picks vēsturē nonāca tikai koeficientu ielādes brīdī. GitHub grafiks vakara ielādi bieži nokavē par 1–3 h
+  (pēc spēļu sākuma), un papildu ielādes ir ierobežotas (2 dienā) – tāpēc lietotnē redzami picks pēc vārtsargu paziņošanas
+  pazuda, sākoties spēlei, un vēsturē tie neparādījās.
 """
 import os
 import sys
@@ -55,7 +64,7 @@ def _koef(x, bk, tirgus, izn, lin=None):
     return float(y["koef"].iloc[0]) if bk else float(y["koef"].max())
 
 
-def main():
+def main(pec_vartsargiem=False):
     koef, meta = da.ielasit_koeficientus()
     if koef is None:
         print("Nav koeficientu – prognožu arhīvs netiek papildināts.")
@@ -130,6 +139,14 @@ def main():
             "vg_h": round(pr["vg_h"], 4), "vg_a": round(pr["vg_a"], 4),
             "sast_h": round(pr.get("sd_h", 0.0), 2), "sast_a": round(pr.get("sd_a", 0.0), 2), "vartsargs_h_statuss": st_h or "", "vartsargs_a_statuss": st_a or "",
         })
+    if pec_vartsargiem:                                    # (v1.1.137) tikai picks ar esošajiem koeficientiem un jaunajiem vārtsargiem
+        try:
+            tagad_txt = tagad.strftime("%Y-%m-%dT%H:%M:%SZ")
+            n, kopa = picks.atjaunot_arhivu(picks.atlasit(pick_kand), [], tagad_txt, tagad=tagad, avots="vārtsargi")
+            print(f"Picks pēc vārtsargiem (koeficienti {ielade}): {len(pick_kand)} izvēles novērtētas, +{n} jauni picks (vēsturē kopā {kopa}).")
+        except Exception as e_:                           # noqa: BLE001
+            print(f"Picks netika saglabāti: {e_}")
+        return 0
     jaunas = pd.DataFrame(rindas)
     if os.path.exists(FAILS):
         vecas = pd.read_csv(FAILS)
@@ -145,4 +162,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(pec_vartsargiem="--pec-vartsargiem" in sys.argv))
