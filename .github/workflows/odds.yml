@@ -1,19 +1,23 @@
 # NHL Odds: koeficienti no The Odds API (the-odds-api.com) → sezonas/koeficienti.csv (+ _meta.json, _arhivs.csv)
-# Laiki (GitHub grafiks ir UTC; Rīgā ziemā +2 h, vasarā +3 h):
-#   06:50 UTC → 08:50 / 09:50 Rīgā  – pēc ikdienas datu atjaunināšanas ("rīta līnija")
-#   14:20 UTC → 16:20 / 17:20 Rīgā  – brīvdienu dienas spēles, pirmās ziņas par vārtsargiem
-#   20:50 UTC → 22:50 / 23:50 Rīgā  – ~3 h pirms galvenā spēļu bloka (tuvāk galīgajiem koeficientiem)
-# Viena palaišana = 3 kredīti (ES reģions × h2h, spreads, totals) → ~270 mēnesī (bezmaksas plānā 500).
+# (21.12.2026) Palaiž TIKAI cron-job.org (Europe/Riga, workflow_dispatch) – GitHub grafiks noņemts, jo tas kavēja par 1–3 h,
+# un dubulta palaišana tērētu kredītus:
+#   09:10  rīta līnija (pēc ikdienas datiem)                       – body: {"ref":"main"}
+#   17:20  pirms brīvdienu dienas spēlēm, pirmās ziņas par vārtsargiem – body: {"ref":"main"}
+#   23:40  ~noslēgums spēlēm 00:00–02:00                            – body: {"ref":"main","inputs":{"speles_stundas":"4"}}
+#   03:40  ~noslēgums rietumu krasta spēlēm 04:00–05:30            – body: {"ref":"main","inputs":{"speles_stundas":"4"}}
+# Ar speles_stundas ielāde notiek tikai, ja tuvāko N stundu laikā sākas kāda spēle (citādi kredīti netiek tērēti).
+# Viena ielāde = 3 kredīti → ≤ 372 mēnesī (bezmaksas plānā 500); pārējo izmanto papildu ielādes pēc vārtsargu ziņām (goalies.yml).
 # API atslēga: Settings → Secrets and variables → Actions → ODDS_API_KEY (kodā un žurnālos netiek rādīta).
-# Ja kalendārā tuvāko 3 dienu laikā nav spēļu, API netiek izsaukts (kredīti netiek tērēti).
 name: NHL Odds
 
 on:
-  schedule:
-    - cron: '50 6 * * *'
-    - cron: '20 14 * * *'
-    - cron: '50 20 * * *'
   workflow_dispatch:
+    inputs:
+      speles_stundas:
+        description: 'Ielādēt tikai, ja tuvāko N stundu laikā sākas kāda spēle (nakts ielādēm, piem. 4). Tukšs – vienmēr.'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: nhl-data-update
@@ -39,12 +43,14 @@ jobs:
           pip install -r requirements_collector.txt
 
       - name: Fetch odds
+        id: odds
         env:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
-        run: python koeficienti.py
+        run: python koeficienti.py ${{ inputs.speles_stundas && format('--speles-stundas={0}', inputs.speles_stundas) || '' }}
 
       - name: Save model predictions and picks with current odds
         # modeļa prognozes TAJĀ BRĪDĪ (godīgai salīdzināšanai ar tirgu); ja neizdodas, koeficienti tik un tā tiek saglabāti
+        if: steps.odds.outputs.ieladets == 'true'
         continue-on-error: true
         run: |
           pip install pandas numpy scipy
@@ -54,7 +60,14 @@ jobs:
         run: |
           git config --global user.name "GitHub Action"
           git config --global user.email "action@github.com"
-          git add sezonas/koeficienti.csv sezonas/koeficienti_meta.json sezonas/koeficienti_arhivs.csv
+          git add sezonas/koeficienti.csv sezonas/koeficienti_meta.json sezonas/koeficienti_arhivs.csv 2>/dev/null || true
           git add sezonas/prognozes_arhivs.csv 2>/dev/null || true
           git add sezonas/picks_arhivs.csv 2>/dev/null || true
-          git diff --cached --quiet || (git commit -m "Odds update" && git pull --rebase && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "Odds update"
+          for i in 1 2 3; do                                   # (21.12.2026) ja vienlaikus ierakstīja cita darbplūsma – mēģina vēlreiz
+            git pull --rebase && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          exit 1
