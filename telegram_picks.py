@@ -27,7 +27,6 @@ from datetime import datetime, timezone
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 RINDA = os.path.join(BASE, "telegram_rinda.json")
-LIETOTNE = "https://nhl-stats-lv.streamlit.app/predictions?view=picks"
 TIRGI = {"1x2": "Regulation 1X2", "ml": "Winner (incl. OT)", "tot": "Total (incl. OT)", "pm": "±1.5 (incl. OT)"}
 BK = {"pinnacle": "Pinnacle", "betfair_ex_eu": "Betfair", "betsson": "Betsson", "nordicbet": "NordicBet", "unibet_eu": "Unibet",
       "williamhill": "William Hill", "onexbet": "1xBet", "matchbook": "Matchbook", "everygame": "Everygame", "marathonbet": "Marathonbet",
@@ -77,7 +76,7 @@ def veidot_zinu(r, info):
             rindas.append("Referees: " + e(", ".join(info["tiesnesi"])))
         if info.get("ticamiba"):
             rindas.append(f"Model confidence: {e({'Augsta': 'high', 'Vidēja': 'medium', 'Zema': 'low'}.get(info['ticamiba'], info['ticamiba']))}")
-    rindas += ["", f'<a href="{LIETOTNE}">All picks</a> · <i>Statistical model, not betting advice.</i>']
+    rindas += ["", "<i>Statistical model, not betting advice.</i>"]
     return "\n".join(rindas)
 
 
