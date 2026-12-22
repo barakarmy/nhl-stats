@@ -825,7 +825,7 @@ IZVELNES_SKRIPTS = """
   // (v1.1.161) TRY un līgas maiņa adresi vairs nemaina (Python: nav_mirkla). Šī daļa darbojas lapas, nevis skripta kadra vidē: kadru Streamlit
   // reizēm pārbūvē tieši pārejas brīdī, un tajos dažos milisekunžu desmitos vēsturē atkal nonāca liekie ieraksti.
   function vesture(w, d) {
-    var V = '162';
+    var V = '163';
     if (w.__nhlVest === V) return;
     w.__nhlVest = V;
     // (v1.1.162) Streamlit Cloud lietotne ir ietvarā (/~/+/…), un ārējā lapa katrai adreses ziņai pielika VĒL vienu vēstures ierakstu – arī pēc
@@ -834,7 +834,7 @@ IZVELNES_SKRIPTS = """
       var ar = w.parent, arR = ar !== w && ar.location.origin === w.location.origin && ar.History.prototype.replaceState;
       if (arR) ar.history.pushState = function (s, t, u) { return arR.call(ar.history, s, t, u); };
     } catch (e) {}
-    var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon'], psOrig = w.History.prototype.pushState;
+    var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon', 'tned'], psOrig = w.History.prototype.pushState;
     function irMirkla(u) { return MIRKLA.some(function (k) { return u.searchParams.has(k); }); }
     // (v1.1.162) Fantasy spēlētāja / vārtsarga kartīte (dialogs, ?p= / ?g=). Aizverot to (X, Esc, klikšķis blakus), lapa adresi maina ar jaunu ierakstu,
     // un nākamais "Atpakaļ" kartīti atvēra vēlreiz. Tagad aizvēršana = atgriešanās iepriekšējā ierakstā (vai, ja tāda nav, – adreses nomaiņa).
@@ -878,7 +878,7 @@ IZVELNES_SKRIPTS = """
     };
   }
   try { var vs = d.createElement('script'); vs.textContent = '(' + vesture.toString() + ')(window, document)'; (d.head || d.body).appendChild(vs); vs.remove(); } catch (e) {}
-  if (w.__nhlVest !== '162') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
+  if (w.__nhlVest !== '163') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -1183,6 +1183,24 @@ IZVELNES_SKRIPTS = """
       }
     });
   }
+  function cdLaiks() {                   // (v1.1.163) Action feed "Before puck · 5h 12m 43s": atskaite līdz spēles sākumam; pēc sākuma lapa pati pārrēķina uzdevumus
+    d.querySelectorAll('[data-cd]').forEach(function (el) {
+      var cd = +el.getAttribute('data-cd'), sv = +el.getAttribute('data-sv');
+      if (el.__cd !== cd) { el.__cd = cd; el.__nob = Math.abs(sv - Date.now()) > 120000 ? sv - Date.now() : 0; }        // ierīces pulkstenis stipri nepareizs → servera laiks
+      var s = Math.round((cd - Date.now() - el.__nob) / 1000), t = 'started';
+      if (s > 0) {
+        var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), c = s % 60;
+        t = (h ? h + 'h ' : '') + (m < 10 ? '0' : '') + m + 'm ' + (c < 10 ? '0' : '') + c + 's';
+      }
+      if (el.textContent !== t) el.textContent = t;
+      if (el.classList.contains('driz') !== (s < 1800)) el.classList.toggle('driz', s < 1800);
+      if (s < -8 && w.__nhlCdPed !== cd && d.visibilityState === 'visible' && !d.querySelector('[role="dialog"]') && !/^(INPUT|TEXTAREA)$/.test((d.activeElement || {}).tagName || '')) {
+        w.__nhlCdPed = cd; navIet('x:0');
+      }
+    });
+  }
+  if (w.__nhlCdInt) w.clearInterval(w.__nhlCdInt);
+  w.__nhlCdInt = w.setInterval(cdLaiks, 1000); cdLaiks();
   if (w.__nhlKjInt) w.clearInterval(w.__nhlKjInt);
   w.__nhlKjInt = w.setInterval(kjLaiks, 15000); w.setTimeout(kjLaiks, 300);
   if (w.__nhlAdrInt) w.clearInterval(w.__nhlAdrInt);
