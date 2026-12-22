@@ -8,7 +8,7 @@
 def modela_dati(versija):
     """Modeļa spēļu tabula (DB + šī sezona), parametri un reitingi uz šodienu (kešots pēc datu versijas)."""
     raw_db, df_db = ielasit_db_visu(versija)
-    raw_t, df_t, _ = ielasit_visu(versija)
+    raw_t, df_t, kal_ = ielasit_visu(versija)
     dalas = [x for x in (raw_db, raw_t) if x is not None and not x.empty]
     if not dalas:
         return None, None, None, None, None, None
@@ -21,7 +21,7 @@ def modela_dati(versija):
         metieni = pd.concat(m_d, ignore_index=True) if m_d else None
         xmod = xgm.ielasit_modeli()
     raw_all = pd.concat(dalas, ignore_index=True)
-    sez = int(raw_t["sezona"].max()) if raw_t is not None and not raw_t.empty else int(raw_all["sezona"].max())
+    sez = max(int(raw_all["sezona"].max()), da.gaidama_sezona(kal_))     # (v1.1.161) pirms jaunās sezonas 1. spēles pagājusī jau ir "iepriekšējā"
     sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
     g, mod, vr, vu, p = modelis.sagatavot(raw_all, pd.concat(vg_d, ignore_index=True) if vg_d else None, metieni, p,
                                           pd.Timestamp.now(tz=da.LV_TZ).tz_localize(None).normalize(), sez, xmod,
@@ -99,6 +99,7 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     cipi = []
     if vartsargi:
         for kom, sar, stat in vartsargi:
+            sar = [z for z in sar or [] if z[1]]                    # (v1.1.161) bez vēl nezināma vārtsarga
             if sar:
                 pid, vards, pv, _ = max(sar, key=lambda z: z[2])
                 uzv = vards.split(" ")[-1] if vards else "?"
@@ -294,8 +295,8 @@ def _modela_skaidrojums(p, meta):
         "- **xG (expected goals):** if calibration selects it, team strength is computed from a mix of goals and expected goals "
         "(shot location, angle, type, rebounds), and goalie quality – as goals allowed vs expected (GSAx).\n"
         "- **Starting goalie:** when a team announces its goalie (✓ confirmed, “expected” – very likely; checked every 30 min in the evening), "
-        "the model uses him; until then – the likely goalie by rotation (the team's last 10 games; in the second game in a row the backup starts "
-        "more often) and his even-strength save % (pulled toward the league average) compared with the team's usual goalie mix. "
+        "the model uses him; until then – the likely goalie by rotation (the team's last 10 games, who dressed and who started last; on the second "
+        "night in a row the other goalie usually starts; injured goalies are left out) and his even-strength save % (pulled toward the league average) compared with the team's usual goalie mix. "
         "The strength of the effect is set by calibration.\n"
         "- **Draws:** the chance of a draw in regulation is adjusted to this season's level so far (if calibration selects it); "
         "the “Overtime yes/no” probability follows from it.\n"
@@ -449,7 +450,7 @@ def picks_iestatijumi():
 def _vartsarga_html(kom, vs, statuss):
     """'✓ Jeremy Swayman' – ticamākais sākuma vārtsargs ar paziņojuma statusu (✓ Confirmed, ~ Expected, ? nav paziņots)."""
     e = _html.escape
-    vards = max(vs, key=lambda z: z[2])[1]
+    vards = max([z for z in vs if z[1]] or [(0, "?", 0)], key=lambda z: z[2])[1]
     zime = {"Confirmed": '<i class="ok" title="Confirmed">✓</i>', "Expected": '<i class="gd" title="Expected">~</i>'}.get(
         statuss, '<i class="nz" title="Not announced yet">?</i>')
     return f'{zime}<span title="{e(kom)}">{e(vards)}</span>'
@@ -885,8 +886,14 @@ def speles_prognoze(home, away, sak, po, md):
     """Modeļa prognoze vienai nākamajai spēlei (ar atpūtu, ceļu un ticamajiem / paziņotajiem vārtsargiem): (pr, vs_h, st_h, vs_a, st_a)."""
     g, mod, (p, _), _, vr, vu = md
     fk = _speles_faktori(home, away, sak)
-    vs_h = modelis.ticamie_vartsargi(vr, home, fk["b2b_h"], vu) if vr is not None else []
-    vs_a = modelis.ticamie_vartsargi(vr, away, fk["b2b_a"], vu) if vr is not None else []
+    sts = modelis.vartsargu_statusi(da.ielasit_tabulu("fantasy_espn"))             # (v1.1.161) traumētos vārtsargus vairs neparedz
+
+    def tic(kom, b2b):
+        dn = [_et_datums(x_[0]) for x_ in komandas_speles_pirms(kom, pd.Timestamp(sak))] + [_et_datums(sak)]
+        ped = vr.loc[vr["team"] == kom, "datums"].max()                             # komandas vēl neaizvadītās spēles līdz šai ieskaitot
+        return modelis.ticamie_vartsargi(vr, kom, b2b, vu, sts, [d_ for d_ in dn if pd.notna(ped) and pd.Timestamp(d_) > ped])
+    vs_h = tic(home, fk["b2b_h"]) if vr is not None else []
+    vs_a = tic(away, fk["b2b_a"]) if vr is not None else []
     svs = da.ielasit_sakuma_vartsargus()                           # paziņotie sākuma vārtsargi aizstāj rotāciju
     vs_h, st_h = modelis.apstiprinatie_vartsargi(vs_h, vr, home, *da.sakuma_vartsargs(svs, home, away, home, sak), vu)
     vs_a, st_a = modelis.apstiprinatie_vartsargi(vs_a, vr, away, *da.sakuma_vartsargs(svs, home, away, away, sak), vu)
