@@ -58,6 +58,7 @@ if PO_IR and _lapa_nos not in LAPAS_VISAS_SPELES:
                 st.button(_nos, key=f"sezd_{_k}", type="primary" if SEZ_DALA == _k else "secondary",
                           on_click=lambda k_=_k: st.session_state.__setitem__("sez_dala", k_))
 
+filtrus_paturet()                                          # (v1.1.162) filtri paliek arī pēc atgriešanās no citas lapas
 lapas.run()
 
 
@@ -95,5 +96,6 @@ if st.query_params.get("i18n") == "1" and i18n.en():       # tulkojumu pārbaude
     _tr_tr = i18n.trukstosie()
     with st.expander(f"i18n: {len(_tr_tr)} untranslated", expanded=True):
         st.code("\n".join(_tr_tr) or "–", language=None)
+atminas_apkope()
 
 # ===== app.py beigas (ja šī rinda redzama GitHub failā, fails ir augšupielādēts pilnīgi) =====
