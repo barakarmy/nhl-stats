@@ -61,7 +61,7 @@ def rez_kartite_html(r, et, uid, detalas_html="", atverts=False, fokuss=False, i
 
     def komanda(kods, uzv, puse):
         href = e(iekseja_saite("team", team=kods))
-        return (f'<a class="rzb-tm {uzv}" href="{href}" target="_blank" rel="noopener" title="{e(T("Atvērt komandas statistiku"))}">'
+        return (f'<a class="rzb-tm {uzv}" data-nav="t:{e(str(kods))}" href="{href}" target="_blank" rel="noopener" title="{e(T("Atvērt komandas statistiku"))}">'
                 f'<img class="rzb-logo" src="{e(da.logo_url(kods))}" alt="{e(kods)}"><b>{e(da.pilns_nosaukums(kods))}</b><small>{e(T(puse))}</small></a>')
     statuss = T("Beigusies") + (f" · {et}" if et else "")
     return (f'<div class="rzb{" fok" if fokuss else ""}" id="spele_{uid}"><input type="checkbox" class="rzb-tg" id="det_{uid}"{" checked data-fok=1" if atverts else ""}>'
@@ -87,8 +87,14 @@ def lapa_rezultati():
     e = _html.escape
     datumi = RAW["datums_lv"].dt.date
     mind, maxd = datumi.min(), max(datumi.max(), da.sodien_lv())
-    if "rez_datums" not in st.session_state:
-        st.session_state["rez_datums"] = min(da.sodien_lv(), datumi.max())
+    # (v1.1.162) izvēlētā diena ir arī adresē (?date=2026-12-21): pēc "Atpakaļ" no komandas lapas, F5 un saitē paliek tā pati diena
+    noklus = min(da.sodien_lv(), datumi.max())
+    if "rez_datums" not in st.session_state or st.session_state.get("_rez_qp") != st.query_params.get("date"):      # ienāca lapā vai adresi mainīja pārlūks
+        try:
+            q_d = datetime.date.fromisoformat(st.query_params.get("date") or "")
+        except ValueError:
+            q_d = None
+        st.session_state["rez_datums"] = q_d if q_d and mind <= q_d <= maxd else noklus
     qp = st.query_params.get("spele")                              # saite no burbuļa: /rezultati?spele=ID
     if qp and st.session_state.get("rez_qp_apstradats") != qp:
         st.session_state["rez_qp_apstradats"] = qp
@@ -118,6 +124,15 @@ def lapa_rezultati():
                 st.button("Next day ❯", on_click=nobide, args=(1,))
 
     dat = st.session_state["rez_datums"]
+    fok_ = st.session_state.get("rez_fokuss")
+    adr = {k_: st.query_params.get_all(k_) for k_ in list(st.query_params) if k_ not in ("date", "spele")}
+    if "spele" in st.query_params and fok_ is not None and (RAW.loc[datumi == dat, "game_id"] == fok_).any():
+        adr["spele"] = str(st.query_params["spele"])
+    if dat != noklus:
+        adr["date"] = dat.isoformat()
+    if adr.get("date") != st.query_params.get("date") or ("spele" in adr) != ("spele" in st.query_params):
+        st.query_params.from_dict(adr)
+    st.session_state["_rez_qp"] = adr.get("date")
     st.markdown(f"<style>.st-key-datums_lauks::after {{ content: '{dat:%d.%m.%Y}'; }}</style>", unsafe_allow_html=True)
     dienas_speles = RAW[datumi == dat].sort_values(["sakums_lv", "game_id"])
     try:
