@@ -20,13 +20,23 @@ def _fan_kom_aizvaditas(versija):
 
 def fan_sezonas_garums():
     """(v1.1.160) Regulārās sezonas spēles komandai: kopš 2026/27 – 84 (agrāk 82)."""
-    return 84 if int(SEZONA or 0) >= 20262027 else 82
+    return 84 if da.gaidama_sezona(KAL) >= 20262027 else 82
+
+
+def _fan_vartsarga_dala(x, n_k):
+    """(v1.1.160) Vārtsarga startu daļa līdz sezonas beigām – puse no pēdējām 10 spēlēm, puse no visas sezonas.
+    (v1.1.161) Kamēr komandai < 20 spēles, trūkstošo daļu aizstāj pagājušās sezonas startu daļa."""
+    ped, sez = float(x["dala"] or 0), min(1.0, float(x["gs"]) / max(1, n_k))
+    if n_k < 20:
+        d0, n10 = min(0.8, float(x.get("gs0") or 0) / 82), min(n_k, 10)
+        ped, sez = (ped * n10 + d0 * (10 - n10)) / 10, min(1.0, (float(x["gs"]) + d0 * (20 - n_k)) / 20)
+    return 0.5 * ped + 0.5 * sez
 
 
 def fan_ros_tabula():
     """Visi spēlētāji ar ROS vērtību: {pid: {...}} (laukuma spēlētāji un vārtsargi)."""
     out = {}
-    aizv = _fan_kom_aizvaditas(VERSIJA)
+    aizv, starp = _fan_kom_aizvaditas(VERSIJA), fan_starpsezona()               # (v1.1.161) starp sezonām priekšā ir visa jaunā sezona
     df = fan_speletaji()
     p, kats = fan_punkti(), fan_kategorijas()
     ned = fan_nedela(0)
@@ -42,7 +52,7 @@ def fan_ros_tabula():
         if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg) and not kats:
             veiks = FAN_VEIKSMES_DALA * (r.s_g - c * r.s_ixg) / r.s_gp * p["g"]
         adj = float(adj_.get(int(r.player_id), 0.0))
-        atl = max(0, n_sez - aizv.get(str(r.team), 0))
+        atl = n_sez if starp else max(0, n_sez - aizv.get(str(r.team), 0))
         out[int(r.player_id)] = {"pid": int(r.player_id), "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos), "status": str(r.status),
                                  "fs": fs, "f30": f30, "f14": f14, "veiks": veiks, "adj": adj, "atl": atl, "ros": adj * atl,
                                  "wk": int(r.wk), "rost": r.rostered, "d7": r.delta7, "varts": False}
@@ -50,9 +60,8 @@ def fan_ros_tabula():
     for x in (g.to_dict("records") if not g.empty else []):
         f_ = fan_vartsarga_fp(x)
         n_k = aizv.get(str(x["team"]), 0)
-        atl = max(0, n_sez - n_k)
-        dala = 0.5 * float(x["dala"] or 0) + 0.5 * min(1.0, float(x["gs"]) / max(1, n_k))      # (v1.1.160) līdz sezonas beigām – pēdējās 10 spēles un visa sezona
-        st_ = atl * dala
+        atl = n_sez if starp else max(0, n_sez - n_k)
+        st_ = atl * _fan_vartsarga_dala(x, n_k)
         out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "status": x["trauma"],
                                        "fs": f_, "f30": np.nan, "f14": np.nan, "veiks": 0.0, "adj": f_, "atl": st_, "ros": f_ * st_,
                                        "wk": len([d for d in ned["atlikusas"] if d in ned["kom"].get(x["team"], {})]), "rost": x["rost"],
