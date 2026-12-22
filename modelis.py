@@ -291,12 +291,17 @@ class VartsarguUzskaite:
         return (1 - self.sv(pid)) / max(1e-6, 1 - self.kom_sv(team))
 
     def pievienot(self, rindas):
-        for r in rindas.itertuples(index=False):
-            if r.sa <= 0:
+        self.pievienot_sar(zip(*(rindas[c].tolist() for c in ("playerId", "team", "sa", "ga"))))
+
+    def pievienot_sar(self, sar):
+        """sar: (playerId, team, sa, ga) – (v1.1.162) vienkārši saraksti: 14 000 rindu cilpa ~10× ātrāk nekā ar DataFrame.itertuples."""
+        gk, kom, lg = self.gk, self.kom, self.lg
+        for pid, team, sa, ga in sar:
+            if sa <= 0:
                 continue
-            a = self.gk.setdefault(r.playerId, [0.0, 0.0]); a[0] += r.sa; a[1] += r.ga
-            b = self.kom.setdefault(r.team, [0.0, 0.0]); b[0] += r.sa; b[1] += r.ga
-            self.lg[0] += r.sa; self.lg[1] += r.ga
+            a = gk.setdefault(pid, [0.0, 0.0]); a[0] += sa; a[1] += ga
+            b = kom.setdefault(team, [0.0, 0.0]); b[0] += sa; b[1] += ga
+            lg[0] += sa; lg[1] += ga
 
 
 class VartsarguUzskaiteXG(VartsarguUzskaite):
@@ -336,17 +341,29 @@ def vartsargu_rindas_xg(vr, vxg):
     return out.drop(columns=["xga"]).sort_values(["datums", "game_id"]).reset_index(drop=True)
 
 
+def _pa_dienam(vr):
+    """Vārtsargu rindas pa dienām augošā secībā (dienā – sākotnējā secība): (datums, [(game_id, team, playerId, starter, sa, ga), …])."""
+    x = vr[vr["datums"].notna()]
+    x = x.iloc[np.argsort(x["datums"].to_numpy(), kind="stable")]
+    d = x["datums"].to_numpy()
+    rindas = list(zip(*(x[c].tolist() for c in ("game_id", "team", "playerId", "starter", "sa", "ga"))))
+    robezas = [0] + (np.flatnonzero(d[1:] != d[:-1]) + 1).tolist() + [len(d)] if len(d) else [0]
+    for i, j in zip(robezas[:-1], robezas[1:]):
+        yield pd.Timestamp(d[i]), rindas[i:j]
+
+
 def vartsargu_faktori_vesturei(vr, k=VG_K, metode="sv", w=0.0):
     """Katrai aizvadītajai spēlei: faktiskā sākuma vārtsarga attiecība (no datiem pirms šīs dienas) → game_id, team, vg."""
     if vr is None or vr.empty:
         return pd.DataFrame(columns=["game_id", "team", "vg"])
     u = _uzskaite(k, metode, w)
     out = []
-    for d, diena in vr.groupby("datums", sort=True):
+    for d, diena in _pa_dienam(vr):
         u.jauna_sezona(_sezona_no_datuma(d))
-        for r in diena[diena["starter"]].itertuples(index=False):
-            out.append((r.game_id, r.team, u.attieciba(r.playerId, r.team)))
-        u.pievienot(diena)
+        for gid, team, pid, starter, _sa, _ga in diena:
+            if starter:
+                out.append((gid, team, u.attieciba(pid, team)))
+        u.pievienot_sar([(pid, team, sa, ga) for _g, team, pid, _s, sa, ga in diena])
     return pd.DataFrame(out, columns=["game_id", "team", "vg"])
 
 
@@ -471,9 +488,9 @@ def sagaidama_attieciba(saraksts):
 def uzskaite_lidz(vr, datums, k=VG_K, metode="sv", w=0.0):
     """Vārtsargu uzskaite ar visām spēlēm pirms datuma (nākamo spēļu prognozēm). vr – rindas atbilstoši metodei."""
     u = _uzskaite(k, metode, w)
-    for d, diena in vr[vr["datums"] < pd.Timestamp(datums)].groupby("datums", sort=True):
+    for d, diena in _pa_dienam(vr[vr["datums"] < pd.Timestamp(datums)]):
         u.jauna_sezona(_sezona_no_datuma(d))
-        u.pievienot(diena)
+        u.pievienot_sar([(pid, team, sa, ga) for _g, team, pid, _s, sa, ga in diena])
     return u
 
 
@@ -495,6 +512,9 @@ SASTAVS_REF_PUSPERIODS = 240.0             # komandas ierastais sastāvs: šīs 
 SASTAVS_REF_VESTURE = (0.25, 0.1)          # … iepriekšējās sezonas – nemainīgs svars
 
 
+SPELETAJU_KOL = ("datums", "game_id", "team", "playerId", "vards", "pozicija", "toi")      # (v1.1.162) speletaji.csv kolonnas, kas vajadzīgas modelim
+
+
 def speletaju_rindas(sp):
     """speletaji.csv (DB + šī sezona) → laukuma spēlētāju rindas modelim: datums, game_id, sezona, team, playerId, vards, D, toi_m."""
     if sp is None or len(sp) == 0:
@@ -502,8 +522,10 @@ def speletaju_rindas(sp):
     s = pd.DataFrame({"datums": pd.to_datetime(sp["datums"]), "game_id": pd.to_numeric(sp["game_id"], errors="coerce"),
                       "team": sp["team"].replace(KOMANDU_PECTECI), "playerId": pd.to_numeric(sp["playerId"], errors="coerce"),
                       "vards": sp.get("vards", ""), "D": (sp["pozicija"].astype(str) == "D").astype(int)})
-    t = sp["toi"].astype(str).str.split(":", expand=True)
-    s["toi_m"] = pd.to_numeric(t[0], errors="coerce") + pd.to_numeric(t[1], errors="coerce") / 60 if t.shape[1] > 1 else np.nan
+    kods, dazadi = pd.factorize(sp["toi"].astype(str))                        # (v1.1.162) ~1 500 dažādu vērtību 170 000 rindās – katru pārvērš vienreiz
+    t = pd.Series(np.asarray(dazadi, dtype=object), dtype="str").str.split(":", expand=True)
+    tm = (pd.to_numeric(t[0], errors="coerce") + pd.to_numeric(t[1], errors="coerce") / 60).to_numpy(float) if t.shape[1] > 1 else np.full(len(t), np.nan)
+    s["toi_m"] = np.where(kods >= 0, tm[kods], np.nan) if len(tm) else np.nan
     s = s[(s["toi_m"] > 0) & s["playerId"].notna() & s["game_id"].notna()].copy()
     s["game_id"], s["playerId"] = s["game_id"].astype("int64"), s["playerId"].astype("int64")
     g_ = s["game_id"] // 1_000_000
@@ -543,10 +565,12 @@ def sastava_stavoklis(sp, uz_datumu, sezona_tagad, traumas=None):
     lin["w"] = _sastava_svari(lin["datums"], lin["sezona"].to_numpy(), uz, sezona_tagad)
     ref = {k: float(np.average(x["S"], weights=x["w"])) for k, x in lin[lin["w"] > 0].groupby("team") if (x["w"] > 0).sum() >= 5}
     pedejais, regulari = {}, {}
-    for kom, x in lin[lin["sezona"] == sezona_tagad].sort_values("datums").groupby("team"):
-        gid = int(x["game_id"].iloc[-1])
-        pedejais[kom] = (gid, x["datums"].iloc[-1], r.loc[(r["game_id"] == gid) & (r["team"] == kom), "playerId"].tolist())
-        ped10 = r[r["game_id"].isin(x["game_id"].iloc[-10:]) & (r["team"] == kom)]
+    sez_l = lin[lin["sezona"] == sezona_tagad].sort_values("datums")
+    r_k = {k: x for k, x in r[r["game_id"].isin(sez_l["game_id"])].groupby("team")}      # (v1.1.162) tikai šīs sezonas spēles, pa komandām
+    for kom, x in sez_l.groupby("team"):
+        gid, rk = int(x["game_id"].iloc[-1]), r_k[kom]
+        pedejais[kom] = (gid, x["datums"].iloc[-1], rk.loc[rk["game_id"] == gid, "playerId"].tolist())
+        ped10 = rk[rk["game_id"].isin(x["game_id"].iloc[-10:])]
         biezums = ped10["playerId"].value_counts()
         regulari[kom] = [int(i) for i in biezums[biezums >= min(5, max(1, len(x.iloc[-10:]) // 2))].index]
     tr = {}
@@ -755,23 +779,24 @@ def vajag_metienus(p):
     return float(p.get("xg_svars", 0.0)) > 0 or p.get("vartsargu_metode", "sv") == "xg"
 
 
-def sagatavot(raw, vg, metieni, p, uz_datumu, sezona_tagad, xg_modelis=None, speletaji=None, traumas=None, sastavs_vesturei=False):
+def sagatavot(raw, vg, metieni, p, uz_datumu, sezona_tagad, xg_modelis=None, speletaji=None, traumas=None, sastavs_vesturei=False, metienu_dalas=()):
     """
     Viss prognozēm vajadzīgais vienā vietā (lietotne un prognožu arhīvs):
     spēļu tabula (ar vārtsargiem un, ja parametri to prasa, xG), reitingi uz datumu, vārtsargu rotācijas rindas un uzskaite.
     Ja parametri prasa xG, bet metienu datu vai xG modeļa nav, tiek izmantoti vārti un glābšanas % (ar noklusējuma pievilkšanu).
     speletaji (speletaji.csv: DB + šī sezona) un traumas (fantasy_espn.csv) – sastāva korekcijai (mod["sastavs"]), ja parametri to prasa;
-    sastavs_vesturei=True – arī spēļu tabulai vēsturiskās sastāva pazīmes sd_h / sd_a (Picks vēsturiskā pārbaude).
+    sastavs_vesturei=True – arī spēļu tabulai vēsturiskās sastāva pazīmes sd_h / sd_a (Picks vēsturiskā pārbaude);
+    metienu_dalas – iepriekšējo sezonu metieni, kas jau apkopoti ar xg.xg_dalas (tad metieni ir tikai šī sezona).
     """
     metode, w = p.get("vartsargu_metode", "sv"), float(p.get("xg_svars", 0.0))
     k = float(p.get("vartsargu_k", VG_K))
     vr = vartsargu_rindas(vg) if vg is not None and not vg.empty else None
-    ir_xg = vajag_metienus(p) and metieni is not None and not metieni.empty and bool(xg_modelis)
+    ir_xg = vajag_metienus(p) and ((metieni is not None and not metieni.empty) or len(metienu_dalas) > 0) and bool(xg_modelis)
     g = spelu_tabula(raw, vg, k if metode == "sv" else VG_K)
     vr_u, k_u, metode_u = vr, (k if metode == "sv" else VG_K), "sv"
     if ir_xg:
         import xg as xgm
-        xgk, vxg = xgm.modela_xg(metieni, xg_modelis, g)
+        xgk, vxg = xgm.modela_xg(metieni, xg_modelis, g, dalas=metienu_dalas)
         g = pievienot_xg(g, xgk)
         if metode == "xg" and vr is not None:
             vr_u, k_u, metode_u = vartsargu_rindas_xg(vr, vxg), k, "xg"
@@ -887,15 +912,8 @@ def tirgi(lh, la, p):
     }
 
 
-def noraidijumi(df_rindas, home, away, uz_datumu=None, p=None, tiesnesu_koef=1.0, tips="RS"):
-    """
-    Gaidāmie minor noraidījumi (pamatlaiks) katrai komandai:
-      līgas līmenis šosezon (pievilkts pie iepriekšējo sezonu līmeņa, 300 komandas-spēles)
-      × komandas saņemto noraidījumu tendence × pretinieka izcīnīto noraidījumu tendence × tiesnešu koeficients.
-    Tendences = komandas pēdējās 40 tā paša tipa spēles (RS vai PO) attiecībā pret līgas vidējo TAJĀ sezonā,
-    pievilktas pie 1 (noraid_k spēles). Play-off spēlēs noraidījumu ir būtiski vairāk, tāpēc tās netiek jauktas ar RS.
-    """
-    p = p or NOKLUSETIE
+def noraidijumu_baze(df_rindas, uz_datumu=None, tips="RS"):
+    """(v1.1.162) Kopīgā daļa visām dienas spēlēm: ({komanda: pēdējās 40 rindas}, vidējais pa sezonām, līgas līmenis) vai None (sk. noraidijumi)."""
     if df_rindas is None or df_rindas.empty or "pen_count" not in df_rindas.columns:
         return None
     d = df_rindas
@@ -913,13 +931,28 @@ def noraidijumi(df_rindas, home, away, uz_datumu=None, p=None, tiesnesu_koef=1.0
     liga_iepr = float(iepr["pen_count"].mean()) if len(iepr) >= 200 else float(d["pen_count"].mean())
     K = 300.0
     liga = (float(tag["pen_count"].sum()) + K * liga_iepr) / (len(tag) + K)
-    if not (liga > 0):
+    return (dict(list(d.groupby("komanda").tail(40).groupby("komanda"))), lig_sez, liga) if liga > 0 else None      # katras komandas pēdējās 40 spēles
+
+
+def noraidijumi(df_rindas, home, away, uz_datumu=None, p=None, tiesnesu_koef=1.0, tips="RS", baze=None):
+    """
+    Gaidāmie minor noraidījumi (pamatlaiks) katrai komandai:
+      līgas līmenis šosezon (pievilkts pie iepriekšējo sezonu līmeņa, 300 komandas-spēles)
+      × komandas saņemto noraidījumu tendence × pretinieka izcīnīto noraidījumu tendence × tiesnešu koeficients.
+    Tendences = komandas pēdējās 40 tā paša tipa spēles (RS vai PO) attiecībā pret līgas vidējo TAJĀ sezonā,
+    pievilktas pie 1 (noraid_k spēles). Play-off spēlēs noraidījumu ir būtiski vairāk, tāpēc tās netiek jauktas ar RS.
+    baze – noraidijumu_baze() rezultāts, ja prognozē vairākas spēles pēc kārtas.
+    """
+    p = p or NOKLUSETIE
+    b_ = baze if baze is not None else noraidijumu_baze(df_rindas, uz_datumu, tips)
+    if b_ is None:
         return None
+    d, lig_sez, liga = b_
     k = float(p["noraid_k"])
 
     def tendence(kom, kol):
-        x = d[d["komanda"] == kom].tail(40)
-        if x.empty:
+        x = d.get(kom)
+        if x is None or x.empty:
             return 1.0
         rel = (x[kol] / x["sezona"].map(lig_sez)).replace([np.inf, -np.inf], np.nan).dropna()
         return float((rel.sum() + k * 1.0) / (len(rel) + k))
