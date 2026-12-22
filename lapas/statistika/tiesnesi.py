@@ -18,9 +18,9 @@ def lapa_tiesnesi():
 
     with st.expander("Calculation settings", expanded=False):
         c1, c2 = st.columns(2)
-        w_prev = c1.slider("DB svars (%)", 0, 100, 60, 5, key="ti_w",
+        w_prev = c1.slider("DB svars (%)", 0, 100, step=5, key=filtra_nokl("ti_w", 60),
                            help=f"DB = iepriekšējās sezonas kopā ({db_txt})") / 100
-        k = c2.slider("League average adjustment K (games)", 0, 30, 10, key="ti_k")
+        k = c2.slider("League average adjustment K (games)", 0, 30, key=filtra_nokl("ti_k", 10))
         st.caption(f"Kombinētais rādītājs = {w_prev:.0%} × DB ({db_txt}) + {1 - w_prev:.0%} × šī sezona. "
                    f"Katra sezonas komponente tiek pievilkta pie līgas vidējā, kas vienāds ar {k} spēlēm: "
                    "jaunam tiesnesim vai ar maz spēlēm rādītājs ir tuvu līgas vidējam.")
@@ -42,7 +42,7 @@ def lapa_tiesnesi():
 
     t_tab, t_rez, t_spele = st.tabs(["Tiesnešu tabula", "Gaidāmie noraidījumi spēlei", "Tiesneša spēles"])
     with t_tab:
-        min_sp = st.slider("Show referees with at least this many games (this season + DB combined)", 0, 150, 0, key="ti_min")
+        min_sp = st.slider("Show referees with at least this many games (this season + DB combined)", 0, 150, key="ti_min")
         t = tab[(tab["GP_t"] + tab["GP_p"]) >= min_sp].sort_values("kopa", ascending=False).reset_index(drop=True)
         vis = pd.DataFrame({
             "Tiesnesis": [HtmlSuna(f'<span class="fb">{nav_saite("r", v_, v_)}</span>') for v_ in t["vards"]], "Spēles šosezon": t["GP_t"], "Spēles DB": t["GP_p"],
