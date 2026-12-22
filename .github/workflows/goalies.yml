@@ -14,8 +14,9 @@ on:
   # sākas ~05:00). GitHub grafiks noņemts – tas kavējās un dublēja cron-job.org palaišanas. Body: {"ref":"main"}
   workflow_dispatch:
 
+# (22.12.2026) kopīga grupa ar odds.yml – abas raksta tos pašus failus (koeficienti, prognozes, picks), tāpēc nedrīkst strādāt vienlaikus
 concurrency:
-  group: nhl-goalies
+  group: nhl-odds
   cancel-in-progress: false
 
 jobs:
@@ -26,6 +27,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}                          # (22.12.2026) jaunākais stāvoklis arī tad, ja darbs gaidīja rindā
 
       - name: Set up Python
         uses: actions/setup-python@v5
