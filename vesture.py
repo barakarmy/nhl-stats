@@ -15,6 +15,8 @@ vesture.py – iepriekšējo sezonu dati (palaiž lokāli savā datorā, nevis G
      koeficientu arhīvi) pārvietoti uz
      sezonas/vesture/<sezona>/ (sezonu nosaka pēc sezonas/speles.csv). Kalendārs paliek. Jaunās sezonas datus
      ikdienas atjauninājums sāks vākt tajos pašos failu nosaukumos mapē sezonas/.
+   (22.12.2026) Tas notiek automātiski: NHL Daily Update katru dienu palaiž  python vesture.py --auto , kas no 15. jūlija līdz septembra beigām
+   pārvieto beigušos sezonu uz arhīvu (pārējā laikā neko nedara). Līdz jaunās sezonas pirmajai spēlei lietotne rāda arhivēto sezonu.
 
 3) Pārbaude (pēc lejupielādes vai jebkurā brīdī):
        python vesture.py --parbaudit
@@ -28,6 +30,7 @@ import os
 import shutil
 import subprocess
 import sys
+from datetime import date
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 AKTIVA = os.path.join(BASE, "sezonas")
@@ -80,7 +83,25 @@ def noteikt_sezonu():
     return str(max(sezonas)) if sezonas else None
 
 
-def arhivet():
+def sezona_beigusies(sezona, sodien=None):
+    """Vai sezona (piem., "20262027") ir beigusies un to var arhivēt: 15. jūl.–30. sept. tās beigu gadā, un kalendārā nav tās nākamo spēļu."""
+    d = sodien or date.today()
+    if d.year != int(sezona[4:]) or not (date(d.year, 7, 15) <= d <= date(d.year, 9, 30)):
+        return False
+    return not any(str(r.get("sezona")).split(".")[0] == sezona and str(r.get("datums"))[:10] >= d.isoformat()
+                   for r in (_lasit(os.path.join(AKTIVA, "nhl_kalendars.csv")) or []))
+
+
+def automatiski():
+    """--auto: arhivē beigušos sezonu bez jautājuma (vasarā, reizi gadā); citādi neko nedara."""
+    sezona = noteikt_sezonu()
+    if not sezona or not sezona_beigusies(sezona):
+        print("Sezonas maiņa: nav ko darīt" + (f" (aktīvā sezona {sezona[:4]}/{sezona[4:]})." if sezona else " (jaunās sezonas spēļu vēl nav)."))
+        return 0
+    return arhivet(jautat=False)
+
+
+def arhivet(jautat=True):
     sezona = noteikt_sezonu()
     if not sezona:
         print("Nav atrasts sezonas/speles.csv ar sezonas kolonnu – nav ko arhivēt.")
@@ -91,7 +112,7 @@ def arhivet():
         return 1
     faili = [f for f in SEZONAS_FAILI if os.path.exists(os.path.join(AKTIVA, f))]
     print(f"Aktīvā sezona: {sezona[:4]}/{sezona[4:]}. Uz {os.path.relpath(merkis, BASE)}/ tiks pārvietoti: {', '.join(faili)}")
-    if input("Turpināt? (j/n): ").strip().lower() not in ("j", "jā", "ja", "y", "yes"):
+    if jautat and input("Turpināt? (j/n): ").strip().lower() not in ("j", "jā", "ja", "y", "yes"):
         print("Atcelts.")
         return 1
     os.makedirs(merkis, exist_ok=True)
@@ -190,6 +211,8 @@ def main():
         return 0
     if args[0] == "--arhivet":
         return arhivet()
+    if args[0] == "--auto":
+        return automatiski()
     if args[0] == "--parbaudit":
         return parbaudit()
     kods = 0
