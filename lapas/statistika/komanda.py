@@ -345,7 +345,7 @@ def _kt_vartsargi(kom):
     if vg is None or vg.empty:
         return None
     v = vg[vg["team"] == kom].copy()
-    v["tm"] = v["toi"].map(da.toi_minutes)
+    v["tm"] = pd.to_numeric(v["toi"].map(da.toi_minutes), errors="coerce")
     v = v[v["tm"] > 0].sort_values(["datums", "game_id"])
     if v.empty:
         return None
@@ -432,7 +432,7 @@ def _kt_vartsargi_cilne(kom):
         _pf_tabula(tab, paskaidr={"Last 10": "Starts in the team's last 10 games"})
     vg = ielasit_papildu("vartsargi", VERSIJA)
     v = vg[vg["team"] == kom].copy()
-    v["tm"] = v["toi"].map(da.toi_minutes)
+    v["tm"] = pd.to_numeric(v["toi"].map(da.toi_minutes), errors="coerce")
     v = v[(v["tm"] > 0) & v["starter"].astype(str).str.lower().eq("true")].sort_values(["datums", "game_id"], ascending=False).head(10)
     if not v.empty:
         log = pd.DataFrame({
@@ -690,7 +690,7 @@ def lapa_komanda():
                           if vel else "")
                 foto = spel_foto_html(r0.get("playerId"), kom, str(r0[vards_kol]))
                 return (f'<div class="kpi ld-k"><div class="ld-top">{foto}<div class="kpi-l">{e(nos)}</div><div class="kpi-v">{e(fmt_f(r0[kol]))}</div>'
-                        f'<div class="ld-v">{e(str(r0[vards_kol]))}<span> · {int(r0["GP"])} sp.{piez}</span></div></div>{citi}{izvers}</div>')
+                        f'<div class="ld-v">{e(str(r0[vards_kol]))}<span>{T(f' · {int(r0["GP"])} sp.{piez}').lstrip(" ·")}</span></div></div>{citi}{izvers}</div>')
             vesels = lambda v: f"{int(v)}"                                                    # noqa: E731
             ar_zimi = lambda v: f"{int(v):+d}"                                                # noqa: E731
             kartes_p = [lideru_karte("Punkti", Lp, "P", "Speletajs", vesels), lideru_karte("Vārti", Lp, "G", "Speletajs", vesels),
