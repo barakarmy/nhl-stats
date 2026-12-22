@@ -355,12 +355,13 @@ def sausas_serijas(vartsargi, varti, min_sek=SAUSAS_MIN_SEK):
 
 
 def shutouts(vartsargi):
-    """Shutout (sausā spēle) katram vārtsargam: uzvara bez ielaistiem vārtiem, nostāvot visu spēli vienam (playerId → skaits)."""
+    """Shutout (sausā spēle) katram vārtsargam: bez ielaistiem vārtiem, nostāvot visu spēli vienam (playerId → skaits).
+    (v1.1.160) Arī zaudējums metienu sērijā 0–1: NHL to skaita kā sauso spēli (piem., Tarasov 10.10.2026, Vejmelka 12.11.2026)."""
     vg = vartsargi.copy()
     vg["toi_s"] = vg["toi"].map(_toi_sek)
     sp = vg[vg["toi_s"] > 0]
     vieni = sp.groupby(["game_id", "team"])["playerId"].transform("count") == 1
-    so = sp[vieni & (sp["goalsAgainst"].fillna(1) == 0) & (sp["decision"].astype(str).str.upper() == "W")]
+    so = sp[vieni & (sp["goalsAgainst"].fillna(1) == 0) & sp["decision"].astype(str).str.upper().isin(["W", "O"])]
     return so.groupby("playerId").size()
 
 
