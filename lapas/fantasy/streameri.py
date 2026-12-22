@@ -58,7 +58,7 @@ def lapa_fan_streamers():
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
     st.markdown(fan_t(f'<div class="fn-piez">{e(fan_svaigums())}. Games – {"games left this week" if nob == 0 else "games next week"}; '
                 'Light – games on light nights (≤ 7 games, green underline), when most fantasy teams have open slots; '
-                'opponent colour: green – allows many goals, red – allows few. FP/G – projected per game (the same estimate as on My team); Proj pts = FP/G × games.</div>'), unsafe_allow_html=True)
+                'opponent colour: green – allows many goals, red – allows few; B2B – second game in two days; gold outline – our model expects 3.4+ goals. FP/G – projected per game (the same estimate as on My team); Proj pts = FP/G × games.</div>'), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- (v1.1.122) šī vakara sākuma vārtsargi
@@ -268,7 +268,8 @@ def lapa_fan_vartsargi():
         st.info("Goalie data is not available yet.")
         return
     brivs = ~g["pid"].isin(aizn) if liga_fa else (g["rost"].fillna(0) <= max_rost)
-    g = g[brivs & ~g["pid"].isin(fan_mani_ids()) & (g["gs"] >= min_gs) & ~g["trauma"].isin(FAN_NEVESELS) & (g["wk"] > 0)]
+    pietiek = (g["gs"] >= min_gs) | (fan_vg_pietiek(g, 4) if min_gs <= gs0 else False)          # (v1.1.161) sezonas sākumā – arī pagājušās sezonas vārtsargi
+    g = g[brivs & ~g["pid"].isin(fan_mani_ids()) & pietiek & ~g["trauma"].isin(FAN_NEVESELS) & (g["wk"] > 0)]
     g = g.sort_values(["proj", "sv"], ascending=False).head(30)
     ned = fan_nedela(nob)
     wv = fan_waivers()
