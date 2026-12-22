@@ -25,7 +25,7 @@ Lietotne pati NHL datus nevāc: tā tikai nolasa CSV failus no repozitorija mape
        b) GitHub grafiks '7,22,37,52 12-23 * * *' (UTC) – rezerve.
    - Katra palaišana vispirms ātri pārbauda (~10 s), vai kādai spēlei tuvāko 6 stundu laikā trūkst tiesnešu;
      pilna ielāde notiek tikai tad (taupa GitHub Actions minūtes). Piespiedu ielāde: Run workflow → "Ielādēt tiesnešus vienmēr".
-   - Lietotne papildus pati (tiešsaistē, ik 10 min, ar 8 s laika limitu) pārbauda Scouting The Refs spēlēm, kurām failā tiesnešu vēl nav.
+   - Lietotne papildus pati (tiešsaistē, fonā, ik 10 min; lapa gaida ne ilgāk par 1,5 s) pārbauda Scouting The Refs spēlēm, kurām failā tiesnešu vēl nav.
 
 !!! cron-job.org darbi izmanto GitHub "fine-grained" žetonu (tikai Actions: Read and write repozitorijam nhl-stats),
 !!! kura derīgums beidzas 2027-07-30. Līdz tam jāizveido jauns žetons (github.com/settings/personal-access-tokens/new)
@@ -116,10 +116,24 @@ def _deklaret_komponentu(nosaukums, **kw):
 _SAKNE = os.path.dirname(os.path.abspath(__file__))
 
 
+@st.cache_resource(show_spinner=False)
+def _koda_atmina():
+    """(v1.1.162) {fails: ((izmaiņu laiks, izmērs), kompilētais kods)}, kopīgs visām sesijām. Agrāk katrs klikšķis no jauna kompilēja visus 40 failus –
+    tas bija vairāk nekā puse no vienkāršas lapas ielādes laika."""
+    return {}
+
+
+_KODS = _koda_atmina()
+
+
 def _izpildit(fails):
     _cels = os.path.join(_SAKNE, fails)
-    with open(_cels, encoding="utf-8") as _fh:
-        exec(compile(_fh.read(), _cels, "exec"), globals())
+    _s, _k = os.stat(_cels), _KODS.get(_cels)
+    _zime = (_s.st_mtime_ns, _s.st_size)                  # fails augšupielādēts no jauna → kompilē vēlreiz
+    if _k is None or _k[0] != _zime:
+        with open(_cels, encoding="utf-8") as _fh:
+            _k = _KODS[_cels] = (_zime, compile(_fh.read(), _cels, "exec"))
+    exec(_k[1], globals())
 
 
 for _fails in KODOLS_SAKUMS:
