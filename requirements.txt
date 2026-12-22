@@ -1,4 +1,6 @@
-pandas
-streamlit
+# v1.1.160: version limits - a new Streamlit release can change the page markup, so check the design before raising them (tested with 1.68 and 1.69)
+pandas<3.2
+streamlit<1.70
 scipy
 tzdata
+requests
