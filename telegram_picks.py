@@ -23,6 +23,7 @@ import html
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -99,16 +100,30 @@ def _iestatijumi():
     return os.environ.get("TELEGRAM_BOT_TOKEN", "").strip(), os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
 
-def sutit(teksts, token, chat):
+def sutit(teksts, token, chat, meginajumi=3):
+    """Nosūta vienu ziņu; True – nosūtīta. Īslaicīgas kļūmes (tīkls, HTTP 5xx, 429 "Too Many Requests") mēģina vēlreiz, jo rindas fails
+    ir tikai uz GitHub servera un pēc darbplūsmas pazūd – nenosūtīts pick kanālā vairs neparādītos (22.12.2026)."""
     import requests
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                          data={"chat_id": chat, "text": teksts, "parse_mode": "HTML", "disable_web_page_preview": "true"}, timeout=20)
-        if r.status_code == 200 and r.json().get("ok"):
+    for i in range(meginajumi):
+        gaidit = 3 * (i + 1)
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
+                              data={"chat_id": chat, "text": teksts, "parse_mode": "HTML", "disable_web_page_preview": "true"}, timeout=20)
+            d = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            if r.status_code == 200 and d.get("ok"):
+                return True
+            print(f"Telegram: HTTP {r.status_code} – {d.get('description', '')}")
+            if r.status_code == 429:
+                gaidit = min(30, int((d.get("parameters") or {}).get("retry_after") or 5) + 1)
+            elif r.status_code < 500:                                                    # nepareizs žetons, čats vai teksts – atkārtot nav jēgas
+                return False
+        except requests.exceptions.ReadTimeout:
+            print("Telegram: atbilde nepienāca laikā – ziņa visticamāk ir nosūtīta (neatkārto, lai kanālā nebūtu divas).")
             return True
-        print(f"Telegram: HTTP {r.status_code} – {r.json().get('description', '') if r.headers.get('content-type', '').startswith('application/json') else ''}")
-    except Exception as ex:                                                              # noqa: BLE001
-        print(f"Telegram: {type(ex).__name__}")                                          # žetons netiek izdrukāts
+        except Exception as ex:                                                          # noqa: BLE001
+            print(f"Telegram: {type(ex).__name__}")                                      # žetons netiek izdrukāts
+        if i + 1 < meginajumi:
+            time.sleep(gaidit)
     return False
 
 
@@ -140,7 +155,12 @@ def main():
         return 0
     with open(RINDA, encoding="utf-8") as f:
         zinas = json.load(f)
-    neizdevas = [z for z in zinas if not sutit(z, token, chat)]
+    neizdevas = []
+    for i, z in enumerate(zinas):
+        if i:
+            time.sleep(1.2)                                                              # Telegram: ne vairāk kā ~1 ziņa sekundē vienā čatā
+        if not sutit(z, token, chat):
+            neizdevas.append(z)
     print(f"Telegram: nosūtīti {len(zinas) - len(neizdevas)} no {len(zinas)} picks.")
     if neizdevas:
         with open(RINDA, "w", encoding="utf-8") as f:
