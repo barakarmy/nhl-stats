@@ -92,6 +92,22 @@ def _telegram_rinda(apskati):
         print(f"Telegram ziņas netika sagatavotas: {e_}")
 
 
+def _ticamie(vr, vu, statusi, kal, kom, b2b, gid):
+    """(v1.1.161) Ticamie sākuma vārtsargi – ar komandas vēl neaizvadītajām spēlēm līdz šai (sk. modelis.ticamie_vartsargi)."""
+    ped = vr.loc[vr["team"] == kom, "datums"].max()
+    k = kal[(kal["majas_komanda"] == kom) | (kal["viesu_komanda"] == kom)]
+    d = pd.to_datetime(k["datums"], errors="coerce")
+    sis = d[pd.to_numeric(k["game_id"], errors="coerce") == gid]
+    dn = list(d[(d > ped) & (d <= sis.iloc[0])]) if len(sis) and pd.notna(ped) else None
+    return modelis.ticamie_vartsargi(vr, kom, b2b, vu, statusi, dn)
+
+
+def _galvenais(vs):
+    """Ticamākā vārtsarga vārds ("" – nav zināms)."""
+    z = [x for x in vs or [] if x[1]]
+    return max(z, key=lambda x: x[2])[1] if z else ""
+
+
 def main(pec_vartsargiem=False):
     koef, meta = da.ielasit_koeficientus()
     if koef is None:
@@ -115,16 +131,17 @@ def main(pec_vartsargiem=False):
         metieni = pd.concat(m_d, ignore_index=True) if m_d else None
         xmod = xgm.ielasit_modeli()
     raw_all = pd.concat([x for x in (raw_db, raw_t) if x is not None and not x.empty], ignore_index=True)
-    sez = int(raw_t["sezona"].max()) if raw_t is not None and not raw_t.empty else int(raw_all["sezona"].max())
+    kal = da.ielasit_kalendaru()
+    sez = max(int(raw_all["sezona"].max()), da.gaidama_sezona(kal))      # (v1.1.161) pirms jaunās sezonas 1. spēles pagājusī jau ir "iepriekšējā"
     sodiena = tagad.tz_convert(da.LV_TZ).tz_localize(None).normalize()
     sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
     speletaji = pd.concat(sp_d, ignore_index=True) if sp_d else None      # sastāva korekcijai (kopš 10.12.2026)
     traumas = da.ielasit_tabulu("fantasy_espn")                          # ESPN OUT / IR statusi
     g, mod, vr, vu, p = modelis.sagatavot(raw_all, vg, metieni, p, sodiena, sez, xmod, speletaji=speletaji, traumas=traumas)
     svs = da.ielasit_sakuma_vartsargus()
-    kal = da.ielasit_kalendaru()
     kal["sakums_utc"] = pd.to_datetime(kal["sakuma_laiks_utc"], utc=True)
     pazimes = atputas_pazimes(g, kal, tagad)
+    statusi = modelis.vartsargu_statusi(traumas, tagad)                 # (v1.1.161) traumētos vārtsargus neparedz
     ielade = (meta or {}).get("ielade") or tagad.strftime("%Y-%m-%dT%H:%M:%SZ")
     rindas, pick_kand, apskati = [], [], {}
     for gid, x in koef.groupby("game_id"):
@@ -132,9 +149,9 @@ def main(pec_vartsargiem=False):
         f = pazimes.loc[int(gid)] if int(gid) in pazimes.index else None
         fk = {k: int(f[k]) for k in ("b2b_h", "b2b_a", "cels_h", "cels_a")} if f is not None else {}
         po = int(f["po"]) if f is not None else 0
-        vs_h = modelis.ticamie_vartsargi(vr, home, fk.get("b2b_h", 0), vu) if vr is not None else []
-        vs_a = modelis.ticamie_vartsargi(vr, away, fk.get("b2b_a", 0), vu) if vr is not None else []
         sak = x["sakums_utc"].iloc[0]
+        vs_h = _ticamie(vr, vu, statusi, kal, home, fk.get("b2b_h", 0), int(gid)) if vr is not None else []
+        vs_a = _ticamie(vr, vu, statusi, kal, away, fk.get("b2b_a", 0), int(gid)) if vr is not None else []
         vs_h, st_h = modelis.apstiprinatie_vartsargi(vs_h, vr, home, *da.sakuma_vartsargs(svs, home, away, home, sak), vu)
         vs_a, st_a = modelis.apstiprinatie_vartsargi(vs_a, vr, away, *da.sakuma_vartsargs(svs, home, away, away, sak), vu)
         pr = modelis.prognoze(mod, g, home, away, p, po=po, vg_h=modelis.sagaidama_attieciba(vs_h),
@@ -146,7 +163,7 @@ def main(pec_vartsargiem=False):
             "lh": float(pr["lh"]), "la": float(pr["la"]), "x12": {k: float(v) for k, v in pr["1x2"].items()},
             "ml": {k: float(v) for k, v in pr["ar_ot"].items()}, "ticamiba": pr["ticamiba"],
             "tot_linija": None if np.isnan(lin) else float(lin), "over": None if over_m is None else float(over_m),
-            "vartsargi": [(away, max(vs_a, key=lambda z: z[2])[1] if vs_a else "", st_a), (home, max(vs_h, key=lambda z: z[2])[1] if vs_h else "", st_h)],
+            "vartsargi": [(away, _galvenais(vs_a), st_a), (home, _galvenais(vs_h), st_h)],
         }
         try:                                              # Picks: visas izvēles ar šīs ielādes koeficientiem
             spele = {"game_id": int(gid), "sakums_utc": x["sakums_utc"].iloc[0].strftime("%Y-%m-%dT%H:%M:%SZ"), "majas": home, "viesi": away,
@@ -169,7 +186,7 @@ def main(pec_vartsargiem=False):
             "lab_over": _koef(x, None, "tot", "over", lin) if not np.isnan(lin) else np.nan,
             "lab_under": _koef(x, None, "tot", "under", lin) if not np.isnan(lin) else np.nan,
             "ticamiba": pr["ticamiba"],
-            "vartsargs_h": max(vs_h, key=lambda z: z[2])[1] if vs_h else "", "vartsargs_a": max(vs_a, key=lambda z: z[2])[1] if vs_a else "",
+            "vartsargs_h": _galvenais(vs_h), "vartsargs_a": _galvenais(vs_a),
             "vg_h": round(pr["vg_h"], 4), "vg_a": round(pr["vg_a"], 4),
             "sast_h": round(pr.get("sd_h", 0.0), 2), "sast_a": round(pr.get("sd_a", 0.0), 2), "vartsargs_h_statuss": st_h or "", "vartsargs_a_statuss": st_a or "",
         })
