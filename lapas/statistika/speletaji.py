@@ -1,4 +1,4 @@
-# NHL stats – lapas/speletaji.py: lapa Players.
+# NHL stats – lapas/statistika/speletaji.py: lapa Players.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -63,12 +63,9 @@ def lapa_speletaji():  # noqa: C901
             G["Vartsargs"] = [HtmlSuna(f'<span class="fb">{nav_saite("g", int(p_), n_)}</span>') for p_, n_ in zip(G["playerId"], G["Vartsargs"])]
             G = G[[c for c in ["playerId", "Vartsargs", "Komanda", "GP", "GS", "W", "SA", "SV", "GA", "GAA", "SVpct", "SHUT", "TOI_kopa"] if c in G.columns]]
             rtabula(G, hide_index=True, width="stretch", kartot=False,
-                         paskaidr={"SHUTOUT": "Shutouts: wins without a goal allowed, playing the whole game alone"},
+                         paskaidr={"SHUTOUT": "Shutouts: no goals allowed while playing the whole game alone (a shootout loss counts too, as in the NHL)"},
                          column_config={"playerId": None, "Komanda": st.column_config.ImageColumn("TEAM", width="small"),
                                         "SVpct": st.column_config.NumberColumn("SV %", format="%.1f"),
                                         "GAA": st.column_config.NumberColumn("GAA", format="%.2f"),
                                         "SHUT": st.column_config.NumberColumn("SHUTOUT", format="%d"),
                                         "TOI_kopa": st.column_config.NumberColumn("TOI", format="%.0f")})
-
-
-
