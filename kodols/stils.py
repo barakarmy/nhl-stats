@@ -150,7 +150,8 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important; }
 /* izvēlnes bultiņa (Material ikona) paslēpta: ar citu fontu tā parādās kā teksts "expand_more" */
 [class*="st-key-tbs_"] button [data-testid="stIconMaterial"], [class*="st-key-tbs_"] button span[translate="no"], [class*="st-key-tbs_"] button svg,
-[class*="st-key-tbs_"] button > span:not(:has(p)), [class*="st-key-tbs_"] button > div > span:not(:has(p)) { display: none !important; }
+[class*="st-key-tbs_"] button > span:not(:has(p)), [class*="st-key-tbs_"] button > div > span:not(:has(p)),
+[class*="st-key-tbs_"] button > div > div:has([data-testid="stIconMaterial"]):not(:has(p)) { display: none !important; }      /* (v1.1.161) arī bultiņas vieta – "Sort" pogas vidū */
 .tbm-lab { font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .6; margin: .1rem 0 -.2rem .1rem; }
 [class*="st-key-tbm_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 [class*="st-key-tbmk_"], [class*="st-key-tbmd_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; gap: .35rem !important; max-width: 22rem; }
@@ -395,7 +396,7 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
 .ld-x[open] .ld-a { display: none; }
 .ld-x[open] .ld-z { display: inline; }
 .ld-v { font-weight: 700; font-size: .9rem; margin-top: .1rem; }
-.ld-v span { font-weight: 400; opacity: .6; font-size: .78rem; }
+.ld-v span { font-weight: 400; opacity: .6; font-size: .78rem; display: block; line-height: 1.35; }      /* (v1.1.161) paskaidrojums vienmēr savā rindā – kartītes vienādas, "3-0-0" nedala divās rindās */
 .ld-c { display: flex; justify-content: space-between; gap: .5rem; font-size: .8rem; opacity: .75; margin-top: .3rem; padding-top: .3rem;
   border-top: 1px solid rgba(128,128,128,.15); }
 .ld-c span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -858,6 +859,12 @@ html:not(.gaiss) [data-testid="stSelectboxVirtualDropdown"] { background-color: 
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]) { background-color: transparent !important; color: var(--t-teksts) !important; }
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]) * { color: var(--t-teksts) !important; -webkit-text-fill-color: var(--t-teksts) !important; }
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]):hover, html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"])[aria-selected="true"] { background-color: #1a2370 !important; }
+/* (v1.1.161) tumšajā motīvā izvēlnes lauks uzreiz tumšs: Streamlit 1.69 tas ir div[role=group], un līdz šim to pārkrāsoja tikai skripts –
+   atverot lapu, lauks uz mirkli bija balts. Garš nosaukums – ar daudzpunkti, nevis nogriezts */
+html:not(.gaiss) :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[role="group"] { background-color: #0d1456 !important; border-color: rgba(255,255,255,.12) !important; color: var(--t-teksts) !important; }
+html:not(.gaiss) :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"] :is(input, button) { color: var(--t-teksts) !important; -webkit-text-fill-color: var(--t-teksts); }
+[data-testid="stSelectbox"] [role="group"] input { text-overflow: ellipsis; }
+html:not(.gaiss) [data-testid="stTooltipIcon"] svg, html:not(.gaiss) [data-testid="stTooltipIcon"] svg * { stroke: rgba(203,213,225,.72) !important; }      /* "?" pie rādītāja nosaukuma */
 /* (v1.1.160) gaišajā motīvā izvēlnes lauks – balts kā pārējie lauki (Streamlit noklusējums ir iedzeltens); saraksta burti – kā lapā */
 html.gaiss :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[role="group"] { background-color: #ffffff !important; border-color: rgba(11,31,74,.14) !important; color: #0b1f4a !important; }
 html.gaiss [data-testid="stSelectbox"] [role="group"] :is(input, button) { color: #0b1f4a !important; }
@@ -870,6 +877,9 @@ html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSele
 html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxVirtualDropdown"], [data-testid="stDateInputHeaderPickerPopover"]) [role="option"]:is(:hover, [aria-selected="true"]) { background-color: #1a2370 !important; }
 html:not(.gaiss) [data-testid="stDateInputHeaderPickerPopover"] [role="option"][data-disabled] { opacity: .4; }
 html:not(.gaiss) [data-testid="stTooltipContent"] { background-color: #05093a !important; color: var(--t-teksts) !important; border: 1px solid rgba(255,255,255,.14); }
+/* (v1.1.161) dialogi (arī Streamlit "Page not found", ja adrese nepareiza) tumšajā motīvā bija balti ar gandrīz baltu virsrakstu */
+html:not(.gaiss) [data-testid="stDialog"] > div { background-color: #0b1150; color: var(--t-teksts); border: 1px solid rgba(255,255,255,.10); }
+html:not(.gaiss) [data-testid="stDialog"]:not(:has(.fn-kh, .fn-dz)) > div * { color: var(--t-teksts) !important; }
 /* izlecošie logi, dialogi un paskaidrojumi ir ārpus .stApp – tas pats burtveidols kā lapā */
 :is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"], [data-testid="stDateInputHeaderPickerPopover"]),
 :is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"]) :is(p, li, label, input, textarea, button, h1, h2, h3, h4, small, [data-testid="stMarkdownContainer"]) {
