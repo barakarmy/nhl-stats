@@ -20,7 +20,7 @@ oficiālās kopējās sodu minūtes ir pim_official), vairākuma rādītāji un 
 kopsumma (arī papildlaiks), tāpēc statistikā jālieto sog_p1..p3.
 
 Lietošana:
-  python nhl_dati.py                        # pēdējās 3 dienas (pēc ASV austrumu laika), jau esošās spēles tiek izlaistas
+  python nhl_dati.py                        # pēdējās 3 dienas (pēc ASV austrumu laika); pēdējo 2 dienu spēles pārlasa (NHL labojumi)
   python nhl_dati.py 2026-10-01             # konkrēta diena
   python nhl_dati.py 2026-10-01 2026-10-07  # datumu intervāls (vēstures aizpildīšanai)
   python nhl_dati.py --raw                  # papildus saglabā neapstrādātos JSON mapē raw\\
@@ -60,6 +60,11 @@ IEGUT_MAINAS = not VIEGLAIS      # maiņu dati (liela tabula)
 LIELAS_TABULAS = ("notikumi", "mainas")
 KAVESANAS = 0.25         # pauze starp pieprasījumiem (sekundes)
 ATPAKAL_DIENAS = 3       # cik dienas atpakaļ pārbaudīt, ja datumi nav norādīti (jau esošās spēles tiek izlaistas)
+# (22.12.2026) Nakts palaišanas ("pēdējās 4h") datus paņem tūlīt pēc spēles, kad NHL tos vēl labo (piespēļu / vārtu autori, laiks laukumā;
+# boxscore ar statusu FINAL vēl nav lauka "starter"). Tāpēc parastā (rīta) palaišana pēdējo PARLASIT_DIENAS dienu spēles pārlasa no jauna
+# un papildus pārlasa vecākas spēles ar nepilniem datiem (bez "starter" vai bez uzvarētāja vārtsarga) – ne vairāk kā MAX_NEPILNAS vienā reizē.
+PARLASIT_DIENAS = 2
+MAX_NEPILNAS = 60
 RAW = "--raw" in sys.argv
 
 ET = ZoneInfo("America/New_York")   # NHL spēļu datumi ir pēc ASV austrumu laika
@@ -344,6 +349,26 @@ def pievienot(nos, rindas):
         w.writerows(jaunas)
     esosie.update(str(r.get("game_id")) for r in jaunas)
     return len(jaunas)
+
+
+def sakartot(nos):
+    """(22.12.2026) Pēc pārlasīšanas rindas atkal secībā pēc datuma un spēles (pārlasītās rindas citādi paliktu faila beigās)."""
+    c = cels(nos)
+    if not os.path.isfile(c):
+        return
+    with open(c, newline="", encoding="utf-8-sig") as f:
+        rindas = list(csv.DictReader(f))
+
+    def atsl(r):
+        g = str(r.get("game_id") or "")
+        return (str(r.get("datums") or ""), int(g) if g.isdigit() else 0)
+    if all(atsl(a) <= atsl(b) for a, b in zip(rindas, rindas[1:])):
+        return
+    rindas.sort(key=atsl)                             # stabila kārtošana: secība vienas spēles ietvaros nemainās
+    with open(c, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=TABULAS[nos][1], extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rindas)
 
 
 # ----------------------------------------------------------------------------
@@ -674,6 +699,31 @@ def apstradat_spele(spele, datums):
     }
 
 
+def nepilnas_speles():
+    """(22.12.2026) Jau saglabātās spēles, kuru dati paņemti, pirms NHL tos pabeidza: {game_id: datums}.
+    Pazīmes failā vartsargi.csv: komandai nevienam vārtsargam nav lauka "starter" vai spēlei nav uzvarētāja vārtsarga (W)."""
+    c = cels("vartsargi")
+    if not os.path.isfile(c):
+        return {}
+    ar_starter, ar_w, visas = set(), set(), {}
+    with open(c, newline="", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            gid = str(r.get("game_id"))
+            visas[gid] = r.get("datums") or ""
+            if str(r.get("starter") or "").strip().lower() in ("true", "false", "1", "0"):
+                ar_starter.add(gid)
+            if str(r.get("decision") or "").strip().upper() == "W":
+                ar_w.add(gid)
+    return {g: d for g, d in visas.items() if d and (g not in ar_starter or g not in ar_w)}
+
+
+def ir_pilni_dati(rez):
+    """Vai no jauna ielasītie spēles dati ir pilnīgi (lai pārlasīšana neaizstātu labus datus ar nepilniem)."""
+    r, vg = rez["speles"][0], rez["vartsargi"]
+    return (any(t["loma"] == "referee" for t in rez["tiesnesi"]) and r.get("home_pp_opp") is not None and bool(rez["speletaji"])
+            and any(v.get("starter") is not None for v in vg) and any(str(v.get("decision") or "") == "W" for v in vg))
+
+
 # ----------------------------------------------------------------------------
 # GALVENĀ PROGRAMMA
 # ----------------------------------------------------------------------------
@@ -694,13 +744,27 @@ def main():
         no, lidz = args[0], args[1]
 
     sagatavot_failus()
-    gatavas = ielasit_id("speles")
+    gatavas = set(ielasit_id("speles"))
     ar_tiesnesiem = ielasit_id("tiesnesi")
-    pievienotas = 0
+    pievienotas = parlasitas = 0
 
-    for datums in datumu_saraksts(no, lidz):
+    # parastais režīms: pēdējo dienu spēles pārlasa (NHL labojumi) + vecākas spēles ar nepilniem datiem
+    parasts = robeza_utc is None and not args and not ATJAUNOT
+    parlasit_no = (datetime.now(ET).date() - timedelta(days=PARLASIT_DIENAS)).isoformat() if parasts else None
+    nepilnas = nepilnas_speles() if parasts else {}
+    nep_dienas = {}
+    for g, d in sorted(nepilnas.items(), key=lambda x: (x[1], x[0]))[-MAX_NEPILNAS:]:
+        if d < no:
+            nep_dienas.setdefault(d, []).append({"id": int(g), "gameType": int(g[4:6]) if len(g) == 10 and g[4:6].isdigit() else 2, "gameState": "OFF"})
+    if nep_dienas:
+        print(f"Vecākas spēles ar nepilniem datiem, ko pārlasa: {sum(map(len, nep_dienas.values()))}")
+
+    for datums in sorted(set(nep_dienas) | set(datumu_saraksts(no, lidz))):
         print(f"\n=== {datums} ===")
-        dati = get_json(f"{API_WEB}/score/{datums}")
+        if datums in nep_dienas:                       # tikai nepilnās spēles (spēļu saraksts nav vajadzīgs)
+            dati = {"games": nep_dienas[datums]}
+        else:
+            dati = get_json(f"{API_WEB}/score/{datums}")
         if dati is None:
             print("Neizdevās iegūt spēļu sarakstu.")
             kludu_skaits += 1
@@ -709,6 +773,7 @@ def main():
         if not speles:
             print("Šajā dienā spēļu nav.")
             continue
+        parlasit_dienu = parlasit_no is not None and (datums >= parlasit_no or datums in nep_dienas)
 
         krajums = {nos: [] for nos in TABULAS}
         apstradatie = set()
@@ -724,12 +789,12 @@ def main():
                 if sak is None or sak < robeza_utc:
                     print("  Ārpus izvēlētajām pēdējām stundām, izlaižu.")
                     continue
-            parrakstit = ATJAUNOT or robeza_utc is not None
+            parrakstit = ATJAUNOT or robeza_utc is not None or parlasit_dienu or (parlasit_no is not None and str(gid) in nepilnas)
             if str(gid) in gatavas and str(gid) in ar_tiesnesiem and not parrakstit:
                 print("  Jau ir datubāzē, izlaižu.")
                 continue
             if str(gid) in gatavas and parrakstit:
-                print("  Spēle jau ir - pārrakstu (--atjaunot).")
+                print("  Spēle jau ir – pārlasu no jauna.")
             elif str(gid) in gatavas:
                 print("  Spēle jau ir, bet trūkst tiesnešu - ielasu atkārtoti.")
             if spele.get("gameType") not in SPELU_TIPI:
@@ -740,7 +805,13 @@ def main():
                 continue
             rez = apstradat_spele(spele, datums)
             if rez is None:
+                if str(gid) in gatavas and parlasit_no is not None:      # iepriekšējie dati paliek; mēģinās nākamajā palaišanā
+                    print("  Pārlasīt neizdevās – paliek iepriekšējie dati.")
+                    continue
                 kludu_skaits += 1
+                continue
+            if str(gid) in gatavas and parlasit_no is not None and str(gid) in ar_tiesnesiem and not ir_pilni_dati(rez):
+                print("  Jaunie dati ir nepilnīgi – paliek iepriekšējie.")
                 continue
             apstradatie.add(str(gid))
             for nos, rindas in rez.items():
@@ -751,14 +822,20 @@ def main():
         for nos in [n for n in TABULAS if n != "speles"] + ["speles"]:
             if VIEGLAIS and nos in LIELAS_TABULAS:
                 continue
-            if ATJAUNOT or robeza_utc is not None:
+            if ATJAUNOT or robeza_utc is not None or parlasit_no is not None:
                 dzest_spelu_rindas(nos, apstradatie)      # vecās rindas tiek aizstātas ar jaunajām
             n = pievienot(nos, krajums[nos])
             if nos == "speles":
-                pievienotas += n
-                gatavas = ielasit_id("speles")
+                parlasitas += len(apstradatie & gatavas)
+                pievienotas += n - len(apstradatie & gatavas)
+                gatavas = set(ielasit_id("speles"))
 
-    print(f"\nGatavs. Jaunas spēles: {pievienotas}. Kļūdas: {kludu_skaits}. Mape: {DATU_MAPE}")
+    if parlasitas:
+        for nos in TABULAS:
+            if not (VIEGLAIS and nos in LIELAS_TABULAS):
+                sakartot(nos)
+
+    print(f"\nGatavs. Jaunas spēles: {pievienotas}. Pārlasītas: {parlasitas}. Kļūdas: {kludu_skaits}. Mape: {DATU_MAPE}")
     if kludu_skaits:
         sys.exit(1)
     # veiksmīgas atjaunināšanas laiks (lietotne to rāda kā "Pēdējā atjaunošana"; neveiksmīga palaišana to nemaina)
