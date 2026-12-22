@@ -69,6 +69,7 @@ html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.80); --d-d: rgba(11,31,74,.64
 [class*="st-key-kmin_"] { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px !important; }
 [class*="st-key-kmin_"] > div { width: auto !important; } [class*="st-key-kmin_"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
 [class*="st-key-kmin_"] > div:has(.kg-l) { height: auto !important; align-self: center !important; } [class*="st-key-kmin_"] .kg-l { display: block; line-height: 1; }      /* (v1.1.161) uzraksts pogu vidū */
+[class*="st-key-kmin_"] p:has(> .kg-l) { margin: 0 !important; line-height: 1; }      /* (v1.1.162) … arī bez rindkopas atkāpes apakšā */
 .kg-v { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 17px; font-weight: 700; color: var(--d-t); letter-spacing: -.01em; }
 .kg-a { font-size: 12.5px; color: var(--d-d); margin-top: 3px; }
 .kg-l { font-size: 10.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; }
