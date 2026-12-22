@@ -16,7 +16,7 @@ def lapa_fan_waivers():
     if df.empty:
         st.info("Fantasy data is not available yet.")
         return
-    c = st.columns([1.05, 1.3, 1.65], gap="small")
+    c = st.columns([.9, 1.05, 2.05], gap="small")                      # (v1.1.163) Scoring un filtru poga vienā rindā arī 1280 px logā
     with c[0]:
         per_n = izvele("Period", list(FAN_PERIODI), default="Season" if fan_starpsezona() else "14 days", key="fan_w_per")      # (v1.1.161) pirms sezonas – visa pagājusī
     with c[1]:
