@@ -18,7 +18,7 @@ vesture.py – iepriekšējo sezonu dati (palaiž lokāli savā datorā, nevis G
 
 3) Pārbaude (pēc lejupielādes vai jebkurā brīdī):
        python vesture.py --parbaudit
-   → katrai sezonai: regulārās sezonas spēļu skaits (jābūt 1312), play-off spēles, spēles bez vārtu datiem vai ar nesakrītošu
+   → katrai sezonai: regulārās sezonas spēļu skaits (jābūt 1312, no 2026/27 – 1344), play-off spēles, spēles bez vārtu datiem vai ar nesakrītošu
      vārtu skaitu, spēles bez tiesnešiem un dublikāti. Ja ir problēmas, palaid lejupielādi vēlreiz – trūkstošās spēles tiks ielādētas.
 
 Pēc tam: augšupielādē jaunās mapes/failus GitHub (piem., ar GitHub Desktop: Commit → Push).
@@ -36,7 +36,9 @@ VESTURE = os.path.join(AKTIVA, "vesture")
 SEZONAS_FAILI = ("speles.csv", "speletaji.csv", "vartsargi.csv", "varti.csv", "tiesnesi.csv", "sastavi.csv", "metieni.csv",
                  "tiesnesi_planotie.csv", "pedeja_atjaunosana.json", "notikumi.csv", "mainas.csv",
                  "prognozes_arhivs.csv", "koeficienti_arhivs.csv", "vartsargi_sakuma.csv", "picks_arhivs.csv",
-                 "bloketi.csv", "bloketi_gatavs.txt", "onice.csv", "onice_gatavs.txt")
+                 "bloketi.csv", "bloketi_gatavs.txt", "onice.csv", "onice_gatavs.txt",
+                 "iemetieni.csv", "iemetieni_gatavs.txt",          # (22.12.2026) iemetieni (FOW) – citādi jaunajā sezonā skaitītos arī vecie
+                 "traumas_vesture.csv")
 
 
 def sezonas_datumi(sezona):
@@ -99,7 +101,9 @@ def arhivet():
     return 0
 
 
-RS_SPELES = 1312        # 32 komandas × 82 spēles / 2
+def rs_speles(sezona):
+    """Regulārās sezonas spēļu skaits: līdz 2025/26 – 32 × 82 / 2 = 1312; no 2026/27 – 32 × 84 / 2 = 1344."""
+    return 1344 if int(str(sezona)[:4]) >= 2026 else 1312
 
 
 def _lasit(fails):
@@ -140,9 +144,10 @@ def parbaudit():
         po = [r for r in speles if _int(r.get("speles_tips")) == 3]
         datumi = sorted(r.get("datums", "") for r in speles if r.get("datums"))
         laiks = f"; {datumi[0]} – {datumi[-1]}" if datumi else ""
-        print(f"  Spēles: regulārā sezona {len(rs)} (jābūt {RS_SPELES}), play-off {len(po)}{laiks}")
-        if len(rs) != RS_SPELES:
-            print(f"  ✗ regulārajā sezonā trūkst {RS_SPELES - len(rs)} spēļu" if len(rs) < RS_SPELES else f"  ✗ par daudz RS spēļu ({len(rs)})")
+        jabut = rs_speles(sez)
+        print(f"  Spēles: regulārā sezona {len(rs)} (jābūt {jabut}), play-off {len(po)}{laiks}")
+        if len(rs) != jabut:
+            print(f"  ✗ regulārajā sezonā trūkst {jabut - len(rs)} spēļu" if len(rs) < jabut else f"  ✗ par daudz RS spēļu ({len(rs)})")
             problemas += 1
         if dubl:
             print(f"  ✗ dublētas spēles: {dubl}"); problemas += 1
