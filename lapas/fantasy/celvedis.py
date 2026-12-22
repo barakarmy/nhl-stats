@@ -158,8 +158,8 @@ def lapa_fan_celvedis():
         ("Trade", "Trade analyzer", "trade-analyzer", "Search players for both sides (yours on the left, your league's on the right or one "
          "trade partner's roster – pick him under You get). Compares rest-of-season value and what the trade does to your lineup; in uneven trades the open spot is "
          "filled with the best free agent.", "Before you accept or send a trade."),
-        ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two: light nights, easy and tough "
-         "opponents, back-to-backs and games our model expects to be high-scoring. Tap a game for details.",
+        ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two as a calendar: how busy each night is, how many of "
+         "your players play, light nights, easy and tough opponents, back-to-backs. Tap a day – or several – to see only the teams that play then; tap a game for details.",
          "Planning streamers and goalie starts."),
     ]
     h = "".join(f'<div class="fn-gd-l"><div class="g">{e(gr)}</div><div class="n">{e(n)}</div><div class="a">{e(a)}</div>'
@@ -172,7 +172,7 @@ def lapa_fan_celvedis():
         ("Fantasy points", "Each stat is worth points in your league (Scoring). FP/G – points per game – is the main number on every page: "
          "it lets you compare a defenseman who blocks shots with a forward who scores."),
         ("Light night", f"A day with ≤ {FAN_VIEGLA_NAKTS} NHL games. Most fantasy teams then have empty lineup slots, so a player who plays "
-         "that night almost always counts. Marked with ● and a green underline."),
+         "that night almost always counts. Marked with ● or a green ring by the day and a green underline under the game."),
         ("Open slot", "A lineup spot with nobody playing that day – lost points. My team counts them and suggests who fills them."),
         ("Bench game", "Your player plays, but all his slots are already taken by better players – his points do not count."),
         ("Streaming", "Adding a free agent for a few days because his team plays a lot (or on light nights), then dropping him for the next one."),
@@ -197,7 +197,7 @@ def lapa_fan_celvedis():
          "Nothing changes in your league."),
         ("Live score", f"While NHL games are on, the score, projection and win chance of your ESPN league update by themselves {fan_live_biezi()} – a red dot marks it. "
          "When your team gains at least an assist's worth of points or takes over a category, the corners of that league's card flash red and show who scored. "
-         "It also happens when you open the page after the games. You can switch it off with the gear icon (League card animation)."),
+         "It also happens when you open the page after the games. You can switch it off with the gear icon (Goal light)."),
         ("Adds left", "How many players you can still add in this matchup. ESPN counts the limit for the whole matchup: with 1 add per day you get as many "
          "adds as there are days with NHL games, and you may use them all on one day. After the first game of the day starts, a player you add "
          "counts from the next day."),
@@ -217,7 +217,7 @@ def lapa_fan_celvedis():
         ('<span class="fn-op z">BOS</span>', "Easy opponent – allows many goals (for goalies: scores few)."),
         ('<span class="fn-op s">BOS</span>', "Tough opponent – allows few goals (for goalies: scores many). No colour – average."),
         ('<span class="fn-op">@BOS</span>', "@ – away game; without @ – home game."),
-        ('<span class="fn-op vg">BOS</span>', "Green underline / ● – light night (≤ 7 NHL games that day)."),
+        ('<span class="fn-op vg">BOS</span>', "Green underline, green ring or ● – light night (≤ 7 NHL games that day)."),
         ('<span class="fn-op">BOS<sup>B2B</sup></span>', "Back-to-back – the team also played the day before."),
         ('<span class="fn-op hx">BOS</span>', "Gold outline – our model expects 3.4+ goals for this team (shown once the game's prediction is out, "
          "usually the day before). Tap or hover any game chip for its details."),
