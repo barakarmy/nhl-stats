@@ -35,7 +35,7 @@ def top_kartes_html(kartes, top=10):
                if vel else "")
         foto = v0[3] if len(v0) > 3 else ""
         out += (f'<div class="kpi ld-k"><div class="ld-top">{foto}<div class="kpi-l">{e(nos)}</div><div class="kpi-v">{e(v0[1])}</div>'
-                f'<div class="ld-v">{e(v0[0])}<span>{e(v0[2])}</span></div></div>{citi}{izv}</div>')
+                f'<div class="ld-v">{e(v0[0])}<span>{e(T(str(v0[2] or "")).lstrip(" ·"))}</span></div></div>{citi}{izv}</div>')
     return f'<div class="kpi-grid">{out}</div>' if out else ""
 
 
@@ -179,5 +179,3 @@ def lapa_otso():
                      "SO W-L": "SO win – SO loss (shootouts)", "Kopā W-L": "(OT win + SO win) – (OT loss + SO loss)",
                      "Win %": "Share of OT wins and SO wins in games that went to overtime", "Gūti OT": "Goals scored in overtime",
                      "Ielaisti OT": "Goals allowed in overtime", "Metieni OT": "Shots on goal in overtime", "Pret. metieni OT": "Opponent shots in overtime"})
-
-
