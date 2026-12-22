@@ -8,14 +8,29 @@ TRAUMA_EN = {"INJURY_RESERVE": "Injured reserve", "OUT": "Out", "DAY_TO_DAY": "D
 TRAUMA_IS = {"INJURY_RESERVE": "IR", "OUT": "OUT", "DAY_TO_DAY": "DTD", "SUSPENSION": "SUSP"}     # (v1.1.99) īsā zīme tabulās (pilnais – title)
 
 
-@st.cache_data(show_spinner=False)
-def _pf_fails(nos, versija):
-    """Papildu CSV no sezonas mapes (fantasy_espn.csv, fantasy_advanced.csv) vai None."""
-    p_ = da.DATU_MAPE / nos
+@st.cache_data(show_spinner=False, max_entries=2)
+def traumu_karte(versija):
+    """(v1.1.162) {NHL id: ESPN statuss} – traumētie un diskvalificētie (fantasy_espn.csv)."""
+    es = da.ielasit_tabulu("fantasy_espn")
+    if es is None or es.empty or "trauma" not in es.columns:
+        return {}
+    es = es[pd.to_numeric(es["playerId"], errors="coerce").notna() & es["trauma"].isin(list(TRAUMA_IS))]
+    return {int(p): str(t) for p, t in zip(es["playerId"], es["trauma"])}
+
+
+
+@st.cache_data(show_spinner=False, max_entries=4)
+def _pf_fails_kess(cels, laiks):
     try:
-        return pd.read_csv(p_) if p_.exists() else None
+        return pd.read_csv(cels) if os.path.exists(cels) else None
     except Exception:
         return None
+
+
+def _pf_fails(nos, versija=None):
+    """Papildu CSV no sezonas mapes (fantasy_espn.csv, fantasy_advanced.csv, onice.csv) vai None. (v1.1.162) Pārlasa tikai, kad mainās pats fails."""
+    p_ = da.DATU_MAPE / nos
+    return _pf_fails_kess(str(p_), os.path.getmtime(p_) if p_.exists() else 0)
 
 
 def nav_saite(veids, k, teksts, cls=""):
@@ -214,7 +229,8 @@ def lapa_profils():
     vg = ielasit_papildu("vartsargi", VERSIJA)
     if vg is not None and not vg.empty:
         gv_ = vg[vg["playerId"] == pid]
-        if not gv_.empty and (gv_["toi"].map(da.toi_minutes) > 0).any():
+        st.session_state["_pf_vartsargs"] = ir_v = bool(not gv_.empty and (gv_["toi"].map(da.toi_minutes) > 0).any())      # (v1.1.162) cilnei Player stats
+        if ir_v:
             _profils_vartsargs(pid, vg)
             return
     sk = ielasit_papildu("speletaji", VERSIJA)
@@ -407,7 +423,7 @@ def S_minus(s_):
     return str(s_).replace("-", "−")
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _pf_pretinieki(versija):
     df_ = globals().get("DF_VISS")                          # (v1.1.160) visas sezonas spēles (RS un PO): kešs nav atkarīgs no RS / PO pārslēdzēja
     df_ = DF if df_ is None else df_
@@ -415,7 +431,7 @@ def _pf_pretinieki(versija):
 
 
 def _pf_pretinieks(gid, kom):
-    return _pf_pretinieki(VERSIJA).get((int(gid), str(kom)), "?")
+    return _pf_pretinieki(_statistikas_v()).get((int(gid), str(kom)), "?")
 
 
 # ---------------------------------------------------------------- vārtsargs
