@@ -119,7 +119,7 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 
 /* tukšie elementi (tikai <style>) un fiksētās joslas ietvars neaizņem vietu lapas augšā */
 .stApp [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] [data-testid="stMarkdownContainer"] > style:only-child) { display: none !important; }
-.stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topbar, .st-key-nav_skripts, .st-key-auth_krat)) {
+.stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topbar, .st-key-nav_skripts, .st-key-auth_krat, .st-key-auth_lasit)) {
   position: absolute !important; width: 0 !important; height: 0 !important; margin: 0 !important; overflow: visible !important; }
 
 /* lapas saturs sākas zem fiksētās joslas */
@@ -398,9 +398,12 @@ def atjaunosanas_laiki():
         except Exception:
             atjaun = None
     kandidati = []                                     # nākamie ieplānotie laiki šodien un rīt (abi grafiki), agrākais pēc tagad
+    rits = lv(tagad).replace(hour=DATU_ATJAUNINASANA_LV[0][0], minute=DATU_ATJAUNINASANA_LV[0][1], second=0, microsecond=0)
     for d_ in (0, 1):
         for h, m in DATU_ATJAUNINASANA_LV:
             kandidati.append((lv(tagad) + timedelta(days=d_)).replace(hour=h, minute=m, second=0, microsecond=0))
+        if d_ or (atjaun is not None and atjaun >= rits):                  # (v1.1.161) rīta atjaunošana ir notikusi – rezerve vairs nav "nākamā"
+            continue
         for h, m in DATU_ATJAUNINASANA_UTC:
             kandidati.append(lv((tagad + timedelta(days=d_)).replace(hour=h, minute=m, second=0, microsecond=0)))
     nak = min(k for k in kandidati if k > lv(tagad))
@@ -819,34 +822,42 @@ IZVELNES_SKRIPTS = """
   // Streamlit katrai adreses parametru maiņai izveido savu vēstures ierakstu: TRY / līgas maiņa ("?lg", "?tadd" …, ko lapa uzreiz noņem) deva 3–4
   // liekus ierakstus (Atpakaļ vēlreiz izpildīja TRY), bet pāreja uz profilu – vienu lieku ("/waivers?id=…" pirms "/player?id=…"). Tāpat bez jauna
   // ieraksta paliek parametri, ko lapa pieliek pati uzreiz pēc atvēršanas ("/team?team=TOR" → "&tab=overview"): kopš atvēršanas nekas nav nospiests.
-  var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon'], psOrig = w.History.prototype.pushState;
-  function irMirkla(u) { return MIRKLA.some(function (k) { return u.searchParams.has(k); }); }
-  function bezMirkla(u) { var x = new URL(u.href); MIRKLA.forEach(function (k) { x.searchParams.delete(k); }); return x.pathname + x.search + x.hash; }
-  function darbiba() { w.__nhlDarb = Date.now(); }
-  ['pointerdown', 'keydown'].forEach(function (k) { d.addEventListener(k, darbiba, true); });
-  if (!w.__nhlLapaT) w.__nhlLapaT = Date.now();
-  function mansPush(s, t, u) {
-    try {
-      var c = new URL(w.location.href), n = u == null ? null : new URL(u, w.location.href), L = w.__nhlPed || {}, tg = Date.now();
-      if (n && n.pathname === c.pathname) {
-        if (irMirkla(c) || irMirkla(n)) {                      // mirkļa parametri – tajā pašā ierakstā
-          w.__nhlPed = { uz: n.href, no: L.m && L.uz === c.href ? L.no : bezMirkla(c), t: tg, m: 1 };
-          return w.history.replaceState(s, t, u);
+  // (v1.1.161) TRY un līgas maiņa adresi vairs nemaina (Python: nav_mirkla). Šī daļa darbojas lapas, nevis skripta kadra vidē: kadru Streamlit
+  // reizēm pārbūvē tieši pārejas brīdī, un tajos dažos milisekunžu desmitos vēsturē atkal nonāca liekie ieraksti.
+  function vesture(w, d) {
+    var V = '161';
+    if (w.__nhlVest === V) return;
+    w.__nhlVest = V;
+    var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon'], psOrig = w.History.prototype.pushState;
+    function irMirkla(u) { return MIRKLA.some(function (k) { return u.searchParams.has(k); }); }
+    function bezMirkla(u) { var x = new URL(u.href); MIRKLA.forEach(function (k) { x.searchParams.delete(k); }); return x.pathname + x.search + x.hash; }
+    ['pointerdown', 'keydown'].forEach(function (k) { d.addEventListener(k, function () { w.__nhlDarb = Date.now(); }, true); });
+    if (!w.__nhlLapaT) w.__nhlLapaT = Date.now();
+    w.history.pushState = function (s, t, u) {
+      try {
+        var c = new URL(w.location.href), n = u == null ? null : new URL(u, w.location.href), L = w.__nhlPed || {}, tg = Date.now();
+        if (n && n.pathname === c.pathname) {
+          if (n.href === c.href) return w.history.replaceState(s, t, u);      // tā pati adrese
+          if (irMirkla(c) || irMirkla(n)) {                    // mirkļa parametri – tajā pašā ierakstā
+            w.__nhlPed = { uz: n.href, no: L.m && L.uz === c.href ? L.no : bezMirkla(c), t: tg, m: 1 };
+            return w.history.replaceState(s, t, u);
+          }
+          var ped = Math.max(w.__nhlLapaT, L.uz === c.href ? L.t : 0);        // pēdējā maiņa; kopš tās nekas nav nospiests →
+          w.__nhlPed = { uz: n.href, t: tg, m: 0 };                            // parametru pieliek pati lapa: viens ieraksts vienai darbībai
+          if ((w.__nhlDarb || 0) < ped) return w.history.replaceState(s, t, u);
+        } else if (n) {
+          w.__nhlLapaT = tg;
+          if (L.uz === c.href && L.m) w.history.replaceState(w.history.state, '', L.no);       // atstātajai lapai paliek tīrā adrese
+          else if (L.uz === c.href && tg - L.t < 3000 && n.search && n.search === c.search) {  // switch_page ar parametriem
+            w.__nhlPed = null; return w.history.replaceState(s, t, u);
+          }
         }
-        var ped = Math.max(w.__nhlLapaT, L.uz === c.href ? L.t : 0);                                  // pēdējā maiņa; kopš tās nekas nav nospiests →
-        w.__nhlPed = { uz: n.href, t: tg, m: 0 };                                                      // parametru pieliek pati lapa: viens ieraksts vienai darbībai
-        if ((w.__nhlDarb || 0) < ped) return w.history.replaceState(s, t, u);
-      } else if (n) {
-        w.__nhlLapaT = tg;
-        if (L.uz === c.href && L.m) w.history.replaceState(w.history.state, '', L.no);                 // atstātajai lapai paliek tīrā adrese
-        else if (L.uz === c.href && tg - L.t < 3000 && n.search && n.search === c.search) {            // switch_page ar parametriem
-          w.__nhlPed = null; return w.history.replaceState(s, t, u);
-        }
-      }
-    } catch (e) {}
-    return psOrig.call(w.history, s, t, u);
+      } catch (e) {}
+      return psOrig.call(w.history, s, t, u);
+    };
   }
-  try { w.history.pushState = mansPush; } catch (e) {}
+  try { var vs = d.createElement('script'); vs.textContent = '(' + vesture.toString() + ')(window, document)'; (d.head || d.body).appendChild(vs); vs.remove(); } catch (e) {}
+  if (w.__nhlVest !== '161') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -929,7 +940,10 @@ IZVELNES_SKRIPTS = """
     }
     m.__rez = rez; m.__iz = rez.length ? 0 : -1;
     if (!q.trim() && !visi) { sar.innerHTML = ''; return; }        // (v1.1.83) tukšs lauks – bez paskaidrojuma burbuļa
-    if (!rez.length) { sar.innerHTML = '<div class="mekl-tuks">Nothing found for “' + esc(q) + '”</div>'; return; }
+    if (!rez.length) {                                              // (v1.1.161) spēlētājs ir, bet ne šajā sarakstā (cits sastāvs, jau izvēlēts)
+      var cits = flt ? meklAtrast(q, D, null).filter(function (it) { return it[0] !== 't'; })[0] : null;
+      sar.innerHTML = '<div class="mekl-tuks">' + (cits ? '<b>' + esc(cits[2]) + '</b> is not in this list' : 'Nothing found for “' + esc(q) + '”') + '</div>'; return;
+    }
     sar.innerHTML = rez.map(function (it, i) {
       var lg = it[4] && D.l[it[4]] ? '<img src="' + esc(D.l[it[4]]) + '" alt="">' : '<span class="mekl-ti">R</span>';
       return '<div class="mekl-it' + (i === 0 ? ' iz' : '') + '" role="option" data-k="' + esc(it[0] + ':' + it[1]) + '">' + lg +
@@ -1255,7 +1269,6 @@ IZVELNES_SKRIPTS = """
   function tirit() {                       // kadrs tiek likvidēts: noņem savus klausītājus un iestrēgušo stāvokli
     try { w.removeEventListener('resize', plan); reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); if (w.__nhlIzv && w.__nhlIzv.reg === reg) w.__nhlIzv = null; var b = josla(); if (b) { b.classList.remove('nav-aizvert'); b.classList.remove('izv-atv'); b.removeAttribute('data-izv'); } } catch (e) {}
     // (v1.1.160) arī tabulu vilkšanas un novērotāju daļa – citādi pēc kadra pārbūves tie paliek dubultā (telefonā ritina divreiz ātrāk)
-    try { if (w.history.pushState === mansPush) delete w.history.pushState; ['pointerdown', 'keydown'].forEach(function (k) { d.removeEventListener(k, darbiba, true); }); } catch (e) {}
     try { mo.disconnect(); if (io) io.disconnect(); tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {}
   }
   window.addEventListener('pagehide', tirit);          // (v1.1.160) bez 'unload' – pārlūki to vairs neatļauj (kļūda konsolē), pietiek ar pagehide
