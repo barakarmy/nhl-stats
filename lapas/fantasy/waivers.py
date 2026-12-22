@@ -30,20 +30,20 @@ def lapa_fan_waivers():
         apr = (("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_w_rost", 40)}%')
                + f' · {st.session_state.get(gp_k, gp0)}+ GP · by {fan_t(st.session_state.get("fan_w_sort", "FP/G"))}')
         with fan_filtri(apr):
-            max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_w_rost")
-            min_gp = st.number_input("Min games", 0, 84, gp0, 1, key=gp_k)
+            max_rost = st.number_input("Max rostered %", 0, 100, step=5, key=filtra_nokl("fan_w_rost", 40))
+            min_gp = st.number_input("Min games", 0, 84, step=1, key=filtra_nokl(gp_k, gp0))
             kart = st.selectbox("Sort by", list(FAN_KARTOT), key="fan_w_sort")
             top = st.selectbox("Show", [25, 50, 100, 200], key="fan_w_top")
-            bez_tr = st.toggle("Hide injured", True, key="fan_w_tr")
+            bez_tr = st.toggle("Hide injured", key=filtra_nokl("fan_w_tr", True))
             tikai_lec = st.toggle(f"Only rising ice time (+{FAN_TOI_LEC:g} min)", False, key="fan_w_toi",
                                   help="Last 5 games vs season – often after a teammate's injury or a line change, before the points show up")
             if fan_ligas_aiznemtie() is not None:
-                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa",
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", key=filtra_nokl("fan_ligas_fa", True),
                           help="Off – use ESPN rostered % instead (Max rostered %)")
     x = fan_brivie_filtrs(df, max_rost)
     agri = (x["kom_sp"] < FAN_SAK_SPELES) & (x["iepr_gp"] >= 20) & (FAN_KARTOT[kart] in ("proj", "delta7") and min_gp <= gp0)      # (v1.1.161) vēl nav spēlējuši
     x = x[(x[f"{per}_gp"] >= min_gp) | agri].copy()
-    tp = _fan_toi_pedejas(VERSIJA)                                         # (v1.1.119) TOI lēciens: pēdējās 5 spēles pret sezonu
+    tp = _fan_toi_pedejas(_faila_v("speletaji"))                                         # (v1.1.119) TOI lēciens: pēdējās 5 spēles pret sezonu
     x["toi_lec"] = x["player_id"].map(lambda p_: (tp[int(p_)][0] - tp[int(p_)][1]) if int(p_) in tp and tp[int(p_)][2] >= 8 else np.nan)
     if tikai_lec:
         x = x[x["toi_lec"] >= FAN_TOI_LEC]
