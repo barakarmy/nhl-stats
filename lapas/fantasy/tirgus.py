@@ -19,9 +19,10 @@ def lapa_fan_tirgus():
     per = FAN_PERIODI[per_n]
     gp_k = f"fan_t_gp_{per}"
     with c[2]:
-        with fan_filtri(f'≥ {st.session_state.get("fan_t_rost", 40)}% · {st.session_state.get(gp_k, {"s": 10, "l30": 6, "l14": 4}[per])}+ GP'):
+        gp0 = {"s": fan_slieksnis(10), "l30": fan_slieksnis(6), "l14": min(4, fan_slieksnis(6))}[per]
+        with fan_filtri(f'≥ {st.session_state.get("fan_t_rost", 40)}% · {st.session_state.get(gp_k, gp0)}+ GP'):
             min_rost = st.number_input("Min rostered %", 0, 100, 40, 5, key="fan_t_rost")
-            min_gp = st.number_input("Min games", 0, 82, {"s": 10, "l30": 6, "l14": 4}[per], 1, key=gp_k)
+            min_gp = st.number_input("Min games", 0, 84, gp0, 1, key=gp_k)
     x = df.copy()
     if poz == "F":
         x = x[x["pos"].isin(["C", "L", "R"])]
