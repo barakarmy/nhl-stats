@@ -2785,10 +2785,10 @@ def _fan_ov_fragments(kop, L):
         + f'<span>your players <b>{len(mani_sod)}</b></span></div></div><div class="fn-bars">{stab}</div></div>', unsafe_allow_html=True)
     # 2) līgu kartītes – vienmēr vienā rindā
     blv = "full" if n <= 3 else ("compact" if n == 4 else "mini")
-    h = ""
+    h, akt = "", fan_ligas()[1]
     for o in kop:
         td = len([x for x in o["darbi"] if _fan_af_grupa(x[0], x[1], x[2]) != "opt"])
-        h += (f'<a class="nav-a fn-gb fn-kk" style="--k:{o["kr"]}"{o.get("atr", "")} data-nav="u:my-team?lg={o["k"]}" href="{e(iekseja_saite("my-team", lg=o["k"]))}" '
+        h += (f'<a class="nav-a fn-gb fn-kk" style="--k:{o["kr"]}"{' data-akt="1"' if o["k"] == akt else ""}{o.get("atr", "")} data-nav="u:my-team?lg={o["k"]}" href="{e(iekseja_saite("my-team", lg=o["k"]))}" '
               f'target="_blank" rel="noopener"><div class="h"><span class="fn-pf {o["zk"]}">{e(o["zt"])}</span><span class="n">{e(o["nos"])}</span></div>'
               f'<div class="tm">{e(o["kom"])}{" · " + e(o["vieta"]) if o["vieta"] else ""}</div>{o["rinda"]}'
               f'<div class="ft"><span>{o["speles"]} GP left · {o["brivas"]} open{_fan_adds_kart(o)}</span>'
