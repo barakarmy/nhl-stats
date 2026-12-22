@@ -1,4 +1,4 @@
-# NHL stats – lapas/xg_lapa.py: lapa xG.
+# NHL stats – lapas/statistika/xg_lapa.py: lapa xG.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -136,10 +136,10 @@ def lapa_xg():
                          tip_f=lambda k: "Realizācija % + atvairīto metienu %. Virs ~102 – rezultāti labāki par spēli, visticamāk kritīsies")]
     if sastavs == "Vairākums":                 # speciālās situācijas: xG % un PDO nav jēgpilni – tikai uzbrukums vairākumā
         kartes = [kartes[1], kartes[3], kartes[4]]
-        kartes[0] = (kartes[0][0].replace("Bīstamākais uzbrukums", "Bīstamākais vairākums"), kartes[0][1])
+        kartes[0] = (kartes[0][0].replace("Most dangerous attack", "Most dangerous power play"), kartes[0][1])
     elif sastavs == "Mazākums":                # tikai aizsardzība mazākumā
         kartes = [kartes[2]]
-        kartes[0] = (kartes[0][0].replace("Labākā aizsardzība", "Labākais mazākums"), kartes[0][1])
+        kartes[0] = (kartes[0][0].replace("Best defense", "Best penalty kill"), kartes[0][1])
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
 
@@ -235,5 +235,3 @@ def lapa_xg():
                       "GSAx/sp": "GSAx per game", "Atvairīti %": "Actual save % (shots on goal)",
                       "Bīstami pret": f"Metieni pret vārtsargu ar xG ≥ {XG_BISTAMS:.2f}"})
     st.caption("Order: GSAx (the goalie who saved the most above expectation on top).")
-
-
