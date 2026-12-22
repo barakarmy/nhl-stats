@@ -147,6 +147,55 @@ def fan_iest():
     return st.session_state.setdefault("fan_iest", {})
 
 
+# ---------------------------------------------------------------- (v1.1.162) saglabāto iestatījumu pārbaude nolasot
+_FAN_IE_TEKSTI = {"avots", "pts_avots", "pret_nos", "pret_ned", "nos_l", "tips_l", "manual_ts", "lnos", "knos", "orig_l", "orig_k", "krasa", "uid", "fp_per"}
+
+
+def _fan_ie_vert(k, v):
+    """(derīga?, vērtība) vienam laukam. Zināmos laukos drīkst būt tikai paredzētais tips; nederīgus saraksta / vārdnīcas elementus izlaiž."""
+    sk = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e9 and x == x                       # noqa: E731
+    if v is None:
+        return True, v
+    if k in _FAN_IE_TEKSTI:
+        return isinstance(v, str), v
+    if k == "liga":
+        if not isinstance(v, dict) or not isinstance(v.get("id"), (str, int, type(None))) or isinstance(v.get("id"), bool):
+            return False, None
+        return True, v if v.get("komanda") is None or (isinstance(v["komanda"], (str, int)) and not isinstance(v["komanda"], bool)) else {**v, "komanda": None}
+    if k in ("manual", "pret"):
+        return isinstance(v, list), [x for x in v if (isinstance(x, int) and not isinstance(x, bool)) or (isinstance(x, str) and x.isdigit())] if isinstance(v, list) else None
+    if k in ("kat", "kat_p"):
+        return isinstance(v, list), [x for x in v if isinstance(x, str)] if isinstance(v, list) else None
+    if k in ("vietas", "pts", "gpts"):
+        return isinstance(v, dict), {a: b for a, b in v.items() if sk(b) and (k != "vietas" or b >= 0)} if isinstance(v, dict) else None
+    if k == "pret_rez":
+        return isinstance(v, list) and len(v) == 2 and all(x is None or sk(x) for x in v), v
+    if k in ("adds_ned", "gs_min"):
+        return sk(v), max(0, min(50 if k == "adds_ned" else 20, int(v))) if sk(v) else None
+    return True, v
+
+
+def fan_iest_tirs(d):
+    """(v1.1.162) Izmet laukus ar nederīgu tipu, pārējos atstāj tieši tādus pašus – citādi viena bojāta vērtība pārlūkā vai kontā apturētu visas
+    Fantasy lapas, un lietotājs pats to nevarētu salabot."""
+    if not isinstance(d, dict):
+        return {}
+    out = {}
+    for k, v in d.items():
+        if k == "ligas":
+            if isinstance(v, list):
+                out[k] = [fan_iest_tirs({a: b for a, b in x.items() if a not in ("ligas", "akt")}) for x in v if isinstance(x, dict)]
+        elif k == "akt":
+            out[k] = v if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
+        else:
+            der, v_ = _fan_ie_vert(k, v)
+            if der:
+                out[k] = v_
+    if isinstance(out.get("ligas"), list) and out.get("akt", 0) >= max(1, len(out["ligas"])):
+        out["akt"] = 0
+    return out
+
+
 # ---------------------------------------------------------------- (v1.1.112) iestatījumi kontā: privāts GitHub Gist
 # Secrets: GIST_TOKEN (GitHub tokens tikai ar "gist" tiesībām), neobligāti GIST_ID. Bez GIST_ID gist tiek atrasts pēc apraksta vai izveidots.
 # Glabā pēc plāna ({"admin": {...}, "pro": {...}}) – visi ar vienu paroli redz vienu sastāvu (testēšanai; ar īstiem kontiem – pēc lietotāja).
@@ -245,9 +294,9 @@ def fan_gist_lasit():
     if not prof:
         return None, False
     try:
-        d = _fan_gist_viss().get(prof)
+        d = fan_iest_tirs(_fan_gist_viss().get(prof))
         _fan_gist_sinhr()
-        return (d if isinstance(d, dict) and d else None), True
+        return d or None, True
     except Exception as ex:                                   # noqa: BLE001
         st.session_state["_fan_gist_kl"] = f"Could not load saved settings ({type(ex).__name__})"
         return None, False
@@ -261,8 +310,8 @@ def fan_gist_rakstit(iest):
     try:
         gid = _fan_gist_id(izveidot=True)
         viss = _fan_gist_viss()
-        vinu, baze = viss.get(prof), st.session_state.get("_fan_gist_baze")
-        if isinstance(vinu, dict) and vinu and isinstance(baze, dict) and vinu != baze and vinu != _fan_kopija(iest):
+        vinu, baze = fan_iest_tirs(viss.get(prof)), st.session_state.get("_fan_gist_baze")
+        if vinu and isinstance(baze, dict) and vinu != baze and vinu != _fan_kopija(iest):
             jauns = _fan_apvienot(baze, _fan_kopija(iest), vinu)
             iest.clear()
             iest.update(jauns)
@@ -328,6 +377,9 @@ def fan_sinh_zime():
     return f'<span class="fn-sz s" title="Same team and settings on all your devices">☁ Synced{" · " + e(lk) if lk else ""}</span>'
 
 
+_FAN_KR_VIETAS = {}            # (v1.1.162) šīs izpildes vietas pārlūka atmiņas komponentiem (sk. fan_galva)
+
+
 def fan_kratuve_sinh():
     """Katras Fantasy lapas sākumā: pirmajā reizē sesijā nolasa iestatījumus no pārlūka; ja tie mainīti – ieraksta.
     (v1.1.112) Pro / admin ar GIST_TOKEN: vispirms no konta (gist); ja tur vēl nekā nav – no pārlūka, un tie tiek pārnesti uz kontu."""
@@ -366,14 +418,14 @@ def fan_kratuve_sinh():
                 st.session_state["_fan_gist_ok"] = True
     if not st.session_state.get("_fan_kr_ok"):
         try:
-            with st.container(key="fan_kr_l"):
+            with _FAN_KR_VIETAS.get("l") or st.container(key="fan_kr_l"):
                 v = _fan_kr_komponents()(lasit=True, key="fan_kr_lasit", default=None)
         except Exception:
             v = ""
         if v is not None:                                # None – pārlūks vēl nav atbildējis (tad ar noklusējumu; pēc atbildes – pārlāde)
             st.session_state["_fan_kr_ok"] = True
             try:
-                d = json.loads(v) if v else {}
+                d = fan_iest_tirs(json.loads(v)) if v else {}
                 if isinstance(d, dict):
                     d.update({k: v_ for k, v_ in fan_iest().items() if k not in d})
                     st.session_state["fan_iest"] = d
@@ -397,7 +449,7 @@ def _fan_kr_rakstit_tagad():
         if st.session_state.get("_fan_gist_ok") and st.session_state.pop("_fan_gist_rakstit", False):
             fan_gist_rakstit(fan_iest())
         try:
-            with st.container(key="fan_kr_r"):
+            with _FAN_KR_VIETAS.get("r") or st.container(key="fan_kr_r"):
                 _fan_kr_komponents()(rakstit=json.dumps(fan_iest(), separators=(",", ":")), key="fan_kr_rakstit", default=None)
         except Exception:
             pass
@@ -1011,7 +1063,7 @@ FAN_ADV_KOL = ("gp", "g", "a", "pts", "ppp", "sog", "hit", "blk", "shp", "pm", "
                "iscf60", "ihdcf60", "g_ixg", "toi5_gp", "cf60", "ca60", "xgf60", "xga60", "scf60", "sca60", "hdcf60", "hdca60", "cf_pct", "xgf_pct", "pdo")
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_adv(versija):
     df = da.ielasit_tabulu("fantasy_advanced")
     if df is None or df.empty:
@@ -1038,7 +1090,7 @@ FAN_SAK_SPELES = 5           # kamēr komandai ir mazāk spēļu, spēlētāja "
 def fan_starpsezona():
     """(v1.1.161) Pagājušās sezonas dati vēl ir pēdējie: jaunās sezonas pirmā spēle nav aizvadīta."""
     try:
-        return bool(SEZONA) and da.gaidama_sezona(KAL) > int(SEZONA)
+        return bool(SEZONA) and _fan_vienreiz("gaid_sez", lambda: da.gaidama_sezona(KAL)) > int(SEZONA)
     except Exception:
         return False
 
@@ -1103,7 +1155,7 @@ def fan_vg_pietiek(g, n):
     return (g["gs"] >= fan_slieksnis(n)) | (agri & (g["gs0"] >= 20))
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_pozicijas(versija):
     """(v1.1.160) {NHL id: (galvenā pozīcija, visas pozīcijas, kurās ESPN ļauj likt …)} no fantasy_espn.csv (kolonnas poz un elig)."""
     es, der, out = _fan_espn(versija), ("C", "LW", "RW", "D", "G"), {}
@@ -1118,11 +1170,11 @@ def _fan_pozicijas(versija):
 
 def fan_elig(pid, poz):
     """(v1.1.160) Vietas, kurās spēlētāju var likt: ESPN pozīcijas (arī vairākas, piem. C un LW), citādi – pēc dotās pozīcijas."""
-    v = _fan_pozicijas(VERSIJA).get(int(pid))
+    v = _fan_vienreiz("pozicijas", lambda: _fan_pozicijas(VERSIJA)).get(int(pid))
     return set().union(*(fan_elig_no_poz(x) for x in v)) if v else fan_elig_no_poz(poz)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_espn(versija):
     df = da.ielasit_tabulu("fantasy_espn")
     if df is None or df.empty:
@@ -1174,7 +1226,7 @@ def fan_t(s):
     return s
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_sezonas_speles(versija):
     """(v1.1.160) Cik spēļu šosezon vidēji (mediāna) aizvadījusi komanda."""
     a = _fan_kom_aizvaditas(versija)
@@ -1187,7 +1239,7 @@ def fan_slieksnis(n):
     return int(min(n, max(1, _fan_sezonas_speles(VERSIJA) // 2)))
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_kat_baze(versija):
     """Vidējie rādītāji uz spēli (laukuma spēlētāji: 300 labākie ar 20+ GP) un uz startu (vārtsargi ar 10+ startiem)."""
     out = {}
@@ -1302,7 +1354,7 @@ def _fan_iepr_mape():
         return None
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_iepr_sezona(mape, laiks):
     """(v1.1.160) (laukuma spēlētāji, vārtsargi) pagājušajā regulārajā sezonā: summas pa kategorijām un gp; vārtsargiem – startu summas un gs."""
     from pathlib import Path
@@ -1348,7 +1400,7 @@ def fan_iepr_sezona():
         return pd.DataFrame(), pd.DataFrame()
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=8)
 def _fan_likmes(versija, per="mix"):
     """Laukuma spēlētāju sagaidāmie rādītāji vienā spēlē: tabula {NHL id: g, a, pts, …, atoi}. per: "mix" (ieteicamais), "s" – sezona,
     "l30" / "l14" – tikai šis periods (ja tajā < 3 spēles vai sezonā maz spēļu – kopā ar sezonu)."""
@@ -1500,7 +1552,7 @@ def _fan_kal_rs():
     return KAL[KAL["speles_tips"].astype(str).isin([da.TIPS_RS, "2", "2.0"])]
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=60)
 def _fan_spelu_saraksts(versija, no, lidz):
     """Regulārās sezonas spēles [no; lidz] pēc NHL datuma: aizvadītās (speles.csv) + nākamās (nhl_kalendars.csv). [(datums, mājas, viesi)].
     (v1.1.161) Bez izslēgšanas spēlēm – fantasy līgas beidzas līdz ar regulāro sezonu."""
@@ -1561,7 +1613,7 @@ def _fan_nedela(sod, no, lidz, nobide, logs):
             "b2b": {(k, d) for k, dd in visas.items() for d in dd if d - datetime.timedelta(days=1) in dd}}
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_kom_stiprums(versija):
     """Komanda → (vārti par spēli, ielaistie par spēli, vieta pēc ielaistajiem 1 = ielaiž visvairāk, vieta pēc gūtajiem 1 = gūst vismazāk)."""
     raw = RAW_VISS if "RAW_VISS" in globals() else RAW
@@ -1596,7 +1648,7 @@ def _fan_kom_stiprums(versija):
 
 def fan_pretinieka_klase(pret, vartsargam=False):
     """Zaļš – viegls pretinieks (ielaiž daudz; vārtsargam – gūst maz), sarkans – grūts; vidējie – bez krāsas."""
-    s_ = _fan_kom_stiprums(VERSIJA).get(pret)
+    s_ = _fan_vienreiz("kom_stipr", lambda: _fan_kom_stiprums(_statistikas_v())).get(pret)
     if not s_:
         return ""
     r = s_[3] if vartsargam else s_[2]
@@ -1629,8 +1681,13 @@ def _fan_jaunaka_komanda(kom, bijusas, ped, espn_kom, espn_dat):
     return espn_kom if der else kom
 
 
-@st.cache_data(show_spinner=False, ttl=900)
-def _fan_vartsargi_bazi(versija):
+def _fan_vartsargi_bazi(versija=None):
+    """(v1.1.162) Pārrēķina tikai, kad mainās spēles, ESPN saraksts vai kalendārs – paziņotie sākuma vārtsargi (ieraksts ik pusstundu) to neietekmē."""
+    return _fan_vartsargi_bazi_kess((_statistikas_v(), _faila_v("fantasy_espn"), _kalendara_v()))
+
+
+@st.cache_data(show_spinner=False, ttl=900, max_entries=2)
+def _fan_vartsargi_bazi_kess(versija):
     """Vārtsargi šosezon: starti, SV %, GAA, komanda, startu daļa komandas pēdējās 10 spēlēs, ESPN rostered %, trauma.
     w, so, svn, gan, otl – tikai no startiem (uz startu rēķina fantasy punktus); w_vis – visas uzvaras; l_* – sagaidāmais vienā startā
     (v1.1.160: pievilkts līgas vidējam, FAN_VARTS_K)."""
@@ -1639,13 +1696,13 @@ def _fan_vartsargi_bazi(versija):
         return pd.DataFrame()
     vg = _fan_vartsargu_tabula(vg)
     ped10 = {k: list(g["game_id"].drop_duplicates())[-10:] for k, g in vg.groupby("team")}
-    es = _fan_espn(versija)
+    es = _fan_espn(VERSIJA)
     esg = es[es["poz"] == "G"].set_index("playerId") if not es.empty else pd.DataFrame()
     kol = {"w": "w_", "so": "so_", "sv": "sv_", "ga": "ga_", "otl": "o_"}
     starti = vg[vg["st_"]]
     iepr = fan_iepr_sezona()[1]
     vid = {k: float(starti[c].mean()) if len(starti) else 0.0 for k, c in kol.items()}
-    w_, aizv, starp = _fan_sak_svars(versija), _fan_kom_aizvaditas(versija), fan_starpsezona()
+    w_, aizv, starp = _fan_sak_svars(VERSIJA), _fan_kom_aizvaditas(VERSIJA), fan_starpsezona()
     if w_ < 1 and not iepr.empty and iepr["gs"].sum() > 0:                  # (v1.1.161) sezonas sākumā līgas vidējais – galvenokārt no pagājušās sezonas
         vid = {k: w_ * v + (1 - w_) * float(iepr[k].sum() / iepr["gs"].sum()) for k, v in vid.items()}
     rows = []
@@ -1689,7 +1746,7 @@ def _fan_vartsargi_bazi(versija):
     return pd.DataFrame(rows)
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=2)
 def _fan_sakuma_vartsargi(versija):
     """(datums ET, komanda) → (vārtsargs, statuss) no Daily Faceoff (vartsargi_sakuma.csv)."""
     s = da.ielasit_tabulu("vartsargi_sakuma")
@@ -1711,7 +1768,7 @@ def fan_vards_norm(v):
     return "".join(c for c in unicodedata.normalize("NFKD", str(v)) if not unicodedata.combining(c)).lower().replace("-", " ").strip()
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=2)
 def _fan_vartsargu_vardi(versija):
     g = _fan_vartsargi_bazi(versija)
     return {fan_vards_norm(n): n for n in g["name"]} if not g.empty else {}
@@ -1724,7 +1781,7 @@ def _fan_vartsargu_vardi(versija):
 FAN_ST_PIET, FAN_ST_PED, FAN_ST_B2B, FAN_ST_CITS = 4.0, 0.6, 0.05, 0.25
 
 
-@st.cache_data(show_spinner=False, ttl=300)
+@st.cache_data(show_spinner=False, ttl=300, max_entries=20)
 def _fan_startu_plans(versija, sodien, lidz):
     """(v1.1.160) {(komanda, diena): {vārtsarga NHL id: varbūtība sākt}} visām spēlēm līdz dienai lidz (paziņotie sākuma vārtsargi ieskaitīti)."""
     vg = da.ielasit_tabulu("vartsargi")
@@ -1891,7 +1948,7 @@ def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
     return f'<span class="fn-dots">{h}</span>'
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=2)
 def _fan_modela_varti(versija):
     """(v1.1.118) Prognožu modeļa sagaidāmie vārti (no sezonas datiem prognozes_arhivs.csv): (ET datums, komanda) → (savējie, pretinieka)."""
     p = da.ielasit_tabulu("prognozes_arhivs")
@@ -1910,7 +1967,7 @@ def _fan_modela_varti(versija):
     return out
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=4)
 def _fan_toi_pedejas(versija, n=5):
     """(v1.1.119) No katras spēles datiem (speletaji.csv): playerId → (vidējais TOI pēdējās n spēlēs, sezonā, spēļu skaits)."""
     sp = da.ielasit_tabulu("speletaji")
@@ -1928,7 +1985,7 @@ def fan_op_papildu(kom, d, ned):
     """(v1.1.118) Pretinieka čipam: (klases, virsraksta teksts, B2B zīme). B2B – komandai spēle arī iepriekšējā dienā;
     modelis – sagaidāmie vārti šai komandai (ja prognoze jau ir), ≥ 3.4 – "hx" (augsts)."""
     b2b = (kom, d) in ned["b2b"]
-    mv = _fan_modela_varti(VERSIJA).get((d, kom))
+    mv = _fan_vienreiz("modela_varti", lambda: _fan_modela_varti(VERSIJA)).get((d, kom))
     kl = (" b2b" if b2b else "") + (" hx" if mv and mv[0] >= 3.4 else "")
     t = (" · back-to-back (played yesterday)" if b2b else "") + (f" · model: {mv[0]:.1f} expected goals for {kom}" if mv else "")
     return kl, t, ('<sup>B2B</sup>' if b2b else "")
@@ -1959,7 +2016,7 @@ def fan_pretinieki_html(kom, ned=None, vartsargam=False, tikai_atlikusas=True, v
             pret, majas = kd[d]
             kl, t, sup = fan_op_papildu(kom, d, ned)
             if vartsarga_vards:                                       # (v1.1.121) vārtsargam: apstiprināts starts – ✓ čipā
-                info = _fan_sakuma_vartsargi(VERSIJA).get((d, kom))
+                info = _fan_vienreiz("sakuma_vg", lambda: _fan_sakuma_vartsargi(VERSIJA)).get((d, kom))
                 if info and info[1].lower().startswith("confirm"):
                     if info[0] == vartsarga_vards:
                         kl, t, sup = kl + " apst", t + " · ✓ confirmed starter", " ✓" + sup
@@ -2034,14 +2091,12 @@ def fan_liga_mazs(teksts):
                          label_visibility="collapsed", width=300)
 
 
-# (v1.1.159) tumšajā motīvā – NHL logo tumšam fonam (citādi, piem., TBL un TOR gandrīz nav redzami)
-FAN_LOGO_CSS = "<style>" + "".join(
-    f'html:not(.gaiss) img[src$="/{k_}_light.svg"]{{content:url("https://assets.nhle.com/logos/nhl/svg/{k_}_dark.svg")}}' for k_ in da.KOMANDAS) + "</style>"
-
-
 def fan_galva(virsraksts, apraksts, ligas=True, iestatisana=False):
-    st.markdown(FAN_CSS + FAN_LOGO_CSS, unsafe_allow_html=True)
+    st.markdown(FAN_CSS, unsafe_allow_html=True)
     st.session_state["_fan_izpilde"] = st.session_state.get("_fan_izpilde", 0) + 1
+    # (v1.1.162) komponentiem vienmēr ir sava vieta (arī tukša): agrāk tie parādījās un pazuda, viss zem tiem pabīdījās par vienu elementu, un
+    # pārlūks lapu zīmēja no jauna – pirmajās izmaiņās aizvērās atvērtais filtru / Scoring logs
+    _FAN_KR_VIETAS.update(l=st.container(key="fan_kr_l"), r=st.container(key="fan_kr_r"))
     fan_kratuve_sinh()
     fan_lg_no_adreses()                                         # (v1.1.142) ?lg=<n> – saite uz konkrētu līgu
     fan_ligas_sakartot(iestatisana)                             # (v1.1.154) vienmēr izvēlēta kāda pabeigta līga
@@ -2089,34 +2144,54 @@ def fan_svaigums():
 
 # ---------------------------------------------------------------- spēlētāja kartīte (dialogs)
 def _fan_karte_aizvert():
-    for k in ("p", "g"):
-        try:
-            del st.query_params[k]
-        except Exception:
-            pass
+    try:
+        adrese_nonemt("p", "g", "kl")                          # visus vienā reizē – pārlūka vēsturē viens ieraksts
+    except Exception:
+        pass
+
+
+class _fan_kartes_vide:
+    """(v1.1.162) Kartīte ar līgas `kl` (numurs sarakstā) punktiem un sastāvu – Overview, kur redzamas visas līgas; citādi aktīvā līga."""
+    def __init__(self, kl):
+        L, akt = fan_ligas()
+        self.kl = int(kl) if kl.isdigit() and int(kl) < len(L) and int(kl) != akt else None
+        self.c = fan_ar_ligu(L[self.kl]) if self.kl is not None else None
+
+    def __enter__(self):
+        if self.c is not None:
+            self.c.__enter__()["akt"] = self.kl
+
+    def __exit__(self, *a):
+        return self.c.__exit__(*a) if self.c is not None else False
 
 
 @st.dialog(" ", width="large", on_dismiss=_fan_karte_aizvert)
-def _fan_karte_dialogs(pid):
-    fan_speletaja_karte(pid)
+def _fan_karte_dialogs(pid, kl=""):
+    with _fan_kartes_vide(kl):
+        fan_speletaja_karte(pid)
 
 
 @st.dialog(" ", width="large", on_dismiss=_fan_karte_aizvert)
-def _fan_vartsarga_dialogs(pid):
-    fan_vartsarga_karte(pid)
+def _fan_vartsarga_dialogs(pid, kl=""):
+    with _fan_kartes_vide(kl):
+        fan_vartsarga_karte(pid)
 
 
 def fan_karte_no_adreses():
-    """Ja adresē ir ?p=<id> – atver Fantasy spēlētāja kartīti, ?g=<id> – vārtsarga kartīti (dialogs). Jāizsauc katras Fantasy lapas sākumā."""
+    """Ja adresē ir ?p=<id> – atver Fantasy spēlētāja kartīti, ?g=<id> – vārtsarga kartīti (dialogs). Jāizsauc katras Fantasy lapas sākumā.
+    (v1.1.162) ?p= ar vārtsarga id arī atver vārtsarga kartīti (agrāk "Player not found"); ?kl=<n> – ar šīs līgas punktiem."""
     p = str(st.query_params.get("p") or "")
     g = str(st.query_params.get("g") or "")
+    kl = str(st.query_params.get("kl") or "")
+    if p.isdigit() and "G" in (_fan_vienreiz("pozicijas", lambda: _fan_pozicijas(VERSIJA)).get(int(p)) or ()):
+        p, g = "", p
     if p.isdigit():
-        _fan_karte_dialogs(int(p))
+        _fan_karte_dialogs(int(p), kl)
     elif g.isdigit():
-        _fan_vartsarga_dialogs(int(g))
+        _fan_vartsarga_dialogs(int(g), kl)
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=200)
 def _fan_vartsarga_starti(versija, pid):
     """Vārtsarga pēdējās spēles: datums, pretinieks, sākumā (jā/nē), metieni, glābti, ielaisti, rezultāts."""
     vg = da.ielasit_tabulu("vartsargi")
@@ -2190,6 +2265,8 @@ def fan_vartsarga_karte(pid):
                     '<div class="fn-tw"><table class="fn-tb fn-kt"><thead><tr><th>Date</th><th class="l">Opp</th><th class="c"></th><th>Shots</th>'
                     '<th>Saves</th><th>GA</th><th>SV %</th><th class="c">Result</th></tr></thead>'
                     f'<tbody>{rr}</tbody></table></div>', unsafe_allow_html=True)
+    if STATS_IR and PROFILS_SP is not None and int(r.get("gp") or 0) > 0:      # (v1.1.162) kā laukuma spēlētāja kartītē
+        st.page_link(PROFILS_SP, label="Full stats card", icon=":material/open_in_new:", query_params={"id": int(pid)})
 
 
 def _fan_trends(jauns, vecs):
@@ -2209,7 +2286,7 @@ def _fan_kartes_liga(pid):
         L, i = fan_ligas()
         if not L or fan_liga_tuksa(L[i]):
             return ""
-        nos = _html.escape(fan_ligas_nos(L[i])[0])
+        nos = _html.escape(str(L[i].get("lnos") or _fan_lsw_orig(i)[0]))
         if pid in fan_mani_ids():
             t, k = "on your team", "g"
         else:
@@ -2333,7 +2410,7 @@ FAN_CSS = """<style>
 .fn-wd.vg { background: rgba(52,211,153,.11); border-color: rgba(52,211,153,.45); } .fn-wd.sd { outline: 2px solid var(--d-c); outline-offset: -1px; } .fn-wd.pg { opacity: .5; }
 .fn-wd b { display: block; font-size: 12px; color: var(--d-d); font-weight: 700; } .fn-wd > span { display: block; font: 800 21px 'Inter', sans-serif; color: var(--d-t); margin: 2px 0; }
 .fn-wd > span.fn-op { font-size: 13px; display: inline-block; margin: 5px 0 3px; } .fn-wd small { display: block; font-size: 11px; color: var(--d-d); }
-.fn-wd.vg small { color: #34d399; font-weight: 700; } html.gaiss .fn-wd.vg small { color: #059669; }
+.fn-wd.vg small { color: var(--d-zals); font-weight: 700; } html.gaiss .fn-wd.vg small { color: #059669; }
 .fn-rw { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--d-b); }
 .fn-rw:first-child { border-top: 0; }
 .fn-pc { display: flex; gap: 10px; align-items: center; min-width: 0; }
@@ -2343,15 +2420,18 @@ FAN_CSS = """<style>
 .fn-nm { min-width: 0; } .fn-nm b { display: block; font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-nm small { display: block; color: var(--d-d); font-size: 12px; white-space: nowrap; }
 .fn-a, .fn-a:visited { color: inherit !important; text-decoration: none !important; } .fn-a:hover { color: var(--d-c) !important; text-decoration: underline !important; }
+:is([role="dialog"], [data-testid="stMain"]) a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { color: var(--d-c) !important; }      /* (v1.1.162) "Full stats card" ikona tumšajā motīvā nebija redzama */
+/* (v1.1.162) kartīti atver visa spēlētāja šūna, ne tikai vārds (skripts: navKlik) */
+.fn-pc:has(a.fn-a), .fn-tb td.c0:has(a.fn-a) { cursor: pointer; } :is(.fn-pc, .fn-tb td.c0):hover a.fn-a { color: var(--d-c) !important; }
 .fn-vl { text-align: right; font: 800 16px 'Inter', sans-serif; color: var(--d-t); white-space: nowrap; } .fn-vl small { display: block; font-size: 11px; font-weight: 600; color: var(--d-d); }
 .fn-pl { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 7px; white-space: nowrap; background: rgba(148,163,184,.15); color: var(--d-d); vertical-align: 1px; }
-.fn-pl.z { background: rgba(52,211,153,.15); color: #34d399; } .fn-pl.s { background: rgba(248,113,113,.15); color: #f87171; }
+.fn-pl.z { background: rgba(52,211,153,.15); color: var(--d-zals); } .fn-pl.s { background: rgba(248,113,113,.15); color: var(--d-sark); }
 .fn-pl.o { background: rgba(251,146,60,.15); color: #fb923c; } .fn-pl.cy { background: rgba(34,211,238,.14); color: var(--d-c); }
 html.gaiss .fn-pl.z { color: #059669; } html.gaiss .fn-pl.s { color: #dc2626; } html.gaiss .fn-pl.o { color: #c2410c; }
 .fn-dots { display: inline-flex; gap: 3px; } .fn-dots i { width: 9px; height: 9px; border-radius: 3px; background: rgba(148,163,184,.2); }
 .fn-dots i.on { background: var(--d-c); } .fn-dots i.on.vg { background: #34d399; } .fn-dots i.pg { opacity: .35; }
 .fn-op { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin: 1px 3px 1px 0; background: rgba(148,163,184,.13); color: var(--d-t); white-space: nowrap; }
-.fn-op.z { background: rgba(52,211,153,.17); color: #34d399; } .fn-op.s { background: rgba(248,113,113,.15); color: #f87171; }
+.fn-op.z { background: rgba(52,211,153,.17); color: var(--d-zals); } .fn-op.s { background: rgba(248,113,113,.15); color: var(--d-sark); }
 .fn-op.vg { box-shadow: inset 0 -2px 0 #34d399; }
 .fn-op.apst { box-shadow: inset 0 0 0 1.5px var(--d-zals); }
 .fn-op sup { font-size: 8px; font-weight: 800; margin-left: 2px; color: #fbbf24; letter-spacing: .02em; vertical-align: 4px; }   /* (v1.1.118) B2B */
@@ -2447,7 +2527,7 @@ html:not(.gaiss) [data-testid="stMultiSelectDropdown"] > div > div:first-child:n
 .fn-blv { font-size: 16px; font-weight: 800; color: var(--d-t); }
 .fn-ro { display: inline-block; min-width: 44px; font-size: 11.5px; font-weight: 800; padding: 3px 5px; border-radius: 7px; text-align: center; }
 .fn-ro.st { background: rgba(34,211,238,.18); color: var(--d-c); } .fn-ro.bn { background: rgba(251,146,60,.2); color: #fb923c; }
-.fn-ro.out { background: rgba(248,113,113,.14); color: #f87171; text-decoration: line-through; } .fn-ro.ns { background: rgba(148,163,184,.13); color: var(--d-d); }
+.fn-ro.out { background: rgba(248,113,113,.14); color: var(--d-sark); text-decoration: line-through; } .fn-ro.ns { background: rgba(148,163,184,.13); color: var(--d-d); }
 .fn-ro.pg { background: transparent; color: var(--d-d); opacity: .5; } .fn-ro.vg { box-shadow: inset 0 -2px 0 #34d399; }
 html.gaiss .fn-ro.bn { color: #c2410c; } html.gaiss .fn-ro.out { color: #dc2626; }
 .fn-tb tr.fn-br td { background: color-mix(in srgb, #fbbf24 6%, var(--d-galva)); }      /* necaurspīdīgs – pielīpošā šūna aizsedz ritināto */
@@ -2510,7 +2590,7 @@ a.nav-a.fn-sgo-a:hover { background: color-mix(in srgb, var(--d-zals) 14%, trans
 .fn-mc-sb .tm.r { text-align: right; }
 .fn-mc-sb .sc { text-align: center; } .fn-mc-sb .sc div { font: 800 32px 'Plus Jakarta Sans', 'Inter', sans-serif; letter-spacing: -.02em; color: var(--d-t); white-space: nowrap; }
 .fn-mc-sb .sc i { font-style: normal; font-size: 16px; color: var(--d-d); font-weight: 600; } .fn-mc-sb .sc small { font-size: 12px; color: var(--d-d); }
-.fn-mc .g { color: var(--d-zals) !important; } .fn-mc .r { color: #f87171; } html.gaiss .fn-mc .r { color: #dc2626; }
+.fn-mc .g { color: var(--d-zals) !important; } .fn-mc .r { color: var(--d-sark); } html.gaiss .fn-mc .r { color: #dc2626; }
 .fn-mc-bar { height: 9px; border-radius: 6px; background: rgba(248,113,113,.75); overflow: hidden; margin: 12px 0 6px; }
 .fn-mc-bar i { display: block; height: 100%; background: var(--d-zals); }
 .fn-mc-z { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--d-d); }
@@ -2523,7 +2603,7 @@ html.gaiss .fn-mc-p.y { color: #b45309; }
 .fn-mc-t2 th { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); text-align: center; padding: 4px 6px 8px; font-weight: 800; }
 .fn-mc-t2 td { text-align: center; padding: 7px 6px; border-top: 1px solid var(--d-b); color: var(--d-t); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fn-mc-t2 .l { text-align: left; } .fn-mc-t2 td.l b { color: var(--d-t); } .fn-mc-t2 tr.vd td { color: var(--d-d); font-size: 12.5px; }
-.fn-mc-t2 tr.vd td.g, .fn-mc-t2 tr.vd td.r { font-weight: 700; } .fn-mc-t2 tr.vd td.r { color: #f87171; } html.gaiss .fn-mc-t2 tr.vd td.r { color: #dc2626; } .fn-mc-t2 td.pg { opacity: .45; } .fn-mc-t2 td.tt { font-weight: 800; }
+.fn-mc-t2 tr.vd td.g, .fn-mc-t2 tr.vd td.r { font-weight: 700; } .fn-mc-t2 tr.vd td.r { color: var(--d-sark); } html.gaiss .fn-mc-t2 tr.vd td.r { color: #dc2626; } .fn-mc-t2 td.pg { opacity: .45; } .fn-mc-t2 td.tt { font-weight: 800; }
 .fn-mc-t2 td.sd { box-shadow: inset 0 0 0 2px var(--d-c); border-radius: 6px; }
 .fn-mc-o { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: rgba(52,211,153,.15); color: var(--d-zals); margin-left: 3px; }
 .fn-mc-tip { margin-top: 12px; font-size: 12.5px; line-height: 1.5; padding: 9px 12px; border-radius: 12px; color: var(--d-t);
@@ -2711,23 +2791,23 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .fn-iest-st .fn-iest-vecs { margin: 0 0 8px; }
 .fn-mc.fn-mc1 .fn-mc-sc { margin-top: 14px; border-top: 1px solid var(--d-b); padding-top: 4px; }
 .fn-mc-t2 th.l { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; }
-.fn-try-v { font-weight: 800; font-size: 15px; margin-bottom: 2px; } .fn-try-v span { font-size: 11px; color: #22d3ee; background: rgba(34,211,238,.12); padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
+.fn-try-v { font-weight: 800; font-size: 15px; margin-bottom: 2px; } .fn-try-v span { font-size: 11px; color: var(--d-c); background: rgba(34,211,238,.12); padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
 .fn-sl { display: inline-block; font: 800 10px Inter, sans-serif; padding: 2px 6px; border-radius: 5px; background: var(--d-flise); color: var(--d-d); letter-spacing: .03em; }
-.fn-sl.bn { background: rgba(148,163,184,.14); } .fn-sl.ir { background: rgba(248,113,113,.10); color: #f87171; }
-.fn-sl.w { background: rgba(248,113,113,.2); color: #f87171; } .fn-sl.t { background: rgba(34,211,238,.14); color: #22d3ee; }
+.fn-sl.bn { background: rgba(148,163,184,.14); } .fn-sl.ir { background: rgba(248,113,113,.10); color: var(--d-sark); }
+.fn-sl.w { background: rgba(248,113,113,.2); color: var(--d-sark); } .fn-sl.t { background: rgba(34,211,238,.14); color: var(--d-c); }
 .fn-tb tr.fn-hl td { background: rgba(248,113,113,.07) !important; } html.gaiss .fn-tb tr.fn-hl td { background: rgba(220,38,38,.06) !important; }
 .fn-tb tr.fn-tr-t td { background: rgba(34,211,238,.06) !important; }
 .fn-tb td.sd { background: rgba(34,211,238,.06); } .fn-tb th.sd { background: linear-gradient(rgba(34,211,238,.08), rgba(34,211,238,.08)), var(--d-galva) !important; }
 .fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
 .fn-bm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b); margin-bottom: 8px; }
-.fn-bm .v { font: 800 17px Inter, sans-serif; color: #34d399; min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
+.fn-bm .v { font: 800 17px Inter, sans-serif; color: var(--d-zals); min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
 .fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { display: block; margin-top: 3px; color: var(--d-d); font-size: 12px; line-height: 1.4; } .fn-bm .tx b { line-height: 1.35; }
 .fn-bm a.fn-try { flex: none; }
 /* (v1.1.156) Best moves: uzvaras iespēja, kategoriju čipi, atlikušie papildinājumi, waivers; tabulā – forma, periods, vārtsarga statuss */
 .fn-bm .v i { display: block; font: 700 10px Inter, sans-serif; color: var(--d-d); font-style: normal; margin-top: 2px; white-space: nowrap; }
 .fn-kc { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-.fn-kc i { font: 800 11px Inter, sans-serif; font-style: normal; padding: 3px 7px; border-radius: 6px; background: rgba(52,211,153,.13); color: #34d399; }
-.fn-kc i.m { background: rgba(248,113,113,.13); color: #f87171; }
+.fn-kc i { font: 800 11px Inter, sans-serif; font-style: normal; padding: 3px 7px; border-radius: 6px; background: rgba(52,211,153,.13); color: var(--d-zals); }
+.fn-kc i.m { background: rgba(248,113,113,.13); color: var(--d-sark); }
 html.gaiss .fn-kc i { color: #047857; } html.gaiss .fn-kc i.m { color: #b91c1c; }
 .fn-wv { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .05em; padding: 3px 6px; border-radius: 5px; background: rgba(251,191,36,.16); color: #fbbf24; vertical-align: 2px; white-space: nowrap; }
 html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
@@ -2736,16 +2816,16 @@ html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
 .fn-bmh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fn-al { font-size: 12px; font-weight: 700; color: var(--d-d); white-space: nowrap; } .fn-al b { color: var(--d-t); }
 .fn-al u { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: rgba(148,163,184,.3); text-decoration: none; }
-.fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: #f87171; }
+.fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: var(--d-sark); }
 .fn-nd { font-size: 12px; color: var(--d-d); line-height: 1.5; margin-top: 2px; }
-.fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: #f87171; background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: #f87171; }
+.fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: var(--d-sark); background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: var(--d-sark); }
 html.gaiss .fn-mc-c.rr, html.gaiss .fn-mc-c.rr b { color: #b91c1c; }
 .fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { white-space: normal !important; overflow: visible !important; }
-.fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: #34d399; }
+.fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: var(--d-zals); }
 .fn-fo.h { background: rgba(251,146,60,.16); color: #fb923c; } .fn-fo.c { background: rgba(96,165,250,.16); color: #60a5fa; } .fn-fo.m { background: rgba(148,163,184,.16); color: var(--d-d); }
 html.gaiss .fn-fo { color: #047857; } html.gaiss .fn-fo.h { color: #c2410c; } html.gaiss .fn-fo.c { color: #1d4ed8; } html.gaiss .fn-fo.m { color: #475569; }
 .fn-per { display: block; font: 800 9px Inter, sans-serif; letter-spacing: .05em; color: var(--d-c); white-space: nowrap; margin-top: 2px; }
-.fn-ro.ok { background: rgba(52,211,153,.16); color: #34d399; } html.gaiss .fn-ro.ok { color: #047857; }
+.fn-ro.ok { background: rgba(52,211,153,.16); color: var(--d-zals); } html.gaiss .fn-ro.ok { color: #047857; }
 .fn-ro.lk { background: transparent; border: 1px dashed rgba(251,191,36,.7); color: #fbbf24; padding: 2px 5px; } html.gaiss .fn-ro.lk { color: #b45309; border-color: rgba(180,83,9,.6); }
 .fn-ro sup { font-size: 8px; font-weight: 800; color: #fbbf24; margin-left: 2px; line-height: 0; } html.gaiss .fn-ro sup { color: #b45309; }
 .fn-lig { white-space: nowrap; }
@@ -2773,7 +2853,7 @@ html.gaiss .fn-kk { background: linear-gradient(135deg, color-mix(in srgb, var(-
 .st-key-fan_liga_atj button:hover, .st-key-fan_iest_mainit button:hover, [class*="st-key-fn_mt_tb"] [class*="st-key-fn_popi"] [data-testid="stPopoverButton"]:hover { border-color: color-mix(in srgb, var(--d-c) 60%, transparent) !important; background: color-mix(in srgb, var(--d-c) 10%, transparent); }
 [class*="st-key-fn_mt_tb"] [data-testid="stPopoverButton"] > div > div:last-child:not(:first-child) { display: none !important; }
 [class*="st-key-fn_mt_tb"] { gap: 10px !important; align-items: center !important; }
-.fn-lsw-s { margin-top: 3px; } .fn-mt-s { color: #34d399; font-weight: 700; } .fn-mt-s.k { color: #fbbf24; } .fn-mt-s.l { color: var(--d-d); font-weight: 600; }
+.fn-lsw-s { margin-top: 3px; } .fn-mt-s { color: var(--d-zals); font-weight: 700; } .fn-mt-s.k { color: #fbbf24; } .fn-mt-s.l { color: var(--d-d); font-weight: 600; }
 .fn-mt-s i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #34d399; margin-right: 5px; vertical-align: 1px; box-shadow: 0 0 0 3px rgba(52,211,153,.18); }
 html.gaiss .fn-mt-s { color: #059669; } html.gaiss .fn-mt-s i { background: #059669; }
 .fn-mc2 { background: var(--d-galva); border: 1px solid var(--d-b); border-radius: 20px; padding: 16px 18px; box-shadow: var(--d-kart-ena); margin-bottom: 8px; }
@@ -2781,20 +2861,21 @@ html.gaiss .fn-mt-s { color: #059669; } html.gaiss .fn-mt-s i { background: #059
 .fn-sb .tp { display: flex; align-items: center; gap: 11px; min-width: 0; } .fn-sb .tp.r { flex-direction: row-reverse; text-align: right; }
 .fn-sb .av { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 900 14px Inter, sans-serif; flex: none;
   background: color-mix(in srgb, var(--k, #22d3ee) 22%, transparent); color: var(--k, #22d3ee); }
-.fn-sb .av.o { background: rgba(248,113,113,.18); color: #f87171; }
+html.gaiss .fn-sb .av { color: color-mix(in srgb, var(--k, #22d3ee) 45%, #0b1f4a); }
+.fn-sb .av.o, html.gaiss .fn-sb .av.o { background: rgba(248,113,113,.18); color: var(--d-sark); }
 .fn-sb .tp b { display: block; font-size: 15px; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-sb .tp b em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--d-d); }
 .fn-sb .tp > div { min-width: 0; } .fn-sb .tp small { color: var(--d-d); font-size: 12px; display: block; line-height: 1.35; } .fn-sb .tp small b { display: inline; font-size: 12px; }
 .fn-sb .big { text-align: center; } .fn-sb .big .n { white-space: nowrap; font: 900 40px Inter, sans-serif; letter-spacing: -.04em; line-height: 1; color: var(--d-t); }
 .fn-sb .big .n i { font-style: normal; font-size: 20px; font-weight: 600; color: var(--d-d); margin: 0 10px; }
-.fn-sb .big .g { color: #34d399; } html.gaiss .fn-sb .big .g { color: #059669; } .fn-sb .big small { color: var(--d-d); font-size: 12px; }
+.fn-sb .big .g { color: var(--d-zals); } html.gaiss .fn-sb .big .g { color: #059669; } .fn-sb .big small { color: var(--d-d); font-size: 12px; }
 .fn-mc-ch { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 18px 0 16px; }
 .fn-mc-ch + .fn-tug-h { border-top: 1px solid var(--d-b2); padding-top: 14px; margin-top: 0; }
 /* (v1.1.157) līgas kartīte tieši joslas augstumā arī tad, ja līga ir tikai viena (Streamlit teksta blokam ir -16px apakšā) */
 .st-key-fn_lsw { gap: 0 !important; } .st-key-fn_lsw [data-testid="stMarkdownContainer"]:has(> .fn-lsw-k) { margin-bottom: 0 !important; }
 .fn-mc-c { font-size: 12px; padding: 6px 11px; border-radius: 99px; background: var(--d-flise); border: 1px solid var(--d-b); color: var(--d-d); }
-.fn-mc-c b { color: var(--d-t); } .fn-mc-c b.g { color: #34d399; } .fn-mc-c b.r { color: #f87171; } .fn-mc-c b.y { color: #fbbf24; }
-.fn-mc-c.y { border-color: rgba(251,191,36,.45); color: #fbbf24; background: rgba(251,191,36,.06); } .fn-mc-c.g { color: #34d399; } .fn-mc-c.r { color: #f87171; }
+.fn-mc-c b { color: var(--d-t); } .fn-mc-c b.g { color: var(--d-zals); } .fn-mc-c b.r { color: var(--d-sark); } .fn-mc-c b.y { color: #fbbf24; }
+.fn-mc-c.y { border-color: rgba(251,191,36,.45); color: #fbbf24; background: rgba(251,191,36,.06); } .fn-mc-c.g { color: var(--d-zals); } .fn-mc-c.r { color: var(--d-sark); }
 html.gaiss .fn-mc-c.y { color: #b45309; }
 .fn-rc-sc { overflow-x: auto; margin-top: 8px; } .fn-rc-in { min-width: 600px; }
 .fn-rc text { font: 700 11px Inter, sans-serif; text-anchor: middle; fill: var(--d-d); } .fn-rc text.vl { fill: var(--d-t); font-size: 12px; }
@@ -2816,7 +2897,7 @@ html.gaiss .fn-mc-c.y { color: #b45309; }
 .fn-tug .tr::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--d-x); }
 .fn-tug .tr i { position: absolute; top: 0; bottom: 0; border-radius: 99px; min-width: 6px; }
 .fn-tug .tr i.g { background: #34d399; } .fn-tug .tr i.r { background: #f87171; } .fn-tug .tr i.y { background: #fbbf24; }
-.fn-tug .p { font: 800 13px Inter, sans-serif; text-align: right; } .fn-tug .p.g { color: #34d399; } .fn-tug .p.r { color: #f87171; } .fn-tug .p.y { color: #fbbf24; }
+.fn-tug .p { font: 800 13px Inter, sans-serif; text-align: right; } .fn-tug .p.g { color: var(--d-zals); } .fn-tug .p.r { color: var(--d-sark); } .fn-tug .p.y { color: #fbbf24; }
 html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b45309; }
 .fn-tug-h { font: 800 10.5px Inter, sans-serif !important; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); border: 0; margin-top: 6px; }
 .fn-tug-h .p { font: inherit !important; } .fn-tug-h > div { white-space: nowrap; }
@@ -2830,9 +2911,9 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
 .fn-lm i { background: linear-gradient(135deg, var(--k), var(--k2, var(--k))); width: 10px; height: 10px; border-radius: 50%; flex: none; }
 [class*="st-key-fn_lm"] { margin: -6px 0 6px; } [class*="st-key-fn_lm"] [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }      /* (v1.1.161) teksts lauka vidū */
 .fn-kl-st { display: inline-block; margin-left: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 9px; border-radius: 99px; }
-.fn-kl-st.g { color: #34d399; background: rgba(52,211,153,.12); } .fn-kl-st.c { color: #22d3ee; background: rgba(34,211,238,.12); } .fn-kl-st.d { color: var(--d-d); background: var(--d-flise); }
+.fn-kl-st.g { color: var(--d-zals); background: rgba(52,211,153,.12); } .fn-kl-st.c { color: var(--d-c); background: rgba(34,211,238,.12); } .fn-kl-st.d { color: var(--d-d); background: var(--d-flise); }
 .fn-km { display: inline-block; width: 38px; flex: none; }      /* (v1.1.157) Schedule: zvaigznītes vienā kolonnā */
-.fn-mk { display: inline-block; min-width: 34px; box-sizing: border-box; text-align: center; margin-left: 0; font: 800 10px Inter, sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,.18); color: #a78bfa; }
+.fn-mk { display: inline-block; min-width: 34px; box-sizing: border-box; text-align: center; margin-left: 0; font: 800 10px Inter, sans-serif; padding: 2px 7px; border-radius: 99px; background: rgba(167,139,250,.18); color: var(--d-v); }
 @media (max-width: 640px) {
   [class*="st-key-fn_mt_hd"] > div:first-child { flex: 1 1 100% !important; } [class*="st-key-fn_mt_hd"] .fn-lsw-k { border-radius: 17px 17px 0 0; }
   [class*="st-key-fn_mt_tb"] { margin: 0 10px !important; padding: 0 0 10px; }
@@ -2888,10 +2969,12 @@ html.gaiss .fn-gb .w { background: color-mix(in srgb, var(--k) 25%, #fff); color
 .fn-tl { position: relative; padding-left: 22px; margin-bottom: 8px; }
 .fn-tl::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--d-b); }
 .fn-tl .tg { position: relative; margin: 14px 0 6px; font: 800 11px Inter, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--p); }
+html.gaiss .fn-tl .tg { color: color-mix(in srgb, var(--p) 60%, #0b1f4a); }      /* (v1.1.162) gaišajā motīvā – salasāmi */
 .fn-tl .tg::before { content: ""; position: absolute; left: -21px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: var(--p); }
 .fn-ti { display: flex; align-items: center; gap: 12px; padding: 10px 12px; margin: 6px 0; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b2); }
 .fn-ti .ch { flex: none; font: 800 10.5px Inter, sans-serif; padding: 3px 9px; border-radius: 20px; color: #081028; background: linear-gradient(90deg, var(--k), var(--k2, var(--k))); max-width: 160px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 641px) { .fn-ti .ch { box-sizing: border-box; min-width: var(--ch, 0); text-align: center; } }      /* (v1.1.162) */
 .fn-ti .tx { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; color: var(--d-t); } .fn-ti .tx b { font-weight: 700; }
 .fn-ti .tx p { margin: 2px 0 0; color: var(--d-d); font-size: 12px; } .fn-ti .tx small { color: var(--d-d); }
 .fn-ti a.fn-td-go { flex: none; }
@@ -2942,7 +3025,7 @@ html.gaiss .fn-gpz { color: #b45309; background: rgba(245,158,11,.14); }
 [data-testid="stDialog"]:has(.fn-dz) h1, [data-testid="stDialog"]:has(.fn-dz) h2, [data-testid="stDialog"]:has(.fn-dz) .fn-dz, [data-testid="stDialog"]:has(.fn-dz) .fn-dz b, [data-testid="stDialog"]:has(.fn-dz) button[aria-label="Close"] { color: var(--d-t) !important; }
 [data-testid="stDialog"]:has(.fn-dz) .fn-dz small { display: block; margin-top: 4px; color: var(--d-d) !important; font-size: 13px; margin-bottom: 10px; }
 [data-testid="stDialog"] .st-key-fan_liga_dz button * { color: #fff !important; }
-.st-key-fan_liga_dz_v button { color: #f87171 !important; } .st-key-fan_liga_dz_v button:hover { border-color: rgba(248,113,113,.6) !important; background: rgba(248,113,113,.1) !important; }
+.st-key-fan_liga_dz_v button { color: var(--d-sark) !important; } .st-key-fan_liga_dz_v button:hover { border-color: rgba(248,113,113,.6) !important; background: rgba(248,113,113,.1) !important; }
 html.gaiss .st-key-fan_liga_dz_v button { color: #dc2626 !important; }
 .st-key-fan_liga_dz button { background: #dc2626 !important; border-color: #dc2626 !important; color: #fff !important; } .st-key-fan_liga_dz button:hover { background: #b91c1c !important; }
 .st-key-fan_liga_dz button p { color: #fff !important; }
@@ -2953,7 +3036,7 @@ html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input), html.ga
 .st-key-fn_iest [data-testid="stTextInput"] input::placeholder, .st-key-fn_pret_red [data-testid="stTextInput"] input::placeholder { color: var(--d-d) !important; opacity: 1; }
 .st-key-fn_iest [data-testid="stTextInput"] > div:has(input:focus), .st-key-fn_pret_red [data-testid="stTextInput"] > div:has(input:focus) { border-color: var(--d-c) !important; }
 .fn-sz { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; white-space: nowrap; cursor: help; }
-.fn-sz.s { color: #34d399; background: rgba(52,211,153,.12); } html.gaiss .fn-sz.s { color: #059669; }
+.fn-sz.s { color: var(--d-zals); background: rgba(52,211,153,.12); } html.gaiss .fn-sz.s { color: #059669; }
 .fn-sz.k { color: #fbbf24; background: rgba(251,191,36,.12); } html.gaiss .fn-sz.k { color: #b45309; }
 .fn-sz.l { color: var(--d-d); background: var(--d-flise); }
 .fn-iest-k { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -2966,7 +3049,7 @@ html.gaiss .st-key-fn_iest [data-testid="stTextInput"] div:has(> input), html.ga
 html.gaiss [data-testid="stPopoverBody"] [data-testid="stTextArea"] div:has(> textarea) { background: #fff !important; }      /* (v1.1.135) */
 .fn-iest-sz { margin-top: 6px; } .fn-iest-vecs { margin-top: 6px; font-size: 12px; color: #fbbf24; } html.gaiss .fn-iest-vecs { color: #b45309; } .fn-iest-sz .fn-sz { font-size: 11.5px; padding: 3px 9px; }
 .fn-iz { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex: none; font: 900 10.5px 'Inter', sans-serif; }
-.fn-iz.espn { background: #d0021b; color: #fff; } .fn-iz.rok { background: rgba(167,139,250,.18); color: #a78bfa; font-size: 16px; }
+.fn-iz.espn { background: #d0021b; color: #fff; } .fn-iz.rok { background: rgba(167,139,250,.18); color: var(--d-v); font-size: 16px; }
 .st-key-fn_liga_k { border: 1px solid rgba(52,211,153,.3); background: rgba(52,211,153,.06); border-radius: 14px; padding: 10px 12px; }
 .st-key-fn_liga_k > div:first-child { flex: 1 1 auto; min-width: 0; }
 .fn-soli { display: flex; align-items: center; margin: 2px 0 4px; }
