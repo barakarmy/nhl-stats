@@ -362,7 +362,8 @@ def _lapa_pec_nosaukuma(nosaukums):
 # ---- no lapas/rezultati.py ----
 
 # Ikdienas datu atjaunināšana (NHL Daily Update): cron-job.org 08:40 pēc Rīgas laika un GitHub rezerve 08:15 UTC (11:15 Rīgā vasaras laikā)
-DATU_ATJAUNINASANA_LV = [(8, 40)]                 # cron-job.org (darba laika josla Europe/Riga)
+# (v1.1.161) + nakts palaišanas (22.12.2026): tikko beigušās spēles. Pirmais laiks sarakstā – rīta pilnā atjaunošana (kājenē).
+DATU_ATJAUNINASANA_LV = [(8, 40), (0, 55), (3, 55), (5, 55)]      # cron-job.org (darba laika josla Europe/Riga)
 
 
-DATU_ATJAUNINASANA_UTC = [(8, 15)]                # GitHub grafiks daily.yml: '15 8 * * *' (UTC)
+DATU_ATJAUNINASANA_UTC = [(8, 15)]                # GitHub rezerves grafiks daily.yml: '15 8 * * *' (UTC) – rāda tikai, ja rīta atjaunošana nav izdevusies
