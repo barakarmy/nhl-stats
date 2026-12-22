@@ -33,11 +33,11 @@ def lapa_tiesnesi():
         st.caption("Iepriekšējo sezonu dati (sezonas/vesture/<sezona>/tiesnesi.csv) nav atrasti, tāpēc tiek lietota tikai šī sezona.")
 
     m = st.columns(4)
-    m[0].metric("League average this season", fmt(liga["t"]["kopa"]), border=True)
-    m[1].metric("League average DB", f"{liga['p']['kopa']:.2f}" if pd.notna(liga["p"]["kopa"]) else "–", border=True,
+    m[0].metric("League avg this season", fmt(liga["t"]["kopa"]), border=True)
+    m[1].metric("League avg DB", f"{liga['p']['kopa']:.2f}" if pd.notna(liga["p"]["kopa"]) else "–", border=True,
                 help=f"Iepriekšējās sezonas kopā: {db_txt}")
-    m[2].metric("Referees in the database", len(tab), border=True)
-    m[3].metric("Games with referees this season",
+    m[2].metric("Referees in database", len(tab), border=True)
+    m[3].metric("Games this season",
                 0 if cur is None else int(cur.loc[cur["loma"] == "referee", "game_id"].nunique()), border=True)
 
     t_tab, t_rez, t_spele = st.tabs(["Tiesnešu tabula", "Gaidāmie noraidījumi spēlei", "Tiesneša spēles"])
@@ -80,7 +80,6 @@ def lapa_tiesnesi():
         c = st.columns(3)
         for i, per in enumerate(("p1", "p2", "p3")):
             c[i].metric(f"{i + 1}. periodā", f"{pr[per]:.2f}", f"{pr[per] - liga['blend'][per]:+.2f} pret līgu", border=True)
-        st.caption("This value can later be fed to the model (da.tiesnesu_prognoze) to adjust the penalty prediction.")
 
     with t_spele:
         if cur is None:
@@ -93,4 +92,3 @@ def lapa_tiesnesi():
                 "Spēle": sp["away_team"] + " @ " + sp["home_team"],
                 "Noraid. mājas": sp["pen_home"], "Noraid. viesi": sp["pen_away"], "Kopā": sp["pen_total"],
                 "PIM min": sp["pim_home"] + sp["pim_away"]}), hide_index=True, width="stretch")
-
