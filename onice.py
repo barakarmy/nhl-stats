@@ -169,7 +169,8 @@ def _boxscore_toi(mape):
 
 
 def _nepilnas(mape, box):
-    """Jau saglabātās spēles ar nepilniem maiņu datiem (izņemot tās, kas onice_gatavs.txt jau atzīmētas kā "daleji")."""
+    """Jau saglabātās spēles ar nepilniem maiņu datiem, izņemot tās, kas onice_gatavs.txt jau atzīmētas (daleji / bez_datiem / tukss):
+    ja NHL maiņas vairs nedod, paliek, kas ir – citādi tās prasītu katru dienu un katru reizi pierakstītu jaunu atzīmi (labots 22.12.2026)."""
     f = os.path.join(mape, "onice.csv")
     if not os.path.exists(f) or not box:
         return set()
@@ -179,7 +180,7 @@ def _nepilnas(mape, box):
     f2 = os.path.join(mape, "onice_gatavs.txt")
     if out and os.path.exists(f2):
         with open(f2, encoding="utf-8") as fh:
-            out -= {x.split(",")[0].strip() for x in fh if x.strip().endswith(",daleji")}
+            out -= {x.split(",")[0].strip() for x in fh if x.strip().rsplit(",", 1)[-1] in ("daleji", "bez_datiem", "tukss")}
     return out
 
 
