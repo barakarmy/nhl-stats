@@ -109,7 +109,7 @@ def _sk_prieksskats():
     """Īsi fakti kartītēm (ja kaut kas neizdodas – tukši)."""
     out = {"stats": "", "pred": ""}
     try:
-        l_ = karsto_lideri(VERSIJA) if STATS_IR else None              # karsto_lideri – statistikas sadaļā (lapas/statistika/karstie.py)
+        l_ = karsto_lideri(_statistikas_v()) if STATS_IR else None              # karsto_lideri – statistikas sadaļā (lapas/statistika/karstie.py)
         if l_ and l_.get("serija"):
             v_, k_, n_ = l_["serija"][:3]
             out["stats"] = f"Hottest point streak: {str(v_).split(' ')[-1]} ({k_}) · {int(n_)} games"
