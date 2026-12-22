@@ -150,11 +150,16 @@ def jaunaka_komanda(t, sp, e):
     return out
 
 
+def _tikai_rs(t):
+    """(v1.1.161) Tikai regulārā sezona (spēles id 5.–6. cipars 02) – fantasy līgas izslēgšanas spēles neskaita."""
+    return t if t is None or "game_id" not in t.columns else t[(pd.to_numeric(t["game_id"], errors="coerce") // 10000) % 100 == 2].copy()
+
+
 def main():
-    sp = _lasit("speletaji.csv")
-    m = _lasit("metieni.csv")
-    if sp is None or m is None:
-        print("Nav speletaji.csv vai metieni.csv")
+    sp = _tikai_rs(_lasit("speletaji.csv"))
+    m = _tikai_rs(_lasit("metieni.csv"))
+    if sp is None or m is None or sp.empty:
+        print("Nav speletaji.csv vai metieni.csv (vai tajos vēl nav regulārās sezonas spēļu) – fails netiek mainīts")
         return 1
     sp = sp[sp["pozicija"] != "G"].copy()
     sp["playerId"] = pd.to_numeric(sp["playerId"], errors="coerce")
@@ -163,13 +168,13 @@ def main():
     m["xg"] = xgm.xg_varbutibas(m, mod)
     m = m[m["xg"].notna()].copy()                                    # bez tukšajiem vārtiem un metienu sērijas
     m["metejs"] = pd.to_numeric(m["metejs"], errors="coerce")
-    bl = _lasit("bloketi.csv")
+    bl = _tikai_rs(_lasit("bloketi.csv"))
     if bl is not None:
         bl = bl[pd.to_numeric(bl["tuksi"], errors="coerce").fillna(0) == 0].copy()
         bl["metejs"] = pd.to_numeric(bl["metejs"], errors="coerce")
-    va = _lasit("varti.csv")
-    oi = _lasit("onice.csv")
-    fo = _lasit("iemetieni.csv")
+    va = _tikai_rs(_lasit("varti.csv"))
+    oi = _tikai_rs(_lasit("onice.csv"))
+    fo = _tikai_rs(_lasit("iemetieni.csv"))
     if fo is not None:
         fo["playerId"] = pd.to_numeric(fo["playerId"], errors="coerce")
         fo["fow"] = pd.to_numeric(fo["fow"], errors="coerce").fillna(0)
