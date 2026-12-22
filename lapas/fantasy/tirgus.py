@@ -60,6 +60,9 @@ def lapa_fan_tirgus():
                 ("FP/G", lambda r: fan_sk(r[f"{per}_fp"]), "fp"),
                 ("7d", lambda r: "" if pd.isna(r["delta7"]) or abs(r["delta7"]) < 0.1 else
                  f'<span class="fn-pl {"z" if r["delta7"] > 0 else "s"}">{r["delta7"]:+.1f}</span>', "")]
+    if fan_slieksnis(10) < 5 and per == "s" and not fan_starpsezona():          # (v1.1.161) dažās spēlēs G − xG ir tikai nejaušība
+        st.markdown('<div class="fn-pop" style="margin:0 0 10px">Early season: after a handful of games G − xG is mostly noise – these lists become useful '
+                    'after about 10 games.</div>', unsafe_allow_html=True)
     st.markdown('<div class="fn-sar-v">Buy low – goals should come</div>', unsafe_allow_html=True)
     st.markdown(fan_tabula([r for _, r in buy[buy["dif"] < 0].head(15).iterrows()], kol("z")), unsafe_allow_html=True)
     st.markdown('<div class="fn-sar-v" style="color:#fb923c">Sell high – likely to cool off</div>', unsafe_allow_html=True)
