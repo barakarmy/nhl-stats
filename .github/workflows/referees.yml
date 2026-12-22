@@ -19,8 +19,9 @@ on:
         default: false
         type: boolean
 
+# (22.12.2026) sava grupa – biežās pārbaudes vairs neatceļ gaidošu koeficientu vai datu ielādi
 concurrency:
-  group: nhl-data-update
+  group: nhl-referees
   cancel-in-progress: false
 
 jobs:
@@ -31,6 +32,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}                          # (22.12.2026) jaunākais stāvoklis arī tad, ja darbs gaidīja rindā
 
       - name: Check if referees are needed
         id: check
@@ -59,4 +62,11 @@ jobs:
           git config --global user.name "GitHub Action"
           git config --global user.email "action@github.com"
           git add sezonas/tiesnesi_planotie.csv
-          git diff --cached --quiet || (git commit -m "Referees update" && git pull --rebase && git push)
+          git diff --cached --quiet && exit 0
+          git commit -m "Referees update"
+          for i in 1 2 3; do                                   # (22.12.2026) ja vienlaikus ierakstīja cita darbplūsma – mēģina vēlreiz
+            git pull --rebase && git push && exit 0
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 10))
+          done
+          exit 1
