@@ -30,10 +30,26 @@ def izv_adrese(key, param, slugi):
 
 
 def adrese_nonemt(*params):
-    """(v1.1.137) Noņem adreses parametrus, kas attiecas uz citu skatu (piem., Picks filtrus, kad atvērts skats Games)."""
-    for p_ in params:
-        if p_ in st.query_params:
-            del st.query_params[p_]
+    """(v1.1.137) Noņem adreses parametrus, kas attiecas uz citu skatu (piem., Picks filtrus, kad atvērts skats Games).
+    (v1.1.161) Visus vienā reizē – pārlūka vēsturē tas ir viens ieraksts, nevis katram parametram savs."""
+    if any(p_ in st.query_params for p_ in params):
+        st.query_params.from_dict({k_: st.query_params.get_all(k_) for k_ in list(st.query_params) if k_ not in params})
+
+
+NAV_MIRKLA = ("lg", "tadd", "tdrop", "tnon")       # (v1.1.161) vienreizējie parametri: līgas maiņa un TRY
+
+
+def nav_mirkla(*atsl):
+    """(v1.1.161) Vienreizējie parametri: no saites tajā pašā cilnē (session_state, sk. _mekl_iet) vai no adreses (saite atvērta jaunā cilnē).
+    Izņem prasītos un atgriež {atslēga: teksts}. No adreses visus vienreizējos noņem uzreiz – vēsturē nepaliek lieki ieraksti."""
+    m = dict(st.session_state.get("_nav_mirkla") or {})
+    adr = {k_: str(st.query_params.get(k_) or "") for k_ in NAV_MIRKLA if k_ in st.query_params}
+    if adr:
+        m.update(adr)
+        adrese_nonemt(*adr)
+    out = {k_: str(m.pop(k_) or "") for k_ in atsl if k_ in m}
+    st.session_state["_nav_mirkla"] = m
+    return {k_: v_ for k_, v_ in out.items() if v_}
 
 
 ETIKETES = {"Izbraukumā": "Viesos",          # redzamie nosaukumi pogām (iekšējā vērtība paliek nemainīta)
