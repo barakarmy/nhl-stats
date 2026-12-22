@@ -19,8 +19,10 @@ on:
         default: ''
         type: string
 
+# (22.12.2026) kopīga grupa ar goalies.yml – abas raksta tos pašus failus (koeficienti, prognozes, picks). Ikdienas dati un tiesneši – savās
+# grupās: vienā grupā GitHub patur tikai vienu gaidošu darbu, un jaunāks atceļ iepriekšējo (tā varēja pazust koeficientu ielāde).
 concurrency:
-  group: nhl-data-update
+  group: nhl-odds
   cancel-in-progress: false
 
 jobs:
@@ -31,6 +33,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}                          # (22.12.2026) jaunākais stāvoklis arī tad, ja darbs gaidīja rindā
 
       - name: Set up Python
         uses: actions/setup-python@v5
