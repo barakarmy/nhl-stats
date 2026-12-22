@@ -39,7 +39,9 @@ SADALAS = {
         "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
         "lapas/fantasy/pieslegeji.py",            # līgu pieslēdzēji (ESPN; vēlāk Fantrax, Yahoo) → kopīgs līgas formāts – kopš v1.1.134
         "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
-        "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Fantasy card (/fantasy-card)
+        "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Action feed
+        "lapas/fantasy/tiesraide.py",             # rezultāts spēļu laikā atjaunojas pats, vārtu gaismas dati – kopš v1.1.165
+        "lapas/fantasy/karte.py",                 # Fantasy card (/fantasy-card) un spēlētāja kartīte logā – kopš v1.1.164
         "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
         "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
@@ -137,7 +139,7 @@ def pro_bloks(teksts):
     href = iekseja_saite("pricing")
     return (PRO_CSS + f'<div class="pro-b"><div class="ik">{_SLEDZ_SVG}</div><div><b>Pro</b> · {_html.escape(teksts)}<br>'
             '<span style="color:var(--d-d)">Pro subscriptions are coming soon · </span>'
-            f'<a class="nav-a" data-nav="u:pricing" href="{_html.escape(href)}" target="_blank" rel="noopener" '
+            f'<a class="nav-a nv" data-nav="u:pricing" href="{_html.escape(href)}" target="_blank" rel="noopener" '
             'style="color:#fbbf24 !important;font-weight:700">See Free vs Pro ›</a></div></div>')
 
 
@@ -165,7 +167,7 @@ def pro_lapa(url=None):
 
 PRO_LAPU_APR = {"my-team": "See who actually fits your lineup each day, open slots, bench games and the best adds – for your own league.",
                 "trade-analyzer": "Compare both sides of a trade by rest-of-season value and see what it does to your lineup.",
-                "fantasy-card": "Any skater – season, last 30 and 14 days, trend, this week's games and signals."}
+                "fantasy-card": "Every player – form against the season, his last 10 games, this week's opponents and signals."}
 
 
 def abonementa_lapa(sadala):
