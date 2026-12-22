@@ -58,7 +58,7 @@ def adrese_nonemt(*params):
         st.query_params.from_dict({k_: st.query_params.get_all(k_) for k_ in list(st.query_params) if k_ not in params})
 
 
-NAV_MIRKLA = ("lg", "tadd", "tdrop", "tnon")       # (v1.1.161) vienreizējie parametri: līgas maiņa un TRY
+NAV_MIRKLA = ("lg", "tadd", "tdrop", "tnon", "tned")       # (v1.1.161) vienreizējie parametri: līgas maiņa un TRY (tned – nākamā nedēļa)
 
 
 def nav_mirkla(*atsl):
