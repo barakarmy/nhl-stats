@@ -79,7 +79,7 @@ html.gaiss .st-key-sk_k_stats { --sk-tx: #0e7490; } html.gaiss .st-key-sk_k_pred
 .sk-jw { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .sk-tr { text-align: center; color: var(--d-d); font-size: 14.5px; margin: 26px auto 0; max-width: 980px; line-height: 1.7; }
 .sk-tr a { text-decoration: none !important; font-weight: 700; } .sk-tr a.sk-tr-a { color: #fbbf24 !important; } .sk-tr a.sk-tr-c { color: var(--d-c) !important; }
-.sk-tr a:hover { text-decoration: underline !important; }
+.sk-tr a { border-radius: 7px; transition: background .12s, box-shadow .12s; } .sk-tr a:hover { background: rgba(148,163,184,.17); box-shadow: 0 0 0 4px rgba(148,163,184,.17); }
 .sk-jt { flex: 1 1 320px; color: var(--d-t); font-size: 15px; line-height: 1.5; } .sk-jt b { color: #fbbf24; }
 .sk-not { display: inline-flex; padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14.5px; background: #22d3ee; color: #04263a !important;
   text-decoration: none !important; white-space: nowrap; }
