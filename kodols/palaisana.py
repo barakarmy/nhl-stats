@@ -28,6 +28,27 @@ if RAW_VISS is not None and not RAW_VISS.empty:
     RAW = RAW_VISS if SEZ_DALA is None else RAW_VISS[RAW_VISS["tips"] == SEZ_DALA]
     DF = DF_VISS if SEZ_DALA is None else DF_VISS[DF_VISS["tips"] == SEZ_DALA]
     SPELU_ID = set(RAW["game_id"])
+
+
+def _starpsezonas_piezime():
+    """(v1.1.161) Statistikas lapās starp sezonām: "2026/27 season – final numbers · 2027/28 starts Sep 28" (citādi šķistu, ka dati ir novecojuši)."""
+    if SEZONA is None or LAPU_SADALA.get(getattr(lapas, "url_path", "")) != "statistics" or _lapa_nos == "Kalendārs":
+        return ""
+    nak = da.gaidama_sezona(KAL)
+    if nak <= SEZONA:
+        return ""
+    sez = lambda s: f"{s // 10000}/{s % 100:02d}"                                                # noqa: E731
+    k = KAL[KAL["datums_lv"].dt.date >= da.sodien_lv()] if KAL is not None and not KAL.empty else None
+    d = pd.to_datetime(k["datums"], errors="coerce").min() if k is not None and len(k) else None
+    return f"{sez(SEZONA)} season – final numbers · {sez(nak)} starts " + (f"{d.strftime('%b')} {d.day}" if d is not None and pd.notna(d) else "in the fall")
+
+
+try:
+    _piez_ss = _starpsezonas_piezime()
+except Exception:                                         # piem., tūlīt pēc koda augšupielādes, kamēr vēl darbojas vecais datu_apstrade.py
+    _piez_ss = ""
+if _piez_ss:
+    st.markdown(f'<div class="sez-piez">{_piez_ss}</div>', unsafe_allow_html=True)
 if PO_IR and _lapa_nos not in LAPAS_VISAS_SPELES:
     if _lapa_nos == "Līgas pārskats":
         st.markdown('<div class="sez-piez">Līgas tabula: tikai regulārā sezona</div>', unsafe_allow_html=True)
