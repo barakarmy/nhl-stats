@@ -26,9 +26,9 @@ def lapa_fan_streamers():
         fan_punktu_poga()
         liga_fa = fan_ligas_aiznemtie() is not None and st.session_state.get("fan_ligas_fa", True)    # (v1.1.145)
         with fan_filtri("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_s_rost", 40)}% rostered'):
-            max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_s_rost")
+            max_rost = st.number_input("Max rostered %", 0, 100, step=5, key=filtra_nokl("fan_s_rost", 40))
             if fan_ligas_aiznemtie() is not None:
-                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa")
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", key=filtra_nokl("fan_ligas_fa", True))
     x = fan_streameri(df, nob, max_rost)
     if poz == "F":
         x = x[x["pos"].isin(["C", "L", "R"])]
@@ -258,10 +258,10 @@ def lapa_fan_vartsargi():
     with c[2]:
         liga_fa = aizn is not None and st.session_state.get("fan_ligas_fa", True)       # (v1.1.160) ar pieslēgtu līgu – tās brīvie vārtsargi
         with fan_filtri(("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_g_rost", 50)}%') + f' · {st.session_state.get("fan_g_gs", gs0)}+ starts'):
-            max_rost = st.number_input("Max rostered %", 0, 100, 50, 5, key="fan_g_rost", disabled=liga_fa)
-            min_gs = st.number_input("Min starts (season)", 0, 60, gs0, 1, key="fan_g_gs")
+            max_rost = st.number_input("Max rostered %", 0, 100, step=5, key=filtra_nokl("fan_g_rost", 50), disabled=liga_fa)
+            min_gs = st.number_input("Min starts (season)", 0, 60, step=1, key=filtra_nokl("fan_g_gs", gs0))
             if aizn is not None:
-                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa",
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", key=filtra_nokl("fan_ligas_fa", True),
                           help="Off – use ESPN rostered % instead (Max rostered %)")
     g = fan_vartsargi(nob)
     if g.empty:
