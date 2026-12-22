@@ -141,9 +141,10 @@ def lapa_fan_celvedis():
          "plus a day-by-day table with the running lead and the best adds for days with open slots. With an ESPN league the opponent and "
          "points so far load by themselves; with a roster entered by hand tap Set opponent and add his players (without the points so far we estimate them from box scores). "
          "Try changes: add or drop players and compare projected points before → after – the matchup updates too.", "Daily and before adding anyone."),
-        ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. Search "
-         "like the magnifier (a team name shows its roster), or start from Hot right now and Rising (ESPN rostered %). Tap any player's "
-         "name in a table to open his card.", "When you are unsure about one player."),
+        ("My team", "Fantasy card", "fantasy-card", "Every player, goalies too: the last 14 days against the season, his last 10 games, this week's opponents "
+         "and signals. It opens on the player heating up on your team; the list beside it has your team, the hottest players, who is being picked up "
+         "(Rising) and the best free agents. Search any player – a team name shows its roster. Tap a player's name in any table to open the same card.",
+         "When you are unsure about one player."),
         ("Pickups", "Waiver wire", "waivers", "The best free agents with your scoring. With an ESPN league – only players not taken in your "
          "league; otherwise players rostered in few ESPN leagues (≤ 40% by default). ΔTOI and the \"Only rising ice time\" filter find "
          "players whose role just grew.", "Long-term adds."),
@@ -191,6 +192,12 @@ def lapa_fan_celvedis():
          "line change. ΔTOI shows the last 5 games against his season average."),
         ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
          "points. Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
+        ("Hide a task", "The × next to a task in the Action feed hides it: urgent ones and tonight's until tomorrow, the rest until next week. You can undo it "
+         "right away or open the hidden ones at the bottom of the feed. It comes back earlier if another player is involved or it gets more serious. "
+         "Nothing changes in your league."),
+        ("Live score", f"While NHL games are on, the score, projection and win chance of your ESPN league update by themselves {fan_live_biezi()} – a red dot marks it. "
+         "When your team gains at least an assist's worth of points or takes over a category, the corners of that league's card flash red and show who scored. "
+         "It also happens when you open the page after the games. You can switch it off with the gear icon (League card animation)."),
         ("Adds left", "How many players you can still add in this matchup. ESPN counts the limit for the whole matchup: with 1 add per day you get as many "
          "adds as there are days with NHL games, and you may use them all on one day. After the first game of the day starts, a player you add "
          "counts from the next day."),
@@ -222,6 +229,7 @@ def lapa_fan_celvedis():
         ('<span class="fn-ro ok">BOS ✓</span> <span class="fn-ro lk">BOS ?</span>', "My team: your goalie is the confirmed starter / likely but not confirmed."),
         ('<span class="fn-fo h">▲ HOT</span> <span class="fn-fo c">▼ COLD</span> <span class="fn-fo">TOI +2:10</span>', "My team: last 14 days against his season "
          "(FP/G up or down by half), or ice time changed by 2+ minutes per game."),
+        ('<i class="fn-lv" style="margin:0 4px"></i>', "Next to a score: live – it updates by itself while games are on."),
         ('<span class="fn-ro bn">BOS</span>', "My team: he plays but sits on the bench – no open slot."),
         ('<span class="fn-ro ns">BOS</span>', "My team: goalie not expected to start."),
         ('<span class="fn-ro out">BOS</span>', "My team: injured – will not play."),
