@@ -110,6 +110,13 @@ html:not(.gaiss) .stApp :is(.stDownloadButton, .stButton) button:not([kind="prim
   color: var(--d-d) !important; opacity: 1 !important; }
 .stApp [data-testid="stMetricValue"], .stApp [data-testid="stMetricValue"] * { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important;
   font-weight: 800 !important; color: var(--d-t) !important; letter-spacing: -.02em; }
+@media (max-width: 640px) {   /* (v1.1.161) telefonā rādītāju kartītes pa divām rindā (Referees: agrāk 4 lielas viena zem otras) */
+  .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) { flex-direction: row !important; flex-wrap: wrap !important; gap: 10px !important; }
+  .stApp [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [data-testid="stMetric"]) > [data-testid="stColumn"] {
+    flex: 1 1 calc(50% - 5px) !important; min-width: calc(50% - 5px) !important; width: auto !important; }
+  .stApp [data-testid="stMetric"] { padding: 14px 14px 12px !important; height: 100%; }
+  .stApp [data-testid="stMetricLabel"] p { letter-spacing: .09em; white-space: normal !important; }
+}
 [class*="st-key-rmb_"], .st-key-rez_fokuss_kartite { border-radius: 20px !important; border: 1px solid var(--d-b) !important; box-shadow: var(--d-kart-ena); }
 .st-key-rez_fokuss_kartite { border: 1px solid var(--d-seg-loks) !important; box-shadow: 0 0 0 3px rgba(34,211,238,.14), var(--d-kart-ena) !important; }
 
