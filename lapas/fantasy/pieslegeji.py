@@ -20,6 +20,8 @@
 #   adds       – {"mac": limits mačā | -1, "pa_dienam": limits × spēļu dienas, "sez": limits sezonā | -1}
 #   periodi    – {mača periods: ("2026-12-21", "2026-12-27")} pirmā un pēdējā diena (mačs var būt arī 2 nedēļas); nav zināms → tukšs
 #   vecs       – True, ja platforma tikko neatbildēja un rādīta pēdējā izdevusies kopija ("ielade" – kad tā nolasīta)
+#   sov        – {komandas id: {spēlētāja id: (uzvārds, punkti)}} – kas šodien jau savācis punktus sastāvā (tikai punktu līgā; bez soliņa un IR), sp – platformas diena
+#   dz_t       – (v1.1.165) spēļu laikā: kad (epoch) mača rezultāts pārlasīts atsevišķi – jaunāks par "ielade" (sk. tiesraide.py)
 # Spēlētāja id → NHL id: fan_uz_nhl(platforma) (ESPN – fantasy_espn.csv).
 
 FAN_SLOTI = {0: "C", 1: "LW", 2: "RW", 3: "F", 4: "D", 5: "G", 6: "UTIL", 7: "BE", 8: "IR"}
@@ -82,6 +84,29 @@ def fan_espn_liga(liga_id, sezona):
         return {"kluda": f"error: {type(ex).__name__}"}
 
 
+def fan_espn_rezultats(liga_id):
+    """(v1.1.165) Tikai mača rezultāts – spēļu laikā to pārlasa bieži, tāpēc bez sastāviem un iestatījumiem (~95 KB; visa līga ~660 KB). Kļūda → None."""
+    import requests
+    try:
+        parauga = os.environ.get("NHL_ESPN_PARAUGS")
+        if parauga:
+            f_ = next((x for x in (os.path.join(parauga, f"{int(liga_id)}{g}.json") for g in ("_live", "")) if os.path.isdir(parauga) and os.path.exists(x)), None)
+            if not f_:
+                return None
+            with open(f_, encoding="utf-8") as f:
+                d = json.load(f)
+        else:
+            url = f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{fan_espn_sezona()}/segments/0/leagues/{int(liga_id)}"
+            r = requests.get(url, params=[("view", "mMatchupScore"), ("view", "mScoreboard"), ("_", str(int(time.time())))], timeout=6,
+                             headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Cache-Control": "no-cache"})
+            r.raise_for_status()
+            d = r.json()
+        x = _fan_espn_maci(d[0] if isinstance(d, list) else d)
+        return x if x["maci"] and x["macu_per"] else None
+    except Exception:
+        return None
+
+
 def _fan_espn_apstradat(d, liga_id, sezona):
     """ESPN atbilde → līga kopīgajā formātā (sk. fan_espn_liga)."""
     if isinstance(d, list):
@@ -136,7 +161,18 @@ def _fan_espn_apstradat(d, liga_id, sezona):
     if (tips and "POINT" not in tips.upper()) or not any(v for v in list(pts.values()) + list(gpts.values())):
         pts, gpts = {}, {}                                    # (v1.1.116) kategoriju / roto līga – punktu nav; projekcijas ar standarta punktiem
         tips = tips or "CATEGORY"
-    maci = {}                                                 # (v1.1.131) mačs: periods → komanda → {pret, pts, pret_pts}
+    rz = _fan_espn_maci(d)                                    # (v1.1.131) mači; (v1.1.165) tā pati funkcija arī rezultātam spēļu laikā
+    maci, macu_per = _fan_maci_kat(rz["maci"], kat), rz["macu_per"]
+    return {"pievieno_no": (fan_sodien() + datetime.timedelta(days=1)).isoformat() if tsp and sp_ and tsp > sp_ and not jau_sodien else None,
+            "poz_lim": _fan_espn_poz_lim(sett.get("rosterSettings")), "platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
+            "maci": maci, "macu_per": macu_per, "sov": rz["sov"], "sp": rz["sp"], "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
+            "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
+
+
+def _fan_espn_maci(d):
+    """ESPN schedule → {"maci": {mača periods: {komandas id: {"pret", "pts", "pret_pts", …}}}, "macu_per", "sov", "sp"} (sk. kopīgo formātu faila sākumā).
+    Kategorijas – visas, ko ESPN dod; līgas pašas – _fan_maci_kat."""
+    maci, sov = {}, {}
     for m_ in d.get("schedule") or []:
         h_, a_ = m_.get("home") or {}, m_.get("away") or {}
         if not h_.get("teamId") or not a_.get("teamId"):
@@ -146,19 +182,38 @@ def _fan_espn_apstradat(d, liga_id, sezona):
         dz = hp["dzivs"] and ap["dzivs"]                      # abām pusēm ir arī šovakara rezultāti; citādi abām – bez tiem
         for x_, xp, y_, yp in ((h_, hp, a_, ap), (a_, ap, h_, hp)):
             x1, y1 = (xp["tagad"], yp["tagad"]) if dz else (xp["bez"], yp["bez"])
-            tikai = lambda v: {k: a for k, a in v.items() if k in kat} if kat else v       # noqa: E731 – (v1.1.161) ESPN dod arī izejas skaitļus (SV, GA …)
-            maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": x1["pts"], "pret_pts": y1["pts"], "kat": tikai(x1["kat"]),
-                                                           "pret_kat": tikai(y1["kat"]), "gs": x1["gs"], "jel": x1["jel"], "pret_jel": y1["jel"], "dzivs": dz,
-                                                           "wlt": x1["wlt"]}
-    macu_per = int(sta.get("currentMatchupPeriod") or 0)
-    return {"pievieno_no": (fan_sodien() + datetime.timedelta(days=1)).isoformat() if tsp and sp_ and tsp > sp_ and not jau_sodien else None,
-            "poz_lim": _fan_espn_poz_lim(sett.get("rosterSettings")), "platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
-            "maci": maci, "macu_per": macu_per, "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
-            "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
+            maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": x1["pts"], "pret_pts": y1["pts"], "kat": x1["kat"], "pret_kat": y1["kat"],
+                                                           "gs": x1["gs"], "jel": x1["jel"], "pret_jel": y1["jel"], "dzivs": dz, "wlt": x1["wlt"], "uzv": x1["uzv"]}
+            s_ = _fan_espn_sovakar(x_)
+            if s_:
+                sov[int(x_["teamId"])] = s_
+    sta = d.get("status") or {}
+    return {"maci": maci, "macu_per": int(sta.get("currentMatchupPeriod") or 0), "sov": sov, "sp": _fan_skaitlis(d.get("scoringPeriodId") or sta.get("latestScoringPeriod"))}
+
+
+def _fan_maci_kat(maci, kat):
+    """Mači tikai ar līgas kategorijām – (v1.1.161) ESPN dod arī izejas skaitļus (SV, GA …)."""
+    if not kat:
+        return maci
+    t = lambda v: {k: a for k, a in v.items() if k in kat}               # noqa: E731
+    return {p: {i: {**m, "kat": t(m["kat"]), "pret_kat": t(m["pret_kat"]), "uzv": [k for k in m["uzv"] or [] if k in kat] if m["uzv"] is not None else None}
+                for i, m in x.items()} for p, x in maci.items()}
+
+
+def _fan_espn_sovakar(x):
+    """(v1.1.165) Kas šodien (ESPN dienā) jau savācis punktus sastāvā: {ESPN spēlētāja id: (uzvārds, punkti)}. Kategoriju līgā ESPN punktu nedod → {}."""
+    out = {}
+    for en in (x.get("rosterForCurrentScoringPeriod") or {}).get("entries") or []:
+        pe = en.get("playerPoolEntry") or {}
+        pl, p = pe.get("player") or {}, pe.get("appliedStatTotal")
+        pid = _fan_skaitlis(en.get("playerId") or pe.get("id") or pl.get("id"))
+        if pid and isinstance(p, (int, float)) and p and FAN_SLOTI.get(en.get("lineupSlotId"), "BE") not in ("BE", "IR"):
+            out[pid] = (str(pl.get("lastName") or str(pl.get("fullName") or "").split(" ", 1)[-1]), round(float(p), 2))
+    return out
 
 
 def _fan_espn_rez(c, pts):
-    """Viena mača puse no ESPN cumulativeScore / cumulativeScoreLive: {"pts", "kat", "gs", "jel", "wlt"}."""
+    """Viena mača puse no ESPN cumulativeScore / cumulativeScoreLive: {"pts", "kat", "gs", "jel", "wlt", "uzv" – kategorijas, kurās šobrīd uzvar}."""
     st_ = {}
     for sid, v_ in (((c or {}).get("scoreByStat")) or {}).items():
         try:
@@ -182,7 +237,8 @@ def _fan_espn_rez(c, pts):
     wlt = None                                                 # (v1.1.161) ESPN paša skaitītās uzvaras–zaudējumi–neizšķirti (ievēro vārtsargu startu minimumu)
     if st_ and all(isinstance((c or {}).get(k_), (int, float)) for k_ in ("wins", "losses", "ties")):
         wlt = (int(c["wins"]), int(c["losses"]), int(c["ties"]))
-    return {"pts": float(pts or 0), "kat": kat, "gs": gs, "jel": jel, "wlt": wlt}
+    uzv = [FAN_ESPN_KAT[int(s_)] for s_, v_ in (((c or {}).get("scoreByStat")) or {}).items() if str(s_).isdigit() and int(s_) in FAN_ESPN_KAT and (v_ or {}).get("result") == "WIN"]
+    return {"pts": float(pts or 0), "kat": kat, "gs": gs, "jel": jel, "wlt": wlt, "uzv": uzv if wlt else None}      # (v1.1.165) uzv
 
 
 def _fan_espn_puse(x):
@@ -405,6 +461,7 @@ def fan_espn_ielasit(lid):
 FAN_PIESLEGEJI = {
     "espn": {"nos": "ESPN", "ielasit": fan_espn_ielasit, "uz_nhl": fan_espn_uz_nhl,
              "waivers": lambda lid: fan_espn_waivers(str(lid), fan_espn_sezona()),
+             "rezultats": fan_espn_rezultats,                 # (v1.1.165) tikai mača rezultāts spēļu laikā (tiesraide.py)
              "notirit": lambda: (fan_espn_liga.clear(), fan_espn_waivers.clear())},
 }
 
@@ -439,7 +496,7 @@ def fan_liga_ielasit(avots, liga_id):
         if d.get("kluda"):
             if d["kluda"] in FAN_PASTAVIGAS_KL or k not in atm:
                 return d
-            return {**atm[k], "vecs": True}
+            return fan_live_uzlikt({**atm[k], "vecs": True}, k)
         d.setdefault("platforma", avots)
         for t in d.get("komandas") or []:
             for sp in t.get("sastavs") or []:
@@ -447,12 +504,14 @@ def fan_liga_ielasit(avots, liga_id):
         if len(atm) > 300:
             atm.clear()
         atm[k] = d
-        return d
+        return fan_live_uzlikt(d, k)                           # (v1.1.165) spēļu laikā atsevišķi pārlasītais rezultāts, ja tas ir jaunāks
     return _fan_vienreiz(("liga", avots, str(liga_id)), _ielasit)
 
 
 def fan_liga_notirit(avots):
     _FAN_ATM.clear()
+    for k in [k for k in list(_fan_live_atmina()) if k[0] == avots]:    # (v1.1.165) Refresh – arī rezultāts no jaunās ielādes
+        _fan_live_atmina().pop(k, None)
     p = FAN_PIESLEGEJI.get(avots)
     if p and p.get("notirit"):
         p["notirit"]()
