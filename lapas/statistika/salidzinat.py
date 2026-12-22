@@ -1,4 +1,4 @@
-# NHL stats – lapas/salidzinat.py: lapa Compare teams.
+# NHL stats – lapas/statistika/salidzinat.py: lapa Compare teams.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -197,7 +197,7 @@ def sl_h2h_saraksts_html(kreisa, rindas):
     for r in rindas.itertuples():
         sez = int(r.sezona) if pd.notna(getattr(r, "sezona", None)) else sez_tagad
         if sez != pedeja_sez:                              # sezonas atdalītājs
-            rn += f'<div class="h2h-sez">{sez_nos(sez)}{" · šī sezona" if sez == sez_tagad else ""}</div>'
+            rn += f'<div class="h2h-sez">{sez_nos(sez)}{" · this season" if sez == sez_tagad else ""}</div>'
             pedeja_sez = sez
         maj, vie = (kreisa, r.pretinieks) if r.majas == 1 else (r.pretinieks, kreisa)
         gm, gv = (int(r.g_tot), int(r.z_tot)) if r.majas == 1 else (int(r.z_tot), int(r.g_tot))
