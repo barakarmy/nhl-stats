@@ -107,22 +107,15 @@ def otso_kopsavilkums(scope="Visas", n=None):
     pari, sub_ = _apakskopa_pari(scope, n)
     if sub_.empty:
         return pd.DataFrame()
-    r = RAW.set_index("game_id")
-    def no_raw(row, kol):
-        if row.game_id not in r.index:
-            return np.nan
-        g = r.loc[row.game_id]
-        if isinstance(g, pd.DataFrame):
-            g = g.iloc[0]
-        puse, pret = ("home", "away") if row.majas == 1 else ("away", "home")
-        return g.get(f"{puse}_{kol}"), g.get(f"{pret}_{kol}")
+    r = RAW.drop_duplicates("game_id")
     x = sub_.copy()
-    vals = [no_raw(row, "ot") for row in x.itertuples()]
-    x["g_ot"] = [v[0] if isinstance(v, tuple) else np.nan for v in vals]
-    x["z_ot"] = [v[1] if isinstance(v, tuple) else np.nan for v in vals]
-    vals = [no_raw(row, "sog_ot") for row in x.itertuples()]
-    x["s_ot"] = [v[0] if isinstance(v, tuple) else np.nan for v in vals]
-    x["sa_ot"] = [v[1] if isinstance(v, tuple) else np.nan for v in vals]
+
+    def no_raw(kol):                                       # (savi, pretinieka) – (v1.1.162) no gatavām vārdnīcām, nevis RAW.loc katrai rindai
+        maj, vie = ({} if f"{p_}_{kol}" not in r.columns else dict(zip(r["game_id"], r[f"{p_}_{kol}"])) for p_ in ("home", "away"))
+        pari_ = [(maj, vie) if m_ == 1 else (vie, maj) for m_ in x["majas"]]
+        return [[d_[i_].get(g_, np.nan) for g_, d_ in zip(x["game_id"], pari_)] for i_ in (0, 1)]
+    x["g_ot"], x["z_ot"] = no_raw("ot")
+    x["s_ot"], x["sa_ot"] = no_raw("sog_ot")
     b = x["beigas"].astype(str).str.upper()
     x = x.assign(otg=b.isin(["OT", "SO"]).astype(int), ot_w=((x["rez"] == "W") & (b == "OT")).astype(int),
                  ot_l=((x["rez"] != "W") & (b == "OT")).astype(int), so_w=((x["rez"] == "W") & (b == "SO")).astype(int),
