@@ -97,5 +97,7 @@ if st.query_params.get("i18n") == "1" and i18n.en():       # tulkojumu pārbaude
     with st.expander(f"i18n: {len(_tr_tr)} untranslated", expanded=True):
         st.code("\n".join(_tr_tr) or "–", language=None)
 atminas_apkope()
+if "fan_gist_velais" in globals():                         # (v1.1.164) lapa jau ir uzzīmēta – tagad drīkst gaidīt GitHub atbildi
+    fan_gist_velais()
 
 # ===== app.py beigas (ja šī rinda redzama GitHub failā, fails ir augšupielādēts pilnīgi) =====
