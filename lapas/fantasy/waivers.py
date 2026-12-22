@@ -18,7 +18,7 @@ def lapa_fan_waivers():
         return
     c = st.columns([1.05, 1.3, 1.65], gap="small")
     with c[0]:
-        per_n = izvele("Period", list(FAN_PERIODI), default="14 days", key="fan_w_per")
+        per_n = izvele("Period", list(FAN_PERIODI), default="Season" if fan_starpsezona() else "14 days", key="fan_w_per")      # (v1.1.161) pirms sezonas – visa pagājusī
     with c[1]:
         poz = izvele("Position", ["All", "F", "C", "LW", "RW", "D"], default="All", key="fan_w_poz")
     per = FAN_PERIODI[per_n]
@@ -41,7 +41,8 @@ def lapa_fan_waivers():
                 st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa",
                           help="Off – use ESPN rostered % instead (Max rostered %)")
     x = fan_brivie_filtrs(df, max_rost)
-    x = x[x[f"{per}_gp"] >= min_gp].copy()
+    agri = (x["kom_sp"] < FAN_SAK_SPELES) & (x["iepr_gp"] >= 20) & (FAN_KARTOT[kart] in ("proj", "delta7") and min_gp <= gp0)      # (v1.1.161) vēl nav spēlējuši
+    x = x[(x[f"{per}_gp"] >= min_gp) | agri].copy()
     tp = _fan_toi_pedejas(VERSIJA)                                         # (v1.1.119) TOI lēciens: pēdējās 5 spēles pret sezonu
     x["toi_lec"] = x["player_id"].map(lambda p_: (tp[int(p_)][0] - tp[int(p_)][1]) if int(p_) in tp and tp[int(p_)][2] >= 8 else np.nan)
     if tikai_lec:
