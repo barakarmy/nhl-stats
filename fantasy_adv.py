@@ -133,6 +133,23 @@ def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None):
     return out.add_prefix(pfx)
 
 
+def jaunaka_komanda(t, sp, e):
+    """(22.12.2026) Komanda pēc maiņas vai waivers: ja ESPN šorīt rāda citu komandu nekā spēlētāja pēdējā spēle, ņem ESPN komandu –
+    citādi līdz pirmajai spēlei jaunajā komandā viņam rādītu vecās komandas grafiku. Komandai, kurā viņš šosezon jau ir spēlējis agrāk, netic
+    (tā ir novecojusi ziņa)."""
+    if "komanda" not in e or "datums" not in e:
+        return t["team"]
+    ped = sp.groupby("playerId")["datums"].max()
+    bijusas = sp.groupby("playerId")["team"].agg(set)
+    ek, ed = e["komanda"].reindex(t.index), e["datums"].reindex(t.index)
+    out = []
+    for pid, kom in t["team"].items():
+        k, d = ek.get(pid), ed.get(pid)
+        der = isinstance(k, str) and k and k != kom and k not in bijusas.get(pid, set()) and str(d) >= str(ped.get(pid))
+        out.append(k if der else kom)
+    return out
+
+
 def main():
     sp = _lasit("speletaji.csv")
     m = _lasit("metieni.csv")
@@ -165,7 +182,7 @@ def main():
     for pfx, dienas in PERIODI:
         no = sp["datums"].min() if dienas is None else (pd.Timestamp(lidz) - timedelta(days=dienas - 1)).strftime("%Y-%m-%d")
         dfs.append(periods(sp, m, bl, oi, va, no, lidz, pfx, fo, gw))
-    t = pd.concat(dfs, axis=1)
+    t = pd.concat(dfs, axis=1).copy()
     t["rostered"], t["rostered_7d"], t["status"] = np.nan, np.nan, ""
     e = _lasit("fantasy_espn.csv")
     if e is not None:
@@ -174,6 +191,7 @@ def main():
         e = e.drop_duplicates("playerId").set_index("playerId")
         t["rostered"] = e["rostered"].reindex(t.index)
         t["status"] = e["trauma"].reindex(t.index) if "trauma" in e else ""
+        t["team"] = jaunaka_komanda(t, sp, e)
         v = _lasit("fantasy_espn_vesture.csv")
         if v is not None and len(v):
             mer = (pd.Timestamp(e["datums"].max()) - timedelta(days=7)).strftime("%Y-%m-%d")
