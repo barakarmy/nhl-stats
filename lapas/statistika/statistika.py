@@ -222,7 +222,8 @@ def noraidijumu_topi_html(scope, n):
                                tip(r) if tip else "") for i_, r in enumerate(y.itertuples())])
             if "N" in g.columns:
                 g["N_sp"] = g["N"] / g["GP"]
-                min_gp = 3 if g["GP"].max() >= 5 else 1
+                mg_ = int(g["GP"].max())
+                min_gp = max(3 if mg_ >= 5 else 1, int(np.ceil(mg_ / 4)))        # (v1.1.162) vismaz ceturtdaļa spēļu – citādi topā nonāk 4 spēļu spēlētāji
                 kartes += [spl("N_sp", "Penalties per game (player)", lambda v: _sk(v, 2), filtrs=lambda y: y["GP"] >= min_gp,
                                tip=lambda r: f"{int(r.N)} noraidījumi {int(r.GP)} spēlēs"),
                            spl("N", "Most penalties (player)", lambda v: f"{int(v)}")]
