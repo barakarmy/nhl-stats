@@ -255,6 +255,21 @@ LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div cl
 <div class="lc-forma"><div class="lc-lbl">PASSWORD</div><div class="lc-mez login-mez">Press <b>Enter ↵</b> to sign in</div></div></div>"""
 
 
+@st.cache_resource(show_spinner=False)
+def _nepareizie():
+    return []                                            # nepareizo paroļu laiki (kopīgi visām sesijām; tikai servera atmiņā)
+
+
+def _nepareizo_pauze(tagad=None):
+    """(v1.1.160) Cik sekundes gaidīt pēc nepareizas paroles: pirmās 5 reizes 15 minūtēs – 0,4 s, tad 1, 2, 4, 8 s (visām sesijām kopā).
+    Pareizu paroli neaizkavē nekad."""
+    t = time.time() if tagad is None else tagad
+    r = _nepareizie()
+    r[:] = [x for x in r if 0 <= t - x < 900][-200:] + [t]
+    n = len(r)
+    return 0.4 if n <= 5 else float(min(8, 2 ** (n - 6)))
+
+
 def check_password():
     if st.session_state.get("password_correct"):
         return True
@@ -293,6 +308,8 @@ def check_password():
         if lim:
             _pieteikts(lim)                              # atcerētā pieteikšanās parakstīta ar attiecīgo paroli (nosaka līmeni)
             st.session_state["_auth_zetons"] = _auth_zetons(atsl, int(time.time()) + ATCERETIES_DIENAS * 86400)
+        else:
+            time.sleep(_nepareizo_pauze())               # (v1.1.160) paroles minēšana ar programmu kļūst bezjēdzīgi lēna
         st.session_state.pop("password", None)
 
     if pub and st.query_params.get("login") != "1" and (saglabats is not None or st.query_params.get("viesis") == "1"):
@@ -303,7 +320,7 @@ def check_password():
         # Rezerve vienā elementā (pats sevi slēpj): ja atbilde nepienāk 4 s laikā, parādās saite uz paroles ievadi.
         st.markdown('<div style="visibility:hidden;animation:login-rezerve 0s linear 4s forwards;text-align:center;margin-top:35vh;font-size:.9rem">'
                     '<style>@keyframes login-rezerve { to { visibility: visible; } }</style>'
-                    + ('<a href="?viesis=1" target="_self">Continue</a></div>' if pub else '<a href="?ievade=1" target="_top">Ievadīt paroli</a></div>'),
+                    + ('<a href="?viesis=1" target="_self">Continue</a></div>' if pub else '<a href="?ievade=1" target="_top">Enter password</a></div>'),
                     unsafe_allow_html=True)
         return False
     st.markdown(LOGIN_CSS + LOGIN_DEKORS, unsafe_allow_html=True)
@@ -318,7 +335,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.159"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.160"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
