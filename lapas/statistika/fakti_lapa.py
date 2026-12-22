@@ -4,7 +4,7 @@
 # ============================================================================
 # LAPA: INTERESANTI FAKTI (comebacks, 3. perioda karaļi) – loģika failā fakti.py
 # ============================================================================
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=4)
 def fakti_dati(versija, dala=None):
     v = ielasit_papildu("varti", versija)
     if fakti is None or v is None or v.empty:
@@ -14,10 +14,10 @@ def fakti_dati(versija, dala=None):
     gaita = fakti.spelu_gaita(sp, v)
     kops = fakti.komandu_kopsavilkums(gaita, fakti.tresa_perioda_stat(sp))
     ier = fakti.spelu_ieraksti(sp, v)
-    return gaita, kops, fakti.fakti_json(sp, v, indent=2), ier
+    return gaita, kops, fakti.fakti_json(sp, v, indent=2, gaita=gaita, kops=kops), ier
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=4)
 def spelu_xg_dati(versija, dala=None):
     """xG katrai komandai katrā spēlē (pamatlaiks, bez tukšajiem vārtiem): game_id, komanda, xgf, xga. None, ja nav metienu datu vai xG modeļa."""
     try:
@@ -37,7 +37,7 @@ def spelu_xg_dati(versija, dala=None):
 
 def komandu_xg(sub_df):
     """Komandu xG kopsavilkums dotajām spēlēm (DF rindām): xGF_sp, xGA_sp, xG_pct (xG daļa %), xG_GP (spēles ar xG datiem)."""
-    x = spelu_xg_dati(VERSIJA, SEZ_DALA)
+    x = spelu_xg_dati(_statistikas_v(), SEZ_DALA)
     if x is None or sub_df is None or sub_df.empty:
         return pd.DataFrame()
     j = sub_df[["game_id", "komanda"]].merge(x, on=["game_id", "komanda"], how="inner")
@@ -50,7 +50,7 @@ def komandu_xg(sub_df):
     return g
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=4)
 def sausas_serijas_dati(versija, dala=None):
     v = ielasit_papildu("varti", versija)
     vg = ielasit_papildu("vartsargi", versija)
@@ -61,7 +61,7 @@ def sausas_serijas_dati(versija, dala=None):
 
 def lapa_fakti():
     lapas_virsraksts("facts")
-    gaita, kops, js, ier = fakti_dati(VERSIJA, SEZ_DALA)
+    gaita, kops, js, ier = fakti_dati(_statistikas_v(), SEZ_DALA)
     if gaita is None:
         st.info("This section needs the file fakti.py and goal data (sezonas/varti.csv).")
         return
@@ -81,7 +81,7 @@ def lapa_fakti():
     # --- topi: tikai dominējošās komandas katrā rādītājā ---
     kartes = [
         ("Biggest comebacks", [(f"{da.pilns_nosaukums(r['komanda'])} pret {r['pretinieks']}", f"−{r['max_deficits']}",
-                                f" · {pd.Timestamp(r['datums']):%d.%m.} · {r['gala'].replace(':', '–')}{' ' + r['beigas'] if r['beigas'] != 'REG' else ''}",
+                                f" · {pd.Timestamp(r['datums']):%d.%m.} · {fakti_gala(r)}{' ' + r['beigas'] if r['beigas'] != 'REG' else ''}",
                                 komandas_logo_foto(r["komanda"]) if i_ == 0 else "",
                                 f"Uzvara pēc {r['max_deficits']} vārtu deficīta ({r['deficita_brids'][0]}. periodā {r['deficita_brids'][1]})")
                                for i_, r in enumerate(cb[:10])]),
@@ -134,7 +134,7 @@ def lapa_fakti():
             f'<span class="ks-o"><img src="{e(da.logo_url(r["komanda"]))}" alt="">{e(da.pilns_nosaukums(r["komanda"]))}'
             f'<span class="ks-v">{"vs" if r["majas"] else "@"}</span><img src="{e(da.logo_url(r["pretinieks"]))}" alt=""></span>'
             f'<span class="fk-def fk-izl" title="Izlīdzinājums 3. periodā">{e(r["laiks"])}</span>'
-            f'<a class="ks-s" href="{e(speles_saite(r["game_id"]))}" target="_blank" rel="noopener">{e(r["gala"])}{(" " + r["beigas"]) if r["beigas"] != "REG" else ""}</a>'
+            f'<a class="ks-s" href="{e(speles_saite(r["game_id"]))}" target="_blank" rel="noopener">{e(fakti_gala(r, ":"))}{(" " + r["beigas"]) if r["beigas"] != "REG" else ""}</a>'
             f'<span class="ks-z">{rez_zime(rez_kods(r["iznakums"], r["beigas"]))}</span></div>'
             for r in vel_notik)
         if rn:
@@ -204,7 +204,7 @@ def lapa_fakti():
                                   on_click=lambda n_=nr: st.session_state.__setitem__("fk_cb_lapa", n_))
 
     # --- SHUTOUT: vārtsargu sausās sērijas ≥ 120 min (aktīvās; pārtrauktā paliek līdz vārtsarga nākamajai spēlei) ---
-    ser = sausas_serijas_dati(VERSIJA, SEZ_DALA)
+    ser = sausas_serijas_dati(_statistikas_v(), SEZ_DALA)
     akt_n = sum(1 for x in ser if x["aktiva"])
     with st.expander(f"SHUTOUT · {akt_n} {'aktīva sērija' if akt_n == 1 else 'aktīvas sērijas'} (vārtsargs bez ielaistiem vārtiem ≥ 120 min)"):
         if not ser:
@@ -242,7 +242,11 @@ def lapa_fakti():
 CB_LAPA = 10        # comebacks sarakstā spēles vienā lapā
 
 
+def fakti_gala(r, zime="–"):
+    """(v1.1.162) Gala rezultāts no komandas skatpunkta: savi–pretinieka (datos "gala" ir mājinieki:viesi)."""
+    h_, a_ = str(r["gala"]).split(":")
+    return f"{h_}{zime}{a_}" if r["majas"] else f"{a_}{zime}{h_}"
+
+
 def fakti_rez_kods(r):
     return {"REG": "W", "OT": "OTW", "SO": "SOW"}.get(r["beigas"], "W")
-
-
