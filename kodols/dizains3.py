@@ -123,7 +123,7 @@ html:not(.gaiss) .stApp :is(.stDownloadButton, .stButton) button:not([kind="prim
 /* ----- brīdinājumi, paraksti, ievades lauki ----- */
 .stApp [data-testid="stAlertContainer"] { border-radius: 14px !important; }
 html:not(.gaiss) .stApp [data-testid="stAlertContainer"] { background-color: rgba(34,211,238,.08) !important; border: 1px solid rgba(34,211,238,.22); }
-.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--d-d) !important; }
+.stApp [data-testid="stCaptionContainer"], .stApp [data-testid="stCaptionContainer"] p { color: var(--d-d) !important; opacity: 1 !important; }      /* (v1.1.162) bez Streamlit papildu 60 % – citādi gandrīz nesalasāms */
 .stApp [data-baseweb="select"] > div, .stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"] { border-radius: 10px !important; }
 .stApp .stMultiSelect [data-baseweb="tag"] { background-color: var(--d-seg-akt) !important; color: var(--d-t) !important; }
 .stApp .stMultiSelect [data-baseweb="tag"] span { color: var(--d-t) !important; }
