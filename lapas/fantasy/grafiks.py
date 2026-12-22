@@ -39,7 +39,7 @@ def lapa_fan_grafiks():
             if d not in r["kd"]:
                 return '<span class="fn-tuks">·</span>'
             pret, majas = r["kd"][d]
-            kl, t, sup = fan_op_papildu(r["k"], d, r["kd"])                # (v1.1.118) B2B, modeļa sagaidāmie vārti
+            kl, t, sup = fan_op_papildu(r["k"], d, ned)                # (v1.1.118) B2B, modeļa sagaidāmie vārti
             return fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}{" pg" if d < ned["sodien"] else ""}',
                                f'{"" if majas else "@"}{e(pret)}{sup}', fan_op_teksts(r["k"], d, pret, majas, ned, vart) + t)
         return f
