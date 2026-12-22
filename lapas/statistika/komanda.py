@@ -1,4 +1,4 @@
-# NHL stats – lapas/komanda.py: lapa Team stats (A izkārtojums).
+# NHL stats – lapas/statistika/komanda.py: lapa Team stats (A izkārtojums).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -238,7 +238,7 @@ def _kt_veiksme(kom, kop):
     x_ = gx.loc[kom]
     gf, ga = float(kop["G_sp"]), float(kop["Z_sp"])
     try:                                                              # tie paši metieni, kas xG: pamatlaiks, bez tukšo vārtu vārtiem
-        m_ = metienu_xg_dati(VERSIJA)
+        m_ = metienu_xg_dati(VERSIJA, SEZ_DALA)
         ids_ = set(DF.loc[DF["komanda"] == kom, "game_id"]) & set(m_["game_id"])
         if ids_:
             mm_ = m_[m_["game_id"].isin(ids_)]
@@ -360,9 +360,9 @@ def _kt_vartsargi(kom):
     g["S10"] = g["S10"].fillna(0).astype(int)
     g["SVp"] = g["SV"] / g["SA"].where(g["SA"] > 0) * 100
     g["GAA"] = g["GA"] * 60 / g["TOI"].where(g["TOI"] > 0)
-    m = metienu_xg_dati(VERSIJA)
+    m = metienu_xg_dati(VERSIJA, SEZ_DALA)
     if m is not None and not m.empty:
-        mm = m[m["vartsargs"].isin(set(g.index.astype(float)))].groupby("vartsargs").agg(xga=("xg", "sum"), ga=("varti", "sum"))
+        mm = m[m["vartsargs"].isin(set(g.index.astype(float))) & (m["pretinieks"] == kom)].groupby("vartsargs").agg(xga=("xg", "sum"), ga=("varti", "sum"))
         g["GSAx"] = [(mm.loc[float(p_), "xga"] - mm.loc[float(p_), "ga"]) if float(p_) in mm.index else np.nan for p_ in g.index]
     return g.sort_values(["S10", "GS"], ascending=False).reset_index()
 
@@ -529,7 +529,7 @@ def _kt_veiksme_cilne(kom, tdf, kop):
                 st.markdown(f'<div class="kt-gr"><svg viewBox="0 0 {40 + len(j) * 46} 122" preserveAspectRatio="xMinYMid meet">'
                             f'<line x1="20" y1="100" x2="{30 + len(j) * 46}" y2="100" class="ax"/>{sv_}</svg></div>', unsafe_allow_html=True)
     # spēlētāji: G pret ixG
-    m = metienu_xg_dati(VERSIJA)
+    m = metienu_xg_dati(VERSIJA, SEZ_DALA)
     if m is not None and not m.empty:
         mm = m[m["komanda"] == kom].groupby("metejs").agg(G=("varti", "sum"), ixG=("xg", "sum"), Shots=("xg", "size"))
         g, _s = _kt_speletaji(kom)
