@@ -71,7 +71,7 @@ def sl_komanda_html(kods, kl, gp_kopa, gp_skata, majas_puse):
     sk = tip_html(f"(GP. {gp_kopa})", f"Games played: {gp_kopa}" + (f" · in this view: {gp_skata}" if gp_skata is not None and gp_skata != gp_kopa else ""))
     nos = _html.escape(da.pilns_nosaukums(kods))
     href = _html.escape(iekseja_saite("team", team=kods))
-    return (f'<div class="cmp-col"><a class="cmp-logo-a" href="{href}" target="_blank" rel="noopener" title="Open team stats">'
+    return (f'<div class="cmp-col"><a class="cmp-logo-a" data-nav="t:{_html.escape(str(kods))}" href="{href}" target="_blank" rel="noopener" title="Open team stats">'
             f'<img class="cmp-logo" src="{_html.escape(da.logo_url(kods))}" alt="{_html.escape(kods)}"></a>'
             f'<div class="cmp-krasa {kl}"></div><div class="cmp-nos">{nos}</div><div class="cmp-gp">{sk}</div></div>')
 
