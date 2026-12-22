@@ -1,4 +1,4 @@
-# NHL stats – lapas/profili.py: spēlētāja / vārtsarga / tiesneša kartītes un meklētājs.
+# NHL stats – lapas/statistika/profili.py: spēlētāja / vārtsarga / tiesneša kartītes un meklētājs.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -320,7 +320,7 @@ def _profils_speletajs(pid, sk):  # noqa: C901
             st.markdown('<div class="pf-js">' + "".join(_pf_josla(a_, b_, c_) for a_, b_, c_ in rr) + "</div>", unsafe_allow_html=True)
 
     # veiksme pēc xG + metienu karte
-    m = metienu_xg_dati(VERSIJA)
+    m = metienu_xg_dati(VERSIJA, SEZ_DALA)
     shm = m[m["metejs"] == pid] if m is not None else None
     adv = _pf_fails("fantasy_advanced.csv", VERSIJA)
     ar = None
@@ -409,7 +409,9 @@ def S_minus(s_):
 
 @st.cache_data(show_spinner=False)
 def _pf_pretinieki(versija):
-    return {(int(r.game_id), str(r.komanda)): str(r.pretinieks) for r in DF[["game_id", "komanda", "pretinieks"]].itertuples()}
+    df_ = globals().get("DF_VISS")                          # (v1.1.160) visas sezonas spēles (RS un PO): kešs nav atkarīgs no RS / PO pārslēdzēja
+    df_ = DF if df_ is None else df_
+    return {(int(r.game_id), str(r.komanda)): str(r.pretinieks) for r in df_[["game_id", "komanda", "pretinieks"]].itertuples()}
 
 
 def _pf_pretinieks(gid, kom):
@@ -446,10 +448,10 @@ def _profils_vartsargs(pid, vg):  # noqa: C901
     SA, SV, GA = int(g["shotsAgainst"].sum()), int(g["saves"].sum()), int(g["goalsAgainst"].sum())
     svp = SV / SA * 100 if SA else None
     gaa = GA * 60 / g["tm"].sum() if g["tm"].sum() else None
-    so = int(((g["goalsAgainst"] == 0) & (g["tm"] >= 59) & (dec == "W")).sum())
+    so = int(((g["goalsAgainst"] == 0) & (g["tm"] >= 59) & dec.isin(["W", "O"])).sum())      # (v1.1.160) arī 0–1 metienu sērijā (kā NHL)
     lg = da.vartsargu_lideri(v)
     lg_sv = float(lg["SV"].sum() / lg["SA"].sum() * 100) if not lg.empty and lg["SA"].sum() else None
-    m = metienu_xg_dati(VERSIJA)
+    m = metienu_xg_dati(VERSIJA, SEZ_DALA)
     shp = m[m["vartsargs"] == pid] if m is not None else None
     gsax = float(shp["xg"].sum() - shp["varti"].sum()) if shp is not None and not shp.empty else None
     # starta daļa: komandas pēdējās 10 spēles
