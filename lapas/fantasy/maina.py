@@ -1,15 +1,11 @@
 # NHL stats – lapas/fantasy/maina.py: Trade analyzer /trade-analyzer (kopš v1.1.80).
 # Divas puses (atdod / saņem) → vērtība līdz sezonas beigām (ROS):
-#   FP/G = 50 % sezona + 30 % pēdējās 30 dienas + 20 % pēdējās 14 dienas (ja periodā < 3 spēles – sezona),
-#   korekcija pēc veiksmes: puse no (vārti − xG) par spēli × punkti par vārtu (veiksmīgajiem samazina, neveiksmīgajiem palielina),
-#   × komandas atlikušās regulārās sezonas spēles (82 − aizvadītās). Vārtsargi: FP par startu × startu daļa × atlikušās spēles.
+#   FP/G – tā pati prognoze, kas My team ("Best estimate", sk. _fan_likmes): sezona ar nelielu formas piedevu, mazs paraugs pievilkts
+#   pozīcijas vidējam, puse no (vārti − xG) – veiksme (v1.1.160; agrāk 50/30/20 % sezona / 30 / 14 dienas – pārbaudē kļūda bija par 13–19 % lielāka),
+#   × komandas atlikušās regulārās sezonas spēles (84 vai 82 − aizvadītās). Vārtsargi: FP par startu × startu daļa × atlikušās spēles.
 #   Ja atdod vairāk spēlētāju nekā saņem – brīvā vieta sastāvā tiek aizpildīta ar labāko brīvo aģentu (un otrādi).
 #   Ja iestatīta mana komanda – arī ietekme uz šīs un nākamās nedēļas sastāvu (Roster optimizer).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
-
-FAN_MAINA_SVARI = (0.5, 0.3, 0.2)      # sezona, 30 dienas, 14 dienas
-FAN_VEIKSMES_DALA = 0.5                # cik daudz no (G − xG) uzskata par veiksmi, kas izlīdzināsies
-
 
 @st.cache_data(show_spinner=False)
 def _fan_kom_aizvaditas(versija):
@@ -22,33 +18,43 @@ def _fan_kom_aizvaditas(versija):
     return {str(k): int(v) for k, v in n.items()}
 
 
+def fan_sezonas_garums():
+    """(v1.1.160) Regulārās sezonas spēles komandai: kopš 2026/27 – 84 (agrāk 82)."""
+    return 84 if int(SEZONA or 0) >= 20262027 else 82
+
+
 def fan_ros_tabula():
     """Visi spēlētāji ar ROS vērtību: {pid: {...}} (laukuma spēlētāji un vārtsargi)."""
     out = {}
     aizv = _fan_kom_aizvaditas(VERSIJA)
     df = fan_speletaji()
-    p = fan_punkti()
+    p, kats = fan_punkti(), fan_kategorijas()
     ned = fan_nedela(0)
+    n_sez = fan_sezonas_garums()
+    lk = _fan_likmes(VERSIJA, "mix")
+    adj_ = fan_vert_no_likmem(lk, p, kats).to_dict() if not lk.empty else {}
+    c = df["s_g"].sum() / df["s_ixg"].sum() if not df.empty and df["s_ixg"].sum() > 0 else 1.0
     for r in (df.itertuples() if not df.empty else []):
         fs = r.s_fp if pd.notna(r.s_fp) else 0.0
-        f30 = r.l30_fp if (pd.notna(r.l30_fp) and r.l30_gp >= 3) else fs
-        f14 = r.l14_fp if (pd.notna(r.l14_fp) and r.l14_gp >= 3) else fs
-        bl = FAN_MAINA_SVARI[0] * fs + FAN_MAINA_SVARI[1] * f30 + FAN_MAINA_SVARI[2] * f14
-        veiks = 0.0
-        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg) and not fan_kategorijas():     # (v1.1.133) kategoriju līgā – bez korekcijas
-            veiks = FAN_VEIKSMES_DALA * (r.s_g - r.s_ixg) / r.s_gp * p["g"]
-        adj = bl - veiks
-        atl = max(0, 82 - aizv.get(str(r.team), 0))
+        f30 = r.l30_fp if (pd.notna(r.l30_fp) and r.l30_gp >= 1) else np.nan
+        f14 = r.l14_fp if (pd.notna(r.l14_fp) and r.l14_gp >= 1) else np.nan
+        veiks = 0.0                                                            # jau ieskaitīts adj; te – tikai parādīšanai
+        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg) and not kats:
+            veiks = FAN_VEIKSMES_DALA * (r.s_g - c * r.s_ixg) / r.s_gp * p["g"]
+        adj = float(adj_.get(int(r.player_id), 0.0))
+        atl = max(0, n_sez - aizv.get(str(r.team), 0))
         out[int(r.player_id)] = {"pid": int(r.player_id), "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos), "status": str(r.status),
-                                 "fs": fs, "f30": f30, "f14": f14, "bl": bl, "veiks": veiks, "adj": adj, "atl": atl, "ros": adj * atl,
+                                 "fs": fs, "f30": f30, "f14": f14, "veiks": veiks, "adj": adj, "atl": atl, "ros": adj * atl,
                                  "wk": int(r.wk), "rost": r.rostered, "d7": r.delta7, "varts": False}
     g = _fan_vartsargi_bazi(VERSIJA)
     for x in (g.to_dict("records") if not g.empty else []):
         f_ = fan_vartsarga_fp(x)
-        atl = max(0, 82 - aizv.get(str(x["team"]), 0))
-        st_ = atl * float(x["dala"] or 0)
+        n_k = aizv.get(str(x["team"]), 0)
+        atl = max(0, n_sez - n_k)
+        dala = 0.5 * float(x["dala"] or 0) + 0.5 * min(1.0, float(x["gs"]) / max(1, n_k))      # (v1.1.160) līdz sezonas beigām – pēdējās 10 spēles un visa sezona
+        st_ = atl * dala
         out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "status": x["trauma"],
-                                       "fs": f_, "f30": f_, "f14": f_, "bl": f_, "veiks": 0.0, "adj": f_, "atl": st_, "ros": f_ * st_,
+                                       "fs": f_, "f30": np.nan, "f14": np.nan, "veiks": 0.0, "adj": f_, "atl": st_, "ros": f_ * st_,
                                        "wk": len([d for d in ned["atlikusas"] if d in ned["kom"].get(x["team"], {})]), "rost": x["rost"],
                                        "d7": np.nan, "varts": True})
     return out
@@ -103,7 +109,7 @@ def lapa_fan_maina():
         fan_punktu_poga()
     if not a_ids or not b_ids:
         st.markdown('<div class="fn-k" style="margin-top:10px"><b>Pick players on both sides.</b><div class="fn-ka">'
-                    + ("Your roster is on the left; choose a trade partner to see their players on the right."
+                    + ("Search your roster under “You give”; pick a trade partner to see their players under “You get”."
                        if d else "Set up your team on My team to see your roster here and the effect on your weekly lineup.")
                     + '</div></div>', unsafe_allow_html=True)
         return
@@ -122,7 +128,7 @@ def lapa_fan_maina():
     b_ros = sum(ros[k]["ros"] for k in b_ids)
     izmet = []                                # saņem vairāk, nekā atdod – jāizmet vājākie (pēc ROS) no mana sastāva
     if starpiba_n < 0 and mani:
-        ir_ = {r["pid"] for r in ms[0] if r.get("slots") == "IR" or r.get("statuss") == "INJURY_RESERVE"}    # IR vietā – nav jāizmet
+        ir_ = {r["pid"] for r in ms[0] if r.get("slots") == "IR" or r.get("ir_v") or r.get("statuss") == "INJURY_RESERVE" or r.get("drop_ok") is False}    # IR vietā vai "Can't drop" – nav jāizmet
         izmet = sorted([k for k in mani if k not in a_ids and k not in ir_ and k in ros and not ros[k]["varts"]], key=lambda k: ros[k]["ros"])[:-starpiba_n]
     fa_ros = sum(ros[k]["ros"] for k in izmet) if izmet else (fa["ros"] if fa else 0.0) * abs(starpiba_n)
     if starpiba_n > 0:
@@ -130,7 +136,7 @@ def lapa_fan_maina():
     elif starpiba_n < 0:
         a_ros += fa_ros                       # saņem vairāk – zaudē izmetamo spēlētāju (vai brīvā aģenta līmeņa) vērtību
     dif = b_ros - a_ros
-    pc = dif / a_ros * 100 if a_ros else 0.0
+    pc = dif / max(abs(a_ros), abs(b_ros), 1.0) * 100              # (v1.1.160) no lielākās puses – strādā arī, ja kāda puse ir 0 vai mīnusos
     if abs(pc) < 5:
         verd, kr = "Fair trade", "cy"
     elif dif > 0:
@@ -190,8 +196,8 @@ def lapa_fan_maina():
             h += ('<div class="fn-k fn-kp"><div class="l">You also drop</div><div class="n" style="font-size:19px;color:#fb923c">'
                   + ", ".join(e(ros[k]["name"]) for k in izmet) + '</div><div class="a">lowest rest-of-season value on your roster</div></div>')
         st.markdown(f'<div class="fn-sar-v">Your lineup · {e(avots)}</div><div class="fn-g4 fn-g3">{h}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. ROS FP/G = 50% season + 30% last 30 days + 20% last 14 days, minus half of the '
-                'goals above expected (lucky shooters drift down, unlucky ones up) × your points per goal. ROS pts = ROS FP/G × team games left '
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. ROS FP/G = season average with a little recent form (players with few games are pulled toward the position average), minus half of the '
+                'goals above expected (lucky shooters drift down, unlucky ones up). ROS pts = ROS FP/G × team games left '
                 '(goalies: FP per start × share of starts × games left). Uneven trades: an open roster spot is filled with the best free agent'
                 + (" in your league" if aizn is not None else " (≤ 40% rostered)") + '; getting more players than you give means dropping your '
                 'lowest-value player. Injured players are valued as if healthy – check the status.</div>',
