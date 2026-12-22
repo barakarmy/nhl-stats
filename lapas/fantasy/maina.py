@@ -7,7 +7,7 @@
 #   Ja iestatīta mana komanda – arī ietekme uz šīs un nākamās nedēļas sastāvu (Roster optimizer).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_kom_aizvaditas(versija):
     """Komanda → aizvadītās šīs regulārās sezonas spēles."""
     raw = RAW_VISS if "RAW_VISS" in globals() else RAW
@@ -158,7 +158,7 @@ def lapa_fan_maina():
         for k in ids:
             v = ros[k]
             rr += (f'<tr><td class="c0"><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><div class="fn-nr"><b>'
-                   + (fan_karte_saite(v["pid"], v["name"], "trade-analyzer") if not v["varts"] else e(v["name"])) + '</b>' + fan_statuss_html(v["status"])
+                   + (fan_vartsarga_saite if v["varts"] else fan_karte_saite)(v["pid"], v["name"], "trade-analyzer") + '</b>' + fan_statuss_html(v["status"])
                    + f'</div><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
                    f'<td>{fan_sk(v["fs"])}</td><td>{fan_sk(v["f30"])}</td><td>{fan_sk(v["f14"])}</td>'
                    f'<td>{("<span class=fn-pl " + ("o" if v["veiks"] > 0 else "z") + ">" + format(-v["veiks"], "+.2f") + "</span>") if abs(v["veiks"]) >= 0.05 else "–"}</td>'
