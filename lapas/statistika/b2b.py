@@ -222,12 +222,10 @@ def lapa_mazakums():
                          filtrs=lambda x: x["PP_opp_pret"] > 0, seciba=[("PK_nosargati", True)],
                          tip_f=lambda k: f"{int(res.loc[k, 'PK_nosargati'])} no {int(res.loc[k, 'PP_opp_pret'])} mazākumiem izturēti"),
               kom_kartes(res, "SHG", "Shorthanded goals (teams)", lambda v: f"{int(v)}", filtrs=lambda x: x["SHG"] > 0, seciba=[("PK_pct", True)]),
-              spel_kartes(tsh, "P", "Shorthanded points", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
+              spel_kartes(tsh, "P", "Shorthanded points", lambda r: f" · {int(r.G)} G + {int(r.A)} A"),
               spel_kartes(tsh, "G", "Shorthanded goals")]
     with augsa:
         st.markdown('<p class="ld-h">Topi</p>' + top_kartes_html(kartes), unsafe_allow_html=True)
     tabula(res, kol, sort_col=["PK_pct", "PK_nosargati"], config=cfg, paskaidr=pask,
            vienadiem={"PK_pct": [("PK_nosargati", True)], "PK_nosargati": [("PK_pct", True)], "PPG_pret": [("PP_opp_pret", False)],
                       "PP_opp_pret": [("PPG_pret", False)], "SHG": [("PK_pct", True)], "PEN_sp": [("PK_pct", False)]})
-
-
