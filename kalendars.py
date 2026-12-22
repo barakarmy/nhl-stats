@@ -15,7 +15,8 @@ import csv
 import os
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -48,7 +49,9 @@ def teksts(v):
 
 
 def atjaunot_kalendaru():
-    sodiena = datetime.now(timezone.utc).date()
+    # (22.12.2026) NHL diena pēc ASV austrumu laika. Agrāk – UTC datums: nakts palaišanās (03:55, 05:55 Rīgā) UTC jau ir nākamā diena, tāpēc
+    # šīs nakts vēl nesāktās / notiekošās spēles pazuda no kalendāra (lietotnē, 03:40 koeficientu ielādē un tiesnešiem).
+    sodiena = datetime.now(ZoneInfo("America/New_York")).date()
     beigu_datums = sodiena + timedelta(days=DIENAS_UZ_PRIEKSU)
     print(f"Iegūstu NHL spēļu kalendāru no {sodiena} līdz {beigu_datums}...")
 
