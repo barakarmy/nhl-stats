@@ -1,11 +1,19 @@
-# NHL stats – lapas/fantasy/maina.py: Trade analyzer /trade-analyzer (kopš v1.1.80).
-# Divas puses (atdod / saņem) → vērtība līdz sezonas beigām (ROS):
+# NHL stats – lapas/fantasy/maina.py: Trade analyzer /trade-analyzer (kopš v1.1.80; jaunais izskats – v1.1.167).
+# Maketi: A "Divi sastāvi" + C gatavie piedāvājumi + D kategoriju tabula. Kreisajā pusē tavs sastāvs, labajā – citu komandu spēlētāji, vidū darījums.
+#   fan_tr_dati() sagatavo vienu datu paku (visu komandu sastāvi ar vērtību, spēļu dienas 5 nedēļām, vārtsargu startu varbūtības, kategoriju likmes,
+#   labākie brīvie aģenti), pārlūkā skripts FAN_TR_JS visu rāda un pārrēķina uzreiz – bez lapas pārlādes. Sastāvs katrai dienai tiek salikts tāpat kā
+#   fan_optimizet (salīdzināts ar to). Izvēle paliek pārlūkā (sessionStorage), "Players you keep" – localStorage.
+# Spēlētāja vērtība līdz sezonas beigām (ROS):
 #   FP/G – tā pati prognoze, kas My team ("Best estimate", sk. _fan_likmes): sezona ar nelielu formas piedevu, mazs paraugs pievilkts
 #   pozīcijas vidējam, puse no (vārti − xG) – veiksme (v1.1.160; agrāk 50/30/20 % sezona / 30 / 14 dienas – pārbaudē kļūda bija par 13–19 % lielāka),
 #   × komandas atlikušās regulārās sezonas spēles (84 vai 82 − aizvadītās). Vārtsargi: FP par startu × startu daļa × atlikušās spēles.
-#   Ja atdod vairāk spēlētāju nekā saņem – brīvā vieta sastāvā tiek aizpildīta ar labāko brīvo aģentu (un otrādi).
-#   Ja iestatīta mana komanda – arī ietekme uz šīs un nākamās nedēļas sastāvu (Roster optimizer).
+#   Atdod vairāk spēlētāju nekā saņem → brīvajā vietā nāk labākais brīvais aģents; saņem vairāk → jāizmet mazākās vērtības spēlētājs (ja vietu nav).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+FAN_TR_NED = 5            # šīs nedēļas atlikušās dienas un četras nākamās nedēļas
+FAN_TR_CITI = 240         # bez līgas sastāviem: cik spēlētāju (pēc vērtības) piedāvāt otrā pusē
+FAN_TR_FA = 12            # cik labāko brīvo aģentu
+
 
 @st.cache_data(show_spinner=False, max_entries=2)
 def _fan_kom_aizvaditas(versija):
@@ -34,180 +42,615 @@ def _fan_vartsarga_dala(x, n_k):
 
 
 def fan_ros_tabula():
-    """Visi spēlētāji ar ROS vērtību: {pid: {...}} (laukuma spēlētāji un vārtsargi)."""
+    """Visi spēlētāji ar vērtību līdz sezonas beigām: {pid: {"name", "team", "pos", "adj" – FP/G vai par startu, "atl" – spēles / starti, "ros", "varts"}}."""
     out = {}
-    aizv, starp = _fan_kom_aizvaditas(VERSIJA), fan_starpsezona()               # (v1.1.161) starp sezonām priekšā ir visa jaunā sezona
-    df = fan_speletaji()
-    p, kats = fan_punkti(), fan_kategorijas()
-    ned = fan_nedela(0)
-    n_sez = fan_sezonas_garums()
+    aizv, starp, n_sez = _fan_kom_aizvaditas(VERSIJA), fan_starpsezona(), fan_sezonas_garums()      # (v1.1.161) starp sezonām priekšā ir visa jaunā sezona
+    df, p, kats = fan_speletaji(), fan_punkti(), fan_kategorijas()
     lk = _fan_likmes(VERSIJA, "mix")
     adj_ = fan_vert_no_likmem(lk, p, kats).to_dict() if not lk.empty else {}
-    c = df["s_g"].sum() / df["s_ixg"].sum() if not df.empty and df["s_ixg"].sum() > 0 else 1.0
-    for r in (df.itertuples() if not df.empty else []):
-        fs = r.s_fp if pd.notna(r.s_fp) else 0.0
-        f30 = r.l30_fp if (pd.notna(r.l30_fp) and r.l30_gp >= 1) else np.nan
-        f14 = r.l14_fp if (pd.notna(r.l14_fp) and r.l14_gp >= 1) else np.nan
-        veiks = 0.0                                                            # jau ieskaitīts adj; te – tikai parādīšanai
-        if r.s_gp and r.s_gp >= 5 and pd.notna(r.s_ixg) and not kats:
-            veiks = FAN_VEIKSMES_DALA * (r.s_g - c * r.s_ixg) / r.s_gp * p["g"]
-        adj = float(adj_.get(int(r.player_id), 0.0))
-        atl = n_sez if starp else max(0, n_sez - aizv.get(str(r.team), 0))
-        out[int(r.player_id)] = {"pid": int(r.player_id), "name": r.name, "team": r.team, "pos": FAN_POZ.get(r.pos, r.pos), "status": str(r.status),
-                                 "fs": fs, "f30": f30, "f14": f14, "veiks": veiks, "adj": adj, "atl": atl, "ros": adj * atl,
-                                 "wk": int(r.wk), "rost": r.rostered, "d7": r.delta7, "varts": False}
+    for pid, vards, kom, poz in (zip(df["player_id"], df["name"], df["team"], df["pos"]) if not df.empty else []):
+        adj, atl = float(adj_.get(int(pid), 0.0)), n_sez if starp else max(0, n_sez - aizv.get(str(kom), 0))
+        out[int(pid)] = {"pid": int(pid), "name": vards, "team": kom, "pos": FAN_POZ.get(poz, poz), "adj": adj, "atl": atl, "ros": adj * atl, "varts": False}
     g = _fan_vartsargi_bazi(VERSIJA)
     for x in (g.to_dict("records") if not g.empty else []):
-        f_ = fan_vartsarga_fp(x)
-        n_k = aizv.get(str(x["team"]), 0)
-        atl = n_sez if starp else max(0, n_sez - n_k)
-        st_ = atl * _fan_vartsarga_dala(x, n_k)
-        out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "status": x["trauma"],
-                                       "fs": f_, "f30": np.nan, "f14": np.nan, "veiks": 0.0, "adj": f_, "atl": st_, "ros": f_ * st_,
-                                       "wk": len([d for d in ned["atlikusas"] if d in ned["kom"].get(x["team"], {})]), "rost": x["rost"],
-                                       "d7": np.nan, "varts": True})
+        f_, n_k = fan_vartsarga_fp(x), aizv.get(str(x["team"]), 0)
+        st_ = (n_sez if starp else max(0, n_sez - n_k)) * _fan_vartsarga_dala(x, n_k)
+        out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "adj": f_, "atl": st_, "ros": f_ * st_, "varts": True})
     return out
 
 
-def _fan_maina_partneris():
-    st.session_state["fan_tr_b"] = []
+def _fan_tr_nedelas():
+    """[(virsraksts, [dienas ar NHL spēlēm])] šai un nākamajām nedēļām, {komanda: {dienas}}. Šovakar jau sākušās spēles neskaita – tās darījums vairs nemaina."""
+    out, kom, saku = [], {}, fan_sakusas()[0]
+    for i in range(FAN_TR_NED):
+        n = fan_nedela(i)
+        dn = [d for d in (n["atlikusas"] if i == 0 else n["dienas"]) if n["sk"].get(d, 0)]
+        if i and not dn:                                                       # nedēļa bez spēlēm (pauze vai sezonas beigas)
+            continue
+        out.append(("This week" if n["sodien"] in n["dienas"] else f"{n['dienas'][0]:%b} {n['dienas'][0].day}", dn))
+        for k, kd in n["kom"].items():
+            kom.setdefault(k, set()).update(d for d in kd if d in dn and not (d == n["sodien"] and k in saku))
+    return out, kom
+
+
+def fan_tr_dati():
+    """(v1.1.167) Datu paka pārlūka daļai (FAN_TR_JS) vai None. P – spēlētāji {id: n vārds, t komanda, p pozīcija, o fantasy komanda (0 – neviena), v vērtība līdz
+    sezonas beigām, g FP/G (vārtsargam – startā), gl atlikušās spēles / starti, e derīgās vietas, s traumas birka, out / is (IR vietā) / nc (neizmetams),
+    nd / ld (no / līdz kurai dienai ir komandā), k likmes pa kategorijām, st {diena: starta varbūtība}}; T – fantasy komandas; W – nedēļas; S – {komanda: [dienas]};
+    V, G – vietu skaits sastāvā; F – labākie brīvie aģenti; sk – laukuma spēlētāju kategorijas; kl – līgas kategorijas. Dienas – numuri no šodienas."""
+    ros = fan_ros_tabula()
+    if not ros:
+        return None
+    ie, demo = fan_iest(), bool(st.session_state.get("_fan_demo"))
+    ms, d = fan_mans_sastavs(), fan_liga()
+    mans = (ie.get("liga") or {}).get("komanda") if d else 1
+    if ms and not ms[0]:                                                       # līga vēl nav draftējusi vai sastāvs tukšs
+        ms = None
+    d = d if ms else None
+    kats, lk, sod = fan_kategorijas() or [], fan_kat_likmes() if fan_kategorijas() else {}, fan_sodien()
+    vietas = ms[1] if ms else dict(FAN_VIETAS_NOKL)
+    ned, kom_d = _fan_tr_nedelas()
+    plans = _fan_startu_plans(VERSIJA, sod, max([x for _n, dn in ned for x in dn] or [sod]))
+    sk_k, P, T = [k for k in kats if k not in FAN_KAT_VARTS], {}, []
+
+    def liek(r, ow):
+        v = ros.get(r["pid"]) or {}
+        x = {"n": str(r["name"]), "t": str(r["team"]), "p": "G" if r["varts"] else str(r["pos"]), "o": ow, "v": round(v.get("ros", 0.0), 1), "g": round(float(r["fp"]), 4),
+             "gl": round(v.get("atl", 0)), "e": [i for i, k in enumerate(FAN_SLOTU_SECIBA) if k in r["elig"]]}
+        s_ = FAN_STATUSS.get(str(r["statuss"]))
+        ir_ = r.get("slots") == "IR" or bool(r.get("ir_v"))
+        for k, ir in (("out", r["out"]), ("is", ir_), ("nc", ir_ or r["statuss"] == "INJURY_RESERVE" or r.get("drop_ok") is False)):
+            if ir:
+                x[k] = 1
+        if s_:
+            x["s"] = s_[0]
+        if r.get("no_d"):
+            x["nd"] = (r["no_d"] - sod).days
+        if r.get("lidz_d"):
+            x["ld"] = (r["lidz_d"] - sod).days
+        if r["varts"]:
+            x["st"] = {(dd - sod).days: q for dd in sorted(kom_d.get(x["t"], ())) if (q := plans.get((x["t"], dd), {}).get(int(r["pid"]), 0)) > 0}
+        l_ = lk.get(r["pid"])
+        if kats and l_:
+            x["k"] = [round(float(l_.get(k) or 0), 4) for k in (("w", "so", "sv", "sa", "ga") if r["varts"] else sk_k)]
+        P[int(r["pid"])] = x
+
+    if d:                                                                      # visa līga
+        lim = sum(int(v) for k, v in vietas.items() if k != "IR")
+        for t in sorted(d["komandas"], key=lambda t: (t["id"] != mans, t.get("vieta") or 99)):
+            for r in fan_espn_kom_rindas(t, d.get("platforma")):
+                liek(r, t["id"])
+            akt = sum(1 for p in t["sastavs"] if p.get("slots") != "IR" and not p.get("aiziet"))
+            T.append({"id": t["id"], "n": str((ie.get("knos") if t["id"] == mans else "") or t["nos"]), "ab": str(t.get("abbr") or "")[:3], "br": max(0, lim - akt) if lim else 0})
+    elif ms:                                                                   # sastāvs ar roku: mans, šīs nedēļas pretinieks, visi pārējie
+        for r in ms[0]:
+            liek(r, 1)
+        lim, akt = sum(int(v) for k, v in vietas.items() if k != "IR"), sum(1 for r in ms[0] if not r.get("ir_v"))
+        T.append({"id": 1, "n": str(ie.get("knos") or "Your roster"), "ab": "", "br": max(0, lim - akt)})
+        pret = [int(x) for x in ie.get("pret") or [] if int(x) not in P]
+        if pret:
+            for r in fan_sastava_rindas(pret):
+                liek(r, 2)
+            T.append({"id": 2, "n": str(ie.get("pret_nos") or "Opponent"), "ab": "", "br": 0})
+    if not d:
+        for r in fan_sastava_rindas([k for k, _v in sorted(ros.items(), key=lambda kv: -kv[1]["ros"]) if k not in P][:FAN_TR_CITI]):
+            liek(r, 0)
+    kand = fan_brivie_kandidati(fan_ligas_aiznemtie(), 60)
+    fa = sorted([int(x) for x in (kand["player_id"] if not kand.empty else []) if int(x) in ros and P.get(int(x), {}).get("o", 0) == 0], key=lambda k: -ros[k]["ros"])[:FAN_TR_FA]
+    for r in fan_sastava_rindas([k for k in fa if k not in P]):
+        liek(r, 0)
+    kom = {x["t"] for x in P.values()}
+    sez = int(str(SEZONA)[:4]) if SEZONA else sod.year
+    out = {"l": "demo" if demo else f'{ie.get("avots")}:{(ie.get("liga") or {}).get("id")}:{mans}' if d else f"m{fan_ligas()[1]}", "m": mans if ms else None, "lg": 1 if d else 0,
+           "vs": "All teams" if d else "Other players" if ms else "All players", "T": T, "P": P, "F": fa, "W": [[n, [(x - sod).days for x in dn]] for n, dn in ned],
+           "S": {k: sorted((x - sod).days for x in kom_d.get(k, ())) for k in kom}, "V": [int(vietas.get(k, 0)) for k in FAN_SLOTU_SECIBA], "G": int(vietas.get("G", 0)),
+           "sk": sk_k, "kl": [[k, v.replace("-", "−"), FAN_KAT_NOS[k]] for k, v in FAN_KAT.items() if k in kats], "KR": {k: list(FAN_KOM_KR[k]) for k in kom if k in FAN_KOM_KR}, "fs": f"{sez}{sez + 1}"}
+    if not demo and not st.session_state.get("_fan_kr_ok"):                   # pārlūkā saglabātie iestatījumi vēl nav nolasīti – skripts mirkli pagaida, lai nerādītu lapu bez sastāva
+        out["gd"] = 1
+    if demo:
+        out.update(demo=1, lg=1 if len(T) > 1 else 0, vs="All teams" if len(T) > 1 else out["vs"])      # Pro priekšskatījums: demo komanda pret demo pretinieku, uzreiz ar labāko darījumu
+    return out
+
+
+def _fan_tr_komponents(dati):
+    """Datus un skriptu ieliek lietotnes lapā: skripts (vienreiz, līdz mainās tā saturs) paliek arī tad, ja Streamlit šo kadru pārbūvē."""
+    import hashlib
+    import streamlit.components.v1 as components
+    v = hashlib.md5(FAN_TR_JS.encode()).hexdigest()[:8]
+    js = json.dumps(dati, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    components.html(f'<script type="application/json" id="dt">{js}</script><script>(function () {{ var w = window.parent, d = w.document;\n' + FAN_TR_JS.replace("__V__", v)
+                    + f"\nif (!w.__nhlMn || w.__nhlMn.v !== '{v}') {{ try {{ var s = d.createElement('script'); s.textContent = '(' + mn.toString() + ')(window, document)'; "
+                    "(d.head || d.body).appendChild(s); s.remove(); } catch (e) {} if (!w.__nhlMn) mn(w, d); }\nw.__nhlMn.dati(document.getElementById('dt').textContent); })();</script>", height=0)
 
 
 def lapa_fan_maina():
     e = _html.escape
-    fan_galva("Trade analyzer", "Compare both sides of a trade by rest-of-season value – form, luck and games left – and see what it does to your lineup.")
+    fan_galva("Trade analyzer", "Tap players on both sides. The number is their value for the rest of the season.", ligas=False, sanu=True)
     fan_karte_no_adreses()
-    ros = fan_ros_tabula()
-    if not ros:
+    if fan_sezona_beigusies():
+        return
+    dati = fan_tr_dati()
+    if not dati:
         st.info("Fantasy data is not available yet.")
         return
-    nosauk = {k: f'{v["name"]} ({v["team"]} · {v["pos"]})' for k, v in sorted(ros.items(), key=lambda kv: kv[1]["name"])}
-    ms = fan_mans_sastavs()
-    d = fan_liga()
-    mani = [r["pid"] for r in ms[0]] if ms else []
-    _fan_mekl_dati_lapa()                                   # (v1.1.121) meklētāja dati pirms kolonnām – abi lauki vienā līnijā
-    c = st.columns([1, 1], gap="medium")
-    with c[0]:
-        st.markdown('<div class="fn-sar-v fn-sar-dod">You give</div>', unsafe_allow_html=True)
-        opc_a = [k for k in mani if k in nosauk] or list(nosauk)
-        if "fan_tr_a" in st.session_state:
-            st.session_state["fan_tr_a"] = [k for k in st.session_state["fan_tr_a"] if k in opc_a]
-        a_ids = [k for k in fan_mekl_lauks("fan_tr_a", "Search your roster" if mani else "Search for a player…",
-                                            tikai=opc_a if mani else None) if k in opc_a]      # (v1.1.111) meklētājs kā lupai
-    with c[1]:
-        st.markdown('<div class="fn-sar-v fn-sar-gut">You get</div>', unsafe_allow_html=True)
-        opc_b = list(nosauk)
-        part_ = None
-        vieta_b = st.container()                                  # (v1.1.121) meklētājs augšā – vienā līnijā ar "You give"; partneris zem tā
-        if d:
-            m_ = fan_uz_nhl(d.get("platforma"))
-            li = fan_iest().get("liga") or {}
-            kom = {t["id"]: t["nos"] for t in d["komandas"] if t["id"] != li.get("komanda")}
-            part = st.selectbox("Trade partner", list(kom), format_func=lambda k: kom.get(k, str(k)), index=None, placeholder="Any team in your league",
-                                key="fan_tr_partn", on_change=_fan_maina_partneris)
-            part_ = part
-            if part is not None:
-                t = next(t for t in d["komandas"] if t["id"] == part)
-                opc_b = [m_[p_["ext_id"]] for p_ in t["sastavs"] if p_["ext_id"] in m_ and m_[p_["ext_id"]] in nosauk]
-        if "fan_tr_b" in st.session_state:
-            st.session_state["fan_tr_b"] = [k for k in st.session_state["fan_tr_b"] if k in opc_b]
-        with vieta_b:
-            b_ids = [k for k in fan_mekl_lauks("fan_tr_b", "Search players you get",
-                                                tikai=opc_b if part_ is not None else None, izsl=mani) if k in opc_b]
+    st.markdown(FAN_TR_CSS, unsafe_allow_html=True)
+    if not dati["m"] and not dati.get("gd"):
+        st.markdown('<div class="fn-k fn-tuks" style="margin:0 0 14px">' + ("Your league has not drafted yet, so there are no rosters to load. You can still compare any two players."
+                    if fan_pirms_drafta() else "Add your team on " + _fan_nav_saite("my-team", "My team", "mn-li") + " to see your roster here, offers from your league and the effect on your lineup.")
+                    + '</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="mn-vieta" data-l="{e(dati["l"])}"><div class="mn-ield">Loading the rosters…</div></div>', unsafe_allow_html=True)
+    _fan_tr_komponents(dati)
     with st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
-    if not a_ids or not b_ids:
-        st.markdown('<div class="fn-k" style="margin-top:10px"><b>Pick players on both sides.</b><div class="fn-ka">'
-                    + ("Search your roster under “You give”; pick a trade partner to see their players under “You get”."
-                       if d else "Set up your team on My team to see your roster here and the effect on your weekly lineup.")
-                    + '</div></div>', unsafe_allow_html=True)
-        return
+    lg, kat = bool(dati["lg"]), bool(dati["kl"])
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. <b>Value</b> = projected {"category value" if kat else "fantasy points"} per game × team games left (goalies: per start × expected starts). '
+                "The projection is the season average with a little recent form; lucky shooters are marked down, unlucky ones up. "
+                + ("<b>Likely yes</b> – the other team gains at least 5% (a free agent who would fill their open spot counts half). Offers are ranked by what they do for your weekly lineup. " if lg else "") + "Uneven trades: a free roster spot is filled with the best free agent"
+                + (" in your league" if lg else " (≤ 40% rostered)") + ", and without a free spot your lowest-value player is dropped. "
+                + (("<b>Typical week</b> – your best lineup every day, averaged over the next weeks. " if kat else "Weekly points – your best lineup every day. ") if dati["m"] else "")
+                + "Injured players are valued as if healthy – check the status.</div>", unsafe_allow_html=True)
 
-    # brīvā vieta sastāvā → labākais brīvais aģents (ROS)
-    aizn = fan_ligas_aiznemtie()
-    kand = fan_brivie_kandidati(aizn, 30)
-    fa = None
-    for r in kand.itertuples():
-        v = ros.get(int(r.player_id))
-        if v and int(r.player_id) not in a_ids + b_ids:
-            if fa is None or v["ros"] > fa["ros"]:
-                fa = v
-    starpiba_n = len(a_ids) - len(b_ids)
-    a_ros = sum(ros[k]["ros"] for k in a_ids)
-    b_ros = sum(ros[k]["ros"] for k in b_ids)
-    izmet = []                                # saņem vairāk, nekā atdod – jāizmet vājākie (pēc ROS) no mana sastāva
-    if starpiba_n < 0 and mani:
-        ir_ = {r["pid"] for r in ms[0] if r.get("slots") == "IR" or r.get("ir_v") or r.get("statuss") == "INJURY_RESERVE" or r.get("drop_ok") is False}    # IR vietā vai "Can't drop" – nav jāizmet
-        izmet = sorted([k for k in mani if k not in a_ids and k not in ir_ and k in ros and not ros[k]["varts"]], key=lambda k: ros[k]["ros"])[:-starpiba_n]
-    fa_ros = sum(ros[k]["ros"] for k in izmet) if izmet else (fa["ros"] if fa else 0.0) * abs(starpiba_n)
-    if starpiba_n > 0:
-        b_ros += fa_ros                       # atdod vairāk – brīvā vieta → labākais brīvais aģents
-    elif starpiba_n < 0:
-        a_ros += fa_ros                       # saņem vairāk – zaudē izmetamo spēlētāju (vai brīvā aģenta līmeņa) vērtību
-    dif = b_ros - a_ros
-    pc = dif / max(abs(a_ros), abs(b_ros), 1.0) * 100              # (v1.1.160) no lielākās puses – strādā arī, ja kāda puse ir 0 vai mīnusos
-    if abs(pc) < 5:
-        verd, kr = "Fair trade", "cy"
-    elif dif > 0:
-        verd, kr = "You win this trade", "z"
-    else:
-        verd, kr = "You lose this trade", "s"
 
-    def puse(ids, kl):
-        rr = ""
-        for k in ids:
-            v = ros[k]
-            rr += (f'<tr><td class="c0"><div class="fn-pc">{fan_foto(v["pid"], v["team"])}<div class="fn-nm"><div class="fn-nr"><b>'
-                   + (fan_vartsarga_saite if v["varts"] else fan_karte_saite)(v["pid"], v["name"], "trade-analyzer") + '</b>' + fan_statuss_html(v["status"])
-                   + f'</div><small>{fan_logo(v["team"])}{e(v["team"])} · {e(v["pos"])}</small></div></div></td>'
-                   f'<td>{fan_sk(v["fs"])}</td><td>{fan_sk(v["f30"])}</td><td>{fan_sk(v["f14"])}</td>'
-                   f'<td>{("<span class=fn-pl " + ("o" if v["veiks"] > 0 else "z") + ">" + format(-v["veiks"], "+.2f") + "</span>") if abs(v["veiks"]) >= 0.05 else "–"}</td>'
-                   f'<td class="fp">{fan_sk(v["adj"])}</td><td>{fan_sk(v["atl"], "{:.0f}")}</td><td class="b">{fan_sk(v["ros"], "{:.0f}")}</td></tr>')
-        return rr
-    gal = ('<thead><tr>' + fan_th("Player", "c0") + "".join(fan_th(v) for v in ("FP/G season", "30 d", "14 d", "Luck adj.", "ROS FP/G", "Games left", "ROS pts"))
-           + '</tr></thead>')
-    fa_rinda = ""
-    if starpiba_n > 0 and fa:
-        fa_rinda = (f'<tr class="fn-br"><td><b>+ {starpiba_n} open roster spot{"s" if starpiba_n > 1 else ""}</b>'
-                    f'<small style="display:block;color:var(--d-d)">filled with the best free agent: {e(fa["name"])} ({e(fa["team"])})</small></td>'
-                    f'<td></td><td></td><td></td><td></td><td class="fp">{fan_sk(fa["adj"])}</td><td>{fan_sk(fa["atl"], "{:.0f}")}</td>'
-                    f'<td class="b">{fan_sk(fa_ros, "{:.0f}")}</td></tr>')
-    elif starpiba_n < 0:
-        kas = ", ".join(e(ros[k]["name"]) for k in izmet) if izmet else (f'a free-agent-level player ({e(fa["name"])})' if fa else "a player")
-        fa_rinda = (f'<tr class="fn-br"><td><b>− {-starpiba_n} roster spot{"s" if starpiba_n < -1 else ""}</b>'
-                    f'<small style="display:block;color:var(--d-d)">you drop your lowest-value player: {kas}</small></td>'
-                    f'<td></td><td></td><td></td><td></td><td></td><td></td><td class="b">{fan_sk(fa_ros, "{:.0f}")}</td></tr>')
-    maxv = max(a_ros, b_ros, 1)
-    st.markdown(
-        f'<div class="fn-k" style="margin:12px 0 14px"><div class="fn-kh2"><b>{e(verd)}</b><span class="fn-pl {kr}" style="font-size:14px">'
-        f'{dif:+.0f} {fan_t("ROS pts")} · {pc:+.0f}%</span></div>'
-        f'<div class="fn-bar"><span>You give</span><div><i style="width:{a_ros / maxv * 100:.1f}%;background:#f87171"></i></div><b>{a_ros:.0f}</b></div>'
-        f'<div class="fn-bar"><span>You get</span><div><i style="width:{b_ros / maxv * 100:.1f}%;background:#34d399"></i></div><b>{b_ros:.0f}</b></div>'
-        '</div>', unsafe_allow_html=True)
-    st.markdown('<div class="fn-sar-v fn-sar-dod">You give</div>'
-                + fan_tabulas_ietvars(f'{gal}<tbody>{puse(a_ids, "s")}{fa_rinda if starpiba_n < 0 else ""}</tbody>')
-                + '<div class="fn-sar-v fn-sar-gut">You get</div>'
-                + fan_tabulas_ietvars(f'{gal}<tbody>{puse(b_ids, "z")}{fa_rinda if starpiba_n > 0 else ""}</tbody>'),
-                unsafe_allow_html=True)
+FAN_TR_CSS = """<style>
+a.nav-a.mn-li, a.nav-a.mn-li:is(:hover, :visited) { color: var(--d-c) !important; font-weight: 700; text-decoration: none !important; border-bottom: 0; } a.nav-a.mn-li:hover { text-decoration: underline !important; text-underline-offset: 3px; }
+.mn-ield { padding: 26px 20px; border: 1px solid var(--d-b); border-radius: 20px; background: var(--d-galva); color: var(--d-d); font: 600 14px/1.4 Inter, sans-serif; } .mn-vieta.gat > .mn-ield, .mn-vieta:not(.gat) > .mn { display: none; }
+.mn { --mz: var(--d-zals); --ms: #fb8585; --mt: #fbbf24; --mo: #fdba74; --mf: rgba(148,163,184,.1); position: relative; color: var(--d-t); font: 500 14px/1.4 Inter, sans-serif; } html.gaiss .mn { --ms: #dc2626; --mt: #b45309; --mo: #c2410c; }
+.mn, .mn *, .mn *::before, .mn *::after { box-sizing: border-box; } .mn button { font: inherit; color: inherit; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; } .mn svg { display: block; flex: none; width: 14px; height: 14px; }
+.mn :is(button, input, a):focus-visible { outline: 2px solid var(--d-c); outline-offset: 2px; } .mn :is(b, small, i, em) { font-style: normal; } .mn .zl { color: var(--mz); } .mn .sk { color: var(--ms); }
+.mn-lb { font: 800 11px/1.2 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--d-d); } .at .mn-lb { color: var(--ms) !important; } .sa .mn-lb { color: var(--mz) !important; } .mn-nt { font-size: 12.5px; line-height: 1.45; color: var(--d-d); } .mn-tk { padding: 18px 16px; color: var(--d-d); font-size: 13.5px; }
+/* pretinieks */
+.mn-pr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; } .mn-pr > .mn-lb { margin-right: 6px; } .mn .mn-pl { display: inline-flex; align-items: center; gap: 9px; max-width: 290px; height: 42px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--d-b); background: var(--d-seg); font-weight: 600; font-size: 13.5px; color: var(--d-m); }
+.mn-pl:has(i) { padding-left: 6px !important; } .mn-pl i { flex: none; display: grid; place-items: center; min-width: 30px; height: 30px; padding: 0 5px; border-radius: 99px; background: rgba(148,163,184,.18); font: 800 10.5px/1 Inter, sans-serif; } .mn-pl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn .mn-pl[aria-pressed="true"] { border-color: color-mix(in srgb, var(--d-c) 60%, transparent); background: var(--d-seg-akt); color: var(--d-t); } .mn-pl[aria-pressed="true"] i { background: var(--d-c); color: #04122b; } html.gaiss .mn-pl[aria-pressed="true"] i { color: #fff; }
+/* izkārtojums: mans sastāvs · darījums · viņu sastāvs */
+.mn-g { display: grid; grid-template-columns: minmax(0, 1fr) 408px minmax(0, 1fr); gap: 16px; align-items: start; } .mn-tb, .mn-h, .mn-f { display: none; }
+.mn-l, .mn-p { min-width: 0; border: 1px solid var(--d-b); border-radius: 20px; background: var(--d-galva); box-shadow: var(--d-kart-ena); } .mn-l { overflow: hidden; } .mn-p { padding: 20px; position: sticky; top: min(calc(var(--tb-top, 0px) + 10px), calc(100vh - var(--ph, 600px) - 14px)); }
+.mn-lh { display: flex; align-items: center; gap: 8px; min-height: 74px; padding: 13px 12px 12px 15px; } .mn-n { flex: 1; min-width: 0; } .mn-n b { display: block; font-size: 14px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mn-n small { display: block; font-size: 12px; line-height: 1.3; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mn-lh .mn-n small { font-size: 11px; } .mn-lh .mn-n b { margin-top: 5px; font-size: 15px; }
+.mn-seg { flex: none; display: inline-flex; padding: 3px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-seg); } .mn .mn-seg button { min-width: 33px; height: 32px; padding: 0 9px; border-radius: 9px; font-weight: 600; font-size: 12.5px; color: var(--d-m); text-align: center; white-space: nowrap; } .mn .mn-seg button[aria-pressed="true"] { background: var(--d-seg-akt); box-shadow: inset 0 0 0 1px var(--d-seg-loks); color: var(--d-t); }
+.mn .mn-ib { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-seg); color: var(--d-m); } .mn-ib svg { width: 16px; height: 16px; } .mn .mn-ib[aria-pressed="true"] { border-color: var(--d-seg-loks); background: var(--d-seg-akt); color: var(--d-c); }
+.mn-mk { display: flex; align-items: center; gap: 9px; margin: 0 12px 12px; padding: 0 12px; height: 42px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-seg); color: var(--d-d); } .mn-mk:focus-within { border-color: var(--d-c); } .mn .mn-mk input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--d-t); font: 600 14px/1 Inter, sans-serif; -webkit-appearance: none; appearance: none; } .mn-mk input::placeholder { color: var(--d-d); opacity: 1; }
+.mn .mn-r { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 52px; padding: 7px 12px 7px 14px; border-top: 1px solid var(--d-b2); } .mn .mn-ve { width: 100%; height: 48px; border-top: 1px solid var(--d-b2); text-align: center; font-weight: 700; font-size: 13px; color: var(--d-c); } .mn-l .mn-tk { border-top: 1px solid var(--d-b2); }
+.mn-av { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--k); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); font: 800 12px/1 Inter, sans-serif; color: #fff; } .mn-av i { text-shadow: 0 1px 2px rgba(0,0,0,.45); } .mn-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0; } .mn-av.ok i { visibility: hidden; }
+.mn-vl { flex: none; min-width: 34px; text-align: right; font: 800 14.5px/1 Inter, sans-serif; } .mn-ck { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--d-x); color: var(--d-m); }
+.mn-st { flex: none; font: 800 10px/1 Inter, sans-serif; padding: 4px 6px; border-radius: 6px; background: rgba(251,146,60,.17); color: var(--mo); } .mn-tg { flex: none; font: 700 11px/1 Inter, sans-serif; padding: 5px 8px; border-radius: 99px; background: color-mix(in srgb, var(--mz) 17%, transparent); color: var(--mz); } .mn-hp { display: flex; gap: 4px; flex: none; } .mn-hp i { font: 700 10.5px/1 Inter, sans-serif; padding: 5px 6px; border-radius: 7px; background: var(--mf); color: var(--d-m); }
+.at .mn-r[aria-pressed="true"] { background: color-mix(in srgb, var(--ms) 15%, transparent); } .at .mn-r[aria-pressed="true"] .mn-ck { background: var(--ms); border-color: var(--ms); color: #2a0610; } .sa .mn-r[aria-pressed="true"] { background: color-mix(in srgb, var(--mz) 15%, transparent); } .sa .mn-r[aria-pressed="true"] .mn-ck { background: var(--mz); border-color: var(--mz); color: #042417; } html.gaiss .mn-r[aria-pressed="true"] .mn-ck { color: #fff !important; }
+/* darījums: vērtējums, līdzsvara līnija, spēlētāji */
+.mn-vd b { display: block; font: 800 24px/1.14 'Plus Jakarta Sans', Inter, sans-serif; letter-spacing: -.02em; } .mn-vd span { display: block; margin-top: 6px; color: var(--d-m); font-size: 13.5px; } .mn-vd.zl b { color: var(--mz); } .mn-vd.dz b { color: var(--mt); } .mn-vd.sk b { color: var(--ms); } .mn-p .mn-vd:not(.zl, .sk, .dz) { color: var(--d-t); }
+.mn-ax { padding: 38px 0; } .mn-ax.v1 { padding-bottom: 6px; } .mn-ax > div { position: relative; height: 10px; border-radius: 99px; background: linear-gradient(90deg, color-mix(in srgb, var(--ms) 55%, transparent), color-mix(in srgb, var(--ms) 14%, transparent) 43%, rgba(148,163,184,.24) 43% 57%, color-mix(in srgb, var(--mz) 14%, transparent) 57%, color-mix(in srgb, var(--mz) 55%, transparent)); } .mn-ax > div::before { content: ""; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; border-radius: 2px; background: var(--d-d); }
+.mn-ax b { position: absolute; transform: translateX(-50%); white-space: nowrap; font: 700 12.5px/1 Inter, sans-serif; color: var(--d-m); transition: left .35s cubic-bezier(.3,1.2,.5,1); } .mn-ax em { font-weight: 800; font-size: 15px; color: var(--d-t); } .mn-ax .es { top: -31px; } .mn-ax .vi { bottom: -31px; } .mn-ax b::after { content: ""; position: absolute; left: 50%; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; border: 3px solid var(--d-galva); } .mn-ax .es::after { top: 28px; background: var(--d-c); } .mn-ax .vi::after { bottom: 28px; background: var(--d-v); }
+.mn-sd { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 9px; } .mn-sd b { font: 800 15px/1 Inter, sans-serif; } .mn-ax + .mn-sd { margin-top: 6px; } .mn-chs { display: flex; flex-wrap: wrap; gap: 7px; } .mn-ch { display: inline-flex; align-items: center; min-height: 40px; padding: 4px 4px 4px 5px; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--mz) 42%, transparent); background: color-mix(in srgb, var(--mz) 10%, transparent); font-weight: 700; font-size: 13px; } .mn-ch.at { border-color: color-mix(in srgb, var(--ms) 42%, transparent); background: color-mix(in srgb, var(--ms) 10%, transparent); } .mn-ch.br { border-style: dashed; padding-right: 13px; }
+.mn-ch .mn-av { width: 30px; height: 30px; font-size: 10.5px; } .mn-ch a.mn-cv, .mn-ch a.mn-cv:is(:hover, :visited) { margin-left: 8px; color: inherit !important; text-decoration: none !important; border-bottom: 0; } .mn-ch small { position: relative; top: 1.3px; margin-left: 7px; font-size: 12px; font-weight: 600; color: var(--d-d); } .mn .mn-ch button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--d-d); } .mn-ch button svg { width: 13px; height: 13px; } .mn-sd + .mn-chs + .mn-nt { margin-top: 10px; }
+.mn-fl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; } .mn-fl > div { padding: 12px 12px 11px; border-radius: 13px; border: 1px solid var(--d-b2); background: var(--d-flise); } .mn-fl small { display: block; font-size: 12px; line-height: 1.2; color: var(--d-d); white-space: nowrap; } .mn-fl b { display: block; margin-top: 7px; font: 800 20px/1 'Plus Jakarta Sans', Inter, sans-serif; }
+/* kategorijas (punktu līgā – nedēļas): pirms → pēc */
+.mn-tv { margin: 18px 0 4px; } .mn-tv b { display: block; font-size: 14px; font-weight: 700; } .mn-tv small { font-size: 12.5px; color: var(--d-d); }
+.mn table.mn-t { width: calc(100% + 40px); margin: 0 -20px; table-layout: fixed; border-collapse: separate; border-spacing: 0; background: none; color: inherit; } .mn .mn-t :is(th, td) { height: 36px; padding: 0 9px 0 0; border: 0; border-top: 1px solid var(--d-b2); background: none; text-align: right; font: 500 13px/1 Inter, sans-serif; color: var(--d-d); white-space: nowrap; vertical-align: middle; } .mn .mn-t thead th { height: 30px; border-top: 0; font-size: 11.5px; font-weight: 700; }
+.mn .mn-t :is(th, td):nth-child(1) { width: 66px; padding-left: 20px; text-align: left; } .mn .mn-t.ned :is(th, td):nth-child(1) { width: 94px; } .mn .mn-t tbody th { font-weight: 700; color: var(--d-t); } .mn .mn-t :is(th, td):nth-child(2) { width: 52px; } .mn .mn-t thead th:nth-child(3) { text-align: center; } .mn .mn-t :is(th, td):nth-child(4) { width: 52px; text-align: left; } .mn .mn-t :is(th, td):nth-child(5) { width: 98px; padding-right: 20px; } .mn .mn-t td.pc { font-weight: 800; color: var(--d-t); } .mn .mn-t td.zl { font-weight: 800; color: var(--mz); } .mn .mn-t td.sk { font-weight: 800; color: var(--ms); }
+.mn-bj { position: relative; height: 12px; border-radius: 99px; background: rgba(148,163,184,.13); } .mn-bj::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--d-x); } .mn-bj i { position: absolute; top: 0; bottom: 0; transition: width .3s; } .mn-bj i.zl { left: 50%; border-radius: 0 99px 99px 0; background: var(--mz); } .mn-bj i.sk { right: 50%; border-radius: 99px 0 0 99px; background: var(--ms); }
+.mn-ac { display: flex; gap: 8px; margin-top: 18px; } .mn .mn-ac button { display: grid; place-items: center; height: 44px; padding: 0 15px; border-radius: 13px; font-weight: 700; font-size: 13.5px; white-space: nowrap; } .mn .mn-ac .mn-cta { flex: 1; background: var(--d-c); color: #04122b; font-weight: 800; } html.gaiss .mn .mn-ac .mn-cta { color: #fff; } .mn .mn-ac .mn-bt { border: 1px solid var(--d-b); background: var(--d-seg); }
+/* gatavie piedāvājumi */
+.mn-d > .mn-vd + .mn-seg { margin: 14px 0 10px; display: flex; } .mn-d > .mn-seg button { flex: 1; } .mn .mn-of { display: flex; align-items: center; gap: 11px; width: calc(100% + 40px); min-height: 62px; margin: 0 -20px; padding: 9px 20px; border-top: 1px solid var(--d-b2); } .mn-seg + .mn-nt { margin-bottom: 12px; } .mn-n1 { display: flex; align-items: baseline; gap: 5px; min-width: 0; } .mn-n1 b { margin-right: 3px; } .mn-n1 em { flex: none; font: 700 11px/1 Inter, sans-serif; color: var(--d-d); } .mn .mn-n1 em.zl { color: var(--mz); } .mn .mn-n1 em.sk { color: var(--ms); } .mn-avs { display: flex; flex: none; } .mn-avs .mn-av + .mn-av { margin-left: -9px; box-shadow: 0 0 0 2px var(--d-galva), inset 0 0 0 1.5px rgba(255,255,255,.2); } .mn-sk { flex: none; min-width: 40px; text-align: right; } .mn-sk b { display: block; font: 800 14.5px/1.2 Inter, sans-serif; } .mn-sk small { font-size: 11.5px; color: var(--d-d); } .mn-d > .mn-tk { padding: 14px 0 4px; }
+.mn-kp { margin: 8px -20px -20px; border-top: 1px solid var(--d-b2); } .mn .mn-kp > button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 50px; padding: 8px 20px; font-size: 13px; font-weight: 600; color: var(--d-m); } .mn-kp > button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mn-kp > button svg:last-child { transform: rotate(180deg); } .mn-kp > button[aria-expanded="true"] svg:last-child { transform: none; } .mn-kp > .mn-nt { padding: 0 20px; } .mn-kn { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 20px 20px; } .mn .mn-kn button { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--d-b); background: var(--d-seg); font-size: 12.5px; font-weight: 600; color: var(--d-m); } .mn .mn-kn button[aria-pressed="true"] { border-color: color-mix(in srgb, var(--mt) 50%, transparent); background: color-mix(in srgb, var(--mt) 14%, transparent); color: var(--mt); }
+.mn .mn-at { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: -6px 0 8px -4px; padding: 0 10px 0 4px; border-radius: 9px; font-size: 13px; font-weight: 700; color: var(--d-c); }
+@media (hover: hover) { .mn :is(.mn-r:not([aria-pressed="true"]), .mn-of, .mn-ve, .mn-kp > button, .mn-at, .mn-ch button):hover { background: rgba(148,163,184,.13); } .mn :is(.mn-pl, .mn-ib, .mn-bt, .mn-kn button):hover { background: rgba(148,163,184,.18); } .mn .mn-seg button:hover { color: var(--d-t); } .mn-ch a.mn-cv:hover { text-decoration: underline !important; text-underline-offset: 3px; } .mn .mn-cta:hover { filter: brightness(1.08); } }
+@media (max-width: 1400px) { .mn-hp i:nth-child(2) { display: none; } }
+@media (max-width: 1280px) {
+  .mn-tb { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 0 0 12px; padding: 4px; border: 1px solid var(--d-b); border-radius: 15px; background: var(--d-seg); } .mn .mn-tb button { height: 44px; border-radius: 11px; text-align: center; font-weight: 700; color: var(--d-m); } .mn-tb b { display: inline-grid; place-items: center; min-width: 21px; height: 21px; margin-left: 5px; border-radius: 99px; background: rgba(148,163,184,.22); font-size: 12px; } .mn .mn-tb button[aria-pressed="true"] { background: var(--d-seg-akt); box-shadow: inset 0 0 0 1px var(--d-seg-loks); color: var(--d-t); }
+  .mn-g { grid-template-columns: minmax(0, 1fr) minmax(0, 408px); } .mn-l { grid-area: 1 / 1; } .mn-p { grid-area: 1 / 2; } .mn-g.tg .mn-l.sa, .mn-g.tn .mn-l.at { display: none; }
+}
+@media (max-width: 768px) {
+  .mn-pr { flex-wrap: nowrap; overflow-x: auto; margin: 0 -.8rem 12px; padding: 2px .8rem; scrollbar-width: none; } .mn-pr::-webkit-scrollbar { display: none; } .mn-pr > .mn-lb { display: none; } .mn .mn-pl { flex: none; height: 44px; }
+  .mn-g { display: block; } .mn-lh { min-height: 0; } .mn-lh .mn-lb { display: none !important; } .mn-lh .mn-n b { margin: 0; } .mn .mn-seg button { min-width: 36px; height: 36px; } .mn .mn-mk input { font-size: 16px; }
+  .mn-p { position: fixed; z-index: 990; top: auto; left: 10px; right: 10px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; max-height: calc(100dvh - 156px - env(safe-area-inset-bottom, 0px)); padding: 0; overflow: hidden; background: color-mix(in srgb, var(--d-c) 5%, var(--d-galva)); border-color: var(--d-seg-loks); box-shadow: 0 -6px 34px rgba(0,0,25,.5); } html.gaiss .mn-p { box-shadow: 0 -6px 30px rgba(11,31,74,.22); }
+  .mn .mn-h { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 10px; flex: none; width: 100%; min-height: 66px; padding: 11px 46px 11px 16px; position: relative; } .mn-h .mn-vd { width: 100%; margin: 0; } .mn-h .mn-vd b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mn-hn { font-size: 13px; color: var(--d-d); } .mn-hn b { font-size: 14.5px; font-weight: 800; color: var(--d-t); } .mn-hn b + b, .mn-hn b:nth-of-type(2) { margin-left: 12px; } .mn-h > svg { position: absolute; right: 16px; top: 50%; width: 20px; height: 20px; margin-top: -10px; color: var(--d-m); transition: transform .2s; } .mn-p.atv .mn-h > svg { transform: rotate(180deg); }
+  .mn-d { display: none; } .mn-p.atv .mn-d { display: block; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 16px; border-top: 1px solid var(--d-b2); } .mn-d > .mn-vd b { display: none; } .mn-d > .mn-vd span { margin-top: 10px; } .mn-f { display: block; position: fixed; inset: 0; z-index: 989; background: rgba(2,4,30,.62); } html.gaiss .mn-f { background: rgba(11,31,74,.34); }
+  .mn table.mn-t, .mn .mn-of { width: calc(100% + 32px); margin-left: -16px; margin-right: -16px; } .mn .mn-of { padding: 9px 16px; } .mn-kp { margin: 8px -16px -16px; } .mn .mn-kp > button { padding: 8px 16px; } .mn-kn { padding: 10px 16px 18px; } .mn .mn-t :is(th, td):nth-child(1) { padding-left: 16px; } .mn .mn-t :is(th, td):nth-child(5) { padding-right: 16px; width: 92px; }
+  .stApp [data-testid="stMainBlockContainer"]:has(.mn-vieta) { padding-bottom: calc(6.5rem + 84px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+@media (max-width: 400px) { .mn .mn-of { gap: 8px; } .mn-of .mn-av { width: 32px; height: 32px; } .mn-sk { min-width: 36px; } .mn-fl { gap: 6px; } .mn-fl > div { padding: 11px 9px 10px; } .mn-fl small { font-size: 11.5px; letter-spacing: -.01em; } }
+@media (prefers-reduced-motion: reduce) { .mn * { transition: none !important; } }
+</style>"""
 
-    # ietekme uz manu sastāvu (šī un nākamā nedēļa)
-    if ms:
-        rindas, vietas, avots = ms
-        jaunas = [r for r in rindas if r["pid"] not in a_ids and r["pid"] not in izmet] + fan_sastava_rindas([k for k in b_ids if k not in mani])
-        h = ""
-        for nob, nos in ((0, "This week (rest)"), (1, "Next week")):
-            r0 = fan_optimizet(rindas, vietas, nob)
-            r1 = fan_optimizet(jaunas, vietas, nob)
-            dd = r1["proj"] - r0["proj"]
-            h += (f'<div class="fn-k fn-kp"><div class="l">{e(nos)}</div><div class="n" style="color:{"#34d399" if dd > 0.05 else ("#f87171" if dd < -0.05 else "var(--d-t)")}">'
-                  f'{dd:+.1f}</div><div class="a">{r0["proj"]:.1f} → {r1["proj"]:.1f} projected · starts {r0["starti"]} → {r1["starti"]}</div></div>')
-        if izmet:
-            h += ('<div class="fn-k fn-kp"><div class="l">You also drop</div><div class="n" style="font-size:19px;color:#fb923c">'
-                  + ", ".join(e(ros[k]["name"]) for k in izmet) + '</div><div class="a">lowest rest-of-season value on your roster</div></div>')
-        st.markdown(f'<div class="fn-sar-v">Your lineup · {e(avots)}</div><div class="fn-g4 fn-g3">{h}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. ROS FP/G = season average with a little recent form (players with few games are pulled toward the position average), minus half of the '
-                'goals above expected (lucky shooters drift down, unlucky ones up). ROS pts = ROS FP/G × team games left '
-                '(goalies: FP per start × share of starts × games left). Uneven trades: an open roster spot is filled with the best free agent'
-                + (" in your league" if aizn is not None else " (≤ 40% rostered)") + '; getting more players than you give means dropping your '
-                'lowest-value player. Injured players are valued as if healthy – check the status.</div>',
-                unsafe_allow_html=True)
+FAN_TR_JS = r"""
+function mn(w, d) {
+  var V = '__V__';
+  if (w.__nhlMn) w.__nhlMn.beigt();
+  var D = null, P = {}, R = {}, T = {}, DN = {}, VT = [], VISI = [], KES = {}, KP = {}, KV = null, S = null, K = [], OF = [], FOTO = {}, kopets = 0, gaidu = 0;
+  var SEC = ['C', 'LW', 'RW', 'D', 'F', 'UTIL'], VEIDI = [['yes', 'Likely yes'], ['best', 'Best for you'], ['one', '1-for-1']];
+  var IK = { ok: '<path d="M2.5 7.500l3 3 6-7"/>', pl: '<path d="M7 2.500v9M2.500 7h9"/>', x: '<path d="M3.500 3.500l7 7M10.500 3.500l-7 7"/>', up: '<path d="M3 9l4-4 4 4"/>', me: '<circle cx="6" cy="6" r="3.700"/><path d="m9 9 3 3"/>',
+    sl: '<rect x="3" y="6.200" width="8" height="5.600" rx="1.300"/><path d="M4.700 6.200V4.600a2.300 2.300 0 0 1 4.600 0v1.600"/>', at: '<path d="M8.500 3l-4 4 4 4"/>' };
+  function ik(k) { return '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IK[k] + '</svg>'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+  function zm(v, n) { var r = Math.abs(v).toFixed(n || 0); return (+r === 0 ? '' : (v > 0 ? '+' : '\u2212')) + r; }                    // skaitlis ar zīmi
+  function kr(v) { return v > .5 ? ' zl' : (v < -.5 ? ' sk' : ''); }                                                                 // zaļš / sarkans
+  function ord(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th')); }
+  function dsk(n, v) { return n + ' ' + v + (n === 1 ? '' : 's'); }
+  function summa(L) { return L.reduce(function (s, i) { return s + P[i].v; }, 0); }
+  function vardi(L, a) { return L.map(function (i) { return P[i].sv; }).join(a || ' + '); }
+  function ir(L, i) { return L.indexOf(i) >= 0; }
+  function glab(k, v, sesija) { try { var g = sesija ? w.sessionStorage : w.localStorage; if (v === undefined) return JSON.parse(g.getItem(k) || 'null'); g.setItem(k, JSON.stringify(v)); } catch (e) {} return null; }
+
+  // ---------------- dati no Python (fan_tr_dati) ----------------
+  function dati(js) {
+    var N = JSON.parse(js); w.clearTimeout(gaidu);
+    if (N.gd) { N.gd = 0; gaidu = w.setTimeout(function () { dati(JSON.stringify(N)); }, 1500); return; }                             // iestatījumi no pārlūka vēl tiek lasīti – tūlīt būs īstie dati
+    var jauna = !S || !D || D.l !== N.l || N.demo, uzv = {};
+    D = N; P = D.P; R = { 0: [] }; T = {}; DN = {}; VT = []; KES = {}; KP = {}; KV = null;
+    D.T.forEach(function (t) { T[t.id] = t; R[t.id] = []; });
+    Object.keys(D.S).forEach(function (t) { DN[t] = {}; D.S[t].forEach(function (x) { DN[t][x] = 1; }); });
+    SEC.forEach(function (k, j) { for (var n = 0; n < D.V[j]; n++) VT.push(j); });
+    Object.keys(P).forEach(function (k) {
+      var x = P[k], a = x.n.split(' '); x.id = +k; x.f = x.p === 'G' ? 'G' : (x.p === 'D' ? 'D' : 'F'); x.nm = norm(x.n); x.ini = (a[0].charAt(0) + (a[1] || '').charAt(0)).toUpperCase();
+      x.uz = a.slice(1).join(' ') || x.n; uzv[x.uz] = (uzv[x.uz] || 0) + (x.o || !D.lg ? 1 : 0); x.vd = a[0].charAt(0) + '. ' + x.uz; (R[x.o] = R[x.o] || []).push(x.id);
+    });
+    Object.keys(P).forEach(function (k) { P[k].sv = uzv[P[k].uz] > 1 ? P[k].vd : P[k].uz; });                                        // divi Hughes – ar vārda pirmo burtu
+    Object.keys(R).forEach(function (t) { R[t].sort(function (a, b) { return P[b].v - P[a].v; }); });
+    VISI = Object.keys(P).map(Number).filter(function (i) { return P[i].o && P[i].o !== D.m; }).sort(function (a, b) { return P[b].v - P[a].v; });
+    var x; if (jauna) {
+      x = D.demo ? null : glab('nhl_mn|' + D.l, undefined, 1); var z = x || {};
+      S = { g: z.g || [], n: z.n || [], pt: z.pt || 0, au: z.au || 0, how: z.how || 'yes', fa: '', fb: '', na: 0, nb: 0, qa: '', qb: '', mb: 0, tab: 'g', op: 0, of: 0, kp: 0 };
+      K = (D.demo ? null : glab('nhl_mn_k|' + D.l)) || [];
+    }
+    S.g = S.g.filter(function (i) { return P[i] && (!D.m || P[i].o === D.m); }); S.n = S.n.filter(function (i) { return P[i] && (!D.m || P[i].o !== D.m); });   // sastāvs mainījies
+    if (S.n.length && D.lg) { S.pt = P[S.n[0]].o; S.n = S.n.filter(function (i) { return P[i].o === S.pt; }); }
+    if (S.pt && !T[S.pt]) S.pt = 0;
+    K = K.filter(function (i) { return P[i] && P[i].o === D.m; });
+    if (D.demo && D.lg) { D.tests = 1; x = idejas('yes')[0] || idejas('best')[0] || idejas('one')[0]; if (x) { S.g = x.g; S.n = x.n; S.pt = x.pt; } }
+    zimet();
+  }
+
+  // ---------------- aprēķins: labākais sastāvs katrai dienai (tas pats, kas fan_optimizet) ----------------
+  function sadale(L) {                                   // L – laukuma spēlētāji, labākie pirmie; atgriež ieliktos
+    var ip = [], i, n = 0;
+    function likt(i, red) {
+      for (var j = 0; j < VT.length; j++) if (!red[j] && P[L[i]].e.indexOf(VT[j]) >= 0) { red[j] = 1; if (ip[j] === undefined || likt(ip[j], red)) { ip[j] = i; return true; } }
+      return false;
+    }
+    for (i = 0; i < L.length && n < VT.length; i++) if (likt(i, {})) n++;
+    return ip.filter(function (x) { return x !== undefined; }).map(function (x) { return L[x]; });
+  }
+  function nedela(L, n, tikaiV) {                        // tikaiV – bez kategorijām (ātrāk)
+    var o = { v: 0, sk: 0, eg: 0, c: D.sk.map(function () { return 0; }), q: [0, 0, 0, 0, 0] };
+    var lau = L.filter(function (i) { return P[i].f !== 'G' && !P[i].out; }).sort(function (a, b) { return P[b].g - P[a].g; }), va = L.filter(function (i) { return P[i].f === 'G' && !P[i].out; });
+    D.W[n][1].forEach(function (dn) {
+      function sp(i) { var x = P[i]; return DN[x.t] && DN[x.t][dn] && !(x.nd > dn) && !(x.ld < dn); }
+      sadale(lau.filter(sp)).forEach(function (i) { var x = P[i]; o.v += x.g; if (tikaiV) return; o.sk++; (x.k || []).forEach(function (r, j) { o.c[j] += r; }); });
+      var vietas = D.G;
+      va.filter(sp).map(function (i) { return [P[i], (P[i].st || {})[dn] || 0]; }).sort(function (a, b) { return b[0].g * b[1] - a[0].g * a[1]; }).forEach(function (z) {
+        if (vietas < 1 || z[1] <= 0) return;
+        o.v += z[1] * z[0].g; if (!tikaiV) { o.eg += z[1]; (z[0].k || []).forEach(function (r, j) { o.q[j] += z[1] * r; }); } if (z[1] >= .5) vietas--;
+      });
+    });
+    return o;
+  }
+  function komanda(L) {                                  // punkti / vērtība pa nedēļām un tipiska nedēļa pa kategorijām (vidēji nākamajās pilnajās nedēļās)
+    var a = L.slice().sort().join(); if (KES[a]) return KES[a];
+    var W = D.W.map(function (x, i) { return nedela(L, i); }), pil = W.length > 1 ? W.slice(1) : W, c = {};
+    function s(f) { return pil.reduce(function (z, x) { return z + f(x); }, 0); }
+    D.kl.forEach(function (x) {
+      var k = x[0], j = D.sk.indexOf(k), g = ['w', 'so', 'sv'].indexOf(k), e;
+      if (k === 'atoi') { e = s(function (y) { return y.sk; }); c[k] = e ? s(function (y) { return y.c[j]; }) / e : 0; }
+      else if (k === 'gaa') { e = s(function (y) { return y.eg; }); c[k] = e ? s(function (y) { return y.q[4]; }) / e : null; }
+      else if (k === 'svp') { e = s(function (y) { return y.q[3]; }); c[k] = e ? 1 - s(function (y) { return y.q[4]; }) / e : null; }
+      else c[k] = s(function (y) { return g >= 0 ? y.q[g] : y.c[j]; }) / pil.length;
+    });
+    return (KES[a] = { w: W.map(function (x) { return x.v; }), c: c });
+  }
+
+  // ---------------- darījums: vērtība abām pusēm ----------------
+  function brivie(n, bez) { return D.F.filter(function (i) { return !ir(bez, i); }).slice(0, n); }
+  function izmest(tm, n, bez) { var o = []; for (var j = R[tm].length - 1; j >= 0 && o.length < n; j--) { var x = P[R[tm][j]]; if (!ir(bez, x.id) && x.f !== 'G' && !x.nc) o.push(x.id); } return o; }
+  function puse(tm, out, inn) {                          // tm – komanda (0 – sastāvs nav zināms): brīvā vieta → labākais brīvais aģents, liekais → jāizmet vājākais
+    var t = T[tm], n = inn.length - out.filter(function (i) { return !t || !P[i].is; }).length, fa = [], cut = [], lk = 0;
+    if (n < 0) fa = brivie(-n, inn.concat(out));
+    else if (n > 0 && t) cut = izmest(tm, Math.max(0, n - (t.br || 0)), out);
+    else if (n > 0 && D.F.length) lk = n * P[D.F[0]].v;
+    var a = summa(out) + summa(cut) + lk, b = summa(inn) + summa(fa), dif = b - a, c = b - summa(fa) / 2;
+    // pie – cik viegli piekrist: brīvais aģents, kas aizpildīs vietu, sarunā sver tikai pusi (cilvēks salīdzina pašus spēlētājus)
+    return { tm: tm, fa: fa, cut: cut, lk: lk, a: a, b: b, dif: dif, pct: dif / Math.max(Math.abs(a), Math.abs(b), 1) * 100, pie: (c - a) / Math.max(Math.abs(a), Math.abs(c), 1) * 100,
+      sar: function () { return R[tm].filter(function (i) { return !ir(out, i) && !ir(cut, i); }).concat(inn, fa); } };
+  }
+  function darijums(g, n, pt) { return { g: g, n: n, pt: pt, ok: g.length > 0 && n.length > 0, es: puse(D.m, g, n), vi: pt && T[pt] ? puse(pt, n, g) : null }; }
+  function pretin() { return S.pt || (D.lg && S.n.length ? P[S.n[0]].o : 0); }
+  function godigs(q) { return q.es.pct > -5 && (q.vi ? q.vi.pie > -5 : q.es.pct < 8); }
+  function vid(L) {                                      // labākais sastāvs: vidēji nedēļā (nākamās pilnās nedēļas)
+    var a = 'v' + L.slice().sort().join(), n = D.W.length, i, s = 0; if (KES[a] !== undefined) return KES[a];
+    for (i = n > 1 ? 1 : 0; i < n; i++) s += nedela(L, i, 1).v;
+    return (KES[a] = s / Math.max(1, n - 1));
+  }
+  function ietekme(q) {                                  // cik darījums dod manam nedēļas sastāvam (k: 1 stiprāks, 0 apmēram tas pats, -1 vājāks)
+    if (!D.m) return null; var b = vid(R[D.m]), x = vid(q.es.sar()) - b, p = x / Math.max(b, 1) * 100; return { d: x, k: p > 1 ? 1 : (p < -1 ? -1 : 0) };
+  }
+  function verdikts(q) {
+    var m = q.es.pct, t = q.vi ? q.vi.pct : null, ie = ietekme(q), k = ie ? ie.k : 0, pt = ie ? Math.abs(ie.d).toFixed(1) + ' points a week' : '', kat = D.kl.length > 0;
+    var st = kat ? 'Your weekly lineup gets stronger.' : 'Your best lineup gains about ' + pt + '.', vj = kat ? 'Your weekly lineup gets weaker, check the categories.' : 'Your best lineup loses about ' + pt + ', check the positions.';
+    if (m < -5) return k > 0 ? ['dz', 'Less value, better lineup', st] : ['sk', t === null ? 'You lose this trade' : 'You give too much', t === null ? 'You give up about ' + Math.round(-m) + '% in value.' : (t >= 5 ? 'They gain most of the value.' : 'Neither team gains.')];
+    if (k < 0) return ['dz', (m >= 5 ? 'Good' : 'Fair') + ' value, weaker lineup', vj];
+    if (t !== null && t < -5) return m < 5 ? ['', 'Fair for you, bad for them', 'They will probably say no.'] : ['dz', 'Great for you, bad for them', 'They will probably say no.'];
+    if (t !== null && q.vi.pie < -5) return ['dz', (m < 5 ? 'Fair' : 'Good') + ' for you, hard to sell', 'They only break even by adding a free agent, so they may say no.'];
+    if (m < 5) return k > 0 ? ['zl', 'Fair trade, better lineup', st] : (t !== null && q.vi.pie >= 5 ? ['', 'Fair for you, good for them', 'A trade they should accept.'] : ['', 'Fair trade', 'Both sides are worth about the same.']);
+    if (t === null) return ['zl', 'You win this trade', 'You gain about ' + Math.round(m) + '% in value.' + (ie && !k ? ' Your weekly lineup stays about the same.' : '')];
+    if (q.vi.pie >= 5) return ['zl', 'Both teams win', k > 0 ? 'A trade they should accept.' : 'They should accept, but your weekly lineup stays about the same.'];
+    return ['zl', 'Good for you, fair for them', k > 0 ? 'You gain more, and they lose very little or nothing.' : 'You gain value, but your weekly lineup stays about the same.'];
+  }
+
+  // ---------------- gatavie piedāvājumi ----------------
+  function kombo(L, m, tikai) {                          // visas izvēles līdz m spēlētājiem (tikai – tieši m): [[id, …], vērtību summa]
+    var o = [];
+    (function f(no, c, v) { for (var i = no; i < L.length; i++) { var x = c.concat(L[i]), y = v + P[L[i]].v; if (!tikai || x.length === m) o.push([x, y]); if (x.length < m) f(i + 1, x, y); } })(0, [], 0);
+    return o;
+  }
+  function kess(k, f) {                                  // atceras rezultātu; jaunu rēķina pēc uzzīmēšanas (null – vēl top), lai pieskāriens reaģē uzreiz
+    k += '|' + K.join(); if (KP[k] || D.tests) return KP[k] || (KP[k] = f());
+    if (KP.top !== k) { KP.top = k; w.setTimeout(function () { if (KP.top !== k) return; KP.top = 0; if (D && P) { KP[k] = f(); zimet(); } }, 40); }
+    return null;
+  }
+  function iesp(dod, sanem, starp) {                     // ātra pārbaude: vai tas vispār var būt pieņemams abiem (starp – par cik spēlētājiem vairāk atdodu)
+    var f = D.F.length ? P[D.F[0]].v : 0; return dod >= (sanem - Math.max(0, -starp) * f / 2) * .9 - 1 && dod <= (sanem + Math.max(0, starp) * f) * 1.06 + 1;
+  }
+  function der(tm, m) { return R[tm].filter(function (i) { return !P[i].out && P[i].f !== 'G' && !(tm === D.m && ir(K, i)); }).slice(0, m > 2 ? 15 : 24); }
+  function labi(q, how) { return q.es.pct > -5 && q.vi.pie >= (how === 'yes' ? 5 : (how === 'best' ? 0 : -5)); }
+  function devums(q) {                                   // aptuvenā ietekme uz sastāvu: katra spēlētāja devums atsevišķi (precīzi rēķina tikai labākos)
+    var M = R[D.m], b = vid(M);
+    function klat(i) { var k = 'k' + i; return KES[k] !== undefined ? KES[k] : (KES[k] = vid(M.concat(i)) - b); } function nost(i) { var k = 'n' + i; return KES[k] !== undefined ? KES[k] : (KES[k] = b - vid(M.filter(function (x) { return x !== i; }))); }
+    return q.n.concat(q.es.fa).reduce(function (s, i) { return s + klat(i); }, 0) - q.g.concat(q.es.cut).reduce(function (s, i) { return s + nost(i); }, 0);
+  }
+  function dazadi(X, n, mainas, maxK, reizes) {          // no sakārtota saraksta n darījumi ar dažādiem spēlētājiem (katrs ne vairāk kā „reizes” reizes)
+    var o = [], sk = {}, kom = {}, r = 0;
+    function lik(q) {
+      var L = mainas(q); if (o.length >= n || ir(o, q) || !L.every(function (z) { return (sk[z[0]] || 0) < (z[1] || r); }) || maxK && (kom[q.pt] || 0) >= maxK) return;
+      L.forEach(function (z) { sk[z[0]] = (sk[z[0]] || 0) + 1; }); kom[q.pt] = (kom[q.pt] || 0) + 1; o.push(q);
+    }
+    for (r = 1; r <= reizes; r++) X.forEach(lik);
+    return o;
+  }
+  function labakie(X, mainas, maxK, viens) {             // no pieņemamajiem – 5, kas visvairāk uzlabo nedēļas sastāvu (un nevienu, kas to pasliktina)
+    if (X.length > 45) { X.forEach(function (q) { q.ap = devums(q); }); X = dazadi(X.sort(function (a, b) { return b.ap - a.ap; }), 36, function (q) { return mainas(q).map(function (z) { return [z[0]]; }); }, 0, 5); }
+    X.forEach(function (q) { q.ie = ietekme(q); });
+    var pec = function (a, b) { return b.ie.d - a.ie.d; };
+    return dazadi(X.filter(function (q) { return viens ? q.ie.k >= 0 : q.ie.d > 0; }).sort(pec), 5, mainas, maxK, 2).sort(pec);
+  }
+  function citas() { return D.T.map(function (t) { return t.id; }).filter(function (t) { return t !== D.m; }); }
+  function piedavajumi(g, n, how) {                      // viena puse zināma → ko dot vai prasīt pretī
+    var dot = !g.length, k = dot ? n.length : g.length, m = how === 'one' ? k : Math.min(3, k + 1), pt0 = dot ? P[n[0]].o : S.pt, vz = summa(dot ? n : g);
+    return kess([g, n, how, pt0].join('/'), function () {
+      var o = [];
+      (pt0 ? [pt0] : citas()).forEach(function (pt) {
+        kombo(der(dot ? D.m : pt, m), m, how === 'one').forEach(function (c) {
+          if (dot ? !iesp(c[1], vz, c[0].length - k) : !iesp(vz, c[1], k - c[0].length)) return;
+          var q = dot ? darijums(c[0], n, pt) : darijums(g, c[0], pt); if (labi(q, how)) o.push(q);
+        });
+      });
+      var L = labakie(o, function (q) { return (dot ? q.g : q.n).map(function (i) { return [i]; }); }, pt0 ? 0 : 2, how === 'one'); L.visi = o.length; return L;
+    });
+  }
+  function idejas(how) {                                 // nekas nav izvēlēts: labākās maiņas par labākajiem pretinieku spēlētājiem
+    return kess('id/' + how + '/' + S.pt, function () {
+      var m = how === 'one' ? 1 : 2, C = kombo(der(D.m, m), m), o = [];
+      (S.pt ? [S.pt] : citas()).forEach(function (pt) {
+        der(pt, 2).filter(function (i) { return !P[i].s; }).slice(0, S.pt ? 14 : 8).forEach(function (t) {
+          C.forEach(function (c) { if (!iesp(c[1], P[t].v, c[0].length - 1)) return; var q = darijums(c[0], [t], pt); if (labi(q, how)) o.push(q); });
+        });
+      });
+      return labakie(o, function (q) { return q.g.map(function (i) { return [i]; }).concat([[q.n[0], 1]]); }, S.pt ? 0 : 2, how === 'one');
+    });
+  }
+  function tuvakais(n) { var L = der(D.m, 1), t = n[0]; if (!L.length || n.length !== 1) return null; L = L.slice().sort(function (a, b) { return Math.abs(P[a].v - P[t].v) - Math.abs(P[b].v - P[t].v); }); return darijums([L[0]], n, pretin()); }
+
+  // ---------------- kategorijas (vai nedēļas punktu līgā): pirms → pēc ----------------
+  var MAZ = { pm: .3, gaa: .01, svp: .0005, atoi: .06 };
+  function fmt(k, v, liels) {
+    if (v === null || v === undefined) return '\u2013';
+    if (k === 'svp') return v.toFixed(3).replace(/^0/, '');
+    if (k === 'atoi') { var m = Math.round(v * 60); return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2); }
+    return v.toFixed(k === 'gaa' || liels < 1 ? 2 : 1).replace('-', '\u2212');
+  }
+  function vieta(o, x, lauks, maz) { return 1 + Object.keys(o).filter(function (t) { return +t !== D.m && o[t] !== null && (x === null || (maz ? lauks(o[t]) < x - 1e-6 : lauks(o[t]) > x + 1e-6)); }).length; }
+  function salidz(q) {                                   // [{n, pn, x, y, up, pct, p0, p1}] – rindas tabulai
+    var b = {}, a = {}, visi = D.lg ? D.T.map(function (t) { return t.id; }) : [D.m];
+    visi.forEach(function (t) { b[t] = a[t] = komanda(R[t]); }); if (q && q.ok) { a[D.m] = komanda(q.es.sar()); if (q.vi) a[q.pt] = komanda(q.vi.sar()); }
+    function rinda(n, pn, k, f, maz) {
+      var x = f(b[D.m]), y = f(a[D.m]), ir_ = x !== null && y !== null, dl = ir_ ? (maz ? x - y : y - x) : 0, sl = MAZ[k] || Math.max(Math.abs(x) * .01, .005), up = Math.abs(dl) < sl ? 0 : (dl > 0 ? 1 : -1);
+      return { k: k, n: n, pn: pn, x: x, y: y, up: up, pct: k === 'pm' ? dl / 6 * 100 : dl / Math.max(Math.abs(x), 1e-6) * 100, p0: D.lg ? vieta(b, x, f, maz) : 0, p1: D.lg ? vieta(a, y, f, maz) : 0 };
+    }
+    if (D.kl.length) return D.kl.map(function (c) { return rinda(c[1], c[2], c[0], function (o) { return o.c[c[0]]; }, c[0] === 'gaa'); });
+    return D.W.map(function (n, i) { return rinda(n[0], '', '', function (o) { return o.w[i]; }); });
+  }
+  function palidz(i) {                                   // kategorijas, kurās viņš ir starp 20 % labākajiem līgā; vispirms tās, kur mana komanda ir vājāka
+    var x = P[i]; if (!D.lg || !D.kl.length || x.f === 'G' || !x.k) return [];
+    if (!KV) {
+      var visi = Object.keys(P).filter(function (j) { return P[j].o && P[j].f !== 'G' && P[j].k; }), mans = salidz(null);
+      KV = D.sk.map(function (k, j) { var L = visi.map(function (z) { return P[z].k[j]; }).sort(function (a, b) { return a - b; }), m = mans.filter(function (r) { return r.k === k; })[0]; return { r: L[Math.floor(L.length * .8)], m: L[Math.floor(L.length * .5)], n: m.n, pn: m.pn, p: m.p0 }; });
+    }
+    return KV.map(function (z, j) { return { n: z.n, pn: z.pn, p: z.p, s: x.k[j] >= z.r && x.k[j] > 0 ? (x.k[j] - z.m) / Math.max(z.r - z.m, 1e-6) : 0 }; }).filter(function (z) { return z.s > 0; }).sort(function (a, b) { return b.p - a.p || b.s - a.s; });
+  }
+
+  // ---------------- izskats ----------------
+  function tel(p) { return w.matchMedia('(max-width: ' + (p || 768) + 'px)').matches; }
+  function av(i, kl) {
+    var x = P[i], u = 'https://assets.nhle.com/mugs/nhl/' + D.fs + '/' + x.t + '/' + i + '.png', s = FOTO[u];
+    return '<span class="mn-av' + (s === 1 ? ' ok' : '') + (kl ? ' ' + kl : '') + '" style="--k:' + ((D.KR[x.t] || ['#334155'])[0]) + '"><i>' + esc(x.ini) + '</i>' + (s === 0 ? '' : '<img src="' + u + '" alt="" decoding="async">') + '</span>';
+  }
+  function avi(L) { return '<span class="mn-avs">' + L.map(function (i) { return av(i); }).join('') + '</span>'; }
+  function seg(a, L, v, nos) { return '<div class="mn-seg" role="group" aria-label="' + nos + '">' + L.map(function (x) { return '<button type="button" data-a="' + a + ':' + x[0] + '" aria-pressed="' + (x[0] === v) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+  function saraksts(s) {
+    var b = s === 'n', mans = !b && D.m, q = norm(b ? S.qb : S.qa).trim(), f = b ? S.fb : S.fa, mek = !D.lg && !mans || b && (S.mb || !D.lg), visur = b && D.lg && (!S.pt || q);
+    var L = mans ? R[D.m] : (visur ? VISI : R[b && S.pt ? S.pt : 0]), cits = S[b ? 'g' : 'n'], tag = darijums(S.g, S.n, pretin()), lim = (b ? S.nb : S.na) || (tel() ? 10 : 14);
+    L = L.filter(function (i) { var x = P[i]; return (!f || x.f === f) && (!q || q.split(/\s+/).every(function (t) { return x.nm.indexOf(t) >= 0; })) && (mans || !ir(cits, i)); });
+    var X = L.filter(function (i, k) { return k < lim || ir(S[s], i); }), nos = mans ? T[D.m].n : (b && S.pt && !visur ? T[S.pt].n : D.vs), rad = cits.length && !(tag.ok && godigs(tag));
+    return '<section class="mn-l ' + (b ? 'sa' : 'at') + '" data-k="l' + s + '"><div class="mn-lh"><div class="mn-n"><small class="mn-lb">' + (b ? 'You get' : 'You give') + '</small><b>' + esc(nos) + '</b></div>'
+      + (b && D.lg ? '<button type="button" class="mn-ib" data-a="mek" aria-label="Find a player in your league" aria-pressed="' + !!S.mb + '">' + ik('me') + '</button>' : '')
+      + seg('f' + s, [['', 'All'], ['F', 'F'], ['D', 'D'], ['G', 'G']], f, 'Position') + '</div>'
+      + (mek ? '<label class="mn-mk" data-k="mk' + s + '">' + ik('me') + '<input type="search" data-q="' + s + '" placeholder="' + (D.lg ? 'Find a player in your league' : 'Find a player') + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Find a player"></label>' : '')
+      + X.map(function (i) {
+        var x = P[i], on = ir(S[s], i), t = '', z;
+        if (!on && rad && !x.out && godigs(b ? (S.n.length && (!D.lg || x.o === pretin()) ? darijums(S.g, S.n.concat(i), pretin()) : darijums(S.g, [i], D.lg ? x.o : S.pt)) : darijums(S.g.concat(i), S.n, pretin()))) t = '<span class="mn-tg" title="About the same value for both teams">fair</span>';
+        else if (b && !on && !cits.length && !x.s && (z = palidz(i).slice(0, 2)).length) t = '<span class="mn-hp">' + z.map(function (y) { return '<i title="Helps you in ' + esc(y.pn.toLowerCase()) + '">' + esc(y.n) + '</i>'; }).join('') + '</span>';
+        return '<button type="button" class="mn-r" data-k="r' + s + i + '" data-a="t:' + s + ':' + i + '" aria-pressed="' + on + '">' + av(i) + '<span class="mn-n"><b>' + esc(x.n) + '</b><small>' + x.p + ' \u00b7 ' + x.t
+          + ' \u00b7 ' + (visur ? esc(T[x.o].ab || T[x.o].n) : x.gl + (x.f === 'G' ? ' starts left' : ' games left')) + '</small></span>' + (x.s ? '<span class="mn-st">' + x.s + '</span>' : '') + t + '<span class="mn-vl">' + Math.round(x.v) + '</span><span class="mn-ck">' + ik(on ? 'ok' : 'pl') + '</span></button>';
+      }).join('') + (X.length ? '' : '<div class="mn-tk">' + (q ? 'No player found.' : 'No players here.') + '</div>')
+      + (L.length > X.length ? '<button type="button" class="mn-ve" data-a="vel:' + s + '">' + (L.length <= 30 ? 'Show all ' + L.length : 'Show more') + '</button>' : '') + '</section>';
+  }
+  function cips(i, kl, tx) {                             // izvēlētais spēlētājs: vārds atver kartīti, × noņem
+    var x = P[i], n = '<a class="nav-a mn-cv" data-nav="u:trade-analyzer?' + (x.f === 'G' ? 'g' : 'p') + '=' + i + '" href="#" title="' + esc(x.n) + '">' + esc(x.sv) + '</a>';
+    return '<span class="mn-ch ' + kl + (tx ? ' br' : '') + '" data-k="c' + kl + i + '">' + av(i) + n + (tx ? '<small>' + tx + '</small>' : '<button type="button" data-a="t:' + (kl === 'at' ? 'g' : 'n') + ':' + i + '" aria-label="Remove ' + esc(x.n) + '">' + ik('x') + '</button>') + '</span>';
+  }
+  function puseH(kl, nos, L, sm, papild, tx) {
+    return '<div class="mn-sd ' + kl + '"><span class="mn-lb">' + nos + '</span><b>' + Math.round(sm) + '</b></div><div class="mn-chs">' + L.map(function (i) { return cips(i, kl); }).join('') + papild.map(function (i) { return cips(i, kl, tx); }).join('') + '</div>';
+  }
+  function tabula(q) {
+    var X = salidz(q), kat = D.kl.length > 0, up = X.filter(function (x) { return x.up > 0; }).length, dn = X.filter(function (x) { return x.up < 0; }).length, n = D.T.length;
+    var virs = kat ? (up || dn ? 'Better in ' + up + ', worse in ' + dn + (X.length - up - dn ? ', the same in ' + (X.length - up - dn) : '') : 'No category changes much') : 'Your lineup, week by week';
+    return '<div class="mn-tv"><b>' + virs + '</b><small>' + (kat ? 'your typical week by category' : 'projected points from your best lineup every day') + '</small></div><table class="mn-t' + (kat ? '' : ' ned') + '"><thead><tr><th scope="col"></th><th scope="col">Before</th><th scope="col">Change</th><th scope="col">After</th>'
+      + (D.lg ? '<th scope="col">Place of ' + n + '</th>' : '') + '</tr></thead><tbody>' + X.map(function (x) {
+        var pl = Math.max(4, Math.min(50, Math.abs(x.pct) * 3.6)), l = Math.max(Math.abs(x.x || 0), Math.abs(x.y || 0));
+        return '<tr' + (x.pn ? ' title="' + esc(x.pn) + '"' : '') + '><th scope="row">' + esc(x.n) + '</th><td>' + fmt(x.k, x.x, l) + '</td><td><div class="mn-bj"><i class="' + (x.up > 0 ? 'zl' : 'sk') + '" style="width:' + (x.up ? pl : 0) + '%"></i></div></td><td class="pc' + (x.up > 0 ? ' zl' : (x.up < 0 ? ' sk' : '')) + '">' + fmt(x.k, x.y, l) + '</td>'
+          + (D.lg ? '<td class="vt' + (x.p1 < x.p0 ? ' zl' : (x.p1 > x.p0 ? ' sk' : '')) + '">' + (x.p0 === x.p1 ? ord(x.p1) : ord(x.p0) + ' \u2192 ' + ord(x.p1)) + '</td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function rezultats(q) {
+    var es = q.es, vi = q.vi, v = verdikts(q), poz = function (p) { return (50 + Math.max(-30, Math.min(30, p)) * 1.4).toFixed(1) + '%'; }, pz = [], ie = ietekme(q), h, W, W1, sav = q.n.filter(function (i) { return P[i].out; });
+    h = '<div class="mn-vd ' + v[0] + '"><b>' + v[1] + '</b><span>' + v[2] + '</span></div><div class="mn-ax' + (vi ? '' : ' v1') + '"><div><b class="es" style="left:' + poz(es.pct) + '">You <em>' + zm(es.dif) + '</em></b>' + (vi ? '<b class="vi" style="left:' + poz(vi.pct) + '">Them <em>' + zm(vi.dif) + '</em></b>' : '') + '</div></div>'
+      + puseH('at', 'You give', q.g, es.a, es.cut, 'dropped') + puseH('sa', 'You get', q.n, es.b, es.fa, 'free agent');
+    if (es.fa.length) pz.push(es.fa.length > 1 ? 'You free ' + es.fa.length + ' roster spots, so the best free agents join you.' : 'You free a roster spot, so the best free agent joins you.');
+    if (es.cut.length) pz.push(es.cut.length > 1 ? 'You need ' + es.cut.length + ' roster spots, so your lowest-value players go.' : 'You need a roster spot, so your lowest-value player goes.');
+    if (es.lk) pz.push('You need a roster spot, so a free-agent-level player is counted as dropped.');
+    if (vi && vi.cut.length) pz.push('They have to drop ' + vardi(vi.cut, ' and ') + '.');
+    if (vi && vi.fa.length) pz.push('They can add ' + vardi(vi.fa, ' and ') + '.');
+    if (sav.length) pz.push(vardi(sav, ' and ') + (sav.length > 1 ? ' are' : ' is') + ' out injured; the value counts ' + (sav.length > 1 ? 'them' : 'him') + ' as healthy.');
+    if (pz.length) h += '<div class="mn-nt">' + esc(pz.join(' ')) + '</div>';
+    if (D.m) {
+      if (D.kl.length) {
+        W = komanda(R[D.m]).w; W1 = komanda(es.sar()).w;
+        h += '<div class="mn-fl">' + [[D.W[0][0], W1[0] - W[0]], D.W[1] ? [D.W[0][0] === 'This week' ? 'Next week' : D.W[1][0], W1[1] - W[1]] : null].filter(Boolean).map(function (x) { return '<div><small>' + x[0] + '</small><b class="' + kr(x[1] * 5) + '">' + zm(x[1], 1) + '</b></div>'; }).join('')
+          + '<div title="Your best lineup, average of the next weeks"><small>Average week</small><b class="' + kr(ie.d * 5) + '">' + zm(ie.d, 1) + '</b></div></div>';
+      }
+      h += tabula(q);
+    }
+    return h + '<div class="mn-ac"><button type="button" class="mn-cta" data-a="kop">' + (kopets ? 'Copied' : 'Copy offer') + '</button>' + (D.lg ? '<button type="button" class="mn-bt" data-a="of:1">Other offers</button>' : '') + '<button type="button" class="mn-bt" data-a="tir">Clear</button></div>';
+  }
+  function iss(q, gari) {                                // ietekme uz nedēļas sastāvu īsi: kategorijas ▲ ▼ vai punkti nedēļā
+    if (!D.kl.length) return gari ? zm(q.ie.d, 1) + ' points a week' : '<em class="zl">' + zm(q.ie.d, 1) + '/wk</em>';
+    var X = salidz(q), a = X.filter(function (x) { return x.up > 0; }).length, b = X.filter(function (x) { return x.up < 0; }).length;
+    return gari ? 'better in ' + a + ', worse in ' + b : '<em class="zl">\u25b2' + a + '</em><em' + (b ? ' class="sk"' : '') + '>\u25bc' + b + '</em>';
+  }
+  function piedavH() {                                   // → [virsraksts, apraksts, saturs]
+    var n = S.n, g = n.length ? [] : S.g, how = S.how, viens = (n.length || g.length || 1) < 2, h, X, virs, t;
+    if (!D.lg) { OF = []; return [S.g.length ? 'Now pick who you get' : (S.n.length ? 'Now pick who you give' : 'Pick players on both sides'), S.g.length || S.n.length ? 'Players marked \u201cfair\u201d match that value.' : 'Tap who you give, then who you get.', '']; }
+    function nem(h) { return n.length ? piedavajumi([], n, h) : (g.length ? piedavajumi(g, [], h) : idejas(h)); }
+    X = nem(how); var tuvs = 0, gaida; if (X && !X.length && how !== 'one') { t = nem(how === 'yes' ? 'best' : 'one'); if (!t || t.length) { X = t; tuvs = 1; } else if (how === 'yes') { t = nem('one'); if (!t || t.length) { X = t; tuvs = 1; } } }      // tādu nav – rāda tuvākos
+    gaida = !X; X = OF = X || [];
+    virs = n.length ? (S.of && S.g.length ? 'Other offers for ' : 'Offers for ') + (n.length > 1 ? vardi(n) : P[n[0]].n) : (g.length ? 'What you can get for ' + (g.length > 1 ? vardi(g) : P[g[0]].n) : 'Ready-made trades');
+    h = seg('how', viens ? VEIDI : [VEIDI[0], VEIDI[1], ['one', 'Even number']], how, 'Kind of offer') + '<div class="mn-nt">' + (tuvs && !gaida ? 'No offer like that improves your lineup. These are the closest fair ones.' : { yes: 'They gain at least 5%, so they should say yes.', best: 'They lose nothing, you gain the most.', one: viens ? 'One player for one player, fair for both.' : 'The same number of players on both sides.' }[how]) + '</div>'
+      + X.map(function (q, i) {
+        var a = n.length ? q.g : q.n, b1 = n.length || a.length > 1 ? vardi(a) : P[a[0]].n, b2 = n.length ? iss(q, 1) : (g.length ? T[q.pt].n : 'for ' + vardi(q.g));
+        return '<button type="button" class="mn-of" data-k="o' + q.g.join('_') + '-' + q.n.join('_') + '" data-a="iz:' + i + '">' + avi(a) + '<span class="mn-n"><span class="mn-n1"><b>' + esc(b1) + '</b>' + (n.length ? '' : iss(q)) + '</span><small>' + esc(b2) + '</small></span><span class="mn-sk"><b class="' + kr(q.es.dif) + '">' + zm(q.es.dif) + '</b><small>you</small></span><span class="mn-sk"><b class="' + kr(q.vi.dif) + '">' + zm(q.vi.dif) + '</b><small>them</small></span></button>';
+      }).join('');
+    if (gaida) h += '<div class="mn-tk">Looking for good trades\u2026</div>';
+    else if (!X.length) {
+      t = how === 'one' && n.length === 1 && !X.visi ? tuvakais(n) : null;
+      h += '<div class="mn-tk">' + (t ? 'Your closest match is ' + esc(P[t.g[0]].n) + ': ' + (t.es.dif < 0 ? 'you' : 'they') + ' would lose ' + Math.abs(Math.round(Math.min(t.es.pct, t.vi.pct))) + '%. Try \u201cLikely yes\u201d for 2-for-1 offers.' : (X.visi ? 'Fair trades of this kind would make your lineup weaker.' : 'No offer like this.') + ' Try another kind of offer' + (K.length ? ' or unlock a player you keep.' : '.')) + '</div>';
+    }
+    if (D.m && !(g.length && !n.length)) h += '<div class="mn-kp"><button type="button" data-a="kp" aria-expanded="' + !!S.kp + '">' + ik('sl') + '<span>Players you keep' + (K.length ? ': <b>' + esc(vardi(K, ', ')) + '</b>' : '') + '</span>' + ik('up') + '</button>'
+      + (S.kp ? '<div class="mn-nt">Tap a name and he is never offered.</div><div class="mn-kn">' + R[D.m].filter(function (i) { return P[i].f !== 'G'; }).slice(0, 14).map(function (i) { return '<button type="button" data-a="sl:' + i + '" aria-pressed="' + ir(K, i) + '">' + (ir(K, i) ? ik('sl') : '') + esc(P[i].sv) + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    return [virs, gaida ? 'Looking for good trades\u2026' : !X.length ? 'No offers of this kind' : (S.op ? 'Tap one to open it' : 'Tap to see ' + dsk(X.length, n.length || g.length ? 'offer' : 'idea')), h];
+  }
+  function panelis() {
+    var q = darijums(S.g, S.n, pretin()), rez = q.ok && !S.of, v, sat, ap;
+    if (rez) { v = verdikts(q); ap = '<b class="' + kr(q.es.dif) + '">' + zm(q.es.dif) + '</b> you' + (q.vi ? '<b class="' + kr(q.vi.dif) + '">' + zm(q.vi.dif) + '</b> them' : ''); sat = rezultats(q); }
+    else { var x = piedavH(); v = ['', x[0]]; ap = esc(x[1]); sat = (S.of && q.ok ? '<button type="button" class="mn-at" data-a="of:0">' + ik('at') + 'Back to your trade</button>' : '') + '<div class="mn-vd"><b>' + esc(x[0]) + '</b>' + (D.lg ? '' : '<span>' + esc(x[1]) + '</span>') + '</div>' + x[2]; }
+    return '<section class="mn-p' + (S.op ? ' atv' : '') + '" data-k="p"><button type="button" class="mn-h" data-a="op" aria-expanded="' + !!S.op + '"><span class="mn-vd ' + v[0] + '"><b>' + esc(v[1]) + '</b></span><span class="mn-hn">' + ap + '</span>' + ik('up') + '</button><div class="mn-d" data-sc="d">' + sat + '</div></section>';
+  }
+  function html() {
+    var par = D.T.filter(function (t) { return t.id !== D.m; }), pil = D.lg || par.length;
+    return (pil ? '<div class="mn-pr" data-k="pr" data-sc="pr"><span class="mn-lb">Trade with</span>' + [{ id: 0, n: D.vs, ab: '' }].concat(par).map(function (t) {
+      return '<button type="button" class="mn-pl" data-a="pt:' + t.id + '" aria-pressed="' + (S.pt === t.id) + '">' + (t.ab ? '<i>' + esc(t.ab.slice(0, 3)) + '</i>' : '') + '<span>' + esc(t.n) + '</span></button>'; }).join('') + '</div>' : '')
+      + '<div class="mn-tb" data-k="tb" role="group" aria-label="Side of the trade">' + [['g', 'You give', S.g], ['n', 'You get', S.n]].map(function (x) { return '<button type="button" data-a="tab:' + x[0] + '" aria-pressed="' + (S.tab === x[0]) + '">' + x[1] + ' <b>' + x[2].length + '</b></button>'; }).join('') + '</div>'
+      + '<div class="mn-g t' + S.tab + '" data-k="g">' + saraksts('g') + panelis() + saraksts('n') + '</div>' + (S.op ? '<div class="mn-f" data-k="f" data-a="op"></div>' : '');
+  }
+  // DOM atjauno pa daļām (nevis no jauna): foto nemirgo, ritinājums un kursors paliek, līnijas punkti slīd
+  function atsl(n) { return n.nodeType === 1 ? n.getAttribute('data-k') : null; }
+  function berni(a, b) {
+    var x = a.firstChild, y = b.firstChild, ny, z, k;
+    while (y) {
+      ny = y.nextSibling; k = atsl(y);
+      if (x && (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || atsl(x) !== k)) {
+        for (z = k ? x.nextSibling : null; z && atsl(z) !== k; z = z.nextSibling);
+        if (z) { a.insertBefore(z, x); viens(z, y); } else a.insertBefore(y, x);
+      } else if (!x) a.appendChild(y);
+      else { if (x.nodeType === 3) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; } else viens(x, y); x = x.nextSibling; }
+      y = ny;
+    }
+    while (x) { z = x.nextSibling; a.removeChild(x); x = z; }
+  }
+  function viens(a, b) {
+    var i, A = a.attributes, B = b.attributes;
+    for (i = A.length - 1; i >= 0; i--) if (!b.hasAttribute(A[i].name)) a.removeAttribute(A[i].name);
+    for (i = 0; i < B.length; i++) if (a.getAttribute(B[i].name) !== B[i].value) a.setAttribute(B[i].name, B[i].value);
+    berni(a, b);
+  }
+  function zimet() {
+    var v = d.querySelector('.mn-vieta'), r, t; if (!v || !D || v.getAttribute('data-l') !== D.l) return;
+    r = v.querySelector(':scope > .mn');
+    if (!r) {
+      r = d.createElement('div'); r.className = 'mn'; v.appendChild(r);
+      r.addEventListener('click', klik); r.addEventListener('input', ievade); r.addEventListener('keydown', taust); r.addEventListener('load', foto, true); r.addEventListener('error', foto, true);
+    }
+    t = d.createElement('template'); t.innerHTML = html(); berni(r, t.content); v.classList.add('gat');
+    var p = r.querySelector('.mn-p'); if (p) p.style.setProperty('--ph', p.offsetHeight + 'px');
+    if (S.pt !== S.pz) { S.pz = S.pt; p = r.querySelector('.mn-pl[aria-pressed="true"]'); if (p) p.parentNode.scrollLeft = p.offsetLeft - (p.parentNode.clientWidth - p.offsetWidth) / 2; }      // telefonā izvēlētā komanda paliek redzama
+    if (!D.demo) { glab('nhl_mn|' + D.l, { g: S.g, n: S.n, pt: S.pt, au: S.au, how: S.how }, 1); glab('nhl_mn_k|' + D.l, K); }
+  }
+  function foto(e) { var t = e.target; if (!t || t.tagName !== 'IMG') return; var ok = e.type === 'load' ? 1 : 0; FOTO[t.getAttribute('src')] = ok; if (ok) t.parentNode.classList.add('ok'); else t.remove(); }
+
+  // ---------------- darbības ----------------
+  function izvele(s, i) {
+    var L = S[s], k = L.indexOf(i), o = P[i].o; S.of = 0;
+    if (k >= 0) { L.splice(k, 1); return; }
+    if (s === 'n' && D.lg) { if (S.pt !== o) { S.n = L = []; if (!S.pt) S.au = 1; } S.pt = o; S.nb = 0; }
+    if (L.length < 5) L.push(i);
+    if (s === 'n' && S.qb) { S.qb = ''; S.mb = 0; } if (s === 'g' && S.qa) S.qa = '';
+    if (!D.lg) d.querySelectorAll('.mn-mk input').forEach(function (x) { x.value = ''; });
+  }
+  function kopet() {
+    var t = 'Trade offer: my ' + S.g.map(function (i) { return P[i].n; }).join(' + ') + ' for your ' + S.n.map(function (i) { return P[i].n; }).join(' + ') + '?';
+    function gat() { kopets = 1; zimet(); w.setTimeout(function () { kopets = 0; zimet(); }, 2000); }
+    function rok() { var a = d.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;top:0;opacity:0'; d.body.appendChild(a); a.select(); try { d.execCommand('copy'); gat(); } catch (e) {} a.remove(); }
+    try { w.navigator.clipboard.writeText(t).then(gat, rok); } catch (e) { rok(); }
+  }
+  function uz(sel) {                                     // ja bloka sākums ir virs ekrāna – paritina līdz tam
+    var b = d.querySelector(sel), m = d.querySelector('[data-testid="stMain"]'), t = b && b.offsetHeight ? b.getBoundingClientRect().top - (parseFloat(w.getComputedStyle(d.documentElement).getPropertyValue('--tb-top')) || 70) - 10 : 0;
+    if (t < 0 && m) m.scrollBy({ top: t, behavior: w.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  function klik(e) {
+    var b = e.target.closest && e.target.closest('[data-a]'); if (!b) return;
+    var a = b.getAttribute('data-a').split(':'), k = a[0], x = a[1], q, pt0 = S.pt;
+    if (k === 't') izvele(x, +a[2]);
+    else if (k === 'pt') { S.au = 0; if (S.pt !== +x) { S.pt = +x; S.n = S.n.filter(function (i) { return S.pt && P[i].o === S.pt; }); S.nb = 0; S.qb = ''; S.mb = 0; S.of = 0; if (tel(1280)) S.tab = 'n'; } }
+    else if (k === 'fg') { S.fa = x; S.na = 0; } else if (k === 'fn') { S.fb = x; S.nb = 0; }
+    else if (k === 'vel') { var j = x === 'n' ? 'nb' : 'na'; S[j] = (S[j] || (tel() ? 10 : 14)) + 30; }
+    else if (k === 'mek') { S.mb = S.mb ? 0 : 1; S.qb = ''; }
+    else if (k === 'tab') S.tab = x; else if (k === 'op') S.op = S.op ? 0 : 1; else if (k === 'how') S.how = x; else if (k === 'of') S.of = +x; else if (k === 'kp') S.kp = S.kp ? 0 : 1;
+    else if (k === 'sl') { x = +x; K = ir(K, x) ? K.filter(function (i) { return i !== x; }) : K.concat(x); }
+    else if (k === 'iz') { q = OF[+x]; S.g = q.g.slice(); S.n = q.n.slice(); if (!S.pt) S.au = 1; S.pt = q.pt; S.of = 0; S.nb = 0; }
+    else if (k === 'tir') { S.g = []; S.n = []; S.of = 0; if (S.au) S.pt = S.au = 0; }      // komanda bija izvēlēta automātiski → atkal visas
+    else if (k === 'kop') { kopet(); return; }
+    zimet();
+    if (k === 'mek' && S.mb) { q = d.querySelector('.mn-l.sa .mn-mk input'); if (q) { q.value = ''; q.focus(); } }
+    if (/^(iz|of|op|tir)$/.test(k)) { q = d.querySelector('.mn-d'); if (q) q.scrollTop = 0; if (!tel()) uz('.mn-p'); }      // jauns saturs – no sākuma
+    else if (S.pt !== pt0) uz('.mn-l.sa');              // no „All teams” saraksta pārgāja uz vienas komandas sastāvu
+  }
+  function ievade(e) { var s = e.target.getAttribute && e.target.getAttribute('data-q'); if (!s) return; S[s === 'n' ? 'qb' : 'qa'] = e.target.value; zimet(); }
+  function taust(e) {
+    var s = e.target.getAttribute && e.target.getAttribute('data-q');
+    if (e.key === 'Escape' && s) { e.target.value = ''; S[s === 'n' ? 'qb' : 'qa'] = ''; if (s === 'n' && D.lg) S.mb = 0; zimet(); }
+    else if (e.key === 'Escape' && S.op) { S.op = 0; zimet(); }
+    else if (e.key === 'Enter' && s) { var r = d.querySelector('.mn-l.' + (s === 'n' ? 'sa' : 'at') + ' .mn-r'); if (r && e.target.value.trim()) r.click(); }
+  }
+  var iv = w.setInterval(function () {                   // lapa atvērta no jauna vai Streamlit pārbūvējis vietu → uzzīmē; cita līga → gaida tās datus
+    var v = d.querySelector('.mn-vieta'); if (!v || !D) return;
+    if (v.getAttribute('data-l') !== D.l) v.classList.remove('gat'); else if (!v.querySelector(':scope > .mn') || !v.classList.contains('gat')) zimet();
+  }, 400);
+  w.__nhlMn = { v: V, dati: dati, beigt: function () { w.clearInterval(iv); w.clearTimeout(gaidu); w.__nhlMn = null; }, t: { darijums: function (g, n, pt) { return darijums(g, n, pt); }, komanda: function (L) { return komanda(L); }, salidz: function (q) { return salidz(q); }, st: function () { return { S: S, K: K, R: R, P: P, D: D, OF: OF }; }, idejas: function (h) { return idejas(h); }, piedavajumi: function (g, n, h) { return piedavajumi(g, n, h); } } };
+}
+"""
