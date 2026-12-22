@@ -51,9 +51,17 @@ def pazimes(m):
     return np.column_stack([kol[n] for n in nos]), nos
 
 
+MODELA_KOL = ["game_id", "period", "period_type", "komanda", "pretinieks", "varti", "attalums", "lenkis", "veids", "atleciens", "atrais", "tuksi",
+              "sastavs", "vartsargs"]                 # (v1.1.162) metieni.csv kolonnas, kas vajadzīgas xG un prognožu modelim
+
+
+def _derigi_maska(m):
+    return (_skaitlis(m["tuksi"]) == 0) & (m["period_type"].astype(str) != "SO") & m["attalums"].notna()
+
+
 def derigi(m):
     """Metieni, kas izmantojami xG: bez tukšajiem vārtiem, bez metienu sērijas, ar koordinātām."""
-    return m[(_skaitlis(m["tuksi"]) == 0) & (m["period_type"].astype(str) != "SO") & m["attalums"].notna()]
+    return m[_derigi_maska(m)]
 
 
 def apmacit(m, l2=1.0):
@@ -80,12 +88,14 @@ def apmacit(m, l2=1.0):
 def xg_varbutibas(m, modelis):
     """xG katram metienam (tukšie vārti un metienu sērija → NaN)."""
     out = pd.Series(np.nan, index=m.index)
-    d = derigi(m)
+    d = m.loc[_derigi_maska(m), ["attalums", "lenkis", "atleciens", "atrais", "veids", "sastavs"]]
     if d.empty or not modelis:
         return out
-    X, nos = pazimes(d)
-    w = np.array([dict(zip(modelis["nosaukumi"], modelis["koef"])).get(n, 0.0) for n in nos])
-    out.loc[d.index] = 1 / (1 + np.exp(-(X @ w)))
+    svari, z = dict(zip(modelis["nosaukumi"], modelis["koef"])), np.empty(len(d))
+    for i in range(0, len(d), 50_000):                   # (v1.1.162) pa daļām: četru sezonu metieniem pazīmju matrica aizņēma ap 150 MB
+        X, nos = pazimes(d.iloc[i:i + 50_000])
+        z[i:i + len(X)] = X @ np.array([svari.get(n, 0.0) for n in nos])
+    out.loc[d.index] = 1 / (1 + np.exp(-z))
     return out
 
 
@@ -121,12 +131,12 @@ def spelu_xg(m, modelis, tikai_pamatlaiks=True):
     """
     if m is None or m.empty or not modelis:
         return None, None
-    m = m.copy()
     if tikai_pamatlaiks:
         m = m[_skaitlis(m["period"]) <= 3]
-    m["xg"] = xg_varbutibas(m, modelis)
-    m = m[m["xg"].notna()]
-    m["varti"] = _skaitlis(m["varti"])
+    x = xg_varbutibas(m, modelis)
+    der = x.notna()
+    m = m.loc[der, ["game_id", "komanda", "pretinieks", "vartsargs", "varti"]]
+    m = m.assign(xg=x[der], varti=_skaitlis(m["varti"]))
     uzbr = m.groupby(["game_id", "komanda"]).agg(xgf=("xg", "sum"), gf=("varti", "sum")).reset_index()
     aizs = m.groupby(["game_id", "pretinieks"]).agg(xga=("xg", "sum"), ga=("varti", "sum")).reset_index().rename(columns={"pretinieks": "komanda"})
     kom = uzbr.merge(aizs, on=["game_id", "komanda"], how="outer").fillna(0)
@@ -137,25 +147,32 @@ def spelu_xg(m, modelis, tikai_pamatlaiks=True):
     return kom, vart
 
 
-def modela_xg(metieni, modelis, speles, prieks_svars=400.0):
+def xg_dalas(metieni, modelis):
+    """(v1.1.162) modela_xg smagā daļa: (komandas, vārtsargi, vārti tukšos vārtos) pa spēlēm no metienu tabulas. Pabeigto sezonu rezultātu lietotne
+    glabā kešatmiņā, tāpēc pēc katras spēļu dienas modelis pārlasa tikai šīs sezonas metienus."""
+    m = metieni[_skaitlis(metieni["period"]) <= 3]
+    m = m.assign(game_id=pd.to_numeric(m["game_id"], errors="coerce").astype("int64"), varti=_skaitlis(m["varti"]))
+    en = m[_skaitlis(m["tuksi"]) == 1].groupby(["game_id", "komanda"])["varti"].sum().rename("en").reset_index()
+    kom, vart = spelu_xg(m, modelis, tikai_pamatlaiks=True)
+    return kom, vart, en
+
+
+def modela_xg(metieni, modelis, speles, prieks_svars=400.0, dalas=()):
     """
     xG dati Puasona modelim (pamatlaiks, 1.–3. periods):
       komandas – game_id, komanda, xg (normalizēts), en (vārti tukšos vārtos);
       vartsargi – game_id, playerId, komanda (kuru aizsargā), xga (normalizēts), ga.
     Normalizācija: xG × (līgas vārti / līgas xG) šajā sezonā LĪDZ ŠAI DIENAI (+ iepriekšējās sezonas attiecība kā sākuma
     pieņēmums ar svaru prieks_svars), lai xG būtu tajā pašā mērogā kā vārti un pārbaudē netiktu izmantota nākotne.
-    speles – modeļa spēļu tabula (game_id, datums, sezona).
+    speles – modeļa spēļu tabula (game_id, datums, sezona); dalas – jau sagatavotas xg_dalas (iepriekšējās sezonas, vecākā pirmā), ko pievieno metieni rindām.
     """
-    if metieni is None or metieni.empty or not modelis or speles is None or speles.empty:
+    if not modelis or speles is None or speles.empty:
         return None, None
-    m = metieni.copy()
-    m = m[_skaitlis(m["period"]) <= 3]
-    m["game_id"] = pd.to_numeric(m["game_id"], errors="coerce").astype("int64")
-    m["varti"] = _skaitlis(m["varti"])
-    en = m[_skaitlis(m["tuksi"]) == 1].groupby(["game_id", "komanda"])["varti"].sum().rename("en").reset_index()
-    kom, vart = spelu_xg(m, modelis, tikai_pamatlaiks=True)
-    if kom is None:
+    d_ = list(dalas) + ([xg_dalas(metieni, modelis)] if metieni is not None and not metieni.empty else [])
+    d_ = [x for x in d_ if x[0] is not None]
+    if not d_:
         return None, None
+    kom, vart, en = d_[0] if len(d_) == 1 else (pd.concat([x[i] for x in d_], ignore_index=True) for i in range(3))
     sp = speles[["game_id", "datums", "sezona"]].drop_duplicates("game_id")
     # līgas attiecība (vārti / xG) pa dienām katrā sezonā – tikai no iepriekšējām dienām
     dien = kom.merge(sp, on="game_id").groupby(["sezona", "datums"]).agg(g=("gf", "sum"), x=("xgf", "sum")).reset_index().sort_values(["sezona", "datums"])
