@@ -18,7 +18,7 @@ def _ik_html(veids, kl, n=""):
     return f'<span class="kss"><span class="kik {kl}">{KARST_IK[veids] * (2 if kl == "f3" else 1)}{n}</span></span>'
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=6)
 def karsto_lideri(versija, logs=5):
     """Līgas līderi KPI kartītēm: katra spēlētāja pēdējās `logs` spēles; tikai aktīvie (spēlējuši savas komandas pēdējā spēlē).
     Atgriež {"varti": (vārds, komanda, skaits, [pa spēlēm]), "metieni": (...), "serija": (vārds, komanda, spēles)} vai None."""
@@ -90,7 +90,7 @@ def lapa_karstie():
             apr = T("{} {} in last {} · heat {}/100", int(r0["m_w"]), T(nos), int(r0["n_w"]), f"{r0['karstums']:.0f}") if pd.notna(r0["karstums"]) else ""
         kk.append(kpi_kartite(T("Most above his norm") if norma else T("Hottest right now"),
                               f'<img src="{e(da.logo_url(r0["Komanda"]))}" alt=""><span class="n liels">{e(r0["Speletajs"])}</span>', apr, "hot-players"))
-    lid = karsto_lideri(VERSIJA, logs)
+    lid = karsto_lideri(_statistikas_v(), logs)
     if lid:
         v_, k_, n_, vert = lid["varti"]
         kk.append(kpi_kartite(T("Most goals · last 5"), f'<span class="s">{n_}</span><span class="n">{e(v_)}</span>',
@@ -150,11 +150,19 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs, kart_vieta=None):   
             d_.append(f'<span class="kik v" title="{int(r.ser_viesos)} izbraukuma spēles pēc kārtas ar {rad_v}">{KARST_IK["v"]}{int(r.ser_viesos)}</span>')
         return "".join(d_)
 
+    trm = traumu_karte(_faila_v("fantasy_espn"))                             # (v1.1.162) traumēts spēlētājs ar labu formu – to redz uzreiz, un nākamās spēles prognozes nav
+    nespeles = pd.Series([trm.get(int(p_)) in ("INJURY_RESERVE", "OUT", "SUSPENSION") for p_ in res.index], index=res.index, dtype=bool)
+    res = res.assign(gaidamie_nakamaja=res["gaidamie_nakamaja"].where(~nespeles))
+
+    def _trauma(pid):
+        t_ = trm.get(int(pid))
+        return f'<span class="ks-tr{" d" if t_ == "DAY_TO_DAY" else ""}" title="{e(TRAUMA_EN[t_])} (ESPN)">{TRAUMA_IS[t_]}</span>' if t_ else ""
+
     def _speletajs(r):
         st_ = _liesmas(r)
         return (f'<span class="fb ksp"><img src="{e(da.logo_url(r.Komanda))}" alt=""><span><b>{e(r.Speletajs)}</b>'
                 f'<small><span>{e(r.Komanda)} · <span class="poz-n">{e(T(POZ_NOS.get(r.Poz, r.Poz)))}</span>'
-                f'<span class="poz-a">{e(POZ_IS.get(r.Poz, r.Poz))}</span></span>' + (f'<span class="kss">{st_}</span>' if st_ else "") + "</small></span></span>")
+                f'<span class="poz-a">{e(POZ_IS.get(r.Poz, r.Poz))}</span></span>{_trauma(r.Index)}' + (f'<span class="kss">{st_}</span>' if st_ else "") + "</small></span></span>")
 
     def _karstums(r, r_):                                   # skaitlis + josla; uzvedot peli – "Kāpēc karsts" un sezona īsumā
         if norma:
@@ -240,6 +248,8 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs, kart_vieta=None):   
             kart_papildus={"_kar": "Above norm (z)" if norma else "Karstums", "_ser": "Sērija"},
             kart_bez=("#",), pielip_kol=2, kart_vieta=kart_vieta,
             rindu_detalas=[_detalas(r, r_, pid) for r, (pid, r_) in zip(res.itertuples(), res.iterrows())])
+    if any(int(p_) in trm for p_ in res.index):
+        st.caption("IR / OUT / DTD – injury status from ESPN; players who are out have no next-game estimate.")
     st.caption(("Kārtots pēc kopējā karstuma (forma, sērija, virs savas normas, metieni). " if not norma else
                 "Kārtots pēc tā, cik spēlētājs pārspēj savu līdzšinējo līmeni. ")
                + f"Logs: pēdējās 5 (ja spēlētājs nospēlējis mazāk, tiek ņemtas visas viņa spēles). "
