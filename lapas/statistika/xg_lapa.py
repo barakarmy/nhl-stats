@@ -40,9 +40,14 @@ mazākumā tajās pašās situācijās (un otrādi *Mazākumam*).
 """
 
 
-@st.cache_data(show_spinner=False)
 def metienu_xg_dati(versija, dala=None):
     """Katram neblokētam metienam pamatlaikā – xG (bez tukšajiem vārtiem): game_id, komanda, pretinieks, sastavs, xg, varti, uz_vartiem, bistams, metejs, vartsargs."""
+    # (v1.1.162) pārrēķina tikai, kad mainās metieni, spēles vai xG modelis (nevis pēc katra vārtsargu / koeficientu ieraksta)
+    return _metienu_xg_kess(_statistikas_v(), dala)
+
+
+@st.cache_data(show_spinner=False, max_entries=3)
+def _metienu_xg_kess(versija, dala):
     try:
         import xg as xgm
     except ImportError:
@@ -61,6 +66,14 @@ def metienu_xg_dati(versija, dala=None):
     m["metejs"] = pd.to_numeric(m["metejs"], errors="coerce")
     m["vartsargs"] = pd.to_numeric(m["vartsargs"], errors="coerce")
     return m[["game_id", "komanda", "pretinieks", "sastavs", "xg", "varti", "uz_vartiem", "bistams", "metejs", "vartsargs", "x", "y"]]
+
+
+def _xg_vards(veids, pid, vardi):
+    """(v1.1.162) Vārds ar saiti uz spēlētāja / vārtsarga lapu (kā Players tabulā); nezināmam – tikai numurs."""
+    if pd.isna(pid):
+        return "–"
+    v_ = vardi.get(int(pid))
+    return HtmlSuna(f'<span class="fb">{nav_saite(veids, int(pid), v_) if v_ is not None else int(pid)}</span>')
 
 
 def _xg_atlase(m, scope, n, sastavs):
@@ -184,7 +197,7 @@ def lapa_xg():
                                     ixG=("xg", "sum"), Bistami=("bistams", "sum"), GP=("game_id", "nunique"))
         sk_ = ielasit_papildu("speletaji", VERSIJA)
         vardi = sk_.drop_duplicates("playerId", keep="last").set_index("playerId")["vards"] if sk_ is not None and not sk_.empty else pd.Series(dtype=str)
-        g["Spēlētājs"] = [vardi.get(int(p), str(int(p))) if pd.notna(p) else "–" for p in g.index]
+        g["Spēlētājs"] = [_xg_vards("p", p, vardi) for p in g.index]
         g["G_ixG"] = g["G"] - g["ixG"]
         g["ixG_sp"] = g["ixG"] / g["GP"]
         g["kval"] = g["ixG"] / g["Metieni"]
@@ -217,7 +230,7 @@ def lapa_xg():
                                    xGA=("xg", "sum"), Bistami=("bistams", "sum"), GP=("game_id", "nunique"))
     vg_ = ielasit_papildu("vartsargi", VERSIJA)
     vardi = vg_.drop_duplicates("playerId", keep="last").set_index("playerId")["vards"] if vg_ is not None and not vg_.empty else pd.Series(dtype=str)
-    g["Vārtsargs"] = [vardi.get(int(p), str(int(p))) for p in g.index]
+    g["Vārtsargs"] = [_xg_vards("g", p, vardi) for p in g.index]
     g["GSAx"] = g["xGA"] - g["GA"]
     g["GSAx_sp"] = g["GSAx"] / g["GP"]
     g["sv"] = (1 - g["GA"] / g["SA"]).where(g["SA"] > 0) * 100
