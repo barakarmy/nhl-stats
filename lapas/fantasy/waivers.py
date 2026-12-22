@@ -26,18 +26,19 @@ def lapa_fan_waivers():
     with c[2], st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
         liga_fa = fan_ligas_aiznemtie() is not None and st.session_state.get("fan_ligas_fa", True)    # (v1.1.145) līgas brīvie aģenti
+        gp0 = {"s": fan_slieksnis(10), "l30": fan_slieksnis(5), "l14": min(3, fan_slieksnis(5))}[per]
         apr = (("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_w_rost", 40)}%')
-               + f' · {st.session_state.get(gp_k, {"s": 10, "l30": 5, "l14": 3}[per])}+ GP · by {fan_t(st.session_state.get("fan_w_sort", "FP/G"))}')
+               + f' · {st.session_state.get(gp_k, gp0)}+ GP · by {fan_t(st.session_state.get("fan_w_sort", "FP/G"))}')
         with fan_filtri(apr):
             max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_w_rost")
-            min_gp = st.number_input("Min games", 0, 82, {"s": 10, "l30": 5, "l14": 3}[per], 1, key=gp_k)
+            min_gp = st.number_input("Min games", 0, 84, gp0, 1, key=gp_k)
             kart = st.selectbox("Sort by", list(FAN_KARTOT), key="fan_w_sort")
             top = st.selectbox("Show", [25, 50, 100, 200], key="fan_w_top")
             bez_tr = st.toggle("Hide injured", True, key="fan_w_tr")
             tikai_lec = st.toggle(f"Only rising ice time (+{FAN_TOI_LEC:g} min)", False, key="fan_w_toi",
                                   help="Last 5 games vs season – often after a teammate's injury or a line change, before the points show up")
             if fan_ligas_aiznemtie() is not None:
-                st.toggle("Only free agents in my ESPN league", True, key="fan_ligas_fa",
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa",
                           help="Off – use ESPN rostered % instead (Max rostered %)")
     x = fan_brivie_filtrs(df, max_rost)
     x = x[x[f"{per}_gp"] >= min_gp].copy()
@@ -51,7 +52,7 @@ def lapa_fan_waivers():
         x = x[x["pos"].isin(["C", "L", "R"])]
     elif poz != "All":
         x = x[x["pos"] == {"C": "C", "LW": "L", "RW": "R", "D": "D"}[poz]]
-    x["proj"] = x["l30_fp"] * x["wk"]
+    x["proj"] = x["fpx"] * x["wk"]                                     # (v1.1.160) tā pati prognoze, kas My team
     k_ = FAN_KARTOT[kart]
     sk = x[k_] if k_ in ("proj", "delta7", "toi_lec") else x[f"{per}_{k_}"]
     if k_ in ("g", "a", "pts", "ppp", "sog", "hit", "blk"):
@@ -91,5 +92,5 @@ def lapa_fan_waivers():
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
     st.markdown(fan_t(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)} stats. FP/G – fantasy points per game with your scoring; '
                 '7d – change in ESPN rostered % over 7 days; This week – games left (green = light night, ≤ 7 games); '
-                'Proj – FP/G (30 days) × games left this week. ΔTOI – ice time per game, last 5 games vs season (green +1.5 min or more: '
+                'Proj – projected FP/G (the same estimate as on My team) × games left this week. ΔTOI – ice time per game, last 5 games vs season (green +1.5 min or more: '
                 'a bigger role, often before the points show up). Sorting by counting stats uses per-game values.</div>'), unsafe_allow_html=True)
