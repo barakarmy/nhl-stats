@@ -13,7 +13,7 @@ Raksta:
   sezonas/fantasy_espn_vesture.csv  – rostered % pa dienām (pēdējās 15 dienas) – izmaiņām "▲ +3% šonedēļ"
   sezonas/traumas_vesture.csv       – (kopš 10.12.2026) visas sezonas ESPN statusi, kas nav ACTIVE, pa dienām: datums, espn_id,
                                       playerId, vards, komanda, poz, trauma – vēlākai sastāva korekcijas pārbaudei ar traumu ziņām
-NHL playerId tiek atrasts pēc vārda no sezonas/speletaji.csv un vartsargi.csv (sk. sasaistit): pilns vārds → bez vidējā iniciāļa →
+NHL playerId tiek atrasts pēc vārda no sezonas/speletaji.csv un vartsargi.csv – šīs un pagājušās sezonas (sk. sasaistit): pilns vārds → bez vidējā iniciāļa →
 uzvārds + vārda sākums (Zack / Zachary, Sam / Samuel); vienādus vārdus (divi Elias Pettersson, VAN) atšķir pēc komandas un pozīcijas.
 Pēc saraksta izmaiņām bez ielādes: python fantasy_espn.py --sasaistit (pārrēķina playerId esošajā failā).
 """
@@ -98,22 +98,75 @@ def parset(dati):
     return out
 
 
+def _iepr_sezonas_mape():
+    """(v1.1.161) Pēdējās arhivētās sezonas mape (sezonas/vesture/<sezona>) vai None."""
+    v = os.path.join(MAPE, "vesture")
+    sez = sorted((d for d in (os.listdir(v) if os.path.isdir(v) else []) if len(d) == 8 and d.isdigit()
+                  and os.path.exists(os.path.join(v, d, "speletaji.csv"))), reverse=True)
+    return os.path.join(v, sez[0]) if sez else None
+
+
 def nhl_speletaji():
-    """[{pid, vards, kom, grupa ("F" / "D" / "G"), poz}] no sezonas/speletaji.csv un vartsargi.csv (pēdējā zināmā komanda)."""
+    """[{pid, vards, kom, grupa ("F" / "D" / "G"), poz}] no speletaji.csv un vartsargi.csv (pēdējā zināmā komanda).
+    (v1.1.161) Arī no pagājušās sezonas – citādi pirms sezonas un tās pirmajās dienās gandrīz nevienu ESPN spēlētāju nevar sasaistīt
+    (2026/27 pēc 1. spēļu dienas – tikai 111 no 362 populārākajiem), un tāpat tos, kas traumas dēļ šosezon vēl nav spēlējuši."""
     pec_id = {}
-    for fails in ("speletaji.csv", "vartsargi.csv"):
-        p = os.path.join(MAPE, fails)
-        if not os.path.exists(p):
-            continue
-        with open(p, encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                pid = r.get("playerId")
-                if pid:
-                    vecs = pec_id.get(pid)
-                    if vecs is None or r["datums"] >= vecs[2]:
-                        pec_id[pid] = (r.get("vards", ""), r.get("team", ""), r["datums"], "G" if fails == "vartsargi.csv" else r.get("pozicija", ""))
-    return [{"pid": int(float(pid)), "vards": v, "kom": kom, "poz": {"L": "LW", "R": "RW"}.get(poz, poz), "grupa": _grupa(poz)}
-            for pid, (v, kom, _, poz) in pec_id.items()]
+    for mape in (_iepr_sezonas_mape(), MAPE):
+        for fails in ("speletaji.csv", "vartsargi.csv"):
+            p = os.path.join(mape, fails) if mape else ""
+            if not p or not os.path.exists(p):
+                continue
+            with open(p, encoding="utf-8-sig") as f:
+                for r in csv.DictReader(f):
+                    try:
+                        pid = int(float(r.get("playerId") or 0))
+                    except ValueError:
+                        continue
+                    if pid:
+                        vecs = pec_id.get(pid)
+                        if vecs is None or r["datums"] >= vecs[2]:
+                            pec_id[pid] = (r.get("vards", ""), r.get("team", ""), r["datums"], "G" if fails == "vartsargi.csv" else r.get("pozicija", ""))
+    return [_nhl_rinda(pid, v, kom, poz) for pid, (v, kom, _, poz) in pec_id.items()]
+
+
+def _nhl_rinda(pid, vards, kom, poz):
+    return {"pid": int(pid), "vards": vards, "kom": kom, "poz": {"L": "LW", "R": "RW"}.get(poz, poz), "grupa": _grupa(poz)}
+
+
+def nhl_sastavi(komandas):
+    """(v1.1.161) Komandu pašreizējie sastāvi no NHL (api-web.nhle.com/v1/roster/<KOM>/current) – jaunpienācējiem, kas NHL vēl nav spēlējuši.
+    Ja kāda komanda neielādējas, tā tiek izlaista."""
+    import requests
+    out = []
+    for kom in komandas:
+        try:
+            r = requests.get(f"https://api-web.nhle.com/v1/roster/{kom}/current", headers={"User-Agent": "Mozilla/5.0"}, timeout=15)
+            r.raise_for_status()
+            d = r.json()
+            for x in (d.get("forwards") or []) + (d.get("defensemen") or []) + (d.get("goalies") or []):
+                vards = " ".join(str((x.get(k) or {}).get("default") or "") for k in ("firstName", "lastName")).strip()
+                if x.get("id") and vards:
+                    out.append(_nhl_rinda(x["id"], vards, kom, str(x.get("positionCode") or "")))
+        except Exception as ex:                                        # noqa: BLE001
+            print(f"NHL sastāvs {kom}: {type(ex).__name__}")
+    return out
+
+
+MIN_ROST_SASTAVAM = 1.0      # nesasaistīts spēlētājs ar vismaz tik % rostered → meklē viņa komandas NHL sastāvā
+
+
+def sasaistit_ar_sastaviem(rindas, nhl):
+    """(v1.1.161) sasaistit() un, ja kāds populārs spēlētājs palicis bez NHL id, – vēlreiz kopā ar viņa komandas pašreizējo sastāvu."""
+    n = sasaistit(rindas, nhl)
+    kom = sorted({r["komanda"] for r in rindas if not r["playerId"] and r.get("komanda") and float(r.get("rostered") or 0) >= MIN_ROST_SASTAVAM})
+    if not kom:
+        return n
+    zin = {x["pid"] for x in nhl}
+    jauni = [x for x in nhl_sastavi(kom) if x["pid"] not in zin]
+    if jauni:
+        n = sasaistit(rindas, nhl + jauni)
+        print(f"NHL sastāvi ({', '.join(kom)}): +{len(jauni)} spēlētāji, kas NHL datos vēl nav bijuši")
+    return n
 
 
 def _grupa(poz):
@@ -122,9 +175,10 @@ def _grupa(poz):
 
 def sasaistit(rindas, nhl):
     """Ieraksta rindām playerId (NHL id vai ""). Katrs NHL spēlētājs – ne vairāk kā vienam ESPN spēlētājam (vispirms populārākajiem).
-    Soļi: 1) pilns vārds, 2) bez iniciāļiem, 3) uzvārds + vārda pirmie 2 burti + pozīciju grupa, 4) uzvārds + komanda + grupa, ja tāds ir tikai viens."""
+    Soļi: 1) pilns vārds, 2) bez iniciāļiem, 3) uzvārds + vārda pirmie 2 burti + pozīciju grupa, 4) NHL īsais vārds ("A. Tuch" – tā bieži ir
+    pagājušās sezonas arhīvā): uzvārds + iniciālis + grupa, 5) uzvārds + komanda + grupa, ja tāds ir tikai viens un iniciālis neatšķiras."""
     from collections import defaultdict
-    pilni, bez, sais, uzv = (defaultdict(list) for _ in range(4))
+    pilni, bez, sais, uzv, isie = (defaultdict(list) for _ in range(5))
     for x in nhl:
         n1, n2 = norm_pilns(x["vards"]), norm(x["vards"])
         d = n2.split() or [""]
@@ -132,6 +186,9 @@ def sasaistit(rindas, nhl):
         bez[n2].append(x)
         sais[(" ".join(d[1:]), d[0][:2], x["grupa"])].append(x)
         uzv[(d[-1], x["kom"], x["grupa"])].append(x)
+        x["ini"] = (n1.split() or [""])[0][:1]
+        if len((n1.split() or [""])[0]) == 1:                                            # "a tuch"
+            isie[(" ".join(d), x["ini"], x["grupa"])].append(x)
     aiznemti = set()
     for r in rindas:
         r["playerId"] = ""
@@ -164,8 +221,10 @@ def sasaistit(rindas, nhl):
     lieto(lambda r: bez.get(norm(r["vards"]), []))
     dal = lambda r: (norm(r["vards"]).split() or [""])                                  # noqa: E731
     lieto(lambda r: sais.get((" ".join(dal(r)[1:]), dal(r)[0][:2], _grupa(r.get("poz") or "")), []), stingri=True)
-    lieto(lambda r: uzv.get((dal(r)[-1], r.get("komanda"), _grupa(r.get("poz") or "")), []) if r.get("komanda") and float(r.get("rostered") or 0) >= 0.05 else [],
-          stingri=True, tikai_viens=True)
+    ini = lambda r: (norm_pilns(r["vards"]).split() or [""])[0][:1]                      # noqa: E731
+    lieto(lambda r: isie.get((" ".join(dal(r)[1:]), ini(r), _grupa(r.get("poz") or "")), []), stingri=True)      # (v1.1.161)
+    lieto(lambda r: [k for k in uzv.get((dal(r)[-1], r.get("komanda"), _grupa(r.get("poz") or "")), []) if k["ini"] == ini(r)]
+          if r.get("komanda") and float(r.get("rostered") or 0) >= 0.05 else [], stingri=True, tikai_viens=True)
     return sum(1 for r in rindas if r["playerId"])
 
 
@@ -229,7 +288,7 @@ def main():
     if len(rindas) < 300:
         print(f"::warning::ESPN atgrieza tikai {len(rindas)} spēlētājus ar % rostered – iespējams, mainījies API. Fails netiek mainīts.")
         return 0
-    n = sasaistit(rindas, nhl_speletaji())
+    n = sasaistit_ar_sastaviem(rindas, nhl_speletaji())
     saglabat(rindas, sodien)
     virs1 = sum(r["rostered"] >= 1 for r in rindas)
     traumas = sum(r["trauma"] in ("OUT", "INJURY_RESERVE", "DAY_TO_DAY") for r in rindas)
