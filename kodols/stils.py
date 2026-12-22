@@ -607,6 +607,10 @@ html.gaiss .psl-t td, html.gaiss .psl-t th, html.gaiss .lg-t td, html.gaiss .lg-
 .lg-t a { color: inherit; text-decoration: underline dotted; }
 @media (min-width: 900px) { .kpi-grid.pk-kpi { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
 .psl-m > div:first-child { display: flex; align-items: center; flex-wrap: wrap; }
+/* (v1.1.143) "Loading…" ripa ir position:fixed, bet tās elementa konteiners kolonnā aizņēma vietu (+ atstarpi) – visa lapa pārzīmēšanas
+   laikā nolaidās par ~16px un atpakaļ. Tagad konteiners ir ārpus plūsmas – lapa nekustas. */
+[data-testid="stElementContainer"]:has(.nhl-ld), .element-container:has(.nhl-ld) { position: absolute !important; width: 0 !important;
+  height: 0 !important; margin: 0 !important; overflow: visible !important; }
 .psl-sp { display: inline-flex; align-items: center; white-space: nowrap; }
 .psl-sp > * { flex-shrink: 0; } .lg-t .psl-sp { width: max-content; }
 .lg-tk { display: inline-flex; align-items: center; } .lg-tk .psl-k, .lg-t .psl-sp .psl-k { line-height: 1.2; }
@@ -854,6 +858,26 @@ html:not(.gaiss) [data-testid="stSelectboxVirtualDropdown"] { background-color: 
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]) { background-color: transparent !important; color: var(--t-teksts) !important; }
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]) * { color: var(--t-teksts) !important; -webkit-text-fill-color: var(--t-teksts) !important; }
 html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"]):hover, html:not(.gaiss) [data-baseweb="popover"] :is(li, [role="option"])[aria-selected="true"] { background-color: #1a2370 !important; }
+/* (v1.1.160) gaišajā motīvā izvēlnes lauks – balts kā pārējie lauki (Streamlit noklusējums ir iedzeltens); saraksta burti – kā lapā */
+html.gaiss :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) div[role="group"] { background-color: #ffffff !important; border-color: rgba(11,31,74,.14) !important; color: #0b1f4a !important; }
+html.gaiss [data-testid="stSelectbox"] [role="group"] :is(input, button) { color: #0b1f4a !important; }
+[data-testid="stSelectboxVirtualDropdown"] [role="option"], [data-testid="stMultiSelectDropdown"] [role="option"], [data-testid="stDateInputCalendar"] * { font-family: Inter, sans-serif; }
+/* (v1.1.160) tumšajā motīvā jaunā Streamlit saraksti un kalendārs bija balti ar baltu tekstu (Results datums, Referees izvēle) */
+html:not(.gaiss) :is([data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"], [data-testid="stDateInputCalendar"], [data-testid="stDateInputHeaderPickerPopover"]) {
+  background-color: var(--t-karte2) !important; border: 1px solid var(--t-mala) !important; color: var(--t-teksts) !important; }
+html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxVirtualDropdown"], [data-testid="stDateInputHeaderPickerPopover"]) [role="option"],
+html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxVirtualDropdown"], [data-testid="stDateInputHeaderPickerPopover"]) [role="option"] * { color: var(--t-teksts) !important; }
+html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSelectboxVirtualDropdown"], [data-testid="stDateInputHeaderPickerPopover"]) [role="option"]:is(:hover, [aria-selected="true"]) { background-color: #1a2370 !important; }
+html:not(.gaiss) [data-testid="stDateInputHeaderPickerPopover"] [role="option"][data-disabled] { opacity: .4; }
+html:not(.gaiss) [data-testid="stTooltipContent"] { background-color: #05093a !important; color: var(--t-teksts) !important; border: 1px solid rgba(255,255,255,.14); }
+/* izlecošie logi, dialogi un paskaidrojumi ir ārpus .stApp – tas pats burtveidols kā lapā */
+:is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"], [data-testid="stDateInputHeaderPickerPopover"]),
+:is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"]) :is(p, li, label, input, textarea, button, h1, h2, h3, h4, small, [data-testid="stMarkdownContainer"]) {
+  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+html:not(.gaiss) [data-testid="stDateInputCalendar"] :is(th, header, header *, button, button *) { color: var(--t-teksts) !important; }
+html:not(.gaiss) [data-testid="stDateInputCalendar"] button:disabled { opacity: .35; }
+html:not(.gaiss) [data-testid="stDateInputCalendar"] [role="gridcell"] > [role="button"][data-disabled] { color: rgba(232,237,247,.32) !important; }
+html:not(.gaiss) [data-testid="stDateInputCalendar"] [role="gridcell"] > [role="button"]:not([data-disabled], [data-selected]):hover { background-color: #1a2370 !important; }
 /* izvēršamie bloki (Comebacks, SHUTOUT): virsraksta josla tumša, teksts labi salasāms */
 html:not(.gaiss) [data-testid="stExpander"] details > summary { background-color: rgba(10,16,76,.95) !important; }
 html:not(.gaiss) [data-testid="stExpander"] details > summary:hover { background-color: #1a2370 !important; }
