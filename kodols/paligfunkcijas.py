@@ -13,6 +13,28 @@ def _izv_set(key, v):
     st.session_state[key] = v
 
 
+# (v1.1.162) Filtri, kas paliek, kad lietotājs aiziet uz citu lapu (piem., uz spēlētāja lapu) un atgriežas. Streamlit lauka vērtību citādi aizmirst,
+# tiklīdz lauks kādā izpildē netiek zīmēts (pogu grupām izvele / sledzis tas nav vajadzīgs). Noklusējumu šiem laukiem liek ar filtra_nokl(),
+# nevis parametru value – citādi Streamlit brīdina par divkārt dotu vērtību.
+PALIEK_FILTRI = ("sp_kom", "sp_kart", "sp_poz", "vg_kom", "vg_kart", "xg_kom", "kal_dienas", "ti_w", "ti_k", "ti_min",
+                 "fan_w_rost", "fan_w_gp_s", "fan_w_gp_l30", "fan_w_gp_l14", "fan_w_sort", "fan_w_top", "fan_w_tr", "fan_w_toi", "fan_ligas_fa",
+                 "fan_s_rost", "fan_g_rost", "fan_g_gs", "fan_t_rost", "fan_t_gp_s", "fan_t_gp_l30", "fan_t_gp_l14")
+
+
+def filtrus_paturet():
+    """Katras izpildes sākumā (kodols/palaisana.py), pirms lapa zīmē savus laukus."""
+    for k_ in PALIEK_FILTRI:
+        if k_ in st.session_state:
+            st.session_state[k_] = st.session_state[k_]
+
+
+def filtra_nokl(key, v):
+    """Filtra sākuma vērtība, kamēr lietotājs pats neko nav izvēlējies; atgriež key: st.toggle("…", key=filtra_nokl("fan_w_tr", True))."""
+    if key not in st.session_state:
+        st.session_state[key] = v
+    return key
+
+
 def izv_adrese(key, param, slugi):
     """(v1.1.137) Pogu izvēle (izvele / sledzis / _izv_vertiba ar šo key) tiek glabāta arī adresē (?param=slug), lai pēc lapas
     atsvaidzināšanas (F5) vai atverot saiti atvērtos tas pats skats. slugi: {vērtība: slug} (sledzis neitrālajai pogai – None).
