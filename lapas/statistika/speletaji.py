@@ -11,7 +11,9 @@ def lapa_speletaji():  # noqa: C901
     if sk is None and vg is None:
         st.info("Player data (sezonas/speletaji.csv and sezonas/vartsargi.csv) is not available yet.")
         return
-    t_lauk, t_vart = st.tabs(["Laukuma spēlētāji", "Vārtsargi"])
+    if st.session_state.get("_lapa_iepr") != "players":                        # (v1.1.162) atgriežoties no vārtsarga lapas – cilne Goalies
+        st.session_state["_sp_cilne"] = T("Vārtsargi") if st.session_state.get("_lapa_iepr") == "player" and st.session_state.get("_pf_vartsargs") else None
+    t_lauk, t_vart = st.tabs(["Laukuma spēlētāji", "Vārtsargi"], default=st.session_state.get("_sp_cilne"))
     komandas = ["Visas komandas"] + sorted(da.KOMANDAS)
     with t_lauk:
         L = da.speletaju_lideri(sk)
