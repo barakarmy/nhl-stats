@@ -67,6 +67,11 @@ jobs:
         continue-on-error: true
         run: python kalendars.py
 
+      - name: Season change (summer only)
+        # (22.12.2026) no 15. jūlija beigušās sezonas faili automātiski pāriet uz sezonas/vesture/<sezona>/; pārējā gadā neko nedara
+        continue-on-error: true
+        run: python vesture.py --auto
+
       - name: Run Stats Script
         env:
           PEDEJAS: ${{ inputs.pedejas }}
