@@ -34,6 +34,17 @@ def _laiks_sek(laiks):
         return 0
 
 
+def _varti_pa_spelem(varti):
+    """game_id → vārti hronoloģiski [(periods, laiks "MM:SS", komanda, sekundes periodā)] (bez metienu sērijas). (v1.1.162) Vienkārši saraksti –
+    lapa Facts pēc datu atjaunošanas veras ~4× ātrāk nekā ar DataFrame katrai spēlei."""
+    v = varti[varti["period_type"].astype(str).str.upper() != "SO"]
+    v = v.assign(_sek=[_laiks_sek(t) for t in v["laiks"]]).sort_values(["game_id", "period", "_sek"])
+    out = {}
+    for gid, per, laiks, kom, sek in zip(v["game_id"].tolist(), v["period"].tolist(), v["laiks"].tolist(), v["komanda"].tolist(), v["_sek"].tolist()):
+        out.setdefault(gid, []).append((per, laiks, kom, sek))
+    return out
+
+
 def _iznakums(speles_rinda, komanda):
     """W / L / OTL komandai pēc oficiālā gala rezultāta."""
     maj = speles_rinda["home_team"] == komanda
@@ -50,14 +61,11 @@ def spelu_gaita(speles, varti):
     Atgriež sarakstu: [{game_id, datums, komanda, pretinieks, majas, max_deficits, deficita_brīdis, max_vadiba, iznakums, beigas, gala}]
     """
     rezultati = []
-    v = varti[varti["period_type"].astype(str).str.upper() != "SO"].copy()
-    v["_sek"] = v["laiks"].map(_laiks_sek)
-    pec_speles = {gid: g.sort_values(["period", "_sek"]) for gid, g in v.groupby("game_id")}
-    for s in speles.itertuples(index=False):
-        sr = s._asdict()
+    pec_speles = _varti_pa_spelem(varti)
+    for sr in speles.to_dict("records"):
         home, away, gid = sr["home_team"], sr["away_team"], sr["game_id"]
         beigas = str(sr.get("spele_beidzas", "REG")).upper()
-        g = pec_speles.get(gid, pd.DataFrame(columns=v.columns))
+        g = pec_speles.get(gid, [])
         # pārbaude: vārtu skaits datos = gala rezultāts (bez metienu sērijas uzvaras vārtiem)
         so_h = 1 if beigas == "SO" and sr["home_total"] > sr["away_total"] else 0
         so_a = 1 if beigas == "SO" and sr["away_total"] > sr["home_total"] else 0
@@ -66,15 +74,14 @@ def spelu_gaita(speles, varti):
         # --- stāvoklis (state): rezultāts un katras komandas lielākais deficīts / vadība ---
         rez = {home: 0, away: 0}
         stav = {k: {"max_def": 0, "def_brids": None, "def_rez": None, "max_vad": 0} for k in (home, away)}
-        for gol in g.itertuples(index=False):
-            k = gol.komanda if gol.komanda in rez else None
-            if k is None:
+        for g_per, g_laiks, k, _ in g:
+            if k not in rez:
                 continue
             rez[k] += 1
             for kom, pret in ((home, away), (away, home)):
                 starp = rez[pret] - rez[kom]                     # > 0 = komanda iedzinējos
                 if starp > stav[kom]["max_def"]:
-                    stav[kom].update(max_def=starp, def_brids=(int(gol.period), str(gol.laiks)),
+                    stav[kom].update(max_def=starp, def_brids=(int(g_per), str(g_laiks)),
                                      def_rez=f"{rez[home]}:{rez[away]}")
                 stav[kom]["max_vad"] = max(stav[kom]["max_vad"], -starp)
         for kom, pret in ((home, away), (away, home)):
@@ -106,8 +113,7 @@ def tresa_perioda_stat(speles):
     Atgriež DataFrame (index = komanda): iedz_sp, iedz_W, iedz_OTL, iedz_pct, vad_sp, vad_W, vad_pct, neizs_sp, neizs_W, neizs_pct.
     """
     rindas = []
-    for s in speles.itertuples(index=False):
-        sr = s._asdict()
+    for sr in speles.to_dict("records"):
         h2 = sr["home_p1"] + sr["home_p2"]
         a2 = sr["away_p1"] + sr["away_p2"]
         for kom, savi, pret in ((sr["home_team"], h2, a2), (sr["away_team"], a2, h2)):
@@ -142,10 +148,10 @@ def komandu_kopsavilkums(gaita, tresais):
     return df
 
 
-def fakti_json(speles, varti, indent=None):
-    """Viss kopā JSON virknē priekš front-end: {comebacks: [...], zaudetas_vadibas: [...], komandas: [...]}."""
-    gaita = spelu_gaita(speles, varti)
-    kops = komandu_kopsavilkums(gaita, tresa_perioda_stat(speles)).reset_index()
+def fakti_json(speles, varti, indent=None, gaita=None, kops=None):
+    """Viss kopā JSON virknē priekš front-end: {comebacks: [...], zaudetas_vadibas: [...], komandas: [...]}. gaita / kops – ja jau aprēķināti."""
+    gaita = spelu_gaita(speles, varti) if gaita is None else gaita
+    kops = (komandu_kopsavilkums(gaita, tresa_perioda_stat(speles)) if kops is None else kops).reset_index()
     dati = {
         "comebacks": comebacks(gaita),
         "zaudetas_vadibas": zaudetas_vadibas(gaita),
@@ -168,28 +174,25 @@ def spelu_ieraksti(speles, varti):
     kurš guva pirmos vārtus, un izlīdzinājumi 3. perioda pēdējās 2 minūtēs (no vārtu notikumiem).
     Vārtu notikumu lauki ir None spēlēm ar nepilniem vārtu datiem.
     """
-    v = varti[varti["period_type"].astype(str).str.upper() != "SO"].copy()
-    v["sek"] = v["laiks"].map(_laiks_sek)
-    pec_speles = {gid: g.sort_values(["period", "sek"]) for gid, g in v.groupby("game_id")}
+    pec_speles = _varti_pa_spelem(varti)
     out = []
-    for s in speles.itertuples(index=False):
-        sr = s._asdict()
+    for sr in speles.to_dict("records"):
         home, away, gid = sr["home_team"], sr["away_team"], sr["game_id"]
         beigas = str(sr.get("spele_beidzas", "REG")).upper()
-        g = pec_speles.get(gid, pd.DataFrame(columns=v.columns))
+        g = pec_speles.get(gid, [])
         so_h = 1 if beigas == "SO" and sr["home_total"] > sr["away_total"] else 0
         so_a = 1 if beigas == "SO" and sr["away_total"] > sr["home_total"] else 0
         pilns = len(g) == (sr["home_total"] - so_h) + (sr["away_total"] - so_a)
         pirmie, izl = None, []                            # izl: [(komanda, laiks)] – izlīdzinājumi beigās
         if pilns and len(g):
-            pirmie = g.iloc[0]["komanda"]
+            pirmie = g[0][2]
             rez = {home: 0, away: 0}
-            for gol in g.itertuples(index=False):
-                if gol.komanda not in rez:
+            for g_per, g_laiks, g_kom, g_sek in g:
+                if g_kom not in rez:
                     continue
-                rez[gol.komanda] += 1
-                if int(gol.period) == 3 and gol.sek >= VELU_IZL_NO_SEK and rez[home] == rez[away]:
-                    izl.append((gol.komanda, str(gol.laiks)))
+                rez[g_kom] += 1
+                if int(g_per) == 3 and g_sek >= VELU_IZL_NO_SEK and rez[home] == rez[away]:
+                    izl.append((g_kom, str(g_laiks)))
         h1, a1 = sr["home_p1"], sr["away_p1"]
         h2, a2 = h1 + sr["home_p2"], a1 + sr["away_p2"]
         for kom, pret, d1, d2 in ((home, away, h1 - a1, h2 - a2), (away, home, a1 - h1, a2 - h2)):
@@ -313,8 +316,7 @@ def sausas_serijas(vartsargi, varti, min_sek=SAUSAS_MIN_SEK):
     Vārti, kas gūti, kamēr vārtsargs nebija laukumā (piem., tukšos vārtos), viņa sēriju nepārtrauc. Metienu sērija netiek skaitīta.
     Atgriež sarakstu: aktīvās sērijas ≥ min_sek un sērijas ≥ min_sek, kas pārtrauktas vārtsarga pēdējā spēlē.
     """
-    v = varti[varti["period_type"].astype(str).str.upper() != "SO"].copy()
-    v["sek"] = [(int(p_) - 1) * 1200 + _laiks_sek(t) for p_, t in zip(v["period"], v["laiks"])]
+    pret_varti = {gid: [((int(p_) - 1) * 1200 + sek, kom) for p_, _, kom, sek in g] for gid, g in _varti_pa_spelem(varti).items()}
     vg = vartsargi.copy()
     vg["toi_s"] = vg["toi"].map(_toi_sek)
     vg = vg[vg["toi_s"] > 0]
@@ -326,7 +328,7 @@ def sausas_serijas(vartsargi, varti, min_sek=SAUSAS_MIN_SEK):
             is_starter = str(r.starter).lower() in ("true", "1")
             no = 0 if is_starter else starta.get((r.game_id, r.team), 0)
             lidz = no + r.toi_s
-            pret = v[(v["game_id"] == r.game_id) & (v["komanda"] != r.team) & (v["sek"] >= no) & (v["sek"] < lidz)]["sek"].sort_values()
+            pret = sorted(t_ for t_, kom in pret_varti.get(r.game_id, ()) if kom != r.team and no <= t_ < lidz)
             punkts, partr_speles = no, None
             if cur == 0:
                 sakums = (str(r.datums)[:10], int(r.game_id))
