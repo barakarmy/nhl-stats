@@ -28,7 +28,7 @@ def lapa_fan_streamers():
         with fan_filtri("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_s_rost", 40)}% rostered'):
             max_rost = st.number_input("Max rostered %", 0, 100, 40, 5, key="fan_s_rost")
             if fan_ligas_aiznemtie() is not None:
-                st.toggle("Only free agents in my ESPN league", True, key="fan_ligas_fa")
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa")
     x = fan_streameri(df, nob, max_rost)
     if poz == "F":
         x = x[x["pos"].isin(["C", "L", "R"])]
@@ -47,7 +47,8 @@ def lapa_fan_streamers():
            ("Games", gp, "c"),
            ("Light", lambda r: str(int(r.get("wk_viegl") or 0)), "c"),
            ("Opponents", lambda r: fan_pretinieki_html(r["team"], ned), "l"),
-           ("FP/G 30d", lambda r: fan_sk(r["l30_fp"]), "fp"),
+           ("FP/G", lambda r: fan_sk(r["fpx"]), "fp"),
+           ("FP/G 30d", lambda r: fan_sk(r["l30_fp"]), ""),
            ("FP/G 14d", lambda r: fan_sk(r["l14_fp"]), ""),
            ("TOI", lambda r: fan_sk(r["l30_toi_gp"], "{:.1f}"), ""),
            ("Proj pts", lambda r: fan_sk(r["proj"], "{:.1f}"), "b")]
@@ -57,7 +58,7 @@ def lapa_fan_streamers():
         st.markdown(fan_tabula([r for _, r in x.iterrows()], kol), unsafe_allow_html=True)
     st.markdown(fan_t(f'<div class="fn-piez">{e(fan_svaigums())}. Games – {"games left this week" if nob == 0 else "games next week"}; '
                 'Light – games on light nights (≤ 7 games, green underline), when most fantasy teams have open slots; '
-                'opponent colour: green – allows many goals, red – allows few. Proj pts = FP/G (30 days) × games.</div>'), unsafe_allow_html=True)
+                'opponent colour: green – allows many goals, red – allows few. FP/G – projected per game (the same estimate as on My team); Proj pts = FP/G × games.</div>'), unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------- (v1.1.122) šī vakara sākuma vārtsargi
@@ -71,6 +72,9 @@ def _fan_sakuma_rindas():
     if k.empty:
         return None, []
     k["d"] = k["t"].dt.tz_convert(FAN_ET).dt.date
+    k = k[k["d"] >= fan_sodien()]                                      # (v1.1.160) pēc pusnakts (ET) – jau jaunā diena, lai gan pēdējā spēle vēl rit
+    if k.empty:
+        return None, []
     d0 = k["d"].min()
     x = k[k["d"] == d0].sort_values("t")
     return d0, [(r.t, str(r.viesu_komanda), str(r.majas_komanda)) for r in x.itertuples()]
@@ -110,10 +114,8 @@ def _fan_sakuma_dati():
             parb = _fan_lv_laiks(pd.to_datetime(s["ielade"], utc=True, errors="coerce").max())
     gb = _fan_vartsargi_bazi(VERSIJA)
     pec_v = {(str(r.name), str(r.team)): r for r in gb.itertuples()} if not gb.empty else {}
-    prog = {}
-    if not gb.empty:
-        for t, g in gb.groupby("team"):
-            prog[str(t)] = g.sort_values("dala", ascending=False).iloc[0]
+    pec_id = {int(r.pid): r for r in gb.itertuples()} if not gb.empty else {}
+    plans = fan_startu_plans()                                              # (v1.1.160) mūsu prognoze: pēdējie starti, atpūta, B2B, traumas
     mani = fan_mani_ids() if "fan_mani_ids" in globals() else set()
     aizn = fan_ligas_aiznemtie() if "fan_ligas_aiznemtie" in globals() else None
 
@@ -125,10 +127,11 @@ def _fan_sakuma_dati():
             kl, tx = ("ok", "✓ Confirmed") if stl.startswith("confirm") else (("lk", stt) if ("likely" in stl or "expected" in stl) else ("un", stt))
             lk = _fan_lv_laiks(sl) if sl and sl != "nan" else ""
         else:
-            r_ = prog.get(kom)
-            if r_ is None:
+            pp = {p_: q for p_, q in plans.get((kom, d0), {}).items() if p_ in pec_id}
+            if not pp:
                 return None
-            vards, kl, tx, lk = str(r_["name"]), "pr", f"Projected · {float(r_['dala']) * 100:.0f}% of starts", ""
+            pm = max(pp, key=pp.get)
+            vards, kl, tx, lk = str(pec_id[pm].name), "pr", f"Projected · {pp[pm] * 100:.0f}%", ""
         r_ = pec_v.get((vards, kom))
         pid = int(r_.pid) if r_ is not None else None
         zim, rost = "", (float(r_.rost) if r_ is not None and pd.notna(r_.rost) else None)
@@ -236,7 +239,7 @@ def fan_sakuma_vartsargi_bloks():
                 + '<div class="fn-piez">From Daily Faceoff, checked every 30 minutes before games – refresh the page for the latest. '
                   '✓ Confirmed – announced by the team or beat reporters (with the time it was announced; often already the day before); '
                   'Likely – expected but not confirmed; Projected – no report yet, '
-                  'our guess from his share of the team\'s last 10 starts. <b>yours</b> – on your roster, <b>FA</b> – free agent in your '
+                  'our estimate from recent starts, rest, back-to-backs and injuries. <b>yours</b> – on your roster, <b>FA</b> – free agent in your '
                   'league. Times – Riga.</div>', unsafe_allow_html=True)
     st.markdown('<div style="height:16px"></div>', unsafe_allow_html=True)
 
@@ -248,26 +251,33 @@ def lapa_fan_vartsargi():
     fan_karte_no_adreses()
     fan_sakuma_vartsargi_bloks()                                # (v1.1.122)
     c = st.columns([1, 1.5, 1], gap="small")
+    aizn = fan_ligas_aiznemtie()
+    gs0 = fan_slieksnis(4)
     with c[0]:
         nob = _fan_ned_izvele("fan_g_ned")
     with c[2]:
-        with fan_filtri(f'≤ {st.session_state.get("fan_g_rost", 50)}% · {st.session_state.get("fan_g_gs", 4)}+ starts'):
-            max_rost = st.number_input("Max rostered %", 0, 100, 50, 5, key="fan_g_rost")
-            min_gs = st.number_input("Min starts (season)", 0, 60, 4, 1, key="fan_g_gs")
+        liga_fa = aizn is not None and st.session_state.get("fan_ligas_fa", True)       # (v1.1.160) ar pieslēgtu līgu – tās brīvie vārtsargi
+        with fan_filtri(("Free in your league" if liga_fa else f'≤ {st.session_state.get("fan_g_rost", 50)}%') + f' · {st.session_state.get("fan_g_gs", gs0)}+ starts'):
+            max_rost = st.number_input("Max rostered %", 0, 100, 50, 5, key="fan_g_rost", disabled=liga_fa)
+            min_gs = st.number_input("Min starts (season)", 0, 60, gs0, 1, key="fan_g_gs")
+            if aizn is not None:
+                st.toggle(f"Only free agents in my {fan_platformas_nos(fan_iest().get('avots'))} league", True, key="fan_ligas_fa",
+                          help="Off – use ESPN rostered % instead (Max rostered %)")
     g = fan_vartsargi(nob)
     if g.empty:
         st.info("Goalie data is not available yet.")
         return
-    g = g[(g["rost"].fillna(0) <= max_rost) & (g["gs"] >= min_gs) & (g["trauma"] == "ACTIVE") & (g["wk"] > 0)]
+    brivs = ~g["pid"].isin(aizn) if liga_fa else (g["rost"].fillna(0) <= max_rost)
+    g = g[brivs & ~g["pid"].isin(fan_mani_ids()) & (g["gs"] >= min_gs) & ~g["trauma"].isin(FAN_NEVESELS) & (g["wk"] > 0)]
     g = g.sort_values(["proj", "sv"], ascending=False).head(30)
     ned = fan_nedela(nob)
+    wv = fan_waivers()
 
     def sp(r):
         return (f'<div class="fn-pc">{fan_foto(r["pid"], r["team"])}<div class="fn-nm"><b>{fan_vartsarga_saite(r["pid"], r["name"], "goalie-streams")}</b>'
-                f'<small>{fan_logo(r["team"])}{e(r["team"])} · G</small></div></div>')
+                f'<small>{fan_logo(r["team"])}{e(r["team"])} · G{_fan_waiver_birka(r["pid"], wv)}</small></div></div>')
 
     def proj(r):
-        a = int(r["apst"])
         return f'{r["proj"]:.1f}'                                    # (v1.1.121) apstiprinātie starti – ✓ pretinieku čipos
     kol = [("Goalie", sp, "l"),
            ("Rost %", lambda r: fan_sk(r["rost"], "{:.0f}"), ""),
@@ -276,15 +286,17 @@ def lapa_fan_vartsargi():
            ("Start share", lambda r: f'{r["dala"] * 100:.0f}%', ""),
            ("Opponents", lambda r: fan_pretinieki_html(r["team"], ned, vartsargam=True, vartsarga_vards=r["name"]), "l"),
            ("GS", lambda r: str(int(r["gs"])), ""),
-           ("W", lambda r: str(int(r["w"])), ""),
+           ("W", lambda r: str(int(r["w_vis"])), ""),
            ("SV %", lambda r: fan_sk(r["sv"], "{:.3f}"), ""),
            ("GAA", lambda r: fan_sk(r["gaa"], "{:.2f}"), ""),
            ("SO", lambda r: str(int(r["so"])), "")]
     if g.empty:
-        st.markdown('<div class="fn-k fn-tuks">No goalies match these filters.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="fn-k fn-tuks">' + ("No games left this week – switch to Next week." if not any(ned["sk"].get(d, 0) for d in ned["atlikusas"]) and nob == 0
+                    else "No goalies match these filters.") + '</div>', unsafe_allow_html=True)
     else:
         st.markdown(fan_tabula([r for _, r in g.iterrows()], kol), unsafe_allow_html=True)
     st.markdown('<div class="fn-piez">Proj starts – confirmed starter (Daily Faceoff) counts as 1 start (✓ and a green frame on that game), '
                 'another confirmed goalie as 0 (game crossed out); '
-                'otherwise the goalie\'s share of his team\'s last 10 starts. On the second night of a back-to-back the other goalie almost always starts. Opponent colour: green – scores few goals, red – scores many. '
+                'otherwise our estimate from the team\'s recent starts, rest and injuries: a goalie who started the last game starts the next one less often, and on the '
+                'second night of a back-to-back the other goalie almost always starts. Start share – starts in the team\'s last 10 games. Opponent colour: green – scores few goals, red – scores many. '
                 'Rostered % from ESPN, updated every morning.</div>', unsafe_allow_html=True)
