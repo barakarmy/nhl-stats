@@ -13,7 +13,7 @@ MEKLESANAS_SADALAS = {"statistics"}
 POZ_EN = {"C": "Center", "L": "Left wing", "R": "Right wing", "D": "Defenseman", "G": "Goalie"}
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def mekl_indekss(versija):
     """Meklētāja saraksts (JSON): [veids, atslēga, vārds, apraksts, komanda, svars] – spēlētāji, vārtsargi, tiesneši, komandas."""
     it, g_ids = [], set()
@@ -113,11 +113,12 @@ def meklesana_josla(ar_datiem=True):
         st.text_input("search", key="mekl_cel", on_change=_mekl_cb, label_visibility="collapsed")
         if ar_datiem:
             try:
-                components.html(f"<script>window.parent.__nhlMekl = {mekl_indekss(VERSIJA)};</script>", height=0)
+                components.html(f"<script>window.parent.__nhlMekl = {mekl_indekss((_statistikas_v(), _faila_v("tiesnesi")))};</script>", height=0)
             except Exception:
                 pass
     uz = st.session_state.pop("_mekl_uz", None)
     if uz:
+        filtrus_paturet()                                     # (v1.1.162) pāreja pārtrauc šo izpildi, pirms lapa uzzīmē savus filtrus – citādi tie pazustu
         _mekl_iet(uz)
 
 
