@@ -97,21 +97,17 @@ def lapa_fan_celvedis():
         '<p>When everything is set, the settings close. The league card at the top of <b>My team</b> shows when your roster was read and where '
         'your settings are kept – <b>☁ Synced</b> (Pro: the same team on all your devices) or <b>Saved in this browser</b>. The gear button '
         '(<b>Team settings</b>) opens them again.</p>'
-        '<p><b>Category leagues</b> (H2H categories / roto): an ESPN category league is recognised by itself; for a roster entered by hand '
-        'open <b>Scoring → League type → Categories</b> and pick your league\'s categories. Players are then valued by <b>Value/G</b> – each '
-        'category per game compared with an average rostered player (1.0 = average, max 3), added up – and the weekly matchup shows each '
-        'category with your chance to win it and the expected categories won.</p>'
-        '<p><b>Several leagues (Pro):</b> open <b>My team → Team settings → Add another league</b> and set up the next one the same way – an ESPN league or a '
-        'roster entered by hand (give it a name, e.g. <i>Yahoo – Friends</i>). A <b>League</b> switch then appears at the top of every '
-        'Fantasy page; each league keeps its own roster, lineup slots, scoring and opponent. In <b>Team settings</b> you can also change its name and colour (<b>Edit</b>) or remove it (nothing changes in ESPN).</p></div>'
+        '</div>'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">2</div><h4>Check your scoring</h4>'
         '<p>Every number here – FP/G, projections, best adds – uses <b>your</b> scoring. A points league on ESPN brings it along; otherwise '
         'press <b>Scoring</b> on any page and type the points your league gives.</p>'
         f'<p>Default (ESPN standard): goal {p["g"]:g}, assist {p["a"]:g}, PPP {p["ppp"]:g}, SHP {p["shp"]:g}, shot {p["sog"]:g}, '
         f'hit {p["hit"]:g}, block {p["blk"]:g}. Goalies: win {g["w"]:g}, goal against {g["ga"]:g}, save {g["sv"]:g}, '
         f'shutout {g["so"]:g}, OT loss {g["otl"]:g}.</p>'
-        '<p>Category league? Players are then valued by your league\'s categories (Value/G), and My team shows your win chance in every category. '
-        'In Team settings you can also choose what drives projections. The default, <b>Best estimate</b>, mixes the season with a little recent form '
+        '<p><b>Category leagues</b> (H2H categories / roto): an ESPN category league is recognised by itself; for a roster entered by hand '
+        'open <b>Scoring → League type → Categories</b> and pick your league\'s categories. Players are then valued by <b>Value/G</b> – each '
+        'category per game compared with an average rostered player (1.0 = average, max 3), added up – and My team shows your chance to win every category.</p>'
+        '<p>In Team settings you can also choose what drives projections. The default, <b>Best estimate</b>, mixes the season with a little recent form '
         'and last season, corrected for small samples and shooting luck – on past seasons it was clearly closer to what players did next than the '
         'last 30 or 14 days alone.</p>'
         '<p>With the Pro plan your team and settings are <b>saved to your account</b> (☁ Synced) – the same on every phone and computer.</p></div>'
@@ -122,7 +118,11 @@ def lapa_fan_celvedis():
         'nothing changes in your league.</li>'
         '<li><b>Before the waiver deadline:</b> Waiver wire (sort by "Ice time rising" to beat others to a bigger role) and Streamers.</li>'
         '<li><b>Evening:</b> Starting goalies (top of Pickups → Goalie streams) – every game\'s starters with ✓ Confirmed / '
-        'Likely, updated every 30 minutes before games – plus the Action feed for your own goalies.</li></ul></div>'
+        'Likely, updated every 30 minutes before games – plus the Action feed for your own goalies.</li></ul>'
+        '<p><b>Several leagues (Pro):</b> open <b>My team → Team settings → Add another league</b> and set up the next one the same way – an ESPN '
+        'league or a roster entered by hand (give it a name, e.g. <i>Yahoo – Friends</i>). A <b>League</b> switch then appears at the top of every '
+        'Fantasy page; each league keeps its own roster, lineup slots, scoring and opponent. In <b>Team settings</b> you can also change its name '
+        'and colour (<b>Edit</b>) or remove it (nothing changes in ESPN).</p></div>'
         '</div>', unsafe_allow_html=True)
     lp = fan_lapa_pec_url("my-team")
     if lp is not None:
@@ -191,6 +191,9 @@ def lapa_fan_celvedis():
          "line change. ΔTOI shows the last 5 games against his season average."),
         ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
          "points. Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
+        ("Adds left", "How many players you can still add in this matchup. ESPN counts the limit for the whole matchup: with 1 add per day you get as many "
+         "adds as there are days with NHL games, and you may use them all on one day. After the first game of the day starts, a player you add "
+         "counts from the next day."),
         ("Best moves", "The best adds for your roster. In a category league they are sorted by how much they raise your win chance this week, with "
          "the categories that change the most. If an injured player can go to a free IR slot, no drop is needed. Players rostered in 80% or more "
          "of ESPN leagues are never suggested as drops."),
