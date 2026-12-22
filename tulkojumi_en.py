@@ -2315,6 +2315,8 @@ EN = {
         'not used',
     'Iemetieni % {}':
         'Faceoffs % {}',
+    'Hits':
+        'Hits',
     'Hits {}':
         'Hits {}',
     'Iemetieni %':
