@@ -52,11 +52,12 @@ def fan_pickups(df, n=None, max_rost=FAN_MAX_ROST, per="l14", min_gp=3):
 
 def fan_streameri(df, ned_nobide=0, max_rost=FAN_MAX_ROST):
     x = fan_brivie_filtrs(df, max_rost)
-    x = x[x["vesels"] & (x["s_gp"] >= fan_slieksnis(10)) & (x["l30_gp"] >= min(3, fan_slieksnis(6)))].copy()
+    x = x[x["vesels"] & fan_pietiek(x, 10) & ((x["l30_gp"] >= min(3, fan_slieksnis(6))) | (x["kom_sp"] < FAN_SAK_SPELES))].copy()
     if ned_nobide:
         ned = fan_nedela(ned_nobide)
-        x["wk"] = x["team"].map(lambda t: len(ned["kom"].get(t, {})))
-        x["wk_viegl"] = x["team"].map(lambda t: sum(1 for d in ned["kom"].get(t, {}) if d in ned["vieglas"]))
+        # (v1.1.161) nevis .map(): tukšam sarakstam (piem. Max rostered 0 %) pandas 3 atgrieza teksta kolonnu, un lapa krita ar kļūdu
+        x["wk"] = pd.Series([len(ned["kom"].get(t, {})) for t in x["team"]], index=x.index, dtype="int64")
+        x["wk_viegl"] = pd.Series([sum(1 for d in ned["kom"].get(t, {}) if d in ned["vieglas"]) for t in x["team"]], index=x.index, dtype="int64")
     x["proj"] = x["fpx"] * x["wk"]                                     # (v1.1.160) tā pati prognoze, kas My team
     return x[x["wk"] > 0].sort_values(["proj", "fpx"], ascending=False)
 
@@ -132,7 +133,7 @@ def _fan_overview_parejais(df):
         fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
         gv = fan_vartsargi(0)
         if not gv.empty:
-            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= fan_slieksnis(4)) & ~gv["trauma"].isin(FAN_NEVESELS) & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
+            gv = gv[(gv["rost"] <= 50) & fan_vg_pietiek(gv, 4) & ~gv["trauma"].isin(FAN_NEVESELS) & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
         h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{fan_vartsarga_saite(g.pid, g.name, "fantasy")}</b><small>{fan_logo(g.team)}'
                     f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
                     f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
