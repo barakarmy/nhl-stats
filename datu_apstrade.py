@@ -239,6 +239,34 @@ def ielasit_kalendaru():
     return df.sort_values(["sakums_lv", "game_id"]).reset_index(drop=True)
 
 
+def _papildinat_starter(vg, mape):
+    """
+    (v1.1.160) Tūlīt pēc spēles paņemtajos NHL datos (statuss FINAL) vēl nav lauka "starter". Tādām spēlēm sākuma vārtsargs = tas, kurš bija
+    vārtos pretinieka pirmajā metienā (metieni.csv); ja metienu nav – ilgāk spēlējušais. Citādi starts nevienam netiktu ieskaitīts.
+    """
+    if "starter" not in vg.columns or "toi" not in vg.columns or not vg["starter"].isna().any():
+        return vg
+    bez = vg["starter"].isna().groupby([vg["game_id"], vg["team"]]).transform("all")
+    if not bez.any():
+        return vg
+    vg = vg.copy()
+    vg["starter"] = vg["starter"].astype(object)
+    pirmais = {}
+    try:
+        m = pd.read_csv(mape / "metieni.csv", usecols=["game_id", "sek", "pretinieks", "vartsargs"])
+        m = m[m["game_id"].isin(set(vg.loc[bez, "game_id"])) & m["vartsargs"].notna()].sort_values(["game_id", "sek"], kind="stable")
+        pirmais = {(int(r.game_id), str(r.pretinieks)): int(float(r.vartsargs)) for r in m.drop_duplicates(["game_id", "pretinieks"]).itertuples()}
+    except (OSError, ValueError):
+        pass
+    minutes = vg["toi"].map(toi_minutes).fillna(0)
+    for (gid, kom), g in vg[bez].groupby(["game_id", "team"]):
+        ids = g["playerId"].tolist()
+        s_ = pirmais.get((int(gid), str(kom)))
+        s_ = s_ if s_ in ids else ids[int(np.argmax(minutes.loc[g.index].to_numpy()))]
+        vg.loc[g.index, "starter"] = [bool(p_ == s_) for p_ in ids]
+    return vg
+
+
 def ielasit_tabulu(nos, mape=None):
     """Papildu tabulas (speletaji, vartsargi, varti); None, ja faila vēl nav. mape: cita sezonas mape (piem., vēsture)."""
     c = (mape or DATU_MAPE) / f"{nos}.csv"
@@ -250,7 +278,7 @@ def ielasit_tabulu(nos, mape=None):
     for k in PAPILDU_SKAITLI.get(nos, ()):
         if k in df.columns:
             df[k] = pd.to_numeric(df[k], errors="coerce")
-    return df
+    return _papildinat_starter(df, mape or DATU_MAPE) if nos == "vartsargi" else df
 
 
 def nakamas_speles(kal, n=7, komanda=None):
