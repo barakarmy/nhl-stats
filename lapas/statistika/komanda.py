@@ -509,7 +509,7 @@ def _kt_veiksme_cilne(kom, tdf, kop):
         st.markdown(_kt_veiksme_html(v, True) + '<div class="pf-grid">' + "".join(f'<div><small>{e(a_)}</small><b>{e(b_)}</b></div>' for a_, b_ in sif)
                     + "</div>", unsafe_allow_html=True)
     # pa spēlēm: vārti pret xG (pēdējās 15)
-    x = spelu_xg_dati(VERSIJA, SEZ_DALA)
+    x = spelu_xg_dati(_statistikas_v(), SEZ_DALA)
     if x is not None and not x.empty:
         j = tdf[["game_id", "datums", "pretinieks", "majas", "g_reg", "z_reg"]].merge(x[x["komanda"] == kom], on="game_id", how="inner")
         j = j.sort_values("datums").tail(15)
