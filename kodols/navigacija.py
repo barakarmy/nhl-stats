@@ -795,11 +795,58 @@ IZVELNES_SKRIPTS = """
   if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
   if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
   var mraf = 0;
-  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); }); });
+  // (v1.1.160) Fantasy: pēc TRY (Best moves, Action feed, tabulas) parāda paneli "Try changes" ar rezultātu, ja tas nav redzams.
+  // Panelis zīmējas pa daļām, tāpēc vietu pārbauda vēl divas reizes; ja lietotājs pats ritina vai pieskaras – vairs neaiztiek.
+  function tryRit() {
+    var x = d.querySelector('.fn-try-rit'), n = x && x.getAttribute('data-n'), m = lapa(); if (!n || !m || w.__nhlTryRit === n) return;
+    w.__nhlTryRit = n;
+    var pats = false, rit = false, st = function () { pats = true; };
+    d.addEventListener('wheel', st, { capture: true, passive: true, once: true }); d.addEventListener('touchstart', st, { capture: true, passive: true, once: true });
+    function vieta() {
+      var k = d.querySelector('.st-key-fn_try'); if (!k || pats) return;
+      var r = k.getBoundingClientRect(), g = d.querySelector('.st-key-topbar'), h = (g ? Math.max(0, g.getBoundingClientRect().bottom) : 0) + 12;
+      if (r.top < h - 4 || r.top > w.innerHeight * 0.6 || (rit && r.top > h + 24 && m.scrollTop > 0)) { rit = true; m.scrollTo({ top: Math.max(0, m.scrollTop + r.top - h), behavior: 'smooth' }); }
+    }
+    w.setTimeout(vieta, 80); w.setTimeout(vieta, 700); w.setTimeout(vieta, 1400);
+    w.setTimeout(function () { d.removeEventListener('wheel', st, { capture: true }); d.removeEventListener('touchstart', st, { capture: true }); }, 1500);
+  }
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); tryRit(); }); });
   mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
   var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
              ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
   tch.forEach(function (n) { d.addEventListener(n[0], n[1], n[2]); });
+  // ---- (v1.1.160) pārlūka "Atpakaļ" ar vienu piespiedienu ----
+  // Streamlit katrai adreses parametru maiņai izveido savu vēstures ierakstu: TRY / līgas maiņa ("?lg", "?tadd" …, ko lapa uzreiz noņem) deva 3–4
+  // liekus ierakstus (Atpakaļ vēlreiz izpildīja TRY), bet pāreja uz profilu – vienu lieku ("/waivers?id=…" pirms "/player?id=…"). Tāpat bez jauna
+  // ieraksta paliek parametri, ko lapa pieliek pati uzreiz pēc atvēršanas ("/team?team=TOR" → "&tab=overview"): kopš atvēršanas nekas nav nospiests.
+  var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon'], psOrig = w.History.prototype.pushState;
+  function irMirkla(u) { return MIRKLA.some(function (k) { return u.searchParams.has(k); }); }
+  function bezMirkla(u) { var x = new URL(u.href); MIRKLA.forEach(function (k) { x.searchParams.delete(k); }); return x.pathname + x.search + x.hash; }
+  function darbiba() { w.__nhlDarb = Date.now(); }
+  ['pointerdown', 'keydown'].forEach(function (k) { d.addEventListener(k, darbiba, true); });
+  if (!w.__nhlLapaT) w.__nhlLapaT = Date.now();
+  function mansPush(s, t, u) {
+    try {
+      var c = new URL(w.location.href), n = u == null ? null : new URL(u, w.location.href), L = w.__nhlPed || {}, tg = Date.now();
+      if (n && n.pathname === c.pathname) {
+        if (irMirkla(c) || irMirkla(n)) {                      // mirkļa parametri – tajā pašā ierakstā
+          w.__nhlPed = { uz: n.href, no: L.m && L.uz === c.href ? L.no : bezMirkla(c), t: tg, m: 1 };
+          return w.history.replaceState(s, t, u);
+        }
+        var ped = Math.max(w.__nhlLapaT, L.uz === c.href ? L.t : 0);                                  // pēdējā maiņa; kopš tās nekas nav nospiests →
+        w.__nhlPed = { uz: n.href, t: tg, m: 0 };                                                      // parametru pieliek pati lapa: viens ieraksts vienai darbībai
+        if ((w.__nhlDarb || 0) < ped) return w.history.replaceState(s, t, u);
+      } else if (n) {
+        w.__nhlLapaT = tg;
+        if (L.uz === c.href && L.m) w.history.replaceState(w.history.state, '', L.no);                 // atstātajai lapai paliek tīrā adrese
+        else if (L.uz === c.href && tg - L.t < 3000 && n.search && n.search === c.search) {            // switch_page ar parametriem
+          w.__nhlPed = null; return w.history.replaceState(s, t, u);
+        }
+      }
+    } catch (e) {}
+    return psOrig.call(w.history, s, t, u);
+  }
+  try { w.history.pushState = mansPush; } catch (e) {}
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -1207,9 +1254,11 @@ IZVELNES_SKRIPTS = """
   w.__nhlTemaMO.observe(d.body, { childList: true, subtree: true });
   function tirit() {                       // kadrs tiek likvidēts: noņem savus klausītājus un iestrēgušo stāvokli
     try { w.removeEventListener('resize', plan); reg.forEach(function (n) { d.removeEventListener(n[0], n[1], true); }); if (w.__nhlIzv && w.__nhlIzv.reg === reg) w.__nhlIzv = null; var b = josla(); if (b) { b.classList.remove('nav-aizvert'); b.classList.remove('izv-atv'); b.removeAttribute('data-izv'); } } catch (e) {}
+    // (v1.1.160) arī tabulu vilkšanas un novērotāju daļa – citādi pēc kadra pārbūves tie paliek dubultā (telefonā ritina divreiz ātrāk)
+    try { if (w.history.pushState === mansPush) delete w.history.pushState; ['pointerdown', 'keydown'].forEach(function (k) { d.removeEventListener(k, darbiba, true); }); } catch (e) {}
+    try { mo.disconnect(); if (io) io.disconnect(); tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {}
   }
-  window.addEventListener('pagehide', tirit);
-  window.addEventListener('unload', tirit);
+  window.addEventListener('pagehide', tirit);          // (v1.1.160) bez 'unload' – pārlūki to vairs neatļauj (kļūda konsolē), pietiek ar pagehide
 })();
 </script>
 """
