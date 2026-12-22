@@ -69,19 +69,30 @@ PROGN_CSS = """<style>
 
 # ---- no lapas/salidzinat.py ----
 
+_KSP_SAR = {}          # (v1.1.162) šīs izpildes saraksti: komanda → spēles (agrāk katrai prognozei abas tabulas filtrēja no jauna – 44 reizes lapā)
+
+
+def _komandu_spelu_saraksti():
+    if not _KSP_SAR:
+        raw_ = globals().get("RAW_VISS")                   # ceļojumam vienmēr visas spēles (RS un PO), neatkarīgi no atlases
+        raw_ = RAW if raw_ is None else raw_
+        for nos, t, maj, vie in (("raw", raw_, "home_team", "away_team"), ("kal", KAL, "majas_komanda", "viesu_komanda")):
+            sar = _KSP_SAR.setdefault(nos, {})
+            if t is None or t.empty or "sakums_lv" not in t.columns:
+                continue
+            for gid, s_, h_, a_ in zip(t["game_id"].tolist(), t["sakums_lv"], t[maj].tolist(), t[vie].tolist()):
+                for k_ in {h_, a_}:
+                    sar.setdefault(k_, []).append((s_, h_, gid))
+    return _KSP_SAR
+
+
 def komandas_speles_pirms(kods, lidz):
     """Komandas spēles pirms brīža `lidz`: aizvadītās (dati) un kalendārā plānotās. Atgriež [(sākums, mājinieki, game_id)] laika secībā."""
-    rindas = {}
-    raw_ = globals().get("RAW_VISS")                       # ceļojumam vienmēr visas spēles (RS un PO), neatkarīgi no atlases
-    raw_ = RAW if raw_ is None else raw_
-    if raw_ is not None and not raw_.empty and "sakums_lv" in raw_.columns:
-        x = raw_[((raw_["home_team"] == kods) | (raw_["away_team"] == kods)) & (raw_["sakums_lv"] < lidz)]
-        for r in x.itertuples():
-            rindas[r.game_id] = (r.sakums_lv, r.home_team, r.game_id)
-    if KAL is not None and not KAL.empty:
-        x = KAL[((KAL["majas_komanda"] == kods) | (KAL["viesu_komanda"] == kods)) & (KAL["sakums_lv"] < lidz)]
-        for r in x.itertuples():
-            rindas.setdefault(r.game_id, (r.sakums_lv, r.majas_komanda, r.game_id))
+    sar = _komandu_spelu_saraksti()
+    rindas = {r[2]: r for r in sar["raw"].get(kods, ()) if r[0] < lidz}
+    for r in sar["kal"].get(kods, ()):
+        if r[0] < lidz:
+            rindas.setdefault(r[2], r)
     return sorted((v for v in rindas.values() if pd.notna(v[0])), key=lambda v: v[0])
 
 
