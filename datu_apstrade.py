@@ -73,6 +73,8 @@ def beigu_etikete(beigas):
 # Tāpēc lietotne pati ik minūti pārbauda GitHub (raw) un ieraksta jaunākos datu failus mapē sezonas/:
 #   bieži mainīgie (vārtsargi, koeficienti, picks, tiesneši) – ik 60 s; dienas dati – kad mainās pedeja_atjaunosana.json (pārbaude ik 5 min).
 # Tikai lejupielāde (ETag → ja nekas nav mainījies, GitHub atbild 304 bez satura). Kods (.py) šādi netiek atjaunots – tam vajag Reboot.
+# (v1.1.162) Lejupielāde notiek fonā: lapa to gaida ne ilgāk par SINH_GAIDA_S (parasti pietiek); ja GitHub atbild lēni vai no rīta jāielādē visi
+# dienas faili (~15 MB), lapa atveras ar esošajiem datiem, un jaunie parādās nākamajā klikšķī.
 # Izslēgt: vides mainīgais NHL_SINH=0 (lokāliem testiem ar parauga datiem).
 # ----------------------------------------------------------------------------
 SINH_RAW = "https://raw.githubusercontent.com/barakarmy/nhl-stats/main/sezonas/"
@@ -80,7 +82,8 @@ SINH_BIEZI = ("vartsargi_sakuma.csv", "koeficienti.csv", "koeficienti_meta.json"
               "tiesnesi_planotie.csv", "koeficienti_arhivs.csv")
 SINH_DIENAS_ZIME = "pedeja_atjaunosana.json"
 SINH_INTERVALS, SINH_DIENAS_INTERVALS = 60, 300
-_SINH = {"t": 0.0, "t_d": 0.0, "etag": {}, "statuss": {}, "slegts": None}
+SINH_GAIDA_S = 1.2
+_SINH = {"t": 0.0, "t_d": 0.0, "etag": {}, "statuss": {}, "slegts": None, "pav": None}
 
 
 def _sinh_fails(nos, timeout=6):
@@ -121,18 +124,30 @@ def _sinh_fails(nos, timeout=6):
 
 def sinhronizet_no_github(speciali=False):
     """Atjauno sezonas/ datus no GitHub (sk. augstāk). Izsauc lietotne katrā palaišanā; pati ierobežo biežumu.
-    Atgriež mainīto failu sarakstu."""
+    speciali=True – uzreiz un līdz galam (atgriež mainīto failu sarakstu); citādi fonā, gaidot ne ilgāk par SINH_GAIDA_S."""
     import os
+    import threading
     import time as _t
-    from concurrent.futures import ThreadPoolExecutor
     if _SINH["slegts"] is None:
         _SINH["slegts"] = os.environ.get("NHL_SINH", "1") == "0" or bool(os.environ.get("GITHUB_ACTIONS"))
     if _SINH["slegts"]:
         return []
     tagad = _t.time()
-    if not speciali and tagad - _SINH["t"] < SINH_INTERVALS:
+    if speciali:
+        _SINH["t"] = tagad
+        return _sinhronizet(True, tagad)
+    pav = _SINH.get("pav")
+    if tagad - _SINH["t"] < SINH_INTERVALS or (pav is not None and pav.is_alive()):
         return []
     _SINH["t"] = tagad
+    pav = _SINH["pav"] = threading.Thread(target=_sinhronizet, args=(False, tagad), daemon=True)
+    pav.start()
+    pav.join(SINH_GAIDA_S)
+    return []
+
+
+def _sinhronizet(speciali, tagad):
+    from concurrent.futures import ThreadPoolExecutor
     mainiti = []
     try:
         with ThreadPoolExecutor(max_workers=6) as ex:
@@ -175,6 +190,28 @@ def datu_versija():
         + sorted(VESTURES_MAPE.glob("*/speles.csv")) + sorted(VESTURES_MAPE.glob("*/varti.csv")) \
         + [VESTURES_MAPE / "modelis_parametri.json"]
     return tuple(c.stat().st_mtime if c.exists() else 0 for c in celi)
+
+
+def _mt(c):
+    try:
+        return c.stat().st_mtime
+    except OSError:
+        return 0
+
+
+def tabulas_versija(nos):
+    """(v1.1.162) Kešatmiņas atslēga vienai tabulai: tikai tie faili, no kuriem to nolasa ielasit_tabulu / ielasit_speles. Datu ieraksti ir ap 30 dienā
+    (vārtsargi, koeficienti, tiesneši) – ar kopīgo datu_versija() katrs no tiem lika pārlasīt un vēlreiz glabāt atmiņā arī visus metienus un spēlētājus."""
+    m = aktiva_mape()
+    c = m / f"{nos}.csv"
+    if m != DATU_MAPE and not c.exists():
+        c = DATU_MAPE / f"{nos}.csv"
+    return (str(c), _mt(c)) + ((_mt(m / "metieni.csv"),) if nos == "vartsargi" else ())
+
+
+def vestures_versija(nos="speles"):
+    """(v1.1.162) Kešatmiņas atslēga vēstures tabulai (ielasit_db): mainās tikai, kad arhivē sezonu vai papildina vēsturi."""
+    return tuple((s, _mt(VESTURES_MAPE / s / f"{nos}.csv")) for s in vestures_sezonas())
 
 
 def _lv_laiks(df, utc_kol, datuma_kol):
@@ -230,7 +267,7 @@ def gaidama_sezona(kal=None, tagad=None):
     d = pd.Timestamp(tagad).date() if tagad is not None else sodien_lv()
     kal = ielasit_kalendaru() if kal is None else kal
     if kal is not None and not kal.empty and "sezona" in kal.columns:
-        x = kal[(kal["datums_lv"].dt.date >= d) & pd.to_numeric(kal["sezona"], errors="coerce").notna()]
+        x = kal[(kal["datums_lv"] >= pd.Timestamp(d)) & pd.to_numeric(kal["sezona"], errors="coerce").notna()]
         if len(x):
             return int(float(x.sort_values("datums_lv")["sezona"].iloc[0]))
     g = d.year if d.month >= 7 else d.year - 1
@@ -310,15 +347,16 @@ def _papildinat_starter(vg, mape):
     return vg
 
 
-def ielasit_tabulu(nos, mape=None):
-    """Papildu tabulas (speletaji, vartsargi, varti); None, ja faila vēl nav. mape: cita sezonas mape (piem., vēsture)."""
+def ielasit_tabulu(nos, mape=None, kolonnas=None):
+    """Papildu tabulas (speletaji, vartsargi, varti); None, ja faila vēl nav. mape: cita sezonas mape (piem., vēsture).
+    (v1.1.162) kolonnas – nolasīt tikai šīs (modelim no 4 sezonu metieniem vajag 14 no 23 kolonnām)."""
     m = mape or aktiva_mape()
     c = m / f"{nos}.csv"
     if mape is None and m != DATU_MAPE and not c.exists():             # starp sezonām: ESPN saraksts u. c. faili, ko nearhivē
         c = DATU_MAPE / f"{nos}.csv"
     if not c.exists():
         return None
-    df = pd.read_csv(c)
+    df = pd.read_csv(c, usecols=(lambda k: k in kolonnas) if kolonnas else None)
     if df.empty:
         return None
     for k in PAPILDU_SKAITLI.get(nos, ()):
@@ -584,12 +622,13 @@ def atslega(vards):
 
 
 def modela_versija():
-    """Kešatmiņas atslēga prognožu modelim: tikai faili, no kuriem atkarīgi komandu reitingi (spēles, vārtsargi, metieni,
-    vēsture, modeļa un xG iestatījumi). Tiesnešu, vārtsargu paziņojumu un koeficientu atjauninājumi modeli nepārrēķina."""
-    celi = [DATU_MAPE / n for n in ("speles.csv", "vartsargi.csv", "metieni.csv")]
+    """Kešatmiņas atslēga prognožu modelim: tikai faili, no kuriem atkarīgi komandu reitingi (spēles, vārtsargi, metieni, sastāvi,
+    vēsture, modeļa un xG iestatījumi). Tiesnešu, vārtsargu paziņojumu un koeficientu atjauninājumi modeli nepārrēķina.
+    (v1.1.162) + traumas (fantasy_espn.csv) un diena: brīvdienās bez spēlēm (Ziemassvētki, All-Star) prognozes rādīja vecās traumas."""
+    celi = [DATU_MAPE / n for n in ("speles.csv", "vartsargi.csv", "metieni.csv", "speletaji.csv", "fantasy_espn.csv")]
     celi += sorted(VESTURES_MAPE.glob("*/speles.csv")) + sorted(VESTURES_MAPE.glob("*/vartsargi.csv")) \
         + sorted(VESTURES_MAPE.glob("*/metieni.csv")) + [VESTURES_MAPE / "modelis_parametri.json", VESTURES_MAPE / "xg_modelis.json"]
-    return tuple(c.stat().st_mtime if c.exists() else 0 for c in celi)
+    return tuple(c.stat().st_mtime if c.exists() else 0 for c in celi) + (str(pd.Timestamp.now(tz=LV_TZ).date()),)
 
 
 def ielasit_koeficientus():
@@ -672,11 +711,11 @@ def ielasit_db():
     return raw, sagatavot_vienoto_tabulu(raw)
 
 
-def ielasit_db_tabulu(nos):
+def ielasit_db_tabulu(nos, kolonnas=None):
     """Viena papildu tabula (piem., 'varti') no visām vēstures sezonām kopā, ar kolonnu 'sezona'. None, ja nav."""
     dalas = []
     for sez in vestures_sezonas():
-        t = ielasit_tabulu(nos, VESTURES_MAPE / sez)
+        t = ielasit_tabulu(nos, VESTURES_MAPE / sez, kolonnas)
         if t is not None and not t.empty:
             t["sezona"] = int(sez)
             dalas.append(t)
