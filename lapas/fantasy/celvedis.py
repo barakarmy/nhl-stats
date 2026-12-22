@@ -155,9 +155,10 @@ def lapa_fan_celvedis():
          "waivers with the most projected starts (a confirmed start counts as a sure one) and easy opponents.", "Evening before games."),
         ("Trade", "Buy low · Sell high", "trade-targets", "Rostered players scoring far below (buy) or above (sell) what their chances are worth "
          "(G − xG, shooting %, PDO).", "When planning a trade."),
-        ("Trade", "Trade analyzer", "trade-analyzer", "Search players for both sides (yours on the left, your league's on the right or one "
-         "trade partner's roster – pick him under You get). Compares rest-of-season value and what the trade does to your lineup; in uneven trades the open spot is "
-         "filled with the best free agent.", "Before you accept or send a trade."),
+        ("Trade", "Trade analyzer", "trade-analyzer", "Your roster is on the left, the other teams' players on the right. Before you pick anyone, the middle shows "
+         "ready-made trades that improve your lineup and that the other team should like. Tap a player you want (or one you would give) to see offers just for him, "
+         "or tap players on both sides yourself: you see at once who wins, what it does to your next weeks and – in a category league – to every category and "
+         "your place in it.", "Before you accept or send a trade."),
         ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two as a calendar: how busy each night is, how many of "
          "your players play, light nights, easy and tough opponents, back-to-backs. Tap a day – or several – to see only the teams that play then; tap a game for details.",
          "Planning streamers and goalie starts."),
