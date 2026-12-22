@@ -94,10 +94,9 @@ def lapa_fan_celvedis():
         'Yahoo or Fantrax, select all (Ctrl+A), copy and paste it, and we find the players in the text. Then set the lineup slots your '
         'league has (C, LW, RW, F, D, UTIL, G, bench). After adds, drops or trades paste the page again (the card reminds you after '
         '3 days).</li></ul>'
-        '<p>When everything is set, the panel becomes a small card: your league and team (or <i>Your roster (entered by hand)</i>), '
-        'how many players and which FP/G period is used, and where your settings are kept – <b>☁ Synced</b> (Pro: the same team on all your '
-        'devices) or <b>Saved in this browser</b>. The button on the right opens the settings again – <b>Change</b> for an ESPN league, '
-        '<b>Edit roster</b> for a roster entered by hand.</p>'
+        '<p>When everything is set, the settings close. The league card at the top of <b>My team</b> shows when your roster was read and where '
+        'your settings are kept – <b>☁ Synced</b> (Pro: the same team on all your devices) or <b>Saved in this browser</b>. The gear button '
+        '(<b>Team settings</b>) opens them again.</p>'
         '<p><b>Category leagues</b> (H2H categories / roto): an ESPN category league is recognised by itself; for a roster entered by hand '
         'open <b>Scoring → League type → Categories</b> and pick your league\'s categories. Players are then valued by <b>Value/G</b> – each '
         'category per game compared with an average rostered player (1.0 = average, max 3), added up – and the weekly matchup shows each '
@@ -111,17 +110,19 @@ def lapa_fan_celvedis():
         f'<p>Default (ESPN standard): goal {p["g"]:g}, assist {p["a"]:g}, PPP {p["ppp"]:g}, SHP {p["shp"]:g}, shot {p["sog"]:g}, '
         f'hit {p["hit"]:g}, block {p["blk"]:g}. Goalies: win {g["w"]:g}, goal against {g["ga"]:g}, save {g["sv"]:g}, '
         f'shutout {g["so"]:g}, OT loss {g["otl"]:g}.</p>'
-        '<p>Category or roto league? Projections then use standard points – roster, slots and free agents still come from your league. '
-        'In Team settings you can also choose which form drives projections: season, last 30 or last 14 days.</p>'
+        '<p>Category league? Players are then valued by your league\'s categories (Value/G), and My team shows your win chance in every category. '
+        'In Team settings you can also choose what drives projections. The default, <b>Best estimate</b>, mixes the season with a little recent form '
+        'and last season, corrected for small samples and shooting luck – on past seasons it was clearly closer to what players did next than the '
+        'last 30 or 14 days alone.</p>'
         '<p>With the Pro plan your team and settings are <b>saved to your account</b> (☁ Synced) – the same on every phone and computer.</p></div>'
         '<div class="fn-gd-sol"><div class="fn-gd-nr">3</div><h4>Use it every day</h4><ul>'
-        '<li><b>Morning – Overview:</b> the <b>Tonight</b> box tells you what to fix: players who play but sit on your ESPN bench, injured '
+        '<li><b>Morning – Overview:</b> the <b>Action feed</b> tells you what to fix: players who play but sit on your ESPN bench, injured '
         'players in your lineup, goalies who will not start, open slots and the best free agent to fill them.</li>'
         '<li><b>My team:</b> who fits your lineup each day. <b>TRY</b> any add or <b>DROP</b> any player to see how your week changes – '
         'nothing changes in your league.</li>'
         '<li><b>Before the waiver deadline:</b> Waiver wire (sort by "Ice time rising" to beat others to a bigger role) and Streamers.</li>'
-        '<li><b>Evening:</b> Starting goalies (the green button on Overview or the top of Goalie streams) – every game\'s starters with ✓ Confirmed / '
-        'Likely, updated every 30 minutes before games – plus the Tonight box for your own goalies.</li></ul></div>'
+        '<li><b>Evening:</b> Starting goalies (top of Pickups → Goalie streams) – every game\'s starters with ✓ Confirmed / '
+        'Likely, updated every 30 minutes before games – plus the Action feed for your own goalies.</li></ul></div>'
         '</div>', unsafe_allow_html=True)
     lp = fan_lapa_pec_url("my-team")
     if lp is not None:
@@ -131,15 +132,14 @@ def lapa_fan_celvedis():
 
     # ---- 2. kura lapa kam
     lapas = [
-        ("Overview", "Fantasy overview", "fantasy", "The whole week on one screen. With your team set up: Tonight alerts, usable starts, open "
-         "slots, projected points and up to three Moves for you (+points this week, IN / OUT, Try ›). Below: games tonight, light nights, "
-         "4-game teams, the Starting goalies button (how many are confirmed), best pickups, streamers, goalie streams and trade targets.",
+        ("Overview", "Fantasy overview", "fantasy", "Tonight at a glance: games, next puck drop, confirmed goalies. A card for each of your leagues "
+         "with the projected score and win chance, then the Action feed – what to do now, before puck drop and this week, with TRY where you can test it.",
          "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players into the lineup day by day (a C/LW player takes the slot that "
          "leaves room for others). Shows usable starts, games stuck on the bench, open slots, the best adds for those slots and swap ideas. "
          "Weekly matchup: projected final score against this week's opponent, your win chance, games left, open slots and goalie starts, "
          "plus a day-by-day table with the running lead and the best adds for days with open slots. With an ESPN league the opponent and "
-         "points so far load by themselves; with a roster entered by hand tap Set opponent and add his players (points so far are optional). "
+         "points so far load by themselves; with a roster entered by hand tap Set opponent and add his players (without the points so far we estimate them from box scores). "
          "Try changes: add or drop players and compare projected points before → after – the matchup updates too.", "Daily and before adding anyone."),
         ("My team", "Fantasy card", "fantasy-card", "Any skater: season, last 30 and 14 days, trend, this week's games and signals. Search "
          "like the magnifier (a team name shows its roster), or start from Hot right now and Rising (ESPN rostered %). Tap any player's "
@@ -181,7 +181,12 @@ def lapa_fan_celvedis():
         ("Back-to-back (B2B)", "A team's second game on consecutive days. Skaters are more tired and the backup goalie very often starts – "
          "a good spot for skaters facing that team, a risky one for its goalie."),
         ("Small sample", "With few games one good week can make a player look great. Players with under 15 games get an \"8 GP\" style tag, "
-         "suggestions need 10+ games, and FP/G of players with under 40 games is pulled toward the average for their position."),
+         "suggestions need 10+ games (fewer in the first weeks), and the projected FP/G starts from his last season and the average for his position, "
+         "not from a handful of games."),
+        ("Projected FP/G", "What we expect per game from now on – not what he did last week. Hot and cold streaks mostly fade: the last 14 days alone "
+         "predicted the next week about a third worse than this estimate. Goalies are pulled strongly toward the league average, because single starts are very random."),
+        ("Win chance", "How often you would win this matchup if the rest of the week were played many times, with normal game-to-game swings. "
+         "We tested it on two seasons: when it says 70%, about 7 of 10 such matchups are won."),
         ("Ice time rising", "More minutes usually come before more points – a promotion to the top line or power play after an injury or a "
          "line change. ΔTOI shows the last 5 games against his season average."),
         ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
@@ -209,7 +214,7 @@ def lapa_fan_celvedis():
         ('<span class="fn-op apst">BOS ✓</span>', "Goalie streams: this goalie is the confirmed starter in that game."),
         ('<span class="fn-op cits">BOS</span>', "Goalie streams: another goalie is confirmed for that game – he will not start."),
         ('<span class="fn-sgs ok">✓ Confirmed</span> <span class="fn-sgs lk">Likely</span> <span class="fn-sgs pr">Projected</span>',
-         "Starting goalies: announced / expected but not confirmed / no report yet – our guess from his share of the last 10 starts."),
+         "Starting goalies: announced / expected but not confirmed / no report yet – our estimate from recent starts, rest, back-to-backs and injuries."),
         ('<span class="fn-ro st">BOS</span>', "My team: he starts – fits an open lineup slot that day."),
         ('<span class="fn-ro ok">BOS ✓</span> <span class="fn-ro lk">BOS ?</span>', "My team: your goalie is the confirmed starter / likely but not confirmed."),
         ('<span class="fn-fo h">▲ HOT</span> <span class="fn-fo c">▼ COLD</span> <span class="fn-fo">TOI +2:10</span>', "My team: last 14 days against his season "
@@ -253,10 +258,12 @@ def lapa_fan_celvedis():
         ("My team is gone", "With Pro (☁ Synced in Team settings) your team is saved to your account – sign in with the same password. "
          "Without it, settings live in your browser: a different browser or phone, private mode or clearing site data starts from zero – "
          "set up the team again (with ESPN it takes 10 seconds)."),
-        ("My league counts categories, not points", "Lineup slots, roster and free agents still come from your league; projections use "
-         "standard fantasy points, which you can change under Scoring to weight what your categories reward."),
-        ("Why does a player have a small \"8 GP\" tag?", "He has fewer than 15 games this season – his numbers can swing a lot. Suggestions "
-         "need 10+ games and his FP/G is pulled toward the position average until he has 40."),
+        ("My league counts categories, not points", "An ESPN category league is recognised by itself; for a roster entered by hand choose Scoring → "
+         "Categories. Players are then valued by your categories (Value/G) and My team shows your chance in each category."),
+        ("Why does a player have a small \"8 GP\" tag?", "He has fewer than 15 games this season – his numbers can swing a lot. His projected FP/G "
+         "leans on last season and the average for his position until he has played more."),
+        ("ESPN is not answering", "It happens for a minute or two. Your league and settings stay safe: the page shows the last copy of your league "
+         "or a Try again button."),
         ("Tables move sideways by themselves", "On phones a table nudges once to show there are more columns. You can turn it off in "
          "Settings (gear button at the top)."),
     ]
