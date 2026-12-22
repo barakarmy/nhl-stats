@@ -46,7 +46,7 @@ def lapa_fan_grafiks():
     kol = [("Team", lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b class="fn-km">{e(r["k"])}</b>'
             + (f'<span class="fn-mk" title="Your players on this team">★ {mani_k[r["k"]]}</span>' if r["k"] in mani_k else "") + '</div>', "l")]
     for d in ned["dienas"]:
-        kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""), diena(d), "c"))
+        kol.append((f"{DN_EN[d.weekday()]} {d.day}" + (" ●" if d in ned["vieglas"] else ""), diena(d), "c" + (" sd" if d == ned["sodien"] else "")))      # (v1.1.163) šodiena izcelta kā Roster tabulā
     kol += [("GP", lambda r: f'<span class="fn-pl {"cy" if r["gp"] >= 4 else ("s" if r["gp"] <= 2 else "")}">{r["gp"]}</span>', "c"),
             ("Light", lambda r: str(r["vg"]), "c")]
     if nob == 0:
