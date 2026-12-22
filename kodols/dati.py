@@ -9,13 +9,58 @@ if hasattr(da, "sinhronizet_no_github"):             # (v1.1.152) jaunākie dati
 VERSIJA = da.datu_versija()
 
 
-@st.cache_data(show_spinner=False)
-def ielasit_visu(versija):
+# (v1.1.162) Lielās tabulas un no spēlēm rēķināto statistiku kešatmiņā glabā pēc to pašu failu izmaiņu laika, nevis pēc kopīgās VERSIJA: datu ieraksti ir
+# ap 30 dienā (vārtsargi, koeficienti, plānotie tiesneši), un katrs no tiem lika visu pārlasīt un vēlreiz glabāt atmiņā. max_entries visās kešotajās
+# funkcijās – vecās datu versijas neviens vairs nelieto, bet bez limita tās palika atmiņā līdz servera pārstartēšanai (ap 50 MB pēc katra ieraksta).
+_FAILU_V = {}                                        # {tabula: atslēga} šajā izpildē (+ "koef" – pati koeficientu tabula)
+
+
+def _faila_v(nos):
+    if nos not in _FAILU_V:
+        _FAILU_V[nos] = da.tabulas_versija(nos)
+    return _FAILU_V[nos]
+
+
+def _kalendara_v():
+    return da._mt(da.DATU_MAPE / "nhl_kalendars.csv")
+
+
+def _statistikas_v():
+    """(v1.1.162) Atslēga statistikai, kas atkarīga tikai no aizvadītajām spēlēm, metieniem un xG modeļa."""
+    return tuple(_faila_v(n) for n in ("speles", "speletaji", "vartsargi", "varti", "metieni")) + (da._mt(da.VESTURES_MAPE / "xg_modelis.json"),)
+
+
+@st.cache_resource(show_spinner=False)
+def _apkopes_laiks():
+    return {"t": 0.0}
+
+
+def atminas_apkope(ik_s=60):
+    """(v1.1.162) Lapas beigās, ne biežāk kā reizi minūtē: atdod sistēmai atmiņu, ko pēc lielu tabulu apstrādes patur C bibliotēka (dažas ms;
+    citādi servera atmiņa pēc katra modeļa pārrēķina palika par simtiem MB lielāka). Uz Windows (lokāli) neko nedara."""
+    m = _apkopes_laiks()
+    if time.monotonic() - m["t"] < ik_s:
+        return
+    m["t"] = time.monotonic()
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception:
+        pass
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _ielasit_visu_kess(versija):
     raw = da.ielasit_speles()
     return raw, da.sagatavot_vienoto_tabulu(raw), da.ielasit_kalendaru()
 
 
-@st.cache_data(show_spinner=False)
+def ielasit_visu(versija=None):
+    """(spēles, komandu rindas, kalendārs)"""
+    return _ielasit_visu_kess((_faila_v("speles"), _kalendara_v()))
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
 def ielasit_koef(versija):
     return da.ielasit_koeficientus()
 
@@ -29,7 +74,9 @@ BUKMEIKERU_NOS = {"pinnacle": "Pinnacle", "betfair_ex_eu": "Betfair", "betsson":
 
 def speles_koeficienti(a_kom, b_kom):
     """Tuvākās vēl nesāktās spēles koeficienti starp abām komandām (jebkurā mājas/viesu secībā): DataFrame vai None."""
-    k, _ = ielasit_koef(VERSIJA)
+    if "koef" not in _FAILU_V:                               # vienreiz izpildē (Predictions to prasa katrai spēlei)
+        _FAILU_V["koef"] = ielasit_koef(VERSIJA)[0]
+    k = _FAILU_V["koef"]
     if k is None:
         return None
     x = k[(((k["majas"] == a_kom) & (k["viesi"] == b_kom)) | ((k["majas"] == b_kom) & (k["viesi"] == a_kom)))
@@ -119,15 +166,23 @@ def koef_bloks_html(x, meta):
     return f'<div class="kf">{galva}{rinda}{sikak}</div>'
 
 
-@st.cache_data(show_spinner=False)
-def ielasit_db_visu(versija):
-    """DB: iepriekšējās sezonas (sezonas/vesture) – spēles un komandu rindas. Lapās netiek rādīts; izmanto modelis un H2H."""
+@st.cache_data(show_spinner=False, max_entries=2)
+def _ielasit_db_visu(versija):
     return da.ielasit_db()
 
 
-@st.cache_data(show_spinner=False)
-def _ielasit_papildu_visu(nos, versija):
+def ielasit_db_visu(versija=None):
+    """DB: iepriekšējās sezonas (sezonas/vesture) – spēles un komandu rindas. Lapās netiek rādīts; izmanto modelis un H2H."""
+    return _ielasit_db_visu(da.vestures_versija())
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def _ielasit_papildu_kess(nos, versija):
     return da.ielasit_tabulu(nos)
+
+
+def _ielasit_papildu_visu(nos, versija=None):
+    return _ielasit_papildu_kess(nos, _faila_v(nos))
 
 
 def ielasit_papildu(nos, versija):
@@ -138,90 +193,111 @@ def ielasit_papildu(nos, versija):
     return t[t["game_id"].isin(SPELU_ID)]
 
 
-@st.cache_data(show_spinner=False)
-def ielasit_tiesnesus(versija):
+@st.cache_data(show_spinner=False, max_entries=2)
+def _ielasit_tiesnesus_kess(versija):
     cur = da.ielasit_tabulu("tiesnesi")
     prev, info = da.ielasit_pagajuso_tiesnesus()
     return cur, prev, info
 
 
-TIESSAISTES_LIMITS_S = 8          # tiešsaistes tiesnešu pārbaude nekad nebloķē lapu ilgāk
+def ielasit_tiesnesus(versija=None):
+    return _ielasit_tiesnesus_kess((_faila_v("tiesnesi"), da.vestures_versija("tiesnesi")))
 
 
-def ielasit_planotos(versija):
+TIESSAISTES_GAIDA_S = 1.5         # (v1.1.162) tik ilgi lapa gaida tiešsaistes pārbaudi (agrāk līdz 8 s); ja vietne atbild lēnāk, tiesneši parādās nākamajā atvēršanā
+TIESSAISTES_TTL_S = 600           # nākamā pārbaude pēc 10 minūtēm (pēc kļūdas – pēc 3), lai neslogotu portālu
+_PLANOTIE_SAR = {}                # šīs izpildes rezultāts (viena lapa to prasa katrai spēlei)
+
+
+@st.cache_resource(show_spinner=False)
+def _ties_tiessaiste():
+    """(v1.1.162) Pēdējā tiešsaistes pārbaude, kopīga visām sesijām: spēles, kurām tiesneši meklēti, laiks, atrastās rindas, kļūda, pavediens (sakts – kad palaists)."""
+    import threading
+    return {"speles": frozenset(), "t": None, "laiks": None, "rindas": [], "kluda": None, "pav": None, "sakts": 0.0, "slegs": threading.Lock()}
+
+
+def _ties_pavediens(m, speles, tagad):
+    """Fona pavediens: Scouting The Refs dienas ieraksts spēlēm bez tiesnešiem → kopīgā atmiņa m."""
+    kludas, rindas, kluda = [], [], None
+
+    def lej(url, meginajumi=2):
+        """404 (dienas ieraksts vēl nav publicēts) nav kļūda; kļūda ir tikai, ja vietne neatbild vai atsaka."""
+        import requests
+        for _ in range(meginajumi):
+            try:
+                r = requests.get(url, headers={"User-Agent": getattr(tp, "STR_UA", "Mozilla/5.0"), "Accept-Language": "en"}, timeout=(3, 5))
+                if r.status_code == 200:
+                    return r.text
+                if r.status_code == 404:
+                    return None
+            except requests.RequestException:
+                pass
+        kludas.append(url)
+        return None
+    try:
+        import tiesnesi_planotie as tp
+        # dzivie_tiesnesi pārbauda [tagad − 1 h, tagad + stundas]; pārbīdot "tagad" 3 h atpakaļ, logs ir [−4 h, +30 h]
+        rindas = tp.dzivie_tiesnesi(speles, (), stundas=33, tagad=tagad - timedelta(hours=3), lejupieladet=lej) or []
+        if kludas:
+            kluda = f"Scouting The Refs nav sasniedzams ({len(kludas)} pieprasījumi neizdevās)"
+    except Exception as ex:
+        kluda = f"{type(ex).__name__}: {str(ex)[:80]}"
+    with m["slegs"]:
+        m.update({"speles": frozenset(int(s["game_id"]) for s in speles), "t": time.monotonic(), "laiks": tagad, "rindas": rindas, "kluda": kluda})
+
+
+def ielasit_planotos(versija=None):
     return _planotie_ar_statusu(versija)[0]
 
 
-@st.cache_data(show_spinner=False, ttl=600)
-def _planotie_ar_statusu(versija):
+def _planotie_ar_statusu(versija=None):
     """
     Paziņotie tiesneši: fails sezonas/tiesnesi_planotie.csv (to papildina GitHub Actions) + spēlēm, kurām tur tiesnešu vēl nav, tiešā ielāde no Scouting The Refs.
     GitHub plānotie darbi bieži kavējas vai tiek izlaisti, tāpēc lietotne tiesnešus meklē arī pati (rezultāts tiek turēts 10 minūtes, lai neslogotu portālu).
+    (v1.1.162) Pārbaude notiek fonā un nav atkarīga no datu ierakstiem: agrāk pēc katra ieraksta un ik 10 minūtes pirmais apmeklētājs gaidīja portāla
+    atbildi, arī tad, kad trūka tikai rītdienas tiesnešu (tos publicē spēļu dienā).
     """
+    if "r" not in _PLANOTIE_SAR:
+        _PLANOTIE_SAR["r"] = _planotie_sagatavot()
+    return _PLANOTIE_SAR["r"]
+
+
+def _planotie_sagatavot():
     plan = da.ielasit_planotos_tiesnesus()
-    kal = ielasit_visu(versija)[2]
-    n_fails = int(plan.loc[plan["loma"] == "referee", "game_id"].nunique()) if plan is not None and not plan.empty else 0
+    ir = set(plan.loc[plan["loma"] == "referee", "game_id"].astype(int)) if plan is not None and not plan.empty else set()
     tagad = datetime.datetime.now(datetime.timezone.utc)
-    lv = lambda t: t.astimezone(da.LV_TZ)                                                        # noqa: E731
-    # pārbaudītais logs: spēles, kas sākušās pēdējo 4 h laikā (vēl notiek), un nākamās 30 h
-    statuss = {"fails": n_fails, "tiessaiste": 0, "kluda": None, "laiks": lv(tagad).strftime("%H:%M"),
-               "no": lv(tagad - timedelta(hours=4)), "lidz": lv(tagad + timedelta(hours=30)), "nakama": lv(tagad + timedelta(minutes=10)).strftime("%H:%M")}
-    if kal is None or kal.empty:
-        return plan, statuss
-    kludas = []
-    try:
-        import tiesnesi_planotie as tp
-        if not hasattr(tp, "dzivie_tiesnesi") or not hasattr(tp, "_lejupieladet"):
-            statuss["kluda"] = "repozitorijā ir vecs tiesnesi_planotie.py (augšupielādē jauno), tiešsaistes pārbaude nedarbojas"
-            return plan, statuss
-
-        def lej(url, meginajumi=2):
-            """Lejupielāde statusam: 404 (dienas ieraksts vēl nav publicēts) nav kļūda; kļūda ir tikai, ja vietne neatbild vai atsaka."""
-            import requests
-            for _ in range(meginajumi):
-                try:
-                    r = requests.get(url, headers={"User-Agent": getattr(tp, "STR_UA", "Mozilla/5.0"), "Accept-Language": "en"}, timeout=(3, 5))
-                    if r.status_code == 200:
-                        return r.text
-                    if r.status_code == 404:
-                        return None
-                except requests.RequestException:
-                    pass
-            kludas.append(url)
-            return None
-        esosie = set(plan.loc[plan["loma"] == "referee", "game_id"].astype(int)) if plan is not None and not plan.empty else set()
-        # dzivie_tiesnesi pārbauda [tagad − 1 h, tagad + stundas]; pārbīdot "tagad" 3 h atpakaļ, logs ir [−4 h, +30 h].
-        # Darbojas atsevišķā pavedienā ar laika limitu: ja vietne atbild lēni, lapa neiestrēgst (izmanto failā esošos tiesnešus).
+    statuss = {"fails": len(ir), "tiessaiste": 0, "kluda": None, "gaida": False, "parbaudits": tagad.astimezone(da.LV_TZ)}
+    vajag = pd.DataFrame()
+    if KAL is not None and not KAL.empty:                    # spēles, kas sākušās pēdējo 4 h laikā (vēl notiek), un nākamās 30 h – tikai līdz šodienas ASV datumam
+        t_ = pd.Timestamp(tagad)
+        vajag = KAL[(KAL["sakums_lv"] >= t_ - pd.Timedelta(hours=4)) & (KAL["sakums_lv"] <= t_ + pd.Timedelta(hours=30)) & ~KAL["game_id"].isin(ir)
+                    & (KAL["datums"].astype(str).str[:10] <= t_.tz_convert("America/New_York").strftime("%Y-%m-%d"))]
+    if not vajag.empty:
         import threading
-        rez_ = {}
-
-        def darbs():
-            try:
-                rez_["j"] = tp.dzivie_tiesnesi(kal, esosie, stundas=33, tagad=tagad - timedelta(hours=3), lejupieladet=lej)
-            except Exception as ex_:
-                rez_["ex"] = ex_
-        pav = threading.Thread(target=darbs, daemon=True)
-        pav.start()
-        pav.join(TIESSAISTES_LIMITS_S)
-        if pav.is_alive():
-            statuss["kluda"] = "Scouting The Refs neatbildēja laikā, rādīti tiesneši no datu faila"
-            return plan, statuss
-        if "ex" in rez_:
-            raise rez_["ex"]
-        jaunas = rez_.get("j") or []
-    except Exception as ex:               # bez interneta vai ja portāls nav pieejams: paliek tikai tas, kas ir failā
-        statuss["kluda"] = f"{type(ex).__name__}: {str(ex)[:80]}"
-        return plan, statuss
-    if kludas:
-        statuss["kluda"] = f"Scouting The Refs nav sasniedzams ({len(kludas)} pieprasījumi neizdevās)"
-    if not jaunas:
-        return plan, statuss
-    jauns = pd.DataFrame(jaunas)
-    statuss["tiessaiste"] = int(jauns.loc[jauns["loma"] == "referee", "game_id"].nunique())
-    return (jauns if plan is None or plan.empty else pd.concat([plan, jauns], ignore_index=True)), statuss
+        ids, m = {int(g) for g in vajag["game_id"]}, _ties_tiessaiste()
+        with m["slegs"]:
+            ilgums = TIESSAISTES_TTL_S if not m["kluda"] else min(180, TIESSAISTES_TTL_S)
+            svaigs = m["t"] is not None and time.monotonic() - m["t"] < ilgums and ids <= m["speles"]
+            if not svaigs and not (m["pav"] is not None and m["pav"].is_alive()):
+                m["pav"] = threading.Thread(target=_ties_pavediens, args=(m, vajag.to_dict("records"), tagad), daemon=True)
+                m["sakts"] = time.monotonic()
+                m["pav"].start()
+            pav = None if svaigs else m["pav"]
+        if pav is not None:
+            pav.join(max(0.05, TIESSAISTES_GAIDA_S - (time.monotonic() - m["sakts"])))
+        with m["slegs"]:
+            statuss["gaida"] = pav is not None and pav.is_alive()
+            statuss["kluda"] = m["kluda"]
+            statuss["parbaudits"] = m["laiks"].astimezone(da.LV_TZ) if m["laiks"] is not None else None
+            jaunas = [r for r in m["rindas"] if int(r["game_id"]) in ids]
+        if jaunas:
+            jauns = pd.DataFrame(jaunas)
+            statuss["tiessaiste"] = int(jauns.loc[jauns["loma"] == "referee", "game_id"].nunique())
+            plan = jauns if plan is None or plan.empty else pd.concat([plan, jauns], ignore_index=True)
+    return plan, statuss
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def tiesnesu_tabula(versija):
     cur, prev, _ = ielasit_tiesnesus(versija)
     return da.tiesnesu_apkopojums(cur, prev) if (cur is not None or prev is not None) else (None, None)
