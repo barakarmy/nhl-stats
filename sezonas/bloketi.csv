@@ -1,4 +1,4 @@
-datums,game_id,period,period_type,sek,komanda,pretinieks,majas,saviem,pretiniekiem,tuksi,sastavs,metejs,bloketajs,iemesls
+﻿datums,game_id,period,period_type,sek,komanda,pretinieks,majas,saviem,pretiniekiem,tuksi,sastavs,metejs,bloketajs,iemesls
 2026-09-29,2026020001,1,REG,340,FLA,CAR,0,5,5,0,5v5,8478055,8476873,blocked
 2026-09-29,2026020001,1,REG,518,FLA,CAR,0,5,4,0,PP,8477493,8479314,teammate-blocked
 2026-09-29,2026020001,1,REG,559,FLA,CAR,0,5,4,0,PP,8477933,8484428,blocked
