@@ -8,11 +8,14 @@ maina, skripts izdrukā brīdinājumu un vecie faili paliek).
 Palaiž darbplūsma "NHL Daily Update" katru rītu (pēc spēļu datiem). Ar roku: python fantasy_espn.py
 Raksta:
   sezonas/fantasy_espn.csv          – pēdējais stāvoklis: espn_id, playerId (NHL), vards, komanda, poz, rostered,
-                                      trauma (ACTIVE / DAY_TO_DAY / OUT / INJURY_RESERVE), datums
+                                      trauma (ACTIVE / DAY_TO_DAY / OUT / INJURY_RESERVE), datums, elig (kopš 22.12.2026 – ESPN pozīcijas,
+                                      kurās spēlētāju drīkst likt, piem. "C/LW")
   sezonas/fantasy_espn_vesture.csv  – rostered % pa dienām (pēdējās 15 dienas) – izmaiņām "▲ +3% šonedēļ"
   sezonas/traumas_vesture.csv       – (kopš 10.12.2026) visas sezonas ESPN statusi, kas nav ACTIVE, pa dienām: datums, espn_id,
                                       playerId, vards, komanda, poz, trauma – vēlākai sastāva korekcijas pārbaudei ar traumu ziņām
-NHL playerId tiek atrasts pēc vārda (+ komandas, ja vārdi sakrīt) no sezonas/speletaji.csv.
+NHL playerId tiek atrasts pēc vārda no sezonas/speletaji.csv un vartsargi.csv (sk. sasaistit): pilns vārds → bez vidējā iniciāļa →
+uzvārds + vārda sākums (Zack / Zachary, Sam / Samuel); vienādus vārdus (divi Elias Pettersson, VAN) atšķir pēc komandas un pozīcijas.
+Pēc saraksta izmaiņām bez ielādes: python fantasy_espn.py --sasaistit (pārrēķina playerId esošajā failā).
 """
 import csv
 import json
@@ -37,13 +40,22 @@ ESPN_KOMANDAS = {1: "BOS", 2: "BUF", 3: "CGY", 4: "CHI", 5: "DET", 6: "EDM", 7: 
                  20: "TBL", 21: "TOR", 22: "VAN", 23: "WSH", 25: "ANA", 26: "FLA", 27: "NSH", 28: "WPG", 29: "CBJ",
                  30: "MIN", 37: "VGK", 124292: "SEA", 129764: "UTA"}
 POZICIJAS = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
+SLOTI = {0: "C", 1: "LW", 2: "RW", 4: "D", 5: "G"}            # eligibleSlots: tikai īstās pozīcijas (F, UTIL, BE, IR izriet no tām)
+
+
+_BURTI = str.maketrans({"ø": "o", "Ø": "O", "ł": "l", "Ł": "L", "đ": "d", "Đ": "D", "ð": "d", "æ": "ae", "Æ": "Ae", "œ": "oe", "ß": "ss", "ı": "i"})
+
+
+def norm_pilns(v):
+    """Vārds salīdzināšanai: bez diakritikas, mazie burti; punkti un apostrofi pazūd ("J.J." = "JJ", "O'Reilly" = "OReilly"), defise – atstarpe."""
+    v = unicodedata.normalize("NFKD", str(v).translate(_BURTI)).encode("ascii", "ignore").decode().lower()
+    v = v.replace(".", "").replace("'", "").replace("`", "")
+    return " ".join("".join(c if c.isalpha() else " " for c in v).split())
 
 
 def norm(v):
-    """Vārds salīdzināšanai: bez diakritikas, mazie burti, bez punktiem un viena burta iniciāļiem."""
-    v = unicodedata.normalize("NFKD", str(v)).encode("ascii", "ignore").decode().lower()
-    v = "".join(c if c.isalpha() or c == " " else " " for c in v)
-    return " ".join(t for t in v.split() if len(t) > 1)
+    """Kā norm_pilns, bet bez viena burta iniciāļiem ("Elias N. Pettersson" → "elias pettersson")."""
+    return " ".join(t for t in norm_pilns(v).split() if len(t) > 1)
 
 
 def espn_sezona(d=None):
@@ -79,14 +91,15 @@ def parset(dati):
         o = p.get("ownership") or {}
         if o.get("percentOwned") is None:
             continue
+        elig = [SLOTI[x] for x in sorted(p.get("eligibleSlots") or []) if x in SLOTI]      # vietas sastāvā, kurās ESPN viņu ļauj likt
         out.append({"espn_id": p.get("id"), "vards": p.get("fullName", ""),
                     "komanda": ESPN_KOMANDAS.get(p.get("proTeamId"), ""), "poz": POZICIJAS.get(p.get("defaultPositionId"), ""),
-                    "rostered": round(float(o["percentOwned"]), 2), "trauma": p.get("injuryStatus") or ""})
+                    "rostered": round(float(o["percentOwned"]), 2), "trauma": p.get("injuryStatus") or "", "elig": "/".join(elig)})
     return out
 
 
 def nhl_speletaji():
-    """norm(vārds) → [(playerId, komanda)] no sezonas/speletaji.csv un vartsargi.csv (pēdējā zināmā komanda)."""
+    """[{pid, vards, kom, grupa ("F" / "D" / "G"), poz}] no sezonas/speletaji.csv un vartsargi.csv (pēdējā zināmā komanda)."""
     pec_id = {}
     for fails in ("speletaji.csv", "vartsargi.csv"):
         p = os.path.join(MAPE, fails)
@@ -98,26 +111,66 @@ def nhl_speletaji():
                 if pid:
                     vecs = pec_id.get(pid)
                     if vecs is None or r["datums"] >= vecs[2]:
-                        pec_id[pid] = (r.get("vards", ""), r.get("team", ""), r["datums"])
-    out = {}
-    for pid, (v, kom, _) in pec_id.items():
-        out.setdefault(norm(v), []).append((int(pid), kom))
-    return out
+                        pec_id[pid] = (r.get("vards", ""), r.get("team", ""), r["datums"], "G" if fails == "vartsargi.csv" else r.get("pozicija", ""))
+    return [{"pid": int(float(pid)), "vards": v, "kom": kom, "poz": {"L": "LW", "R": "RW"}.get(poz, poz), "grupa": _grupa(poz)}
+            for pid, (v, kom, _, poz) in pec_id.items()]
+
+
+def _grupa(poz):
+    return poz if poz in ("D", "G") else "F"
 
 
 def sasaistit(rindas, nhl):
-    n = 0
+    """Ieraksta rindām playerId (NHL id vai ""). Katrs NHL spēlētājs – ne vairāk kā vienam ESPN spēlētājam (vispirms populārākajiem).
+    Soļi: 1) pilns vārds, 2) bez iniciāļiem, 3) uzvārds + vārda pirmie 2 burti + pozīciju grupa, 4) uzvārds + komanda + grupa, ja tāds ir tikai viens."""
+    from collections import defaultdict
+    pilni, bez, sais, uzv = (defaultdict(list) for _ in range(4))
+    for x in nhl:
+        n1, n2 = norm_pilns(x["vards"]), norm(x["vards"])
+        d = n2.split() or [""]
+        pilni[n1].append(x)
+        bez[n2].append(x)
+        sais[(" ".join(d[1:]), d[0][:2], x["grupa"])].append(x)
+        uzv[(d[-1], x["kom"], x["grupa"])].append(x)
+    aiznemti = set()
     for r in rindas:
-        kand = nhl.get(norm(r["vards"]), [])
-        if len(kand) > 1:
-            kand = [k for k in kand if k[1] == r["komanda"]] or kand[:0]
-        r["playerId"] = kand[0][0] if len(kand) == 1 else ""
-        n += bool(r["playerId"])
-    return n
+        r["playerId"] = ""
+    sec = sorted(rindas, key=lambda r: -float(r.get("rostered") or 0))
+
+    def izvele(kand, r, stingri):
+        """Viens derīgs kandidāts vai None. stingri – arī vienīgajam jāsakrīt komandai (ja ESPN to dod)."""
+        g = _grupa(r.get("poz") or "")
+        kand = [k for k in kand if k["pid"] not in aiznemti and (k["grupa"] == "G") == (g == "G")]
+        if stingri:
+            kand = [k for k in kand if k["grupa"] == g]
+        for f in (lambda k: k["kom"] == r.get("komanda"), lambda k: k["grupa"] == g, lambda k: k["poz"] == r.get("poz")):
+            if len(kand) <= 1:
+                break
+            kand = [k for k in kand if f(k)] or kand
+        return kand[0] if len(kand) == 1 else None
+
+    def lieto(kand_f, stingri=False, tikai_viens=False):
+        for r in sec:
+            if r["playerId"]:
+                continue
+            kand = kand_f(r)
+            if tikai_viens and len(kand) != 1:
+                continue
+            k = izvele(kand, r, stingri)
+            if k is not None:
+                r["playerId"] = k["pid"]
+                aiznemti.add(k["pid"])
+    lieto(lambda r: pilni.get(norm_pilns(r["vards"]), []))
+    lieto(lambda r: bez.get(norm(r["vards"]), []))
+    dal = lambda r: (norm(r["vards"]).split() or [""])                                  # noqa: E731
+    lieto(lambda r: sais.get((" ".join(dal(r)[1:]), dal(r)[0][:2], _grupa(r.get("poz") or "")), []), stingri=True)
+    lieto(lambda r: uzv.get((dal(r)[-1], r.get("komanda"), _grupa(r.get("poz") or "")), []) if r.get("komanda") and float(r.get("rostered") or 0) >= 0.05 else [],
+          stingri=True, tikai_viens=True)
+    return sum(1 for r in rindas if r["playerId"])
 
 
 def saglabat(rindas, sodien):
-    kol = ["espn_id", "playerId", "vards", "komanda", "poz", "rostered", "trauma", "datums"]
+    kol = ["espn_id", "playerId", "vards", "komanda", "poz", "rostered", "trauma", "datums", "elig"]
     with open(FAILS, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=kol)
         w.writeheader()
@@ -147,7 +200,24 @@ def saglabat(rindas, sodien):
         w.writerows(vecas_t + jaunas_t)
 
 
+def parsasaistit():
+    """--sasaistit: pārrēķina playerId esošajā fantasy_espn.csv (bez ielādes no ESPN)."""
+    with open(FAILS, encoding="utf-8") as f:
+        rd = csv.DictReader(f)
+        kol, rindas = rd.fieldnames, list(rd)
+    n0 = sum(1 for r in rindas if r["playerId"])
+    n = sasaistit(rindas, nhl_speletaji())
+    with open(FAILS, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=kol)
+        w.writeheader()
+        w.writerows(rindas)
+    print(f"Sasaistīti ar NHL: {n} (bija {n0}) no {len(rindas)}. → {FAILS}")
+    return 0
+
+
 def main():
+    if "--sasaistit" in sys.argv:
+        return parsasaistit()
     sodien = datetime.now(timezone.utc).date().isoformat()
     sez = espn_sezona()
     try:
