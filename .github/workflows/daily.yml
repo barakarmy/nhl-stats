@@ -1,7 +1,7 @@
 # NHL Daily Update: vāc NHL oficiālos datus (api-web.nhle.com) → sezonas/*.csv (arī sezonas/nhl_kalendars.csv).
 # Palaiž: cron-job.org katru dienu 08:40 (Europe/Riga, caur GitHub API workflow_dispatch) + GitHub grafiks zemāk (rezerve).
 # (21.12.2026) Papildus naktī – tikko beigušās spēles (rezultāti, picks vēsture, karstie spēlētāji ātrāk), cron-job.org:
-#   00:55, 03:25, 05:55 Rīgā – body: {"ref":"main","inputs":{"pedejas":"pēdējās 4h"}}
+#   00:55, 03:55, 05:55 Rīgā – body: {"ref":"main","inputs":{"pedejas":"pēdējās 4h"}}
 # !!! cron-job.org izmanto GitHub fine-grained žetonu, kas derīgs līdz 2027-07-30 – pirms tam jāatjauno.
 name: NHL Daily Update
 
@@ -49,6 +49,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}                          # (22.12.2026) jaunākais stāvoklis arī tad, ja darbs gaidīja rindā
 
       - name: Set up Python
         uses: actions/setup-python@v5
