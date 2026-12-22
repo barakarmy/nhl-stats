@@ -34,14 +34,17 @@ def lapa_kalendars():
         return
     try:
         _ts = _planotie_ar_statusu(VERSIJA)[1]
-        _parb = _ts["lidz"] - timedelta(hours=30)                                                # pārbaudes brīdis
-        st.caption(f"Tiesneši pārbaudīti {_parb:%d.%m. %H:%M}"
-                   + (f" · ⚠️ {_ts['kluda']}" if _ts.get("kluda") else "")
-                   + f". Nākamā pārbaude: {_ts['nakama']}.")
+        _parb = _ts["parbaudits"]                                                                # pārbaudes brīdis (None – pirmā pārbaude vēl notiek)
+        if _ts["gaida"] and _parb is None:
+            st.caption("Checking tonight's referees right now – reopen the page in a few seconds to see them.")
+        elif _parb is not None:
+            st.caption(f"Tiesneši pārbaudīti {_parb:%d.%m. %H:%M}"
+                       + (f" · ⚠️ {_ts['kluda']}" if _ts.get("kluda") else "")
+                       + f". Nākamā pārbaude: {_parb + timedelta(minutes=3 if _ts.get('kluda') else 10):%H:%M}.")
     except Exception:
         pass
     c1, _ = st.columns([1, 2])
-    dienas = c1.slider("How many days ahead", 1, 14, 5, key="kal_dienas")
+    dienas = c1.slider("How many days ahead", 1, 14, key=filtra_nokl("kal_dienas", 5))
     sodien = da.sodien_lv()
     d = KAL["datums_lv"].dt.date
     x = KAL[(d >= sodien) & (d <= sodien + timedelta(days=dienas))]
@@ -56,7 +59,7 @@ def lapa_kalendars():
             ties_txt = []
             for gid in grupa["game_id"]:
                 vardi = da.planotie_vardi(plan, gid)
-                ties_txt.append(", ".join(vardi) if vardi else "Referees: TBD")
+                ties_txt.append(", ".join(vardi) if vardi else "TBD")
             tab = pd.DataFrame({                              # kopš v1.1.63: uzspiežot uz laika – salīdzinājums (mājinieki pa kreisi), visām spēlēm
                 "Laiks (Rīga)": [_kal_laiks(t, h, v, g_) for t, h, v, g_ in zip(grupa["sakums_lv"], grupa["majas_komanda"], grupa["viesu_komanda"],
                                                                                 grupa["game_id"])],
