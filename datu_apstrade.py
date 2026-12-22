@@ -194,9 +194,52 @@ def _lv_laiks(df, utc_kol, datuma_kol):
 TIPS_RS, TIPS_PO = "RS", "PO"       # regulārā sezona / play-off (statistika vienmēr tiek skaitīta atsevišķi)
 
 
+def _vestures_mapes():
+    """Arhivēto sezonu mapju nosaukumi (piem., 20242025), vecākā pirmā."""
+    if not VESTURES_MAPE.exists():
+        return []
+    return sorted(p.name for p in VESTURES_MAPE.iterdir() if p.is_dir() and p.name.isdigit() and len(p.name) == 8)
+
+
+def _ir_speles(mape):
+    """Vai mapē ir speles.csv ar vismaz vienu spēli (tikai virsrakstu rinda neskaitās)."""
+    try:
+        with open(mape / "speles.csv", encoding="utf-8-sig") as f:
+            f.readline()
+            return bool(f.readline().strip())
+    except OSError:
+        return False
+
+
+def aktiva_mape():
+    """
+    (v1.1.161) Mape, no kuras lapas rāda sezonas statistiku. Parasti sezonas/; starp sezonām (pēc vesture.py --arhivet līdz jaunās sezonas
+    pirmajai spēlei sezonas/speles.csv nav) – pēdējā arhivētā sezona, lai lietotne nepaliktu tukša.
+    """
+    if _ir_speles(DATU_MAPE):
+        return DATU_MAPE
+    for sez in reversed(_vestures_mapes()):
+        if _ir_speles(VESTURES_MAPE / sez):
+            return VESTURES_MAPE / sez
+    return DATU_MAPE
+
+
+def gaidama_sezona(kal=None, tagad=None):
+    """(v1.1.161) Sezona, kas notiek vai sāksies nākamā (piem., 20272028): kalendāra pirmās vēl neaizvadītās spēles sezona;
+    ja tādas nav (vasarā) – pēc datuma (no 1. jūlija – jaunā sezona)."""
+    d = pd.Timestamp(tagad).date() if tagad is not None else sodien_lv()
+    kal = ielasit_kalendaru() if kal is None else kal
+    if kal is not None and not kal.empty and "sezona" in kal.columns:
+        x = kal[(kal["datums_lv"].dt.date >= d) & pd.to_numeric(kal["sezona"], errors="coerce").notna()]
+        if len(x):
+            return int(float(x.sort_values("datums_lv")["sezona"].iloc[0]))
+    g = d.year if d.month >= 7 else d.year - 1
+    return g * 10000 + g + 1
+
+
 def ielasit_speles(mape=None):
     """Viena rinda uz spēli; pievieno 'sakums_lv' un 'datums_lv' (Rīgas laiks). mape: cita sezonas mape (piem., vēsture)."""
-    fails = (mape or DATU_MAPE) / "speles.csv"
+    fails = (mape or aktiva_mape()) / "speles.csv"
     fails = fails if fails.exists() else None
     if fails is None:
         return None
@@ -269,7 +312,10 @@ def _papildinat_starter(vg, mape):
 
 def ielasit_tabulu(nos, mape=None):
     """Papildu tabulas (speletaji, vartsargi, varti); None, ja faila vēl nav. mape: cita sezonas mape (piem., vēsture)."""
-    c = (mape or DATU_MAPE) / f"{nos}.csv"
+    m = mape or aktiva_mape()
+    c = m / f"{nos}.csv"
+    if mape is None and m != DATU_MAPE and not c.exists():             # starp sezonām: ESPN saraksts u. c. faili, ko nearhivē
+        c = DATU_MAPE / f"{nos}.csv"
     if not c.exists():
         return None
     df = pd.read_csv(c)
@@ -278,7 +324,7 @@ def ielasit_tabulu(nos, mape=None):
     for k in PAPILDU_SKAITLI.get(nos, ()):
         if k in df.columns:
             df[k] = pd.to_numeric(df[k], errors="coerce")
-    return _papildinat_starter(df, mape or DATU_MAPE) if nos == "vartsargi" else df
+    return _papildinat_starter(df, m) if nos == "vartsargi" else df
 
 
 def nakamas_speles(kal, n=7, komanda=None):
@@ -602,10 +648,10 @@ def ielasit_prognozu_arhivu():
 
 
 def vestures_sezonas():
-    """Vēstures sezonas (mapju nosaukumi sezonas/vesture/<sezona>/, piem., 20242025), vecākā pirmā."""
-    if not VESTURES_MAPE.exists():
-        return []
-    return sorted(p.name for p in VESTURES_MAPE.iterdir() if p.is_dir() and p.name.isdigit() and len(p.name) == 8)
+    """Iepriekšējās sezonas (mapju nosaukumi sezonas/vesture/<sezona>/, piem., 20242025), vecākā pirmā. (v1.1.161) Bez sezonas, kuru
+    lapas šobrīd rāda kā aktīvo (sk. aktiva_mape) – citādi tā tiktu skaitīta divreiz."""
+    m = aktiva_mape()
+    return [x for x in _vestures_mapes() if VESTURES_MAPE / x != m]
 
 
 def ielasit_db():
@@ -847,7 +893,8 @@ def karstie_speletaji(sk, metrika="punkti", logs=5, min_speles=3, k=10, min_spel
     out["n_p"] = pr.size().reindex(out.index).fillna(0)
     out["m_p"] = pr[col].sum().reindex(out.index).fillna(0)
 
-    liga_s = out["grupa"].map(liga)
+    # (v1.1.161) to_numeric: tukšam sarakstam (sezonas 1. dienās nevienam vēl nav pietiekami spēļu) pandas 3.1 .map() atgriež teksta kolonnu
+    liga_s = pd.to_numeric(out["grupa"].map(liga))
     pirms = (out["m_p"] + k * liga_s) / (out["n_p"] + k)                      # iepriekšējo spēļu vidējais (pievilkts)
     out["gaidamais_logaa"] = pirms * out["n_w"]
     out["z"] = (out["m_w"] - out["gaidamais_logaa"]) / np.sqrt(np.maximum(out["gaidamais_logaa"], 0.5))
@@ -868,7 +915,7 @@ def karstie_speletaji(sk, metrika="punkti", logs=5, min_speles=3, k=10, min_spel
     out = out[(out["n_w"] >= min_speles) | out["tr_serija"]].copy()
     out["_serija_maks"] = out[["ser_majas", "ser_viesos"]].max(axis=1)
     # ---- KOPĒJAIS KARSTUMS (0–100): forma pret līgu 40 % + virs savas normas 30 % + sērija 20 % + pamatotība (metieni) 10 %
-    liga_w = out["grupa"].map(liga) * out["n_w"]
+    liga_w = pd.to_numeric(out["grupa"].map(liga)) * out["n_w"]
     out["forma_z"] = (out["m_w"] - liga_w) / np.sqrt(np.maximum(liga_w, 0.5))   # cik logā virs līgas vidējā savā pozīcijā
     sog_w = out["SOG_w"] / out["n_w"].where(out["n_w"] > 0)
     sog_s = out["SOG_sez"] / out["GP"].where(out["GP"] > 0)
