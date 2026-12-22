@@ -1,4 +1,4 @@
-# NHL stats – lapas/prognozes.py: lapa Predictions (prognozes, picks).
+# NHL stats – lapas/prognozes/prognozes.py: lapa Predictions (prognozes, picks).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
@@ -285,22 +285,23 @@ def precizitates_bloks(p, meta):
 
 
 def _modela_skaidrojums(p, meta):
+    # (v1.1.160) teksts angliski tieši kodā: tulkojums bija tikai variantam ar admin teikumu beigās, tāpēc Free / Pro plānos šis bloks bija latviski
     st.markdown(
-        "- **Komandu stiprums:** uzbrukums un aizsardzība no visām spēlēm, ņemot vērā pretinieku (svērta Puasona regresija). "
-        "Šīs sezonas spēles sver vairāk, iepriekšējās sezonas (DB) – mazāk; sezonas sākumā prognoze balstās galvenokārt uz DB.\n"
-        "- **Korekcijas:** mājas priekšrocība, otrā spēle pēc kārtas, garš ceļš, play-off, H2H (ja pārbaude rāda, ka tā uzlabo), "
-        "tiesneši – noraidījumiem.\n"
-        "- **xG (paredzamie vārti):** ja kalibrēšana to izvēlas, komandu stiprums tiek rēķināts no vārtu un paredzamo vārtu sajaukuma "
-        "(metienu vieta, leņķis, veids, atlēcieni), un vārtsarga kvalitāte – kā ielaistie vārti pret paredzamajiem (GSAx).\n"
-        "- **Sākuma vārtsargs:** kad komanda paziņo vārtsargu (✓ apstiprināts, “gaidāms” – ļoti ticams; pārbaude ik 30 min vakarā), "
-        "modelis izmanto viņu; līdz tam – ticamo vārtsargu pēc rotācijas (komandas pēdējās 10 spēles; otrajā spēlē pēc kārtas biežāk sāk otrs vārtsargs) "
-        "un viņa glābšanas % vienādos sastāvos (pievilkts pie līgas vidējā) salīdzinājumā ar komandas parasto vārtsargu sajaukumu. "
-        "Ietekmes stiprumu nosaka kalibrēšana.\n"
-        "- **Neizšķirti:** neizšķirtu iespēja pamatlaikā tiek pielāgota šīs sezonas līdzšinējam līmenim (ja kalibrēšana to izvēlas); "
-        "no tās izriet arī tirgus “Papildlaiks jā/nē”.\n"
-        "- **Visi tirgi** ir no vienas pamatlaika rezultātu matricas (ar neizšķirtu korekciju; gaidāmo vārtu kopsumma piesardzīgi pievilkta "
-        "pie līgas vidējā, ja pārbaude to rāda); “ar OT” – neizšķirta gadījumā pēc vēstures."
-        + (" Koeficients = 1 / varbūtība (taisnīgais, bez bukmeikera uzcenojuma)." if ir_funkcija("tirgus") else ""))
+        "- **Team strength:** attack and defense from all games, adjusted for the opponent (weighted Poisson regression). This season's games "
+        "weigh more, previous seasons less; early in the season the prediction relies mainly on previous seasons.\n"
+        "- **Adjustments:** home advantage, second game in a row, long trip, playoffs, H2H (if the backtest shows it helps), "
+        "referees – for penalties.\n"
+        "- **xG (expected goals):** if calibration selects it, team strength is computed from a mix of goals and expected goals "
+        "(shot location, angle, type, rebounds), and goalie quality – as goals allowed vs expected (GSAx).\n"
+        "- **Starting goalie:** when a team announces its goalie (✓ confirmed, “expected” – very likely; checked every 30 min in the evening), "
+        "the model uses him; until then – the likely goalie by rotation (the team's last 10 games; in the second game in a row the backup starts "
+        "more often) and his even-strength save % (pulled toward the league average) compared with the team's usual goalie mix. "
+        "The strength of the effect is set by calibration.\n"
+        "- **Draws:** the chance of a draw in regulation is adjusted to this season's level so far (if calibration selects it); "
+        "the “Overtime yes/no” probability follows from it.\n"
+        "- **All probabilities** come from one regulation score matrix (with the draw adjustment; the expected goal total is cautiously pulled "
+        "toward the league average if the backtest shows it); “incl. OT” – in case of a draw, based on history."
+        + (" Odds = 1 / probability (fair, without the bookmaker margin)." if ir_funkcija("tirgus") else ""))
     if p.get("sastavs_savi") or p.get("sastavs_pret"):
         st.markdown(
             "- **Sastāvs:** gaidāmais sastāvs ir komandas iepriekšējās spēles sastāvs bez spēlētājiem, kurus ESPN atzīmējis kā OUT / IR "
@@ -336,7 +337,7 @@ def _prognozu_dienas():
     if nak.empty:
         return []
     d_ = pd.to_datetime(nak["datums"], errors="coerce").dt.date if "datums" in nak.columns else nak["sakums_lv"].dt.date
-    sodien = datetime.datetime.now(da.LV_TZ).date()
+    sodien = pd.Timestamp.now(tz="America/New_York").date()      # (v1.1.160) NHL diena (ASV laiks): naktī pēc 00:00 Rīgā šīs nakts spēles joprojām ir "Tonight"
     out = []
     for dat in sorted(d_.dropna().unique())[:3]:
         g = nak[d_ == dat]
@@ -644,10 +645,11 @@ def _pk_saraksts(visi, meta, n_sp, pk, saglabatie):
             d_ = pd.Timestamp(speles[g_][0]["sakums_utc"]).tz_convert(da.LV_TZ) - pd.Timedelta(hours=9)    # nakts spēles (00:00–08:59) – iepriekšējā vakara bloks
             pa_dienam.setdefault(d_.date(), []).append(g_)
         html_ = []
+        sovakar = (pd.Timestamp.now(tz=da.LV_TZ) - pd.Timedelta(hours=9)).date()      # (v1.1.160) "Tonight" tikai šovakara blokam (ne pēc brīvdienu pauzes)
         for i, (d_, gg) in enumerate(pa_dienam.items()):
             t0 = pd.Timestamp(d_)
             n_pk = sum(1 for g_ in gg if g_ in pk_map)
-            virs = ("Tonight · " if i == 0 else "") + _pk_diena(t0) + " evening"
+            virs = ("Tonight · " if d_ == sovakar else "") + _pk_diena(t0) + " evening"
             html_.append(f'<div class="psl-d"><b>{_html.escape(virs)}</b><span>{len(gg)} game{"s" if len(gg) != 1 else ""} · {n_pk} pick{"s" if n_pk != 1 else ""}{ielade if i == 0 else ""}{vg_t if i == 0 else ""}</span></div>')
             for g_ in gg:
                 html_.append(_pk_speles_html(speles[g_], pk_map.get(g_), g_ in saglabatie))
