@@ -249,7 +249,7 @@ def _pf_espn_cipi(pid):
 def _profils_speletajs(pid, sk):  # noqa: C901
     e = _html.escape
     g = sk[sk["playerId"] == pid].copy()
-    g["tm"] = g["toi"].map(da.toi_minutes)
+    g["tm"] = pd.to_numeric(g["toi"].map(da.toi_minutes), errors="coerce")
     g = g.sort_values(["datums", "game_id"])
     r0 = g.iloc[-1]
     vards, kom, poz = str(r0["vards"]), str(r0["team"]), str(r0["pozicija"])
@@ -436,7 +436,7 @@ def _sv_dala(serija):
 def _profils_vartsargs(pid, vg):  # noqa: C901
     e = _html.escape
     v = vg.copy()
-    v["tm"] = v["toi"].map(da.toi_minutes)
+    v["tm"] = pd.to_numeric(v["toi"].map(da.toi_minutes), errors="coerce")
     v = v[v["tm"] > 0]
     g = v[v["playerId"] == pid].sort_values(["datums", "game_id"])
     r0 = g.iloc[-1]
