@@ -36,13 +36,13 @@ FAN_ESPN_POZ = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
 def fan_espn_sezona():
     """ESPN sezonu sauc pēc beigu gada: 20262027 → 2027. (v1.1.161) Pēc kalendāra, nevis pēc pēdējās spēles – jaunās sezonas līgai jāstrādā
     jau pēc drafta, pirms pirmās spēles."""
-    return da.gaidama_sezona(KAL) % 10000
+    return _fan_vienreiz("gaid_sez", lambda: da.gaidama_sezona(KAL)) % 10000
 
 
 FAN_ESPN_TTL = 120          # (v1.1.142) sekundes: ESPN sastāvs kešatmiņā max 2 min (agrāk 10 min); poga "Refresh" – uzreiz
 
 
-@st.cache_data(show_spinner=False, ttl=FAN_ESPN_TTL)
+@st.cache_data(show_spinner=False, ttl=FAN_ESPN_TTL, max_entries=300)
 def fan_espn_liga(liga_id, sezona):
     """Nolasa publisku ESPN līgu. Atgriež {"nos", "komandas": [{"id", "nos", "abbr", "sastavs": [...]}], "vietas", "pts", "gpts"} vai {"kluda": ...}.
     (v1.1.142) + "ielade" (UTC laiks, kad dati nolasīti), komandām "rek" (uzvaras, zaudējumi, neizšķirti) un "vieta" (vieta līgā)."""
@@ -73,6 +73,17 @@ def fan_espn_liga(liga_id, sezona):
             d = r.json()
     except Exception as ex:
         return {"kluda": f"error: {type(ex).__name__}"}
+    try:
+        return _fan_espn_apstradat(d, liga_id, sezona)
+    except Exception as ex:                                   # (v1.1.162) atbilde citā formā, nekā gaidīts – lapa turpina ar pēdējo izdevušos kopiju
+        import sys
+        import traceback
+        print(f"ESPN līga {liga_id}: neizdevās apstrādāt atbildi\n{traceback.format_exc()}", file=sys.stderr, flush=True)
+        return {"kluda": f"error: {type(ex).__name__}"}
+
+
+def _fan_espn_apstradat(d, liga_id, sezona):
+    """ESPN atbilde → līga kopīgajā formātā (sk. fan_espn_liga)."""
     if isinstance(d, list):
         d = d[0] if d else {}
     sett = d.get("settings") or {}
@@ -338,7 +349,7 @@ def _fan_laiks_utc(x):
         return None
 
 
-@st.cache_data(show_spinner=False, ttl=600)
+@st.cache_data(show_spinner=False, ttl=600, max_entries=100)
 def fan_espn_waivers(liga_id, sezona):
     """(v1.1.156) Spēlētāji uz waivers šajā līgā: {ESPN id: datums (ET, ISO), no kura viņš būtu komandā, vai ""}. Kļūda → {} (birku vienkārši nerāda)."""
     import requests
