@@ -45,24 +45,25 @@ def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
 
 def fan_pickups(df, n=None, max_rost=FAN_MAX_ROST, per="l14", min_gp=3):
     x = fan_brivie_filtrs(df, max_rost)
-    x = x[x["vesels"] & (x[f"{per}_gp"] >= min_gp) & (x["s_gp"] >= 10)]      # (v1.1.117) vismaz 10 spēles sezonā
+    x = x[x["vesels"] & (x[f"{per}_gp"] >= min(min_gp, fan_slieksnis(6))) & (x["s_gp"] >= fan_slieksnis(10))]      # (v1.1.117) vismaz 10 spēles sezonā
     x = x.sort_values(f"{per}_fp", ascending=False)
     return x.head(n) if n else x
 
 
 def fan_streameri(df, ned_nobide=0, max_rost=FAN_MAX_ROST):
     x = fan_brivie_filtrs(df, max_rost)
-    x = x[x["vesels"] & (x["s_gp"] >= 10) & (x["l30_gp"] >= 3)].copy()
+    x = x[x["vesels"] & (x["s_gp"] >= fan_slieksnis(10)) & (x["l30_gp"] >= min(3, fan_slieksnis(6)))].copy()
     if ned_nobide:
         ned = fan_nedela(ned_nobide)
         x["wk"] = x["team"].map(lambda t: len(ned["kom"].get(t, {})))
         x["wk_viegl"] = x["team"].map(lambda t: sum(1 for d in ned["kom"].get(t, {}) if d in ned["vieglas"]))
-    x["proj"] = x["l30_fp"] * x["wk"]
-    return x[x["wk"] > 0].sort_values(["proj", "l30_fp"], ascending=False)
+    x["proj"] = x["fpx"] * x["wk"]                                     # (v1.1.160) tā pati prognoze, kas My team
+    return x[x["wk"] > 0].sort_values(["proj", "fpx"], ascending=False)
 
 
-def fan_tirgus(df, per="s", min_rost=40, min_gp=10):
+def fan_tirgus(df, per="s", min_rost=40, min_gp=None):
     """G − ixG: buy low (vārtu mazāk, nekā pienākas), sell high (vairāk). Tikai uzbrucēji + aizsargi ar pietiekami daudz spēlēm."""
+    min_gp = fan_slieksnis(10) if min_gp is None else min_gp
     x = df[(df["rostered"] >= min_rost) & (df[f"{per}_gp"] >= min_gp) & df[f"{per}_ixg"].notna()].copy()
     x["dif"] = x[f"{per}_g"] - x[f"{per}_ixg"]
     return x.sort_values("dif"), x.sort_values("dif", ascending=False)
@@ -131,7 +132,7 @@ def _fan_overview_parejais(df):
         fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
         gv = fan_vartsargi(0)
         if not gv.empty:
-            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= 4) & (gv["trauma"] == "ACTIVE") & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
+            gv = gv[(gv["rost"] <= 50) & (gv["gs"] >= fan_slieksnis(4)) & ~gv["trauma"].isin(FAN_NEVESELS) & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
         h = "".join(f'<div class="fn-rw"><div class="fn-pc">{fan_foto(g.pid, g.team)}<div class="fn-nm"><b>{fan_vartsarga_saite(g.pid, g.name, "fantasy")}</b><small>{fan_logo(g.team)}'
                     f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
                     f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
