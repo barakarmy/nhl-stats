@@ -18,6 +18,9 @@ Avoti: https://api.nhle.com/stats/rest/en/shiftcharts (maiņas), sezonas/metieni
 sezonas/vartsargi.csv (vārtsargu ID), xG modelis (sezonas/vesture/xg_modelis.json).
 NHL dažām spēlēm maiņu datus nepublicē (vai publicē ar nokavēšanos) – tās tiek mēģinātas katru dienu,
 un pēc 5 dienām atzīmētas kā "bez datiem" (onice_gatavs.txt).
+(22.12.2026) Tūlīt pēc spēles maiņu dati mēdz būt nepilni (piem., bez 3. perioda). Pārbaude: spēlētāju laiks laukumā no maiņām pret
+boxscore (speletaji.csv). Ja sakrīt mazāk par 98,5 % – spēli mēģina atkārtoti katrā palaišanā (arī jau saglabātās), līdz dati ir pilni;
+pēc 5 dienām nepilnos datus atstāj un atzīmē "daleji".
 
 Palaišana:
   python onice.py --aktiva [--max 300]          → sezonas/onice.csv (ikdienas darbplūsmā, pēc bloķētajiem metieniem)
@@ -43,6 +46,7 @@ KOL = ["datums", "game_id", "playerId", "team", "sit", "toi", "CF", "CA", "FF", 
 IESPEJA = 0.045          # scoring chance
 BISTAMS = 0.09           # high-danger chance
 GAIDIT_DIENAS = 5
+PILNS = 0.985            # maiņu laiks / boxscore laiks, no kura spēles dati ir pilni
 
 
 def _sek(t):
@@ -154,6 +158,50 @@ def _gatavas(mape):
     return g
 
 
+def _boxscore_toi(mape):
+    """{game_id: laukuma spēlētāju laiks laukumā kopā (min)} no speletaji.csv; {} – ja faila nav."""
+    f = os.path.join(mape, "speletaji.csv")
+    if not os.path.exists(f):
+        return {}
+    d = pd.read_csv(f, usecols=["game_id", "toi"], encoding="utf-8-sig")
+    d["m"] = [(_sek(t) or 0) / 60 for t in d["toi"]]
+    return {str(k): float(v) for k, v in d.groupby("game_id")["m"].sum().items()}
+
+
+def _nepilnas(mape, box):
+    """Jau saglabātās spēles ar nepilniem maiņu datiem (izņemot tās, kas onice_gatavs.txt jau atzīmētas kā "daleji")."""
+    f = os.path.join(mape, "onice.csv")
+    if not os.path.exists(f) or not box:
+        return set()
+    d = pd.read_csv(f, usecols=["game_id", "sit", "toi"], encoding="utf-8-sig")
+    t = d[d["sit"] == "all"].groupby("game_id")["toi"].sum()
+    out = {str(g) for g, v in t.items() if box.get(str(g), 0) > 0 and v / box[str(g)] < PILNS}
+    f2 = os.path.join(mape, "onice_gatavs.txt")
+    if out and os.path.exists(f2):
+        with open(f2, encoding="utf-8") as fh:
+            out -= {x.split(",")[0].strip() for x in fh if x.strip().endswith(",daleji")}
+    return out
+
+
+def _aizstat(izv, jaunas):
+    """onice.csv: spēlēm no jaunas ({game_id: rindas}) vecās rindas aizstāj ar jaunajām (tajā pašā vietā failā)."""
+    with open(izv, newline="", encoding="utf-8-sig") as f:
+        rindas = list(csv.DictReader(f))
+    out, ieliktas = [], set()
+    for r in rindas:
+        g = str(r["game_id"])
+        if g in jaunas:
+            if g not in ieliktas:
+                ieliktas.add(g)
+                out += jaunas[g]
+            continue
+        out.append(r)
+    with open(izv, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=KOL)
+        w.writeheader()
+        w.writerows(out)
+
+
 def apstradat(mape, max_speles=None, no_jauna=False):
     import requests
     sp_f = os.path.join(mape, "speles.csv")
@@ -183,11 +231,14 @@ def apstradat(mape, max_speles=None, no_jauna=False):
         for f in (izv, gat_f):
             if os.path.exists(f):
                 os.remove(f)
-    gatavas = _gatavas(mape)
+    box = _boxscore_toi(mape)
+    nepilnas = _nepilnas(mape, box)                          # (22.12.2026) saglabātas ar nepilniem maiņu datiem → mēģina vēlreiz
+    gatavas = _gatavas(mape) - nepilnas
     darbs = [(str(r.game_id), r.datums) for r in sg.itertuples(index=False) if str(r.game_id) not in gatavas]
     if max_speles:
         darbs = darbs[:max_speles]
-    print(f"{os.path.relpath(mape, BASE)}: on-ice – jāapstrādā {len(darbs)} spēles")
+    print(f"{os.path.relpath(mape, BASE)}: on-ice – jāapstrādā {len(darbs)} spēles"
+          + (f" (no tām {len(nepilnas)} ar nepilniem datiem – atkārtoti)" if nepilnas else ""))
     if not darbs:
         return 0
     m["game_id"] = m["game_id"].astype(str)
@@ -198,7 +249,8 @@ def apstradat(mape, max_speles=None, no_jauna=False):
     tuksa_b = bl.iloc[0:0]
     sesija = requests.Session()
     jauns = not os.path.exists(izv)
-    n_ok = n_bez = 0
+    n_ok = n_bez = n_gaida = 0
+    aizstat = {}
     robeza = (date.today() - timedelta(days=GAIDIT_DIENAS)).isoformat()
     with open(izv, "a", newline="", encoding="utf-8") as f, open(gat_f, "a", encoding="utf-8") as g:
         w = csv.DictWriter(f, fieldnames=KOL)
@@ -222,17 +274,30 @@ def apstradat(mape, max_speles=None, no_jauna=False):
                     n_bez += 1
                 continue
             vids = set(pd.to_numeric(vgg.get_group(gid), errors="coerce").dropna().astype(int)) if gid in vgg.groups else set()
+            laiks = sum(b_ - a_ for p_, _, a_, b_ in mainas if p_ not in vids) / 60
+            if box.get(gid, 0) > 0 and laiks / box[gid] < PILNS:      # nepilni maiņu dati
+                if str(datums) >= robeza:
+                    n_gaida += 1                                      # NHL tos vēl papildinās – mēģinās nākamajā palaišanā
+                    continue
+                g.write(f"{gid},daleji\n")                            # pēc 5 dienām – paliek, kas ir
             rindas = speles_onice(int(gid), datums, mainas, mg.get(gid, tuksa_m), bg.get(gid, tuksa_b), vids)
-            w.writerows(rindas)
-            if not rindas:
-                g.write(f"{gid},tukss\n")
+            if gid in nepilnas:
+                if rindas:
+                    aizstat[gid] = rindas
+            else:
+                w.writerows(rindas)
+                if not rindas:
+                    g.write(f"{gid},tukss\n")
             n_ok += 1
             if n % 50 == 0:
                 f.flush()
                 g.flush()
                 print(f"  {n}/{len(darbs)}")
             time.sleep(0.2)
-    print(f"  gatavs: {n_ok} spēles apstrādātas, {n_bez} atzīmētas bez NHL maiņu datiem")
+    if aizstat:
+        _aizstat(izv, aizstat)
+    print(f"  gatavs: {n_ok} spēles apstrādātas (aizstātas nepilnās: {len(aizstat)}), {n_bez} atzīmētas bez NHL maiņu datiem"
+          + (f", {n_gaida} vēl nepilnas – mēģinās nākamreiz" if n_gaida else ""))
     return 0
 
 
