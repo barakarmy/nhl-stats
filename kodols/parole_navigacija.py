@@ -330,12 +330,12 @@ def check_password():
     if pub:                                              # publiski: var turpināt bez pieteikšanās (Free)
         st.markdown('<div class="login-viesis"><a href="?viesis=1" target="_self">‹ Continue without signing in</a></div>'
                     '<style>.login-viesis { text-align: center; margin-top: 14px; position: relative; z-index: 5; } '
-                    '.login-viesis a { color: rgba(232,237,247,.75) !important; font-size: 14px; text-decoration: none; } '
-                    '.login-viesis a:hover { color: #22d3ee !important; }</style>', unsafe_allow_html=True)
+                    '.login-viesis a { color: rgba(232,237,247,.75) !important; font-size: 14px; text-decoration: none; border-radius: 7px; } '
+                    '.login-viesis a:hover { background: rgba(148,163,184,.17); box-shadow: 0 0 0 6px rgba(148,163,184,.17); }</style>', unsafe_allow_html=True)
     return False
 
 
-APP_VERSIJA = "v1.1.163"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.165"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
