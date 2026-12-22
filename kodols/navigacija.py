@@ -74,7 +74,7 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "streamers": "Most games and soft opponents this week",
     "goalie-streams": "Projected starts and confirmed starters",
     "my-team": "Lineup by day, open slots, best adds",
-    "fantasy-card": "Season, 30 and 14 days, trend, signals",
+    "fantasy-card": "Form, last 10 games, signals",
     "trade-targets": "Goals vs expected goals – who is due",
     "trade-analyzer": "Rest-of-season value of both sides",
 }
@@ -825,7 +825,7 @@ IZVELNES_SKRIPTS = """
   // (v1.1.161) TRY un līgas maiņa adresi vairs nemaina (Python: nav_mirkla). Šī daļa darbojas lapas, nevis skripta kadra vidē: kadru Streamlit
   // reizēm pārbūvē tieši pārejas brīdī, un tajos dažos milisekunžu desmitos vēsturē atkal nonāca liekie ieraksti.
   function vesture(w, d) {
-    var V = '163';
+    var V = '164';
     if (w.__nhlVest === V) return;
     w.__nhlVest = V;
     // (v1.1.162) Streamlit Cloud lietotne ir ietvarā (/~/+/…), un ārējā lapa katrai adreses ziņai pielika VĒL vienu vēstures ierakstu – arī pēc
@@ -847,7 +847,8 @@ IZVELNES_SKRIPTS = """
         var c = new URL(w.location.href), n = u == null ? null : new URL(u, w.location.href), L = w.__nhlPed || {}, tg = Date.now();
         if (n && n.pathname === c.pathname) {
           if (n.href === c.href) return w.history.replaceState(s, t, u);      // tā pati adrese
-          if (irKarte(c) && !irKarte(n)) {
+          var jauns = false; n.searchParams.forEach(function (v, k) { if (c.searchParams.get(k) !== v) jauns = true; });
+          if (irKarte(c) && !irKarte(n) && !jauns) {           // (v1.1.164) ar jaunu parametru – tā nav aizvēršana, bet pāreja ("?id=…" pirms "/player?id=…")
             var K = w.__nhlKarte || {};
             if (K.uz !== c.href || K.no !== n.href) return w.history.replaceState(s, t, u);
             w.__nhlKarte = null; w.history.back();
@@ -878,7 +879,237 @@ IZVELNES_SKRIPTS = """
     };
   }
   try { var vs = d.createElement('script'); vs.textContent = '(' + vesture.toString() + ')(window, document)'; (d.head || d.body).appendChild(vs); vs.remove(); } catch (e) {}
-  if (w.__nhlVest !== '163') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
+  if (w.__nhlVest !== '164') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
+  // ---- (v1.1.164) līgas rāmja stūri (Fantasy): kad lapa stāv atvērta un neviens neko nedara, krāsainie stūri retumis īsi "atdzīvojas" ----
+  // Piecas animācijas (slidojums, piespēle, rāmis aizveras, komēta, ledus šķembas; katra 1,7–2,6 s) sajauktā secībā. Miers: pirmā – ne agrāk kā pēc 12–25 s,
+  // tālāk pēc 45–110 s un tikai tad, ja vismaz 10 s nav kustināta pele, ritināts vai rakstīts; ne ar atvērtu logu vai izvēlni, ne citā pārlūka cilnē, ne ar
+  // "reduce motion"; izslēdzams iestatījumos (zobrats). Zīmē ēnu kokā (shadow DOM) – lapas novērotāji (tabulas, motīvs) tā izmaiņas neredz.
+  // (v1.1.165) Sestā – vārtu gaisma – nav nejauša: tā iedegas, kad komanda guvusi punktus (gaisma), un te pat ir taimeris, kas spēļu laikā pārlasa rezultātu (dzivs).
+  // Kadrs t = 0 un t = 1 ir tieši parastie stūri (CSS .fn-kk::before / ::after), tāpēc sākums un beigas nav pamanāmas.
+  function sturi(w, d) {
+    var V = '165', NS = 'http://www.w3.org/2000/svg', nr = 0;
+    if (w.__nhlSturi && w.__nhlSturi.v === V) return;
+    if (w.__nhlSturi && w.__nhlSturi.beigt) w.__nhlSturi.beigt();
+    function el(n, a, p) { var e = d.createElementNS(NS, n), k; for (k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
+    function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function io(t) { return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+    function out(t) { return 1 - Math.pow(1 - t, 3); }
+    function ph(t, a, b) { return clamp((t - a) / (b - a), 0, 1); }
+    // Kartītes rāmis kā viena līnija pulksteņrādītāja virzienā (garums P). A – augšējais labais stūris (sākums, garums), B – apakšējais kreisais.
+    function Kart(card) {
+      var r = card.getBoundingClientRect(), cs = w.getComputedStyle(card), o = this, i = 2, q = Math.PI / 2, z = w.devicePixelRatio || 1, ap = function (x) { return Math.round(x * z) / z; };
+      var X0 = ap(r.left), Y0 = ap(r.top), W = ap(r.right) - X0, H = ap(r.bottom) - Y0;                  // kā pārlūks zīmē kartīti – ekrāna pikseļos
+      nr++; o.nr = nr; o.card = card; o.w = W; o.h = H; o.ka = cs.getPropertyValue('--ka').trim() || '#22d3ee'; o.kb = cs.getPropertyValue('--kb').trim() || o.ka;
+      o.gaiss = d.documentElement.classList.contains('gaiss'); o.balts = o.gaiss ? 'color-mix(in srgb, ' + o.ka + ' 55%, #0b1f4a)' : '#ffffff';
+      function R(k) { return Math.max(0, (parseFloat(cs[k]) || 0) - i); }
+      var tl = R('borderTopLeftRadius'), tr = R('borderTopRightRadius'), br = R('borderBottomRightRadius'), bl = R('borderBottomLeftRadius');
+      var lx = Math.min(170, W * .46), ly = Math.min(50, H * .58), T = W - 2 * i - tl - tr, L = H - 2 * i - tr - br, Bt = W - 2 * i - br - bl, K = H - 2 * i - bl - tl;
+      o.d = 'M' + (i + tl) + ',' + i + ' H' + (W - i - tr) + (tr ? ' A' + tr + ',' + tr + ' 0 0 1 ' + (W - i) + ',' + (i + tr) : '') + ' V' + (H - i - br) + (br ? ' A' + br + ',' + br + ' 0 0 1 ' + (W - i - br) + ',' + (H - i) : '')
+        + ' H' + (i + bl) + (bl ? ' A' + bl + ',' + bl + ' 0 0 1 ' + i + ',' + (H - i - bl) : '') + ' V' + (i + tl) + (tl ? ' A' + tl + ',' + tl + ' 0 0 1 ' + (i + tl) + ',' + i : '') + ' Z';
+      o.P = T + L + Bt + K + q * (tl + tr + br + bl);
+      o.a = W - lx - i - tl; o.a2 = T + q * tr + (ly - i - tr); o.la = o.a2 - o.a;
+      var s = T + q * tr + L + q * br; o.b = s + (W - i - br - lx); o.b2 = s + Bt + q * bl + (ly - i - bl); o.lb = o.b2 - o.b;
+      o.host = d.createElement('span'); o.host.setAttribute('aria-hidden', 'true'); o.host.style.cssText = 'position:absolute;left:' + (X0 - r.left) + 'px;top:' + (Y0 - r.top) + 'px;width:0;height:0;pointer-events:none';
+      var sh = o.host.attachShadow({ mode: 'open' }), st = 'position:absolute;left:0;top:0;overflow:visible;pointer-events:none;z-index:';
+      o.bg = el('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, style: st + '-1' }, sh);            // aiz teksta: gaisma, šķembas
+      o.fg = el('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, style: st + '50' }, sh);
+      o.def = el('defs', {}, o.fg);
+      var g = el('linearGradient', { id: 'g', gradientUnits: 'userSpaceOnUse', x1: 0, x2: W, y1: 0, y2: 0 }, o.def);
+      [[0, o.kb], [lx / W, o.ka], [1 - lx / W, o.ka], [1, o.kb]].forEach(function (x) { el('stop', { offset: x[0], style: 'stop-color:' + x[1] }, g); });
+      var bd = el('defs', {}, o.bg); o.bdef = bd; el('rect', { x: 0, y: 0, width: W, height: H, rx: Math.max(tl, tr, br, bl) + i }, el('clipPath', { id: 'c' }, bd));
+      o.ref = el('path', { d: o.d, fill: 'none' }, o.fg); o.g = el('g', {}, o.fg); o.b0 = el('g', {}, o.bg); card.appendChild(o.host);
+    }
+    var K = Kart.prototype;
+    K.pt = function (s) { var P = this.P; return this.ref.getPointAtLength(((s % P + P) % P) / P * this.ref.getTotalLength()); };
+    K.seg = function (s0, len, a) {                       // līnijas gabals no s0 (garums len)
+      a = a || {}; var P = this.P; len = clamp(len, 0, P);
+      var e = el('path', { d: this.d, fill: 'none', pathLength: P, 'stroke-width': a.w || 4, 'stroke-dashoffset': -s0, opacity: a.o == null ? 1 : a.o }, this.g);
+      if (len < P - .5) e.setAttribute('stroke-dasharray', len + ' ' + Math.max(.001, P - len));
+      if (a.cap) e.setAttribute('stroke-linecap', a.cap); e.style.stroke = a.c || 'url(#g)'; if (a.gl > .3) e.style.filter = 'drop-shadow(0 0 ' + a.gl + 'px ' + (a.gc || this.ka) + ')';
+    };
+    K.stari = function (a) { this.seg(this.a, this.la, a); this.seg(this.b, this.lb, a); };
+    K.tirs = function () { var g = this.g, b = this.b0; while (g.firstChild) g.firstChild.remove(); while (b.firstChild) b.firstChild.remove(); };
+    K.sprid = function (x, y, r, op) {                    // mīksts gaismas plankums līgas krāsā
+      if (!this.rg) { var g = this.rg = el('radialGradient', { id: 'r' }, this.bdef); [[0, 1], [.45, .35], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], style: 'stop-color:' + this.ka + ';stop-opacity:' + s[1] }, g); }, this); }
+      el('circle', { cx: x, cy: y, r: r, fill: 'url(#r)', opacity: op }, this.b0);
+    };
+    K.baka = function (x, y, m, a, op) {                  // vārtu gaismas stars no stūra (m: +1 – pa labi, -1 – pa kreisi; a – leņķis), tikai kartītes iekšpusē
+      var r = Math.max(220, this.w * .8), id = 'k' + (m > 0 ? 1 : 0), P = function (u) { return (x + m * r * Math.cos(u)) + ',' + (y - m * r * Math.sin(u)); };
+      if (!this.bdef.querySelector('#' + id)) { var g = el('radialGradient', { id: id, gradientUnits: 'userSpaceOnUse', cx: x, cy: y, r: r }, this.bdef); [[0, .85], [.35, .4], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ff2d3f', 'stop-opacity': s[1] }, g); }); }
+      el('path', { d: 'M' + x + ',' + y + ' L' + P(a + .18) + ' L' + P(a - .18) + ' Z', fill: 'url(#' + id + ')', opacity: op }, el('g', { 'clip-path': 'url(#c)' }, this.b0)).style.filter = 'blur(6px)';
+    };
+    K.sark = function (x, y, r, op, ieks) {               // sarkana gaisma stūrī (ieks – tikai kartītes iekšpusē)
+      if (!this.sg) { var g = this.sg = el('radialGradient', { id: 's' }, this.bdef); [[0, 1], [.45, .35], [1, 0]].forEach(function (s) { el('stop', { offset: s[0], 'stop-color': '#ff2d3f', 'stop-opacity': s[1] }, g); }); }
+      el('circle', { cx: x, cy: y, r: r, fill: 'url(#s)', opacity: op }, ieks ? el('g', { 'clip-path': 'url(#c)' }, this.b0) : this.b0);
+    };
+    K.cips = function (tx) {                              // "+2.3 Tkachuk" pie rezultāta (tx: [garais, īsais])
+      var c = this.card, r = c.getBoundingClientRect(), e = this.cp = d.createElement('div'), red = function (q) { var x = c.querySelector(q); return x && x.offsetWidth ? x : null; }, a = red('.s') || red('.w'), W, x = 0, y = 0;
+      e.style.cssText = 'position:absolute;left:0;top:0;z-index:60;white-space:nowrap;font:800 12.5px/1 Inter,system-ui,sans-serif;color:#fff;background:#dc1f36;border-radius:99px;padding:6px 10px;box-shadow:0 4px 14px rgba(220,31,54,.45);pointer-events:none;opacity:0';
+      e.textContent = tx[0]; this.host.shadowRoot.appendChild(e); W = e.offsetWidth;
+      if (a) {                                            // Overview: aiz lielā rezultāta; ja neietilpst – bez vārda
+        var g = d.createRange(); g.selectNodeContents(a); g = g.getBoundingClientRect(); x = g.right - r.left + 12; y = (g.top + g.bottom) / 2 - r.top - e.offsetHeight / 2;
+        if (x + W > this.w - 8) { e.textContent = tx[1]; W = e.offsetWidth; }
+      } else { x = this.w; y = -e.offsetHeight / 2 - 1; if (W > this.w * .6) { e.textContent = tx[1]; W = e.offsetWidth; } }      // citur: uz kartītes augšmalas – neaizsedz nosaukumu
+      e.style.left = Math.max(6, Math.min(x, this.w - W - (a ? 8 : 26))) + 'px'; e.style.top = y + 'px';
+    };
+    K.aste = function (s, gar, vir, c, wd, op) {          // aste aiz kustīga punkta (vir: +1 – kustas pa pulksteni)
+      var n = 14, a = 1 - Math.pow(1 - Math.min(.97, op), 1 / n), i, l; for (i = n; i > 0; i--) { l = gar * Math.pow(i / n, 1.35); this.seg(vir > 0 ? s - l : s, l, { c: c, w: lerp(wd, 1.2, i / n), o: a }); }
+    };
+    var AN = {
+      slid: [1.7, function (k, t) {                        // stūri noslīd pusapli un samainās vietām
+        var p = io(t), z = Math.sin(Math.PI * t), ex = z * k.P * .085;
+        [[k.a, k.la, k.b, k.lb], [k.b, k.lb, k.a + k.P, k.la]].forEach(function (x) { var s = lerp(x[0], x[2], p); k.aste(s + 4, z * k.P * .2, 1, k.ka, 3, .55 * z); k.seg(s, lerp(x[1], x[3], p) + ex, { gl: 9 * z }); });
+      }],
+      pass: [2.5, function (k, t) {                        // ripa no apakšējā stūra uz augšējo un atpakaļ
+        var a = ph(t, 0, .13), u = ph(t, .13, .42), n = ph(t, .42, .56), v = ph(t, .56, .85), b = ph(t, .85, 1), at = 15, sp = function (x) { return Math.sin(x * Math.PI * 2.2) * Math.exp(-3.2 * x); };
+        var bl = a < 1 ? -at * Math.sin(a * Math.PI / 2) : -at * (1 - out(ph(t, .13, .2))), tr = u >= 1 ? 20 * sp(n) : 0;
+        if (n >= .62) tr = -at * Math.sin(ph(n, .62, 1) * Math.PI / 2);
+        if (n >= 1) tr = -at * (1 - out(ph(t, .56, .63)));
+        var bl2 = v >= 1 ? 20 * sp(b) * (1 - b) : 0, tr0 = u >= 1 && n < .62 ? tr : 0, s = null, dv = 0;
+        k.seg(k.a + (n >= .62 ? -tr : 0), k.la + tr0 + (n >= .62 ? tr : 0), { gl: 12 * (u >= 1 ? 1 - n : 0) });
+        k.seg(k.b - (v < .01 ? bl : 0), k.lb + (v < .01 ? bl : 0) + bl2, { gl: 12 * (v >= 1 ? 1 - b : 0) });
+        if (u >= 1 && n < 1) k.seg(k.a, k.la, { c: k.balts, o: (k.gaiss ? .5 : .75) * (1 - n) });
+        if (v >= 1) k.seg(k.b, k.lb, { c: k.balts, o: (k.gaiss ? .5 : .75) * (1 - b) });
+        if (u < 1 && t > .02) { s = lerp(k.b - (a < 1 ? bl : 0) - 5, k.a2 + 4, Math.pow(u, .8)); dv = u > 0 ? -1 : 0; }
+        else if (u >= 1 && v < 1 && n > .45) { s = lerp(k.a + (n >= .62 ? -tr : 0) - 5, k.b2 - k.P + 4, Math.pow(v, .8)); dv = v > 0 ? -1 : 0; }
+        if (s !== null) {
+          if (dv) k.aste(s, 130, -1, k.ka, 6, .85);
+          var p = k.pt(s), o = t < .08 ? t / .08 : 1; k.sprid(p.x, p.y, 20, .7 * o);
+          el('circle', { cx: p.x, cy: p.y, r: 6, fill: '#0a0f24', stroke: k.gaiss ? k.ka : '#fff', 'stroke-width': 2, opacity: o }, k.g);
+        }
+      }],
+      lock: [2, function (k, t) {                          // līnijas satiekas, viss rāmis iemirdzas
+        var e = t < .4 ? io(t / .4) : (t < .58 ? 1 : 1 - io((t - .58) / .42)), g1 = (k.b - k.a2) / 2, g2 = (k.a + k.P - k.b2) / 2, f = t < .4 ? 0 : Math.max(0, 1 - (t - .4) / .34);
+        if (f > 0) el('rect', { x: 0, y: 0, width: k.w, height: k.h, 'clip-path': 'url(#c)', fill: k.gaiss ? k.ka : '#fff', opacity: .16 * f }, k.b0);
+        if (e >= .999) { k.seg(0, k.P, { gl: 5 + 12 * f }); k.seg(0, k.P, { c: k.balts, o: (k.gaiss ? .35 : .85) * f, w: 3 }); return; }
+        [[k.a, k.la, g2], [k.b, k.lb, g1]].forEach(function (x) { var s = x[0] - x[2] * e, l = x[1] + (g1 + g2) * e; k.seg(s, l, { gl: 5 * e + 12 * f }); if (f > 0) k.seg(s, l, { c: k.balts, o: (k.gaiss ? .35 : .85) * f, w: 3 }); });
+      }],
+      comet: [2.6, function (k, t) {                       // dzirkstele apskrien rāmi
+        var s = k.a2 + io(t) * k.P, z = Math.min(1, Math.sin(Math.PI * t) * 2.4), sp = Math.sin(Math.PI * t), p; k.stari();
+        [[k.a, k.la], [k.b, k.lb]].forEach(function (x) { var m = Math.abs((s - x[0] - x[1] / 2) % k.P), o = Math.max(0, 1 - Math.min(m, k.P - m) / (x[1] * 1.1)) * z; if (o > 0) k.seg(x[0], x[1], { c: k.balts, o: (k.gaiss ? .3 : .8) * o, gl: 12 }); });
+        k.aste(s, k.P * (.06 + .2 * sp), 1, k.ka, 5, .95 * z); k.aste(s, k.P * .05, 1, k.balts, 3.4, (k.gaiss ? .5 : .95) * z);
+        p = k.pt(s); k.sprid(p.x, p.y, 26, .9 * z); el('circle', { cx: p.x, cy: p.y, r: 3.6, style: 'fill:' + k.balts, opacity: z }, k.g);
+      }],
+      spray: [1.9, function (k, t) {                       // stūri strauji nobremzē, ledus šķembas pa gaisu
+        var i, j; if (!k.sk) { k.sk = []; for (j = 0; j < 2; j++) for (i = 0; i < 40; i++) k.sk.push({ b: j, v: 70 + 210 * Math.random(), a: (8 + 58 * Math.random()) * Math.PI / 180, r: .9 + 2.5 * Math.random(), d: .1 * Math.random(), l: .45 + .4 * Math.random(), k: Math.random() }); }
+        var go = t < .16 ? out(t / .16) : (t < .42 ? 1 : 1 - io(ph(t, .42, .9))), D = 62 * go, hit = ph(t, .1, .9), a = k.pt(k.a - 62), c = k.pt(k.b - 62), kr = k.gaiss ? ['#38bdf8', '#7dd3fc'] : ['#ffffff', '#c9f3ff'];
+        [[k.a, k.la], [k.b, k.lb]].forEach(function (x) { k.aste(x[0] - D + x[1], 34 * (t < .2 ? go : 0), -1, k.ka, 3, .5); k.seg(x[0] - D, x[1], { gl: 10 * Math.max(0, 1 - Math.abs(t - .16) * 5) * Math.min(1, t * 20) }); });
+        if (hit > 0 && hit < 1) k.sk.forEach(function (p) {
+          var x = (hit - p.d) / p.l; if (x <= 0 || x >= 1) return;
+          var tm = x * .75, q = p.b ? c : a, vx = p.v * Math.cos(p.a), vy = p.v * Math.sin(p.a);
+          el('circle', { cx: p.b ? q.x + vx * tm : q.x - vx * tm, cy: p.b ? q.y - 3 - vy * tm + 150 * tm * tm : q.y + 3 + vy * tm * .75 + 60 * tm * tm, r: p.r * (1 - .5 * x),
+            fill: p.k < .55 ? kr[0] : (p.k < .8 ? kr[1] : k.ka), opacity: (1 - x) * .95 }, p.r > 1.9 ? k.g : k.b0);
+        });
+      }]
+    };
+    // Vārtu gaisma: 2,6 s sarkana bāka abos stūros un 5,2 s uzraksts, kas guva. k.mier – ierīcē izvēlēts "reduce motion": gaisma nepulsē un negriežas.
+    AN.lampa = [5.2, function (k, t) {
+      var x = Math.min(1, t * 2), env = Math.sin(Math.PI * Math.min(1, x * 1.02)), pu = k.mier ? .55 : .5 - .5 * Math.cos(6 * Math.PI * x), I = x > 0 && x < 1 ? Math.pow(Math.max(0, env), .6) * (.35 + .65 * pu) : 0;
+      var sk = Math.min(ph(x, 0, .07), 1 - ph(x, .93, 1)), W = k.w, H = k.h, z = k.gaiss ? .72 : 1, c = k.cp, u = t * 5.2;
+      if (sk < 1) k.stari({ o: 1 - sk });
+      if (I > 0) {
+        k.sark(W - 6, 6, 190, .75 * I * z, true); k.sark(6, H - 6, 190, .75 * I * z, true); k.sark(W - 4, 4, 58, .8 * I * z); k.sark(4, H - 4, 58, .8 * I * z);
+        if (!k.mier) { var a = (x * 3 % 1) * 1.9 - .34; k.baka(W - 4, 4, -1, a, .8 * Math.max(0, env) * z); k.baka(4, H - 4, 1, a, .8 * Math.max(0, env) * z); }
+      }
+      if (sk > 0) { for (var g = 0; g < 7; g++) k.stari({ c: '#ff2d3f', w: 5.5 + g * 2.4, o: .15 * Math.pow(.8, g) * (.35 + .65 * I) * sk, cap: 'round' }); k.stari({ c: '#ff2d3f', o: sk }); if (!k.gaiss) k.stari({ c: '#ffe3e5', w: 1.8, o: .9 * I }); }      // mirdzums – platākas līnijas, nevis drop-shadow (telefonam vieglāk)
+      if (c) { var n = ph(u, .1, .45), b = ph(u, 4.8, 5.2), at = n < 1 ? 1 + 2.7 * Math.pow(n - 1, 3) + 1.7 * Math.pow(n - 1, 2) : 1; c.style.opacity = Math.min(1, n * 1.6) * (1 - b); c.style.transform = k.mier ? 'none' : 'translateY(' + ((1 - n) * 9 - b * 6) + 'px) scale(' + (.75 + .25 * at) + ')'; }
+    }];
+    var iet = null, maiss = [], pedeja = '', pedK = null, darb = Date.now(), nak = Date.now() + 12000 + Math.random() * 13000;
+    function kadrs(k, nos, t) { k.tirs(); AN[nos][1](k, t); }
+    function beigt() { if (!iet) return; var k = iet; iet = null; if (k.raf) w.cancelAnimationFrame(k.raf); if (k.rz) k.rz(); k.card.classList.remove('ka-on'); k.host.remove(); }
+    function speleti(card, nos, tx) {
+      beigt(); var k = iet = new Kart(card), t0 = 0, T = AN[nos][0] * 1000; k.mier = mazak(); kadrs(k, nos, 0); card.classList.add('ka-on');
+      if (nos === 'lampa') {
+        if (tx) k.cips(tx);                                 // jaunais skaitlis uz brīdi sarkans (arī My team tablo)
+        var R = Array.prototype.slice.call(card.querySelectorAll('.fn-rz')).concat(card.matches('.fn-lsw-k') ? Array.prototype.slice.call(d.querySelectorAll('.fn-sb .fn-rz')) : []), beidz = function () { R.forEach(function (e) { e.classList.remove('uz'); }); };
+        R.forEach(function (e) { e.classList.add('uz'); }); var tm = w.setTimeout(beidz, 2600); k.rz = function () { w.clearTimeout(tm); beidz(); };
+      }
+      k.raf = w.requestAnimationFrame(function solis(ts) {
+        if (iet !== k) return; t0 = t0 || ts; var t = (ts - t0) / T;
+        try { if (t >= 1 || !card.isConnected || !k.host.isConnected) return beigt(); kadrs(k, nos, t); } catch (e) { return beigt(); }
+        k.raf = w.requestAnimationFrame(solis);
+      });
+    }
+    function nakama() {                                     // visas piecas sajauktā secībā, tad no jauna; nekad divas vienādas pēc kārtas
+      if (!maiss.length) { maiss = Object.keys(AN).filter(function (n) { return n !== 'lampa'; }).sort(function () { return Math.random() - .5; }); if (maiss[0] === pedeja) maiss.push(maiss.shift()); }
+      return (pedeja = maiss.shift());
+    }
+    function mazak() { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    function ieslegts() { try { return w.localStorage.getItem('nhl_sturi') !== '0'; } catch (e) { return true; } }
+    function brivs() {                                      // nav atvērts logs, izvēlne vai meklētājs un lapa neko nerēķina
+      return !d.querySelector('[role="dialog"], [data-testid="stPopoverBody"], .mekl-inl.atv, .st-key-topbar.izv-atv, [data-testid="stApp"][data-test-script-state="running"]');
+    }
+    function drikst() {
+      if (d.visibilityState !== 'visible' || iet || mazak() || !ieslegts()) return false;
+      var a = d.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+      return brivs();
+    }
+    function kartites() {                                   // pilnībā redzamās līgu kartītes
+      var g = d.querySelector('.st-key-topbar'), h = g ? Math.max(0, g.getBoundingClientRect().bottom) : 0;
+      return Array.prototype.filter.call(d.querySelectorAll('.fn-kk'), function (c) { var r = c.getBoundingClientRect(); return r.width > 120 && r.height > 30 && r.top >= h && r.bottom <= w.innerHeight && r.left >= -1 && r.right <= w.innerWidth + 1; });
+    }
+    // ---- (v1.1.165) spēļu laikā rezultāts pārlasās pats: serveris (lapas/fantasy/tiesraide.py) pasaka, pēc cik ms nospiest slēpto pogu fragmentā
+    function dzivs() {
+      var z = d.querySelectorAll('.fn-live'), tg = Date.now(), i, e, b;
+      for (i = 0; i < z.length; i++) { e = z[i]; b = e.getAttribute('data-id'); if (e.__id !== b) { e.__id = b; e.__due = tg + (+e.getAttribute('data-n') || 60000); } }
+      if (!z.length || d.visibilityState !== 'visible' || !brivs()) return;
+      for (i = 0; i < z.length; i++) {                      // pa vienam; ja atbildes nav – mēģina vēlreiz pēc 30 s
+        e = z[i]; if (tg < e.__due) continue; e.__due = tg + 30000;
+        b = e.closest('[class*="st-key-fn_live_"]'); b = b && b.querySelector('button'); if (b) { b.click(); return; }
+      }
+    }
+    // Vārtu gaisma: ja kopš reizes, kad šo kartīti pēdējoreiz redzēji, komanda ieguvusi vismaz vienas piespēles vērtību (data-sl) vai pārņēmusi kategoriju.
+    // Skatās uz pieaugumu, nevis laiku, tāpēc strādā gan ar pārlasīšanu reizi minūtē, gan biežāk, gan no rīta pēc nakts spēlēm. Mazāku pieaugumu (metiens +0.1) tikai iegaumē.
+    var redz = null;
+    function redzetie() { if (!redz) { try { redz = JSON.parse(w.localStorage.getItem('nhl_fan_rez') || '{}'); } catch (e) {} if (!redz || typeof redz !== 'object') redz = {}; } return redz; }
+    function iegaumet(lid, n) {
+      var R = redzetie(), L; R[lid] = n; L = Object.keys(R).sort(function (a, b) { return (R[b].t || 0) - (R[a].t || 0); }); L.slice(12).forEach(function (a) { delete R[a]; });
+      try { w.localStorage.setItem('nhl_fan_rez', JSON.stringify(R)); } catch (e) {}
+    }
+    function lasitKarti(c) {
+      var a = function (n) { return c.getAttribute('data-' + n); }, sp = {};
+      (a('sp') || '').split(';').forEach(function (x) { var y = x.split(':'); if (y.length === 3) sp[y[0]] = [y[1], +y[2]]; });
+      return { mp: a('mp'), pt: a('pt') === null ? null : +a('pt'), ku: a('ku'), sd: a('sd'), sp: sp, t: Date.now() };
+    }
+    function jaunums(v, n, sl) {                            // ["+2.3 Tkachuk", "+2.3"], ["Now leading G, PPP", "G, PPP"] vai "" (nav ko svinēt)
+      if (!v || v.mp !== n.mp || (v.pt === null) !== (n.pt === null)) return '';
+      if (n.pt === null) {
+        var vec = String(v.ku || '').split(','), j = String(n.ku || '').split(',').filter(function (x) { return x && vec.indexOf(x) < 0; });
+        if (!j.length) return ''; var t = j.slice(0, 3).join(', ') + (j.length > 3 ? ' +' + (j.length - 3) : ''); return ['Now leading ' + t, t];
+      }
+      var g = n.pt - v.pt, L = [];                          // kas guva – tikai tās pašas dienas ietvaros (deg arī tad, ja vārtsargs tajā brīdī punktus zaudējis)
+      if (v.sd === n.sd) for (var i in n.sp) { var p = n.sp[i][1] - (v.sp && v.sp[i] ? v.sp[i][1] : 0); if (p >= sl - .05) L.push([n.sp[i][0], p]); }
+      if (!L.length) { g = '+' + g.toFixed(1); return n.pt - v.pt >= sl - .05 ? [g, g] : ''; }
+      L.sort(function (a, b) { return b[1] - a[1]; }); g = '+' + L.reduce(function (a, x) { return a + x[1]; }, 0).toFixed(1);
+      return [g + ' ' + L.slice(0, 2).map(function (x) { return x[0]; }).join(', ') + (L.length > 2 ? ' +' + (L.length - 2) : ''), g];
+    }
+    function gaisma() {
+      if (d.visibilityState !== 'visible') return;
+      Array.prototype.some.call(d.querySelectorAll('.fn-kk[data-lv]'), function (c) {
+        var lid = c.getAttribute('data-lv'), zim = ['lv', 'mp', 'pt', 'ku', 'sd', 'sp'].map(function (n) { return c.getAttribute('data-' + n); }).join('|');
+        if (c.__zim === zim) return false;
+        var n = lasitKarti(c), tx = ieslegts() ? jaunums(redzetie()[lid], n, +c.getAttribute('data-sl') || 1) : '';
+        if (tx && (iet || !brivs() || kartites().indexOf(c) < 0)) return false;            // iedegsies, kad kartīte būs redzama un nekas nebūs atvērts
+        c.__zim = zim; iegaumet(lid, n); if (!tx) return false;
+        nak = Math.max(nak, Date.now() + 45000 + Math.random() * 65000); speleti(c, 'lampa', tx); return true;
+      });
+    }
+    function sirds() {
+      dzivs(); gaisma();
+      var tg = Date.now(); if (tg < nak || tg - darb < 10000 || !drikst()) return;
+      var L = kartites(); if (!L.length) { nak = tg + 5000; return; }
+      if (L.length > 1) L = L.filter(function (c) { return c !== pedK; });
+      pedK = L[Math.floor(Math.random() * L.length)]; nak = tg + 45000 + Math.random() * 65000; speleti(pedK, nakama());
+    }
+    var kust = function (e) { darb = Date.now(); if (e && e.type === 'visibilitychange') redz = null; }, EV = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'touchmove', 'keydown', 'scroll'];
+    EV.forEach(function (n) { d.addEventListener(n, kust, { capture: true, passive: true }); }); d.addEventListener('visibilitychange', kust);
+    var iv = w.setInterval(sirds, 1000);
+    w.__nhlSturi = { v: V, speleti: speleti, AN: AN, Kart: Kart, kadrs: kadrs, nakama: nakama, jaunums: jaunums, stav: function () { return { nak: nak - Date.now(), miers: Date.now() - darb, iet: !!iet, pedeja: pedeja }; },
+      beigt: function () { w.clearInterval(iv); EV.forEach(function (n) { d.removeEventListener(n, kust, { capture: true }); }); d.removeEventListener('visibilitychange', kust); beigt(); w.__nhlSturi = null; } };
+  }
+  try { var ss = d.createElement('script'); ss.textContent = '(' + sturi.toString() + ')(window, document)'; (d.head || d.body).appendChild(ss); ss.remove(); } catch (e) {}
+  if (!w.__nhlSturi) sturi(w, d);
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -890,9 +1121,12 @@ IZVELNES_SKRIPTS = """
     return true;
   }
   function gaidaBeigas(a) {               // (v1.1.93) "ielādējas" pulsēšana beidzas, kad atvērts dialogs (spēlētāja kartīte), saite pazudusi vai pēc 10 s
-    var t0 = Date.now(), nav0 = a.getAttribute('data-nav'), iv = w.setInterval(function () {
+    var t0 = Date.now(), nav0 = a.getAttribute('data-nav'), sakta = false, iv = w.setInterval(function () {
       // (v1.1.105) arī, ja React šo pašu elementu izmantoja citai saitei (TRY / DROP – nākamais spēlētājs sarakstā vairs nemirgo)
-      if (d.querySelector('[role="dialog"]') || !a.isConnected || a.getAttribute('data-nav') !== nav0 || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
+      // (v1.1.164) un kad izpilde ir beigusies – Fantasy card sarakstā uzspiestā rinda paliek tajā pašā vietā
+      var ap = d.querySelector('[data-testid="stApp"]'), st = ap ? ap.getAttribute('data-test-script-state') : '', beidza = sakta && st !== 'running';
+      if (st === 'running') sakta = true;
+      if (beidza || d.querySelector('[role="dialog"]') || !a.isConnected || a.getAttribute('data-nav') !== nav0 || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
     }, 200);
   }
   function navKlik(e) {
@@ -1051,6 +1285,10 @@ IZVELNES_SKRIPTS = """
     meklZimet();
   }
   function meklTaust(e) {
+    if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {          // (v1.1.164) "/" – uz Fantasy card meklētāju (ja neraksta citā laukā)
+      var fk = d.querySelector('.mekl-inl.fc-mk .mekl-in'), ak = d.activeElement;
+      if (fk && !(ak && (/^(INPUT|TEXTAREA|SELECT)$/.test(ak.tagName) || ak.isContentEditable)) && !d.querySelector('[role="dialog"]')) { e.preventDefault(); fk.focus(); return; }
+    }
     var t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('mekl-poga')) { e.preventDefault(); meklAtvert(); return; }
     if (e.key === '/' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) { e.preventDefault(); meklAtvert(); return; }
@@ -1154,7 +1392,7 @@ IZVELNES_SKRIPTS = """
     iframes(t); tabuBultas(t); tumsieLauki(t);
     if (d.getElementById('nhl-iest')) iestPanelis(); }
   // ---- iestatījumi (kopš v1.1.83): zobrata poga joslā (motīva pogas vietā) → panelis: motīvs, tabulu kustība, skats telefonā.
-  // localStorage: nhl_motivs (gaiss/tumss), nhl_tb_kust ('0' = izslēgta), nhl_skats (auto/tablet/desktop – tikai skārienekrāniem).
+  // localStorage: nhl_motivs (gaiss/tumss), nhl_tb_kust un nhl_sturi ('0' = izslēgta), nhl_skats (auto/tablet/desktop – tikai skārienekrāniem).
   function lsGet(k, n) { try { var v = w.localStorage.getItem(k); return v === null ? n : v; } catch (e) { return n; } }
   function lsSet(k, v) { try { w.localStorage.setItem(k, v); } catch (e) {} }
   function skar() { return w.matchMedia('(hover: none) and (pointer: coarse)').matches; }
@@ -1235,6 +1473,8 @@ IZVELNES_SKRIPTS = """
         + '<button type="button" data-v="gaiss">Light</button></div></div>'
         + '<div class="iest-r"><span>Table swipe hint<small>On phones a wide table slides once to show there are more columns</small></span>'
         + '<button type="button" class="iest-sl" role="switch" data-k="nhl_tb_kust" aria-label="Table swipe hint"></button></div>'
+        + '<div class="iest-r"><span>League card animation<small>In Fantasy the coloured corners move while the page is idle and flash red when your team scores</small></span>'
+        + '<button type="button" class="iest-sl" role="switch" data-k="nhl_sturi" aria-label="League card animation"></button></div>'
         + '<div class="iest-r iest-skats"><span>Layout<small>Tablet and Desktop show the wider page, zoomed out to fit your screen</small></span>'
         + '<div class="iest-seg" data-k="nhl_skats"><button type="button" data-v="auto">Phone</button><button type="button" data-v="tablet">Tablet</button>'
         + '<button type="button" data-v="desktop">Desktop</button></div></div>'
@@ -1251,7 +1491,7 @@ IZVELNES_SKRIPTS = """
       var k = g.getAttribute('data-k'), v = k === 'nhl_motivs' ? (tumss() ? 'tumss' : 'gaiss') : lsGet(k, 'auto');
       g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('akt', b.getAttribute('data-v') === v); });
     });
-    var sl = p.querySelector('.iest-sl'); if (sl) sl.setAttribute('aria-checked', tbKust() ? 'true' : 'false');
+    p.querySelectorAll('.iest-sl').forEach(function (sl) { sl.setAttribute('aria-checked', lsGet(sl.getAttribute('data-k'), '1') !== '0' ? 'true' : 'false'); });
     return p;
   }
   function iestAtv() { var p = d.getElementById('nhl-iest'); return !!(p && p.classList.contains('atv')); }
@@ -1287,7 +1527,8 @@ IZVELNES_SKRIPTS = """
       if (k === 'nhl_motivs') piemerot(); else if (k === 'nhl_skats') skatsPiem();
       iestPanelis(); return;
     }
-    if (t.closest('.iest-sl')) { lsSet('nhl_tb_kust', tbKust() ? '0' : '1'); iestPanelis(); }
+    var sz = t.closest('.iest-sl'), szk = sz && sz.getAttribute('data-k');
+    if (sz) { lsSet(szk, lsGet(szk, '1') !== '0' ? '0' : '1'); iestPanelis(); }
   }
   function iestTaust(e) {
     if (e.key === 'Escape' && iestAtv()) { iestAizvert(); return; }
