@@ -63,6 +63,9 @@ MEKL_SARAKSTI = {"fan_try_in": None, "fan_try_out": None, "fan_man_sar": "_fan_m
 
 def _mekl_iet(v):
     t_, _, k = v.partition(":")
+    if t_ == "h":                                             # (v1.1.164) Action feed: paslēpt uzdevumu ("+…"), atsaukt ("-…"), rādīt / aizvērt paslēptos ("*1" / "*0")
+        st.session_state["_fan_slept_req"] = k                # izpilda Fantasy lapa, kad iestatījumi ir nolasīti (fan_slept_izpildit)
+        return
     if t_ == "s":                                             # "s:<atslēga>:+<id>" / "s:<atslēga>:-<id>"
         atsl, _, r_ = k.partition(":")
         if atsl in MEKL_SARAKSTI and r_[:1] in "+-" and r_[1:].isdigit():
