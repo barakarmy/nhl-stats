@@ -92,7 +92,13 @@ def _mekl_iet(v):
         url, _, qs = k.partition("?")
         lp_ = lapa_pec_url(url)
         if lp_ is not None:
-            st.switch_page(lp_, query_params=dict(parse_qsl(qs)))
+            q_ = dict(parse_qsl(qs))
+            # (v1.1.161) vienreizējie parametri (TRY, līga) – bez adreses: katra adreses maiņa pārlūka vēsturē bija savs ieraksts, un
+            # "Atpakaļ" vajadzēja spiest 3–4 reizes
+            st.session_state["_nav_mirkla"] = {a: q_.pop(a) for a in NAV_MIRKLA if a in q_}
+            if not q_ and not len(st.query_params) and getattr(globals().get("lapas"), "url_path", None) == lp_.url_path:
+                return                                        # tā pati lapa (TRY no Best moves) – parametrus apstrādā tā pati izpilde
+            st.switch_page(lp_, query_params=q_)
     elif t_ == "c" and k.count("-") == 1:
         st.session_state.pop("sl_qp_apstradats", None)
         lp_ = _lapa_pec_nosaukuma("Salīdzināt komandas")
