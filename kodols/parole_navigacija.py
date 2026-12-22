@@ -335,7 +335,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.161"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.162"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -373,6 +373,22 @@ NAV = [
 IELADES_HTML = ('<style>.nhl-ld{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;pointer-events:none;display:flex;flex-direction:column;align-items:center;opacity:0;animation:nhlLdIn .25s ease-out .45s forwards;padding:18px 30px 16px;border-radius:22px;background:rgba(6,10,61,.55);border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 50px rgba(0,0,20,.45);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}html.gaiss .nhl-ld{background:rgba(255,255,255,.62);border-color:rgba(11,31,74,.12);box-shadow:0 18px 44px rgba(11,31,74,.18)}@keyframes nhlLdIn{to{opacity:1}}.nhl-ld .st{width:90px;height:90px;perspective:420px;display:grid;place-items:center}.nhl-ld .coin{position:relative;width:62px;height:62px;transform-style:preserve-3d}.nhl-ld .coin i{position:absolute;inset:0;border-radius:50%;background:#0891b2}.nhl-ld .coin i.f{background:radial-gradient(circle at 45% 38%,#a5f3fc,#22d3ee 55%,#0891b2);display:grid;place-items:center;font:900 22px Inter,sans-serif;color:#0b1f4a;font-style:normal}.nhl-ld .t{font:600 12.5px Inter,sans-serif;color:var(--d-d,#8a94b0);margin-top:14px}.nhl-ld .cB{animation:nhlCB 3s infinite;transform-style:preserve-3d}@keyframes nhlCB{0%{transform:rotateX(0) rotateY(0);animation-timing-function:cubic-bezier(.2,.5,.5,1)}55%{transform:rotateX(14deg) rotateY(1260deg);animation-timing-function:ease-in}74%{transform:rotateX(76deg) rotateY(1440deg);animation-timing-function:ease-out}80%{transform:rotateX(70deg) rotateY(1450deg);animation-timing-function:ease-in-out}86%{transform:rotateX(76deg) rotateY(1440deg);animation-timing-function:cubic-bezier(.5,0,.8,.5)}100%{transform:rotateX(0) rotateY(1800deg)}}@media (prefers-reduced-motion:reduce){.nhl-ld .cB{animation-duration:9s}}</style><div class="nhl-ld" role="status" aria-label="Loading"><div class="st"><div class="cB"><div class="coin"><i class="f" style="transform:translateZ(-10px) rotateY(180deg)">Σ</i><i style="transform:translateZ(-9.5px)"></i><i style="transform:translateZ(-9px)"></i><i style="transform:translateZ(-8.5px)"></i><i style="transform:translateZ(-8px)"></i><i style="transform:translateZ(-7.5px)"></i><i style="transform:translateZ(-7px)"></i><i style="transform:translateZ(-6.5px)"></i><i style="transform:translateZ(-6px)"></i><i style="transform:translateZ(-5.5px)"></i><i style="transform:translateZ(-5px)"></i><i style="transform:translateZ(-4.5px)"></i><i style="transform:translateZ(-4px)"></i><i style="transform:translateZ(-3.5px)"></i><i style="transform:translateZ(-3px)"></i><i style="transform:translateZ(-2.5px)"></i><i style="transform:translateZ(-2px)"></i><i style="transform:translateZ(-1.5px)"></i><i style="transform:translateZ(-1px)"></i><i style="transform:translateZ(-0.5px)"></i><i style="transform:translateZ(0px)"></i><i style="transform:translateZ(0.5px)"></i><i style="transform:translateZ(1px)"></i><i style="transform:translateZ(1.5px)"></i><i style="transform:translateZ(2px)"></i><i style="transform:translateZ(2.5px)"></i><i style="transform:translateZ(3px)"></i><i style="transform:translateZ(3.5px)"></i><i style="transform:translateZ(4px)"></i><i style="transform:translateZ(4.5px)"></i><i style="transform:translateZ(5px)"></i><i style="transform:translateZ(5.5px)"></i><i style="transform:translateZ(6px)"></i><i style="transform:translateZ(6.5px)"></i><i style="transform:translateZ(7px)"></i><i style="transform:translateZ(7.5px)"></i><i style="transform:translateZ(8px)"></i><i style="transform:translateZ(8.5px)"></i><i style="transform:translateZ(9px)"></i><i style="transform:translateZ(9.5px)"></i><i class="f" style="transform:translateZ(10px)">Σ</i></div></div></div><div class="t">Loading…</div></div>')
 
 
+def lapas_kluda(ex, url):
+    """(v1.1.162) Lapa nokrita: lietotājam – saprotama ziņa un poga (nevis koda fragments), admin – arī kļūdas teksts; pilns izsekojums – žurnālā."""
+    import sys
+    import traceback
+    tb = "".join(traceback.format_exception(type(ex), ex, ex.__traceback__))
+    print(f"LAPAS KĻŪDA /{url or ''}: {tb}", file=sys.stderr, flush=True)
+    st.markdown('<div class="lapas-kl" role="alert" style="max-width:640px;margin:18px 0 10px;padding:18px 20px;border-radius:16px;border:1px solid var(--d-b);'
+                'background:var(--d-kart);color:var(--d-t)"><b style="font-size:17px">This page hit a problem</b>'
+                '<div style="margin-top:6px;font-size:14px;line-height:1.5;color:var(--d-m)">Try again in a moment – the data may be updating right now. '
+                'The other pages still work.</div></div>', unsafe_allow_html=True)
+    st.button("Try again", key="lapas_kl_velreiz", type="primary")
+    if ir_funkcija("tirgus"):                                   # admin
+        with st.expander(f"Error details (admin) · {type(ex).__name__}"):
+            st.code(tb[-4000:], language=None)
+
+
 def _lazy(funkcijas_nosaukums, sadala=None, url=None):
     """Lapas funkcija tiek atrasta pēc nosaukuma izpildes brīdī (funkcijas ir definētas citos failos; izpildās tikai pēc pieteikšanās).
     Kopš v1.1.75 pirms lapas – piekļuves pārbaude (kodols/sadalas.py: ir_piekluve); ja plāns sadaļu neiekļauj – abonementa_lapa()."""
@@ -389,6 +405,8 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
         vieta.markdown(IELADES_HTML, unsafe_allow_html=True)
         try:
             globals()[funkcijas_nosaukums]()
+        except Exception as ex:                                # (v1.1.162) st.stop() / st.rerun() nav Exception – tie iet cauri kā līdz šim
+            lapas_kluda(ex, url)
         finally:
             vieta.empty()
             st.session_state["_lapa_iepr"] = url                    # (v1.1.102) iepriekšējā lapa (Fantasy card atiestatās, ienākot no citas)
