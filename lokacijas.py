@@ -40,9 +40,9 @@ LOKACIJAS = {
     "NYI": {"pilseta": "Elmont (Ņujorka)", "arena": "UBS Arena", "lat": 40.7114, "lon": -73.7257, "tz": "America/New_York", "valsts": "ASV"},
     "NYR": {"pilseta": "Ņujorka", "arena": "Madison Square Garden", "lat": 40.7505, "lon": -73.9934, "tz": "America/New_York", "valsts": "ASV"},
     "OTT": {"pilseta": "Ottawa", "arena": "Canadian Tire Centre", "lat": 45.2969, "lon": -75.9272, "tz": "America/Toronto", "valsts": "Kanāda"},
-    "PHI": {"pilseta": "Filadelfija", "arena": "Wells Fargo Center", "lat": 39.9012, "lon": -75.1720, "tz": "America/New_York", "valsts": "ASV"},
+    "PHI": {"pilseta": "Filadelfija", "arena": "Xfinity Mobile Arena", "lat": 39.9012, "lon": -75.1720, "tz": "America/New_York", "valsts": "ASV"},
     "PIT": {"pilseta": "Pitsburga", "arena": "PPG Paints Arena", "lat": 40.4395, "lon": -79.9892, "tz": "America/New_York", "valsts": "ASV"},
-    "TBL": {"pilseta": "Tampa", "arena": "Amalie Arena", "lat": 27.9428, "lon": -82.4519, "tz": "America/New_York", "valsts": "ASV"},
+    "TBL": {"pilseta": "Tampa", "arena": "Benchmark International Arena", "lat": 27.9428, "lon": -82.4519, "tz": "America/New_York", "valsts": "ASV"},
     "TOR": {"pilseta": "Toronto", "arena": "Scotiabank Arena", "lat": 43.6435, "lon": -79.3791, "tz": "America/Toronto", "valsts": "Kanāda"},
     "WSH": {"pilseta": "Vašingtona", "arena": "Capital One Arena", "lat": 38.8981, "lon": -77.0209, "tz": "America/New_York", "valsts": "ASV"},
     # --- Rietumu konference ---
