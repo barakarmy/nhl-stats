@@ -108,7 +108,7 @@ html:not(.gaiss) .pb2.k1 b { color: #fcd34d; } html:not(.gaiss) .pb2.k0 b { colo
 .tb .spw:hover .bubble, .tb .tbh:hover .bubble { display: block; }
 .tb .bt { display: block; font-weight: 700; margin-bottom: .2rem; }
 .tb .bl { display: block; white-space: nowrap; }
-.tb .bubble a { color: #2563eb; text-decoration: underline; font-weight: 600; }
+.tb .bubble a { color: #2563eb; font-weight: 600; }
 .tb .bubble .bpiez { opacity: .75; }
 /* Karstākie spēlētāji (kopš 09.11.2026): statuss zem vārda, forma (stabiņi + zīmīte), divrindu šūnas */
 .fb.kv { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; }
@@ -311,8 +311,7 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
 @media (max-width: 640px) { .cf-c { padding: 4px 6px; } .cf-c img { width: 2.1rem !important; height: 2.1rem !important; } .cf-c i { width: 1.8rem; } }
 /* (GP. N) atsevišķā rindā zem nosaukuma; logo ir saite uz komandas lapu */
 .cmp-gp { font-size: .82rem; font-weight: 700; line-height: 1.2; margin-top: -.25rem; }
-.cmp-logo-a { display: block; line-height: 0; border-radius: 50%; transition: transform .15s ease; }
-.cmp-logo-a:hover { transform: scale(1.05); }
+.cmp-logo-a { display: block; line-height: 0; }
 /* taimeris kopš iepriekšējās spēles (back-to-back): lēni un minimāli pulsē */
 .cel-taim { margin-top: .45rem; font-size: .78rem; font-weight: 600; color: #b91c1c; }          /* tāda pati krāsa kā "Kritiski" */
 .cel-pared { margin-top: .45rem; font-size: .78rem; font-weight: 700; color: #b91c1c; }
@@ -344,7 +343,7 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
 .ks-o { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ks-o img { width: 1.6rem; height: 1.6rem; object-fit: contain; flex: none; }
 .ks-v { display: inline-block; width: 1.5rem; text-align: center; flex: none; opacity: .8; }
-.ks-s { font-weight: 800; color: inherit !important; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; min-width: 4.4rem; text-align: right; }
+.ks-s { font-weight: 800; color: inherit !important; white-space: nowrap; min-width: 4.4rem; }
 .ks-m { font-size: .78rem; opacity: .6; white-space: nowrap; min-width: 5.6rem; text-align: right; }
 .ks-c { font-size: .78rem; opacity: .6; margin: .5rem 0 .2rem; }
 @media (max-width: 640px) {
@@ -370,11 +369,8 @@ html:not(.gaiss) .kss .kik.m { color: #60a5fa; } html:not(.gaiss) .kss .kik.v { 
   border-radius: .45rem; background: #262730; color: #fff; font-size: .72rem; font-weight: 600; white-space: nowrap; z-index: 30; }
 .kn-a { color: inherit !important; text-decoration: none; }
 .kn-r a.kn-a { position: relative; line-height: 0; }
-.kn-r b a.kn-a { text-decoration: underline; text-underline-offset: 3px; line-height: inherit; }
-.ks-o.kn-a { text-decoration: none; }
-.ks-o.kn-a:hover { text-decoration: underline; }
-.tb a.tb-logo-a { display: inline-block; line-height: 0; border-radius: 50%; transition: transform .15s ease; }
-.tb a.tb-logo-a:hover { transform: scale(1.12); }
+.kn-r b a.kn-a { line-height: inherit; }
+.tb a.tb-logo-a { display: inline-block; line-height: 0; }
 /* komandas līderi: spēlētāja foto kartītes augšējā labajā stūrī (datorā lielāks) */
 .kpi.ld-k { position: relative; }
 .ld-top { position: relative; min-height: 5.9rem; padding-right: 6.2rem; }           /* vieta foto: nākamās rindas sākas zem tā */
@@ -620,7 +616,7 @@ html.gaiss .psl-t td, html.gaiss .psl-t th, html.gaiss .lg-t td, html.gaiss .lg-
 .lg-t a.lg-sc { display: inline-flex; align-items: baseline; line-height: 1.2; margin: 0 .45rem; padding: .08rem .45rem; border-radius: 6px; background: var(--d-flise); border: 1px solid var(--d-b2);
   font-weight: 800; font-variant-numeric: tabular-nums; text-decoration: none; color: var(--d-t); }
 .lg-t a.lg-sc small { margin-left: .25rem; font-size: .62rem; font-weight: 700; color: var(--d-d); }
-.lg-t a.lg-sc:hover { border-color: var(--d-d); }
+.lg-t a.lg-sc:hover { background: rgba(148,163,184,.3); }
 @media (max-width: 640px) {
   .psl-s { grid-template-columns: 3rem minmax(0, 1fr) 1rem; padding: .65rem .75rem; }
   .psl-st { grid-column: 1 / -1; }
@@ -689,7 +685,7 @@ html:not(.gaiss) .kf-b.aug, html:not(.gaiss) .pk-pl { color: #4ade80; } html:not
 .l5v { font-weight: 600; opacity: .75; }
 .l5d { opacity: .65; font-size: .8rem; white-space: nowrap; }
 .l5lg { width: 1.7rem !important; height: 1.7rem !important; max-width: none !important; object-fit: contain; }
-.l5s { font-weight: 800; color: inherit !important; text-decoration: underline; text-underline-offset: 3px; }
+.l5s { font-weight: 800; color: inherit !important; }
 .l5u { font-size: .68rem; font-weight: 800; padding: .08rem .38rem; border-radius: .3rem; }
 @media (max-width: 640px) {
   .st-key-cmp_head { gap: .3rem !important; }
@@ -879,7 +875,7 @@ html:not(.gaiss) [data-testid="stDateInputHeaderPickerPopover"] [role="option"][
 html:not(.gaiss) [data-testid="stTooltipContent"] { background-color: #05093a !important; color: var(--t-teksts) !important; border: 1px solid rgba(255,255,255,.14); }
 /* (v1.1.161) dialogi (arī Streamlit "Page not found", ja adrese nepareiza) tumšajā motīvā bija balti ar gandrīz baltu virsrakstu */
 html:not(.gaiss) [data-testid="stDialog"] > div { background-color: #0b1150; color: var(--t-teksts); border: 1px solid rgba(255,255,255,.10); }
-html:not(.gaiss) [data-testid="stDialog"]:not(:has(.fn-kh, .fn-dz)) > div * { color: var(--t-teksts) !important; }
+html:not(.gaiss) [data-testid="stDialog"]:not(:has(.fc-h, .fn-dz)) > div * { color: var(--t-teksts) !important; }
 /* izlecošie logi, dialogi un paskaidrojumi ir ārpus .stApp – tas pats burtveidols kā lapā */
 :is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"], [data-testid="stDateInputHeaderPickerPopover"]),
 :is([data-testid="stPopoverBody"], [data-testid="stDialog"], [data-testid="stTooltipContent"]) :is(p, li, label, input, textarea, button, h1, h2, h3, h4, small, [data-testid="stMarkdownContainer"]) {
