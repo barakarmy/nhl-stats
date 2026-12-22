@@ -4,7 +4,20 @@
 # ============================================================================
 # LAPA: PROGNOZES
 # ============================================================================
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=1)
+def _metieni_db_dalas(versija):
+    """(v1.1.162) Iepriekšējo sezonu metieni, apkopoti pa spēlēm (xG): mainās tikai, kad arhivē sezonu, tāpēc pēc katras spēļu dienas modelis
+    pārlasa tikai šīs sezonas metienus."""
+    import xg as xgm
+    mod, out = xgm.ielasit_modeli(), []
+    for sez in da.vestures_sezonas() if mod else []:
+        t = da.ielasit_tabulu("metieni", da.VESTURES_MAPE / sez, xgm.MODELA_KOL)
+        if t is not None and not t.empty:
+            out.append(xgm.xg_dalas(t, mod))
+    return out
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
 def modela_dati(versija):
     """Modeļa spēļu tabula (DB + šī sezona), parametri un reitingi uz šodienu (kešots pēc datu versijas)."""
     raw_db, df_db = ielasit_db_visu(versija)
@@ -14,19 +27,20 @@ def modela_dati(versija):
         return None, None, None, None, None, None
     vg_d = [x for x in (da.ielasit_db_tabulu("vartsargi"), da.ielasit_tabulu("vartsargi")) if x is not None and not x.empty]
     p, meta = modelis.ielasit_parametrus()
-    metieni, xmod = None, None
+    metieni, xmod, m_db = None, None, []
     if modelis.vajag_metienus(p):                          # metienus (xG) ielādē tikai, ja kalibrētais modelis tos izmanto
         import xg as xgm
-        m_d = [x for x in (da.ielasit_db_tabulu("metieni"), da.ielasit_tabulu("metieni")) if x is not None and not x.empty]
-        metieni = pd.concat(m_d, ignore_index=True) if m_d else None
         xmod = xgm.ielasit_modeli()
+        m_db = _metieni_db_dalas((da.vestures_versija("metieni"), da._mt(da.VESTURES_MAPE / "xg_modelis.json")))
+        metieni = da.ielasit_tabulu("metieni", kolonnas=xgm.MODELA_KOL)
     raw_all = pd.concat(dalas, ignore_index=True)
     sez = max(int(raw_all["sezona"].max()), da.gaidama_sezona(kal_))     # (v1.1.161) pirms jaunās sezonas 1. spēles pagājusī jau ir "iepriekšējā"
-    sp_d = [x for x in (da.ielasit_db_tabulu("speletaji"), da.ielasit_tabulu("speletaji")) if x is not None and not x.empty]
+    sp_d = [x for x in (da.ielasit_db_tabulu("speletaji", modelis.SPELETAJU_KOL), da.ielasit_tabulu("speletaji", kolonnas=modelis.SPELETAJU_KOL))
+            if x is not None and not x.empty]
     g, mod, vr, vu, p = modelis.sagatavot(raw_all, pd.concat(vg_d, ignore_index=True) if vg_d else None, metieni, p,
                                           pd.Timestamp.now(tz=da.LV_TZ).tz_localize(None).normalize(), sez, xmod,
                                           speletaji=pd.concat(sp_d, ignore_index=True) if sp_d else None,   # sastāvs (kopš 10.12.2026)
-                                          traumas=da.ielasit_tabulu("fantasy_espn"))
+                                          traumas=da.ielasit_tabulu("fantasy_espn"), metienu_dalas=m_db)
     rindas = pd.concat([x for x in (df_db, df_t) if x is not None and not x.empty], ignore_index=True).sort_values(["datums", "game_id"])
     return g, mod, (p, meta), rindas, vr, vu
 
@@ -218,7 +232,7 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
     return f'<div class="gk">{galva}{kom}{josla}{tm}{flizes}{c}{sikak}</div>'
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=2)
 def _mpt_dati(versija):
     """Modelis pret tirgu uz aizvadītām spēlēm (prognozes_arhivs.csv): (arhīvs, vērtējums) vai (None, None)."""
     prog = da.ielasit_prognozu_arhivu()
@@ -481,7 +495,7 @@ def aktualie_kandidati(md, cfg):
     return visi, meta, k["game_id"].nunique()
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def picks_vesture_dati(versija):
     arh = picks.ielasit_arhivu(str(da.DATU_MAPE / "picks_arhivs.csv"))
     raw_ = globals().get("RAW_VISS")
@@ -883,8 +897,15 @@ def lapa_picks(md):
 
 
 def speles_prognoze(home, away, sak, po, md):
-    """Modeļa prognoze vienai nākamajai spēlei (ar atpūtu, ceļu un ticamajiem / paziņotajiem vārtsargiem): (pr, vs_h, st_h, vs_a, st_a)."""
-    g, mod, (p, _), _, vr, vu = md
+    """Modeļa prognoze vienai nākamajai spēlei (ar atpūtu, ceļu un ticamajiem / paziņotajiem vārtsargiem): (pr, vs_h, st_h, vs_a, st_a).
+    (v1.1.162) Kešota: dienas vai skata maiņa Predictions lapā jau aprēķinātās spēles vairs nerēķina no jauna."""
+    return _speles_prognoze_kess((da.modela_versija(), VERSIJA), home, away, pd.Timestamp(sak).isoformat(), po, md)
+
+
+@st.cache_data(show_spinner=False, max_entries=200)
+def _speles_prognoze_kess(versija, home, away, sak, po, _md):
+    g, mod, (p, _), _, vr, vu = _md
+    sak = pd.Timestamp(sak)
     fk = _speles_faktori(home, away, sak)
     sts = modelis.vartsargu_statusi(da.ielasit_tabulu("fantasy_espn"))             # (v1.1.161) traumētos vārtsargus vairs neparedz
 
@@ -962,13 +983,16 @@ def lapa_prognozes():
 
     # ---- prognozes izvēlētajai dienai (vajag jau KPI kartītēm) ----
     kartites, brid_kom, vg_apst, vg_kopa, starpibas, favoriti = [], 0, 0, 0, [], []
+    nor_b = {}                                           # (v1.1.162) noraidījumu kopīgā daļa – vienreiz visām dienas spēlēm
     for _, r in speles.iterrows():
         home, away, sak = r["majas_komanda"], r["viesu_komanda"], r["sakums_lv"]
         po = int(str(r.get("speles_tips", "RS")) == "PO")
         pr, vs_h, st_h, vs_a, st_a = speles_prognoze(home, away, sak, po, md)
         vardi, ref_pr, liga_kopa = speles_tiesnesi(r["game_id"])
         tk = (ref_pr["kopa"] / liga_kopa) if (vardi and ref_pr is not None and liga_kopa and pd.notna(ref_pr["kopa"])) else 1.0
-        nor = modelis.noraidijumi(rindas, home, away, p=p, tiesnesu_koef=tk, tips="PO" if po else "RS")
+        if po not in nor_b:
+            nor_b[po] = modelis.noraidijumu_baze(rindas, tips="PO" if po else "RS")
+        nor = modelis.noraidijumi(rindas, home, away, p=p, tiesnesu_koef=tk, tips="PO" if po else "RS", baze=nor_b[po])
         tiesn_txt = ("Referees: " + ", ".join(vardi)) if vardi else "Referees: TBD"
         tirg = _tirgus_dati(home, away, pr) if adm else None
         o1_, o2_ = pr["ar_ot"]["1"], pr["ar_ot"]["2"]
@@ -1005,7 +1029,7 @@ def lapa_prognozes():
     elif starpibas:
         d, kom_, pret, pm_, pt_ = max(starpibas, key=lambda z: abs(z[0]))
         kk.append(kpi_kartite(T("Biggest gap vs market"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
-                              T("incl. OT: model {}% · market {}% · {} pp", f"{pm_ * 100:.0f}", f"{pt_ * 100:.0f}", f"{d:+.0f}")))
+                              f"model {pm_ * 100:.0f}% · market {pt_ * 100:.0f}% · {d:+.0f} pp"))      # (v1.1.162) īsāk – 1300 px ekrānā beigas nogriezās
     else:
         kk.append(kpi_kartite(T("Biggest gap vs market"), '<span class="s">–</span>', T("no odds for these games yet")))
     kk.append(kpi_kartite(T("Lineup alerts"), f'<span class="s">{brid_kom}</span>',
