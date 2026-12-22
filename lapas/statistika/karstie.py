@@ -110,7 +110,8 @@ def lapa_karstie():
             st.markdown(f'<div class="kg-v">{e(T("Karstākie spēlētāji"))}</div><div class="kg-a">'
                         + e(T("Pēdējās {} spēles · kārtots pēc kopējā karstuma", logs) if not norma else
                             T("Pēdējās {} spēles · kārtots pēc tā, cik spēlētājs pārspēj savu normu", logs)) + "</div>", unsafe_allow_html=True)
-            with st.container(key="kfiltri_ks"):
+            kf = st.container(key="kfiltri_ks")
+            with kf:
                 izvele("", MET, key="ks_m")
                 izvele("", POZ, key="ks_poz2")
                 with st.container(key="kmin_ks"):
@@ -120,12 +121,12 @@ def lapa_karstie():
             st.info("Nav spēlētāju, kas atbilst nosacījumiem (nepietiek spēļu vai rādītājs bijis tikai vienā spēlē). "
                     "Pamēģini samazināt minimālo spēļu skaitu vai izvēlēties garāku logu.")
         else:
-            _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs)
+            _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs, kf)
     with st.expander("How do we decide that a player is hot?"):
         _karsto_skaidrojums()
 
 
-def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
+def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs, kart_vieta=None):      # (v1.1.161) poga "Sort" – filtru rindā, kā Standings
     e = _html.escape
     speles_df = da.speletaju_speles(sk[sk["playerId"].isin(res.index)], RAW, logs)
 
@@ -237,7 +238,7 @@ def _karsto_tabula(res, sk, mkods, nos, kol_m, norma, logs):
     df_html(vis, config={"_kar": None, "_ser": None},
             formati={"Sezonā": "{:.2f}", "Nāk. sp.": "{:.2f}", "Pret normu": "{:+.1f}σ", "Karstums kopā": "{:.0f}"}, paskaidr=pask,
             kart_papildus={"_kar": "Above norm (z)" if norma else "Karstums", "_ser": "Sērija"},
-            kart_bez=("#",), pielip_kol=2,
+            kart_bez=("#",), pielip_kol=2, kart_vieta=kart_vieta,
             rindu_detalas=[_detalas(r, r_, pid) for r, (pid, r_) in zip(res.itertuples(), res.iterrows())])
     st.caption(("Kārtots pēc kopējā karstuma (forma, sērija, virs savas normas, metieni). " if not norma else
                 "Kārtots pēc tā, cik spēlētājs pārspēj savu līdzšinējo līmeni. ")
