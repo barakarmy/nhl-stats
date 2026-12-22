@@ -693,7 +693,7 @@ IZVELNES_SKRIPTS = """
     var der_ok = w.matchMedia('(hover: hover) and (min-width: 901px)').matches;
     d.querySelectorAll('.tb-wrap').forEach(function (wr) {
       var t = wr.querySelector('table'); if (!t) return;
-      var der = der_ok && t.scrollWidth <= wr.clientWidth + 2;
+      var der = (der_ok || wr.classList.contains('fn-kal')) && t.scrollWidth <= wr.clientWidth + 2;      // (v1.1.166) Schedule kalendārs ietilpst arī telefonā
       if (wr.classList.contains('der') !== der) wr.classList.toggle('der', der);
       tbVel(wr);
     });
@@ -883,11 +883,12 @@ IZVELNES_SKRIPTS = """
   // ---- (v1.1.164) līgas rāmja stūri (Fantasy): kad lapa stāv atvērta un neviens neko nedara, krāsainie stūri retumis īsi "atdzīvojas" ----
   // Piecas animācijas (slidojums, piespēle, rāmis aizveras, komēta, ledus šķembas; katra 1,7–2,6 s) sajauktā secībā. Miers: pirmā – ne agrāk kā pēc 12–25 s,
   // tālāk pēc 45–110 s un tikai tad, ja vismaz 10 s nav kustināta pele, ritināts vai rakstīts; ne ar atvērtu logu vai izvēlni, ne citā pārlūka cilnē, ne ar
-  // "reduce motion"; izslēdzams iestatījumos (zobrats). Zīmē ēnu kokā (shadow DOM) – lapas novērotāji (tabulas, motīvs) tā izmaiņas neredz.
+  // "reduce motion". Zīmē ēnu kokā (shadow DOM) – lapas novērotāji (tabulas, motīvs) tā izmaiņas neredz.
   // (v1.1.165) Sestā – vārtu gaisma – nav nejauša: tā iedegas, kad komanda guvusi punktus (gaisma), un te pat ir taimeris, kas spēļu laikā pārlasa rezultātu (dzivs).
+  // (v1.1.166) Miera animācija – tikai izvēlētās līgas kartītei (data-akt), vārtu gaisma – visām; katrai savs slēdzis iestatījumos (nhl_sturi, nhl_gaisma).
   // Kadrs t = 0 un t = 1 ir tieši parastie stūri (CSS .fn-kk::before / ::after), tāpēc sākums un beigas nav pamanāmas.
   function sturi(w, d) {
-    var V = '165', NS = 'http://www.w3.org/2000/svg', nr = 0;
+    var V = '166', NS = 'http://www.w3.org/2000/svg', nr = 0;
     if (w.__nhlSturi && w.__nhlSturi.v === V) return;
     if (w.__nhlSturi && w.__nhlSturi.beigt) w.__nhlSturi.beigt();
     function el(n, a, p) { var e = d.createElementNS(NS, n), k; for (k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
@@ -1015,7 +1016,7 @@ IZVELNES_SKRIPTS = """
       if (sk > 0) { for (var g = 0; g < 7; g++) k.stari({ c: '#ff2d3f', w: 5.5 + g * 2.4, o: .15 * Math.pow(.8, g) * (.35 + .65 * I) * sk, cap: 'round' }); k.stari({ c: '#ff2d3f', o: sk }); if (!k.gaiss) k.stari({ c: '#ffe3e5', w: 1.8, o: .9 * I }); }      // mirdzums – platākas līnijas, nevis drop-shadow (telefonam vieglāk)
       if (c) { var n = ph(u, .1, .45), b = ph(u, 4.8, 5.2), at = n < 1 ? 1 + 2.7 * Math.pow(n - 1, 3) + 1.7 * Math.pow(n - 1, 2) : 1; c.style.opacity = Math.min(1, n * 1.6) * (1 - b); c.style.transform = k.mier ? 'none' : 'translateY(' + ((1 - n) * 9 - b * 6) + 'px) scale(' + (.75 + .25 * at) + ')'; }
     }];
-    var iet = null, maiss = [], pedeja = '', pedK = null, darb = Date.now(), nak = Date.now() + 12000 + Math.random() * 13000;
+    var iet = null, maiss = [], pedeja = '', darb = Date.now(), nak = Date.now() + 12000 + Math.random() * 13000;
     function kadrs(k, nos, t) { k.tirs(); AN[nos][1](k, t); }
     function beigt() { if (!iet) return; var k = iet; iet = null; if (k.raf) w.cancelAnimationFrame(k.raf); if (k.rz) k.rz(); k.card.classList.remove('ka-on'); k.host.remove(); }
     function speleti(card, nos, tx) {
@@ -1036,13 +1037,17 @@ IZVELNES_SKRIPTS = """
       return (pedeja = maiss.shift());
     }
     function mazak() { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; }
-    function ieslegts() { try { return w.localStorage.getItem('nhl_sturi') !== '0'; } catch (e) { return true; } }
+    function ieslegts(k) {                                  // slēdži iestatījumos (tas pats: iestIesl); "reduce motion" miera animāciju izslēdz, ja lietotājs nav izvēlējies pats
+      var v = null; try { v = w.localStorage.getItem(k); } catch (e) {} return v === null ? !(k === 'nhl_sturi' && mazak()) : v !== '0';
+    }
     function brivs() {                                      // nav atvērts logs, izvēlne vai meklētājs un lapa neko nerēķina
-      return !d.querySelector('[role="dialog"], [data-testid="stPopoverBody"], .mekl-inl.atv, .st-key-topbar.izv-atv, [data-testid="stApp"][data-test-script-state="running"]');
+      if (d.querySelector('[data-testid="stApp"][data-test-script-state="running"]')) return false;
+      // (v1.1.166) skaita tikai redzamos: aizvērtais iestatījumu panelis paliek lapā un līdz pārlādei apturēja gan animācijas, gan rezultāta atjaunošanu
+      return !Array.prototype.some.call(d.querySelectorAll('[role="dialog"], [data-testid="stPopoverBody"], .mekl-inl.atv, .st-key-topbar.izv-atv'), function (x) { return x.getClientRects().length > 0; });
     }
     function drikst() {
-      if (d.visibilityState !== 'visible' || iet || mazak() || !ieslegts()) return false;
-      var a = d.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;
+      if (d.visibilityState !== 'visible' || iet || !ieslegts('nhl_sturi')) return false;
+      var a = d.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && Date.now() - darb < 30000) return false;      // raksta vai tikko izvēlējās sarakstā
       return brivs();
     }
     function kartites() {                                   // pilnībā redzamās līgu kartītes
@@ -1089,23 +1094,31 @@ IZVELNES_SKRIPTS = """
       Array.prototype.some.call(d.querySelectorAll('.fn-kk[data-lv]'), function (c) {
         var lid = c.getAttribute('data-lv'), zim = ['lv', 'mp', 'pt', 'ku', 'sd', 'sp'].map(function (n) { return c.getAttribute('data-' + n); }).join('|');
         if (c.__zim === zim) return false;
-        var n = lasitKarti(c), tx = ieslegts() ? jaunums(redzetie()[lid], n, +c.getAttribute('data-sl') || 1) : '';
+        var n = lasitKarti(c), tx = ieslegts('nhl_gaisma') ? jaunums(redzetie()[lid], n, +c.getAttribute('data-sl') || 1) : '';
         if (tx && (iet || !brivs() || kartites().indexOf(c) < 0)) return false;            // iedegsies, kad kartīte būs redzama un nekas nebūs atvērts
         c.__zim = zim; iegaumet(lid, n); if (!tx) return false;
         nak = Math.max(nak, Date.now() + 45000 + Math.random() * 65000); speleti(c, 'lampa', tx); return true;
       });
     }
+    function izveleta() { return kartites().filter(function (c) { return c.hasAttribute('data-akt'); })[0]; }      // Overview – izvēlētās līgas kartīte, citur – pārslēga kartīte
+    var par = null;
+    function paraugs(k) { if (ieslegts(k)) par = { k: k, t: Date.now() }; else if (par && par.k === k) par = null; }                                      // slēdzis tikko ieslēgts: vienreiz parāda, kad iestatījumi aizvērti
     function sirds() {
       dzivs(); gaisma();
-      var tg = Date.now(); if (tg < nak || tg - darb < 10000 || !drikst()) return;
-      var L = kartites(); if (!L.length) { nak = tg + 5000; return; }
-      if (L.length > 1) L = L.filter(function (c) { return c !== pedK; });
-      pedK = L[Math.floor(Math.random() * L.length)]; nak = tg + 45000 + Math.random() * 65000; speleti(pedK, nakama());
+      var tg = Date.now(), c;
+      if (par && tg - par.t > 60000) par = null;
+      if (par && !iet && d.visibilityState === 'visible' && brivs() && (c = izveleta())) { speleti(c, par.k === 'nhl_gaisma' ? 'lampa' : nakama()); par = null; nak = Math.max(nak, tg + 45000); return; }
+      if (tg < nak || tg - darb < 10000 || !drikst()) return;
+      c = izveleta(); if (!c) { nak = tg + 5000; return; }
+      nak = tg + 45000 + Math.random() * 65000; speleti(c, nakama());
     }
-    var kust = function (e) { darb = Date.now(); if (e && e.type === 'visibilitychange') redz = null; }, EV = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'touchmove', 'keydown', 'scroll'];
+    var pX = -99, pY = -99, kust = function (e) {
+      if (e && e.type === 'pointermove') { if (Math.abs(e.screenX - pX) + Math.abs(e.screenY - pY) < 5) return; pX = e.screenX; pY = e.screenY; }      // peles trīce vai lapas pārzīmēšana zem peles nav kustība
+      darb = Date.now(); if (e && e.type === 'visibilitychange') redz = null;
+    }, EV = ['pointermove', 'pointerdown', 'wheel', 'touchstart', 'touchmove', 'keydown', 'scroll'];
     EV.forEach(function (n) { d.addEventListener(n, kust, { capture: true, passive: true }); }); d.addEventListener('visibilitychange', kust);
     var iv = w.setInterval(sirds, 1000);
-    w.__nhlSturi = { v: V, speleti: speleti, AN: AN, Kart: Kart, kadrs: kadrs, nakama: nakama, jaunums: jaunums, stav: function () { return { nak: nak - Date.now(), miers: Date.now() - darb, iet: !!iet, pedeja: pedeja }; },
+    w.__nhlSturi = { v: V, speleti: speleti, AN: AN, Kart: Kart, kadrs: kadrs, nakama: nakama, jaunums: jaunums, paraugs: paraugs, stav: function () { return { nak: nak - Date.now(), miers: Date.now() - darb, iet: !!iet, pedeja: pedeja }; },
       beigt: function () { w.clearInterval(iv); EV.forEach(function (n) { d.removeEventListener(n, kust, { capture: true }); }); d.removeEventListener('visibilitychange', kust); beigt(); w.__nhlSturi = null; } };
   }
   try { var ss = d.createElement('script'); ss.textContent = '(' + sturi.toString() + ')(window, document)'; (d.head || d.body).appendChild(ss); ss.remove(); } catch (e) {}
@@ -1120,13 +1133,14 @@ IZVELNES_SKRIPTS = """
     inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true }));
     return true;
   }
+  function logsAtv() { return Array.prototype.some.call(d.querySelectorAll('[role="dialog"]'), function (x) { return x.getClientRects().length > 0; }); }      // (v1.1.166) aizvērtais iestatījumu panelis neskaitās
   function gaidaBeigas(a) {               // (v1.1.93) "ielādējas" pulsēšana beidzas, kad atvērts dialogs (spēlētāja kartīte), saite pazudusi vai pēc 10 s
     var t0 = Date.now(), nav0 = a.getAttribute('data-nav'), sakta = false, iv = w.setInterval(function () {
       // (v1.1.105) arī, ja React šo pašu elementu izmantoja citai saitei (TRY / DROP – nākamais spēlētājs sarakstā vairs nemirgo)
       // (v1.1.164) un kad izpilde ir beigusies – Fantasy card sarakstā uzspiestā rinda paliek tajā pašā vietā
       var ap = d.querySelector('[data-testid="stApp"]'), st = ap ? ap.getAttribute('data-test-script-state') : '', beidza = sakta && st !== 'running';
       if (st === 'running') sakta = true;
-      if (beidza || d.querySelector('[role="dialog"]') || !a.isConnected || a.getAttribute('data-nav') !== nav0 || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
+      if (beidza || logsAtv() || !a.isConnected || a.getAttribute('data-nav') !== nav0 || Date.now() - t0 > 10000) { a.classList.remove('kal-gaida'); w.clearInterval(iv); }
     }, 200);
   }
   function navKlik(e) {
@@ -1143,6 +1157,18 @@ IZVELNES_SKRIPTS = """
       e.preventDefault(); e.stopPropagation();
       if (!a.matches('.fn-try, .fn-try-z, .fn-drop')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) TRY/DROP nepulsē (React to pašu elementu atdod nākamajam spēlētājam)
     }
+  }
+  // ---- (v1.1.166) Schedule: dienas galva ir poga – tabulā paliek komandas, kas spēlē visās izvēlētajās dienās (rindu klases d0…d6), dienas kolonna izcelta ----
+  function grKlik(e) {
+    var t = e.target; if (!t || !t.closest || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
+    var p = t.closest('.kd-i[data-gd], .kd-x'), tb = p && p.closest('table'); if (!tb) return;
+    e.preventDefault(); var L = Array.prototype.slice.call(tb.querySelectorAll('.kd-i[data-gd]')), izv = [], n = 0;
+    if (p.matches('.kd-x')) L.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    else p.setAttribute('aria-pressed', p.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+    L.forEach(function (x) { var i = x.getAttribute('data-gd'), a = x.getAttribute('aria-pressed') === 'true'; if (a) izv.push('d' + i); tb.classList.toggle('g' + i, a); });
+    tb.classList.toggle('atl', izv.length > 0);
+    tb.querySelectorAll('tbody tr').forEach(function (r) { var ok = izv.every(function (k) { return r.classList.contains(k); }); r.hidden = !ok; if (ok) n++; });
+    var sk = tb.querySelector('.kd-n'); if (sk) sk.setAttribute('data-n', n);
   }
   var MEKL_VEIDI = { p: 'Player', g: 'Goalie', r: 'Referee', t: 'Team' };
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -1287,7 +1313,7 @@ IZVELNES_SKRIPTS = """
   function meklTaust(e) {
     if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {          // (v1.1.164) "/" – uz Fantasy card meklētāju (ja neraksta citā laukā)
       var fk = d.querySelector('.mekl-inl.fc-mk .mekl-in'), ak = d.activeElement;
-      if (fk && !(ak && (/^(INPUT|TEXTAREA|SELECT)$/.test(ak.tagName) || ak.isContentEditable)) && !d.querySelector('[role="dialog"]')) { e.preventDefault(); fk.focus(); return; }
+      if (fk && !(ak && (/^(INPUT|TEXTAREA|SELECT)$/.test(ak.tagName) || ak.isContentEditable)) && !logsAtv()) { e.preventDefault(); fk.focus(); return; }
     }
     var t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('mekl-poga')) { e.preventDefault(); meklAtvert(); return; }
@@ -1309,7 +1335,7 @@ IZVELNES_SKRIPTS = """
       if (mi) inlIet(mi, k_); else meklIet(k_);
     }
   }
-  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['input', meklIevade], ['keydown', meklTaust],
+  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['click', grKlik], ['keydown', grKlik], ['input', meklIevade], ['keydown', meklTaust],
              ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
@@ -1392,7 +1418,7 @@ IZVELNES_SKRIPTS = """
     iframes(t); tabuBultas(t); tumsieLauki(t);
     if (d.getElementById('nhl-iest')) iestPanelis(); }
   // ---- iestatījumi (kopš v1.1.83): zobrata poga joslā (motīva pogas vietā) → panelis: motīvs, tabulu kustība, skats telefonā.
-  // localStorage: nhl_motivs (gaiss/tumss), nhl_tb_kust un nhl_sturi ('0' = izslēgta), nhl_skats (auto/tablet/desktop – tikai skārienekrāniem).
+  // localStorage: nhl_motivs (gaiss/tumss), nhl_tb_kust, nhl_sturi un nhl_gaisma ('0' = izslēgta), nhl_skats (auto/tablet/desktop – tikai skārienekrāniem).
   function lsGet(k, n) { try { var v = w.localStorage.getItem(k); return v === null ? n : v; } catch (e) { return n; } }
   function lsSet(k, v) { try { w.localStorage.setItem(k, v); } catch (e) {} }
   function skar() { return w.matchMedia('(hover: none) and (pointer: coarse)').matches; }
@@ -1432,7 +1458,7 @@ IZVELNES_SKRIPTS = """
       }
       if (el.textContent !== t) el.textContent = t;
       if (el.classList.contains('driz') !== (s < 1800)) el.classList.toggle('driz', s < 1800);
-      if (s < -8 && w.__nhlCdPed !== cd && d.visibilityState === 'visible' && !d.querySelector('[role="dialog"]') && !/^(INPUT|TEXTAREA)$/.test((d.activeElement || {}).tagName || '')) {
+      if (s < -8 && w.__nhlCdPed !== cd && d.visibilityState === 'visible' && !logsAtv() && !/^(INPUT|TEXTAREA)$/.test((d.activeElement || {}).tagName || '')) {
         w.__nhlCdPed = cd; navIet('x:0');
       }
     });
@@ -1473,8 +1499,10 @@ IZVELNES_SKRIPTS = """
         + '<button type="button" data-v="gaiss">Light</button></div></div>'
         + '<div class="iest-r"><span>Table swipe hint<small>On phones a wide table slides once to show there are more columns</small></span>'
         + '<button type="button" class="iest-sl" role="switch" data-k="nhl_tb_kust" aria-label="Table swipe hint"></button></div>'
-        + '<div class="iest-r"><span>League card animation<small>In Fantasy the coloured corners move while the page is idle and flash red when your team scores</small></span>'
+        + '<div class="iest-r"><span>League card animation<small>In Fantasy the coloured corners of your selected league move now and then while the page is idle</small></span>'
         + '<button type="button" class="iest-sl" role="switch" data-k="nhl_sturi" aria-label="League card animation"></button></div>'
+        + '<div class="iest-r"><span>Goal light<small>The card of any of your leagues flashes red when your team scores there</small></span>'
+        + '<button type="button" class="iest-sl" role="switch" data-k="nhl_gaisma" aria-label="Goal light"></button></div>'
         + '<div class="iest-r iest-skats"><span>Layout<small>Tablet and Desktop show the wider page, zoomed out to fit your screen</small></span>'
         + '<div class="iest-seg" data-k="nhl_skats"><button type="button" data-v="auto">Phone</button><button type="button" data-v="tablet">Tablet</button>'
         + '<button type="button" data-v="desktop">Desktop</button></div></div>'
@@ -1491,8 +1519,11 @@ IZVELNES_SKRIPTS = """
       var k = g.getAttribute('data-k'), v = k === 'nhl_motivs' ? (tumss() ? 'tumss' : 'gaiss') : lsGet(k, 'auto');
       g.querySelectorAll('button').forEach(function (b) { b.classList.toggle('akt', b.getAttribute('data-v') === v); });
     });
-    p.querySelectorAll('.iest-sl').forEach(function (sl) { sl.setAttribute('aria-checked', lsGet(sl.getAttribute('data-k'), '1') !== '0' ? 'true' : 'false'); });
+    p.querySelectorAll('.iest-sl').forEach(function (sl) { sl.setAttribute('aria-checked', iestIesl(sl.getAttribute('data-k')) ? 'true' : 'false'); });
     return p;
+  }
+  function iestIesl(k) {                    // (v1.1.166) slēdzis: nav izvēlēts → ieslēgts; miera animācija ar ierīces "reduce motion" → izslēgta
+    var v = lsGet(k, null); return v === null ? !(k === 'nhl_sturi' && w.matchMedia('(prefers-reduced-motion: reduce)').matches) : v !== '0';
   }
   function iestAtv() { var p = d.getElementById('nhl-iest'); return !!(p && p.classList.contains('atv')); }
   function iestAizvert() { var p = d.getElementById('nhl-iest'); if (p) p.classList.remove('atv');
@@ -1528,7 +1559,7 @@ IZVELNES_SKRIPTS = """
       iestPanelis(); return;
     }
     var sz = t.closest('.iest-sl'), szk = sz && sz.getAttribute('data-k');
-    if (sz) { lsSet(szk, lsGet(szk, '1') !== '0' ? '0' : '1'); iestPanelis(); }
+    if (sz) { lsSet(szk, iestIesl(szk) ? '0' : '1'); iestPanelis(); if (/^nhl_(sturi|gaisma)$/.test(szk) && w.__nhlSturi && w.__nhlSturi.paraugs) w.__nhlSturi.paraugs(szk); }
   }
   function iestTaust(e) {
     if (e.key === 'Escape' && iestAtv()) { iestAizvert(); return; }
