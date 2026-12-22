@@ -173,7 +173,7 @@ def lapa_powerplay():
         return
     pari, _ = _apakskopa_pari(scope, n_)
     tp = spelētaju_situacijas_topi("pp", pari)
-    kartes = [spel_kartes(tp, "P", "Power-play points", lambda r: f" · {int(r.G)} v. + {int(r.A)} p."),
+    kartes = [spel_kartes(tp, "P", "Power-play points", lambda r: f" · {int(r.G)} G + {int(r.A)} A"),
               spel_kartes(tp, "G", "Power-play goals"), spel_kartes(tp, "A", "Power-play assists"),
               kom_kartes(res, "PP_pct", "PP % (teams)", lambda v: f"{v:.1f}%", lambda k: f" · {int(res.loc[k, 'PPG'])}/{int(res.loc[k, 'PP_opp'])}",
                          filtrs=lambda x: x["PP_opp"] > 0, seciba=[("PPG", True)],
