@@ -6,14 +6,18 @@
 #   platforma  – "espn" | "fantrax" | "yahoo"
 #   nos        – līgas nosaukums
 #   komandas   – [{"id", "nos", "abbr", "sastavs": [{"ext_id" (platformas spēlētāja id), "vards", "slots" (C/LW/RW/F/D/G/UTIL/BE/IR),
-#                 "elig" (derīgās vietas), "poz", "inj"}]}]
+#                 "elig" (derīgās vietas), "poz", "inj", "drop_ok", "no_rit" (pievienots – spēlē no rītdienas), "aiziet" (izmests – skaitās tikai
+#                 līdz šodienas beigām)}]}]
 #   vietas     – {"C": 2, "LW": 2, …} vietu skaits sastāvā
 #   pts, gpts  – punkti par statistiku (laukuma spēlētāji / vārtsargi); kategoriju līgā – tukši
 #   tips       – platformas punktu veids (piem. "H2H_POINTS"; bez "POINT" = kategoriju līga), kat – kategorijas (FAN_KAT atslēgas)
 #   nezin, nezin_k – punktu noteikumi / kategorijas, ko lietotne neskaita
 #   maci       – {mača periods: {komandas id: {"pret", "pts", "pret_pts", "kat", "pret_kat", "gs", "jel", "dzivs"}}}, macu_per – pašreizējais periods
 #                pts / kat – līdz šim mačā; dzivs = True, ja tajos ir arī šovakar notiekošās spēles; jel – izejas skaitļi GAA, SV% un ATOI precīzai
-#                saskaitīšanai: {"gs", "ga", "sa", "min", "toi", "gp"} (minūtes) vai {}
+#                saskaitīšanai: {"gs", "ga", "sa", "min", "toi", "gp"} (minūtes) vai {}; wlt – platformas paša (uzvaras, zaudējumi, neizšķirti) vai None
+#   pievieno_no – diena (ISO), no kuras šobrīd pievienots spēlētājs spēlētu, ja šodiena platformā jau slēgta; citādi None
+#   poz_lim    – {"G": 4} – cik šīs pozīcijas spēlētāju drīkst būt komandā
+#   adds       – {"mac": limits mačā | -1, "pa_dienam": limits × spēļu dienas, "sez": limits sezonā | -1}
 #   periodi    – {mača periods: ("2026-12-21", "2026-12-27")} pirmā un pēdējā diena (mačs var būt arī 2 nedēļas); nav zināms → tukšs
 #   vecs       – True, ja platforma tikko neatbildēja un rādīta pēdējā izdevusies kopija ("ielade" – kad tā nolasīta)
 # Spēlētāja id → NHL id: fan_uz_nhl(platforma) (ESPN – fantasy_espn.csv).
@@ -30,11 +34,9 @@ FAN_ESPN_POZ = {1: "C", 2: "LW", 3: "RW", 4: "D", 5: "G"}
 
 # ---------------------------------------------------------------- ESPN līga
 def fan_espn_sezona():
-    try:
-        return int(str(SEZONA)[4:8])                          # 20262027 → 2027 (ESPN sezonu sauc pēc beigu gada)
-    except Exception:
-        d = datetime.date.today()
-        return d.year + (1 if d.month >= 8 else 0)
+    """ESPN sezonu sauc pēc beigu gada: 20262027 → 2027. (v1.1.161) Pēc kalendāra, nevis pēc pēdējās spēles – jaunās sezonas līgai jāstrādā
+    jau pēc drafta, pirms pirmās spēles."""
+    return da.gaidama_sezona(KAL) % 10000
 
 
 FAN_ESPN_TTL = 120          # (v1.1.142) sekundes: ESPN sastāvs kešatmiņā max 2 min (agrāk 10 min); poga "Refresh" – uzreiz
@@ -98,18 +100,17 @@ def fan_espn_liga(liga_id, sezona):
             (pts if m[0] == "pts" else gpts)[m[1]] = float(it.get("points") or 0)
         elif float(it.get("points") or 0):
             nezin += 1                                        # (v1.1.116) līgas punktu noteikums, ko lietotne neskaita (piem. iemetieni)
+    sta = d.get("status") or {}
+    sp_, tsp = _fan_skaitlis(d.get("scoringPeriodId") or sta.get("latestScoringPeriod")), _fan_skaitlis(sta.get("transactionScoringPeriod"))
+    nak, jau_sodien = {}, False
+    if sp_ and tsp and tsp > sp_:                             # (v1.1.161) diena ESPN jau slēgta – maiņas stājas spēkā dienā tsp
+        nak, jau_sodien = _fan_espn_nak_sastavi(liga_id, sezona, tsp), _fan_espn_ir_sodien(sp_, tsp)
     kom = []
     for t in d.get("teams") or []:
         nos = (t.get("name") or f'{t.get("location", "")} {t.get("nickname", "")}'.strip() or t.get("abbrev") or f'Team {t.get("id")}')
-        sast = []
-        for en in ((t.get("roster") or {}).get("entries") or []):
-            pl = ((en.get("playerPoolEntry") or {}).get("player") or {})
-            elig = {FAN_SLOTI[s] for s in (pl.get("eligibleSlots") or []) if s in FAN_SLOTI and FAN_SLOTI[s] not in ("BE", "IR")}
-            eid = int(en.get("playerId") or pl.get("id") or 0)
-            sast.append({"ext_id": eid, "espn_id": eid, "vards": pl.get("fullName", ""),
-                         "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
-                         "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or "",
-                         "drop_ok": pl.get("droppable", True) is not False})          # (v1.1.150) ESPN "Can't drop"
+        sast = _fan_espn_sastavs(t)
+        if int(t.get("id") or 0) in nak:                                    # (v1.1.161) pēc pirmās spēles veiktās maiņas
+            sast = _fan_espn_apvienot(sast, nak[int(t["id"])], jau_sodien)
         ov = ((t.get("record") or {}).get("overall") or {})                  # (v1.1.142) bilance un vieta līgā
         rek = (int(ov.get("wins") or 0), int(ov.get("losses") or 0), int(ov.get("ties") or 0)) if ov else None
         vt = t.get("playoffSeed") or t.get("rankCalculatedFinal") or t.get("currentProjectedRank")
@@ -134,16 +135,19 @@ def fan_espn_liga(liga_id, sezona):
         dz = hp["dzivs"] and ap["dzivs"]                      # abām pusēm ir arī šovakara rezultāti; citādi abām – bez tiem
         for x_, xp, y_, yp in ((h_, hp, a_, ap), (a_, ap, h_, hp)):
             x1, y1 = (xp["tagad"], yp["tagad"]) if dz else (xp["bez"], yp["bez"])
-            maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": x1["pts"], "pret_pts": y1["pts"], "kat": x1["kat"],
-                                                           "pret_kat": y1["kat"], "gs": x1["gs"], "jel": x1["jel"], "pret_jel": y1["jel"], "dzivs": dz}
-    macu_per = int((d.get("status") or {}).get("currentMatchupPeriod") or 0)
-    return {"platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
+            tikai = lambda v: {k: a for k, a in v.items() if k in kat} if kat else v       # noqa: E731 – (v1.1.161) ESPN dod arī izejas skaitļus (SV, GA …)
+            maci.setdefault(per, {})[int(x_["teamId"])] = {"pret": int(y_["teamId"]), "pts": x1["pts"], "pret_pts": y1["pts"], "kat": tikai(x1["kat"]),
+                                                           "pret_kat": tikai(y1["kat"]), "gs": x1["gs"], "jel": x1["jel"], "pret_jel": y1["jel"], "dzivs": dz,
+                                                           "wlt": x1["wlt"]}
+    macu_per = int(sta.get("currentMatchupPeriod") or 0)
+    return {"pievieno_no": (fan_sodien() + datetime.timedelta(days=1)).isoformat() if tsp and sp_ and tsp > sp_ and not jau_sodien else None,
+            "poz_lim": _fan_espn_poz_lim(sett.get("rosterSettings")), "platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
             "maci": maci, "macu_per": macu_per, "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
             "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
 
 
 def _fan_espn_rez(c, pts):
-    """Viena mača puse no ESPN cumulativeScore / cumulativeScoreLive: {"pts", "kat", "gs", "jel"}."""
+    """Viena mača puse no ESPN cumulativeScore / cumulativeScoreLive: {"pts", "kat", "gs", "jel", "wlt"}."""
     st_ = {}
     for sid, v_ in (((c or {}).get("scoreByStat")) or {}).items():
         try:
@@ -164,7 +168,10 @@ def _fan_espn_rez(c, pts):
         jel.update({"gs": gs, "ga": st_[4], "sa": st_.get(3, st_[4] + st_.get(6, 0)), "min": st_[8] / 60})
     if st_.get(26) and st_.get(27):
         jel.update({"toi": st_[26] / 60, "gp": st_[26] / st_[27]})
-    return {"pts": float(pts or 0), "kat": kat, "gs": gs, "jel": jel}
+    wlt = None                                                 # (v1.1.161) ESPN paša skaitītās uzvaras–zaudējumi–neizšķirti (ievēro vārtsargu startu minimumu)
+    if st_ and all(isinstance((c or {}).get(k_), (int, float)) for k_ in ("wins", "losses", "ties")):
+        wlt = (int(c["wins"]), int(c["losses"]), int(c["ties"]))
+    return {"pts": float(pts or 0), "kat": kat, "gs": gs, "jel": jel, "wlt": wlt}
 
 
 def _fan_espn_puse(x):
@@ -177,13 +184,19 @@ def _fan_espn_puse(x):
 
 
 def _fan_sezonas_pirmdiena():
-    """(v1.1.160) Sezonas pirmās spēles nedēļas pirmdiena – ESPN 1. nedēļas sākums."""
+    """(v1.1.160) Sezonas pirmās spēles nedēļas pirmdiena – ESPN 1. nedēļas sākums. (v1.1.161) Pirms 1. spēles – no kalendāra."""
     raw = RAW_VISS if "RAW_VISS" in globals() else RAW
-    try:
-        d0 = pd.to_datetime(raw["datums"], errors="coerce").min().date()
-        return d0 - datetime.timedelta(days=d0.weekday())
-    except Exception:
+    sez, d = da.gaidama_sezona(KAL), []
+    for t in (raw, KAL):
+        try:
+            d.append(pd.to_datetime(t.loc[pd.to_numeric(t["sezona"], errors="coerce") == sez, "datums"], errors="coerce").min())
+        except Exception:
+            continue
+    d = [x for x in d if pd.notna(x)]
+    if not d:
         return None
+    d0 = min(d).date()
+    return d0 - datetime.timedelta(days=d0.weekday())
 
 
 FAN_MACS_MAX_NED = 4        # garāks "mačs" nav mačs, bet visa sezona (roto, sezonas punkti)
@@ -202,13 +215,15 @@ def _fan_espn_periodi(s, macu_per):
     if macu_per not in ned or len(ned[macu_per]) > FAN_MACS_MAX_NED:      # roto / sezonas punktu līgā "periods" ir visa sezona → plāno pa nedēļām
         return {}
     sod = fan_sodien()
-    pirmd = sod - datetime.timedelta(days=sod.weekday())
+    pirmd = fan_pirmdiena()
     p0 = _fan_sezonas_pirmdiena()
     c = (pirmd - p0).days // 7 + 1 if p0 else ned[macu_per][0]
     # pirmdienas naktī (ET) ESPN vēl dažas stundas rāda iepriekšējo periodu, lai gan jaunā nedēļa jau sākusies
     vel_vecais = sod == pirmd and datetime.datetime.now(FAN_ET).hour < 6 and c not in ned[macu_per] and c in ned.get(macu_per + 1, [])
     v = ned[macu_per]
     enk, enk_ned = pirmd, c if (c in v or vel_vecais) else (v[-1] if c > v[-1] else v[0])      # šī pirmdiena = nedēļa enk_ned
+    if p0 and c < 1:                                                     # (v1.1.161) sezona vēl nav sākusies – 1. nedēļa sākas p0, nevis šodien
+        enk, enk_ned = p0, 1
     out = {}
     for k, v in ned.items():
         a_ = enk + datetime.timedelta(weeks=v[0] - enk_ned)
@@ -233,14 +248,85 @@ def _fan_espn_gs_min(s):
 
 
 def _fan_espn_adds(a):
-    """(v1.1.156) Papildinājumu limiti no ESPN acquisitionSettings: {"mac": n | -1, "dien": n, "sez": n | -1} vai None, ja ESPN tos nedod.
-    -1 – bez limita. matchupLimitPerScoringPeriod = true → matchupAcquisitionLimit ir limits dienā."""
+    """(v1.1.156) Papildinājumu limiti no ESPN acquisitionSettings: {"mac": n | -1, "pa_dienam": bool, "sez": n | -1} vai None, ja ESPN tos nedod.
+    -1 – bez limita. (v1.1.161) matchupLimitPerScoringPeriod = true → limits visam mačam ir n × spēļu dienas mačā (ESPN rāda "Used/Max: 4 / 4"), nevis n dienā."""
     if not isinstance(a, dict) or (a.get("matchupAcquisitionLimit") is None and a.get("acquisitionLimit") is None):
         return None
     m, s = _fan_skaitlis(a.get("matchupAcquisitionLimit")), _fan_skaitlis(a.get("acquisitionLimit"))
-    dien = bool(a.get("matchupLimitPerScoringPeriod"))
     lab = lambda x: x if x is not None and x > 0 else -1               # noqa: E731
-    return {"mac": -1 if dien else lab(m), "dien": lab(m) if dien else -1, "sez": lab(s)}
+    return {"mac": lab(m), "pa_dienam": bool(a.get("matchupLimitPerScoringPeriod")), "sez": lab(s)}
+
+
+def _fan_espn_poz_lim(r):
+    """(v1.1.161) Cik vienas pozīcijas spēlētāju drīkst būt komandā (rosterSettings.positionLimits, piem. {"5": 4} – ne vairāk kā 4 vārtsargi)."""
+    out = {}
+    for k, n in ((r or {}).get("positionLimits") or {}).items():
+        poz, n_ = FAN_ESPN_POZ.get(_fan_skaitlis(k)), _fan_skaitlis(n)
+        if poz and n_ is not None and n_ > 0:
+            out[poz] = n_
+    return out
+
+
+def _fan_espn_sastavs(t):
+    """Komandas sastāvs no ESPN mRoster ierakstiem."""
+    sast = []
+    for en in ((t.get("roster") or {}).get("entries") or []):
+        pl = ((en.get("playerPoolEntry") or {}).get("player") or {})
+        elig = {FAN_SLOTI[s] for s in (pl.get("eligibleSlots") or []) if s in FAN_SLOTI and FAN_SLOTI[s] not in ("BE", "IR")}
+        eid = int(en.get("playerId") or pl.get("id") or 0)
+        sast.append({"ext_id": eid, "espn_id": eid, "vards": pl.get("fullName", ""),
+                     "slots": FAN_SLOTI.get(en.get("lineupSlotId"), "BE"), "elig": sorted(elig),
+                     "poz": FAN_ESPN_POZ.get(pl.get("defaultPositionId"), ""), "inj": pl.get("injuryStatus") or "",
+                     "drop_ok": pl.get("droppable", True) is not False})          # (v1.1.150) ESPN "Can't drop"
+    return sast
+
+
+def _fan_espn_nak_sastavi(liga_id, sezona, tsp):
+    """(v1.1.161) Sastāvi, kas stājas spēkā ESPN dienā tsp: {komandas id: sastāvs}. Kad dienas pirmā spēle sākusies, ESPN sastāvu slēdz – pievienotie
+    un izmestie parādās tikai šeit (parastajā atbildē – līdz ESPN dienas maiņai ap 3–4 no rīta ET vēl vecais sastāvs). Kļūda → {} (paliek vecais)."""
+    import requests
+    try:
+        parauga = os.environ.get("NHL_ESPN_PARAUGS")
+        if parauga:
+            f_ = os.path.join(parauga, f"{int(liga_id)}_sp{int(tsp)}.json")
+            if not os.path.isdir(parauga) or not os.path.exists(f_):
+                return {}
+            with open(f_, encoding="utf-8") as f:
+                d = json.load(f)
+        else:
+            url = f"https://lm-api-reads.fantasy.espn.com/apis/v3/games/fhl/seasons/{int(sezona)}/segments/0/leagues/{int(liga_id)}"
+            r = requests.get(url, params=[("view", "mRoster"), ("scoringPeriodId", int(tsp))], timeout=12,
+                             headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json", "Cache-Control": "no-cache"})
+            r.raise_for_status()
+            d = r.json()
+        if isinstance(d, list):
+            d = d[0] if d else {}
+        out = {int(t.get("id") or 0): _fan_espn_sastavs(t) for t in d.get("teams") or []}
+        return {k: v for k, v in out.items() if v}
+    except Exception:
+        return {}
+
+
+def _fan_espn_ir_sodien(sp, tsp):
+    """(v1.1.161) Vai ESPN diena tsp ir šodiena (ET)? Pēc pusnakts ET ESPN vēl dažas stundas rāda vakardienu (sp), un spēkā jau ir šodienas sastāvs.
+    ESPN dienas numurs = dienas kopš sezonas pirmās spēles + 1 (2026. g. 29. sept. = 1, 21. dec. = 84)."""
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    try:
+        n = (fan_sodien() - pd.to_datetime(raw["datums"], errors="coerce").min().date()).days + 1
+        if n in (sp, sp + 1):
+            return n >= tsp
+    except Exception:
+        pass
+    return datetime.datetime.now(FAN_ET).hour < 6
+
+
+def _fan_espn_apvienot(sast, nak, jau_sodien):
+    """(v1.1.161) Šovakara sastāvs + maiņas, kas stājas spēkā nākamajā ESPN dienā. Pievienotajam – "no_rit" (spēlē no rītdienas), izmestajam –
+    "aiziet" (šovakar vēl skaitās). Ja nākamā ESPN diena ir jau šodiena – spēkā ir tikai jaunais sastāvs."""
+    if jau_sodien:
+        return nak
+    jauni, veci = {p["ext_id"] for p in nak}, {p["ext_id"] for p in sast}
+    return [p if p["ext_id"] in jauni else {**p, "aiziet": True} for p in sast] + [{**p, "no_rit": True, "slots": "BE"} for p in nak if p["ext_id"] not in veci]
 
 
 def _fan_laiks_utc(x):
@@ -294,9 +380,19 @@ def fan_espn_uz_nhl():
 
 
 
+def fan_espn_ielasit(lid):
+    """(v1.1.161) Līga šīs sezonas ESPN datos; starp sezonām, kamēr līga jaunajai sezonai vēl nav atjaunota ESPN ("renew"), – pagājušās sezonas līga."""
+    sez = fan_espn_sezona()
+    d = fan_espn_liga(str(lid), sez)
+    if d.get("kluda") in ("notfound", "empty") and fan_starpsezona():
+        v = fan_espn_liga(str(lid), sez - 1)
+        return d if v.get("kluda") else v
+    return d
+
+
 # ---------------------------------------------------------------- pieslēdzēju reģistrs
 FAN_PIESLEGEJI = {
-    "espn": {"nos": "ESPN", "ielasit": lambda lid: fan_espn_liga(str(lid), fan_espn_sezona()), "uz_nhl": fan_espn_uz_nhl,
+    "espn": {"nos": "ESPN", "ielasit": fan_espn_ielasit, "uz_nhl": fan_espn_uz_nhl,
              "waivers": lambda lid: fan_espn_waivers(str(lid), fan_espn_sezona()),
              "notirit": lambda: (fan_espn_liga.clear(), fan_espn_waivers.clear())},
 }
