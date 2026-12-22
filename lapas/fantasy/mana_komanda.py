@@ -546,7 +546,7 @@ def fan_gs_min(rindas, rez):
     return {"min": mn, "jau": jau, "gaid": gaid, "kopa": jau + gaid, "risks": jau + gaid < mn - 0.25}
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=100)
 def _fan_gs_nedela(versija, no, lidz, pids):
     """Manu vārtsargu starti šonedēļ līdz šodienai (NHL dati) – ja platforma skaitu nedod."""
     vg = da.ielasit_tabulu("vartsargi")
@@ -759,7 +759,7 @@ def _fan_vietas_maina(k):
     fan_saglabat(vietas=v)
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_visi_speletaji(versija):
     """Saraksts manuālai sastāva ievadei: NHL id → "Vārds (KOM · POZ)" (laukuma spēlētāji un vārtsargi)."""
     out = {}
@@ -785,7 +785,7 @@ def _fan_norm(t):
     return " " + _re.sub(r"[^a-z0-9]+", " ", t).strip() + " "
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=False, max_entries=2)
 def _fan_vardu_indekss(versija):
     """Spēlētāju vārdi meklēšanai tekstā: pilnais vārds → [id], "V. Uzvārds" → [id]; komanda, pozīcija un rostered % izvēlei starp vienādiem."""
     _js, nos = _fan_mekl_dati(versija)
@@ -1122,7 +1122,7 @@ def _fan_suna_html(st_, pr, d, ned, r=None):
         sup = '<sup title="Second game in two days">B2B</sup>'            # (v1.1.156)
     if st_ == "S":
         if r is not None and r["varts"]:                                  # (v1.1.156) vārtsargs: apstiprināts ✓ / gaidāms ?
-            i_ = _fan_sakuma_vartsargi(VERSIJA).get((d, r["team"]))
+            i_ = _fan_vienreiz("sakuma_vg", lambda: _fan_sakuma_vartsargi(VERSIJA)).get((d, r["team"]))
             if i_ and i_[0] == r["name"] and i_[1].lower().startswith("confirm"):
                 return f'<span class="fn-ro ok{vg}" title="Confirmed starter">{e(pr)} ✓{sup}</span>'
             return f'<span class="fn-ro lk{vg}" title="Likely starter – not confirmed yet">{e(pr)} ?{sup}</span>'
@@ -1577,7 +1577,7 @@ def fan_maca_rez(rindas, vietas, nobide, rez, md=None):
     return rez if not logs else fan_optimizet(rindas, vietas, nobide, logs)
 
 
-@st.cache_data(show_spinner=False, ttl=900)
+@st.cache_data(show_spinner=False, ttl=900, max_entries=60)
 def _fan_spelu_rez(versija, no, lidz):
     """(v1.1.160) Īstie rādītāji spēlēs no dienas no līdz (neieskaitot) lidz: {(NHL id, diena): {kat: vērtība}}; vārtsargiem – w, so, sv, ga, sa, otl, min, gs."""
     out = {}
@@ -1773,7 +1773,7 @@ def _fan_kat_puse(rindas, rez, likmes, kats):
     return o
 
 
-@st.cache_resource(show_spinner=False)
+@st.cache_resource(show_spinner=False, max_entries=100)
 def _fan_kat_izloze(kats):
     """(v1.1.160) Saistītu normālsadalījuma gadījuma skaitļu tabula (4096 × kategorijas) uzvaras iespējai: kategorijas nav neatkarīgas
     (kas uzvar vārtos, biežāk uzvar arī punktos, PPP un +/-). Sēkla nemainīga – tie paši skaitļi katrā aprēķinā."""
@@ -2157,7 +2157,7 @@ def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
     espn = any(r.get("slots") for r in rindas)
     pn = e(fan_platformas_nos(fan_iest().get("avots")) if fan_ir_platforma(fan_iest().get("avots")) else "")
     out = []
-    nosauk = lambda r: fan_karte_saite(r["pid"], r["name"], "my-team")      # noqa: E731
+    nosauk = lambda r: (fan_vartsarga_saite if r["varts"] else fan_karte_saite)(r["pid"], r["name"], "my-team")      # noqa: E731
     sakt, trau, sol_b, trau_id = [], [], [], set()                      # (v1.1.118) apvienoti pa veidiem – viena rinda katram
     saku, visas = fan_sakusas()                                         # (v1.1.155) spēle sākusies – spēlētājs platformā slēgts, uzdevuma vairs nav
     for r in rindas:
@@ -2597,7 +2597,7 @@ def fan_visas_ligas_bloks():
     return True
 
 
-@st.cache_data(show_spinner=False, ttl=60)
+@st.cache_data(show_spinner=False, ttl=60, max_entries=10)
 def _fan_sodien_sakumi(versija, diena):
     """(v1.1.155) Šodienas (ET) spēles: {komanda: sākums UTC}."""
     kal = _fan_kal_rs()
@@ -2696,6 +2696,11 @@ def _fan_pirma_spele():
     return _fan_puck()[1]
 
 
+def _fan_ov_saites(h, k):
+    """(v1.1.162) Overview: spēlētāja vārds atver kartīti turpat (ar šīs līgas punktiem), nevis pārceļ uz My team."""
+    return _re_af.sub(r'(data-nav="u:|href="/)my-team\?(?:lg=\d+&amp;)?([pg])=', lambda m: f'{m[1]}fantasy?kl={int(k)}&amp;{m[2]}=', h or "")
+
+
 def fan_action_feed_html(kop, pirma="", viena=False, tikai=None, virsr=True):
     """(v1.1.149) Action feed laika līnija (Now → Before puck → This week → Optional). viena=True – My team (tikai šī līga):
     bez līgas birkas un bez saitēm atpakaļ uz šo pašu lapu (paliek tikai Try)."""
@@ -2715,6 +2720,7 @@ def fan_action_feed_html(kop, pirma="", viena=False, tikai=None, virsr=True):
 
     def _rinda(o, t_, s_, g_):
         ch = "" if viena else f'<span class="ch" style="--k:{o["kr"]}">{e(o["nos"])}</span>'
+        t_, s_ = (t_, s_) if viena else (_fan_ov_saites(t_, o["k"]), _fan_ov_saites(s_, o["k"]))
         return (f'<div class="fn-ti">{ch}<div class="tx"><b>{t_}</b>'
                 f'{"<p>" + s_ + "</p>" if s_ else ""}</div>{g_}</div>')
     h = (f'<div class="fn-sec"><h3>Action feed</h3><span>'
@@ -2723,7 +2729,8 @@ def fan_action_feed_html(kop, pirma="", viena=False, tikai=None, virsr=True):
     if not stepj and tikai is None:
         h += (f'<div class="fn-allset"><b>✓ You are all set</b><span>Nothing urgent in {"this league" if viena else ("your league" if n == 1 else f"all {n} leagues")}. '
               'The feed refills by itself when news arrives – starting goalies are checked every 30 minutes before games.</span></div>')
-    h += '<div class="fn-tl">'
+    gar = 0 if viena else max([len(str(x[1]["nos"])) for v in grp.values() for x in v] or [0])      # (v1.1.162) līgu birkas vienādā platumā – teksts vienā līnijā
+    h += f'<div class="fn-tl" style="--ch:{min(160, round(gar * 6.3 + 20))}px">'
     for g, nos, kr in FAN_AF_GRUPAS:
         if not grp[g]:
             continue
@@ -2737,7 +2744,7 @@ def fan_action_feed_html(kop, pirma="", viena=False, tikai=None, virsr=True):
 _FAN_POZ_GARI = {"C": "Center", "L": "Left wing", "R": "Right wing", "D": "Defenseman"}
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
 def _fan_mekl_dati(versija):
     """(v1.1.109/111) Lapas meklētāja dati (kā augšējai lupai): laukuma spēlētāji, vārtsargi, komandas → (JSON, {id: (vārds, komanda, poz)})."""
     import json as _json
@@ -2851,7 +2858,7 @@ def _fan_demo_baze(versija, df):
     return x.assign(_fp=x["player_id"].map(lk["pts"]).fillna(0.0) if not lk.empty else 0.0)
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
 def _fan_demo_sastavs(versija):
     """(v1.1.117) Demo sastāvs Pro priekšskatījumam: stabili spēlētāji pa pozīcijām + 2 vārtsargi; demo maiņa Trade analyzer."""
     df = _fan_adv(versija)
@@ -2869,7 +2876,7 @@ def _fan_demo_sastavs(versija):
     return ids, dod, san
 
 
-@st.cache_data(show_spinner=False, ttl=3600)
+@st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
 def _fan_demo_pretinieks(versija):
     """(v1.1.131) Demo pretinieks: nākamie stabilie spēlētāji pa pozīcijām + 2 vārtsargi."""
     df = _fan_adv(versija)
