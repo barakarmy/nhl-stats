@@ -2419,10 +2419,19 @@ FAN_CSS = """<style>
 .fn-lg { width: 20px; height: 20px; vertical-align: -5px; margin-right: 4px; }
 .fn-nm { min-width: 0; } .fn-nm b { display: block; font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fn-nm small { display: block; color: var(--d-d); font-size: 12px; white-space: nowrap; }
-.fn-a, .fn-a:visited { color: inherit !important; text-decoration: none !important; } .fn-a:hover { color: var(--d-c) !important; text-decoration: underline !important; }
+/* (v1.1.163) spēlētāja vārds uzvedas kā poga: uzbraucot ar peli – gaišs fons zem visa bloka (foto, vārds, komanda), teksts krāsu nemaina un nepasvītrojas */
+a.nav-a.fn-a, a.nav-a.fn-a:hover, a.nav-a.fn-a:visited { color: inherit !important; text-decoration: none !important; border-bottom: 0; }
+.fn-pc:has(a.fn-a), a.nav-a.fn-a { --fn-uz: rgba(148,163,184,.17); --fn-sp: rgba(148,163,184,.3); border-radius: 7px; transition: background .12s, box-shadow .12s; }
+@media (hover: hover) {
+  :is(.fn-pc:hover:has(a.fn-a), td.c0:hover > .fn-pc:has(a.fn-a)) { background: var(--fn-uz); box-shadow: 0 0 0 5px var(--fn-uz); }
+  :is(a.nav-a.fn-a:hover, td.c0:hover > a.nav-a.fn-a) { background: var(--fn-uz); box-shadow: 0 0 0 4px var(--fn-uz); }
+}
+.fn-pc:active:has(a.fn-a) { background: var(--fn-sp); box-shadow: 0 0 0 5px var(--fn-sp); } a.nav-a.fn-a:active { background: var(--fn-sp); box-shadow: 0 0 0 4px var(--fn-sp); }
+.fn-pc a.nav-a.fn-a, .fn-pc a.nav-a.fn-a:hover, .fn-pc a.nav-a.fn-a:active { background: none; box-shadow: none; }
+.fn-pc:has(a.fn-a:focus-visible) { outline: 2px solid var(--d-c); outline-offset: 4px; } .fn-pc a.fn-a:focus-visible { outline: none; }
 :is([role="dialog"], [data-testid="stMain"]) a[data-testid="stPageLink-NavLink"] [data-testid="stIconMaterial"] { color: var(--d-c) !important; }      /* (v1.1.162) "Full stats card" ikona tumšajā motīvā nebija redzama */
 /* (v1.1.162) kartīti atver visa spēlētāja šūna, ne tikai vārds (skripts: navKlik) */
-.fn-pc:has(a.fn-a), .fn-tb td.c0:has(a.fn-a) { cursor: pointer; } :is(.fn-pc, .fn-tb td.c0):hover a.fn-a { color: var(--d-c) !important; }
+.fn-pc:has(a.fn-a), .fn-tb td.c0:has(a.fn-a) { cursor: pointer; }
 .fn-vl { text-align: right; font: 800 16px 'Inter', sans-serif; color: var(--d-t); white-space: nowrap; } .fn-vl small { display: block; font-size: 11px; font-weight: 600; color: var(--d-d); }
 .fn-pl { display: inline-block; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 7px; white-space: nowrap; background: rgba(148,163,184,.15); color: var(--d-d); vertical-align: 1px; }
 .fn-pl.z { background: rgba(52,211,153,.15); color: var(--d-zals); } .fn-pl.s { background: rgba(248,113,113,.15); color: var(--d-sark); }
@@ -2818,6 +2827,8 @@ html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
 .fn-al u { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: rgba(148,163,184,.3); text-decoration: none; }
 .fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: var(--d-sark); }
 .fn-nd { font-size: 12px; color: var(--d-d); line-height: 1.5; margin-top: 2px; }
+.fn-nd-a { font-size: 13px; color: var(--d-m); } .fn-nd-a b { color: var(--d-t); }      /* (v1.1.163) papildinājumu šonedēļ vairs nav */
+.fn-cd { font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: none; letter-spacing: .02em; } .fn-cd.driz { color: #f87171; } html.gaiss .fn-cd.driz { color: #dc2626; }      /* (v1.1.163) atskaite līdz spēlei */
 .fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: var(--d-sark); background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: var(--d-sark); }
 html.gaiss .fn-mc-c.rr, html.gaiss .fn-mc-c.rr b { color: #b91c1c; }
 .fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { white-space: normal !important; overflow: visible !important; }
@@ -2894,14 +2905,15 @@ html.gaiss .fn-mc-c.y { color: #b45309; }
 .fn-tug .c b { display: block; color: var(--d-t); } .fn-tug .c small { color: var(--d-d); font-size: 11px; }
 .fn-tug .v { text-align: center; color: var(--d-m); } .fn-tug .v.tt { color: var(--d-t); font-weight: 800; }
 .fn-tug .tr { position: relative; height: 12px; border-radius: 99px; background: var(--d-sliede); }
-.fn-tug .tr::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--d-x); }
-.fn-tug .tr i { position: absolute; top: 0; bottom: 0; border-radius: 99px; min-width: 6px; }
+.fn-tug .tr::after { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; transform: translateX(-50%); background: var(--d-x); }
+.fn-tug .tr i { position: absolute; top: 0; bottom: 0; min-width: 6px; } .fn-tug .tr i.lb { border-radius: 0 99px 99px 0; } .fn-tug .tr i.kr { border-radius: 99px 0 0 99px; }      /* (v1.1.163) pie vidus līnijas – taisna mala */
 .fn-tug .tr i.g { background: #34d399; } .fn-tug .tr i.r { background: #f87171; } .fn-tug .tr i.y { background: #fbbf24; }
 .fn-tug .p { font: 800 13px Inter, sans-serif; text-align: right; } .fn-tug .p.g { color: var(--d-zals); } .fn-tug .p.r { color: var(--d-sark); } .fn-tug .p.y { color: #fbbf24; }
 html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b45309; }
 .fn-tug-h { font: 800 10.5px Inter, sans-serif !important; letter-spacing: .1em; text-transform: uppercase; color: var(--d-d); border: 0; margin-top: 6px; }
 .fn-tug-h .p { font: inherit !important; } .fn-tug-h > div { white-space: nowrap; }
-.fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fn-tug-h .tr0 span + span { display: none; }
+@media (max-width: 640px) { .fn-tug-h .tr0 span { display: none; } .fn-tug-h .tr0 span + span { display: inline; } }      /* (v1.1.163) telefonā garš nosaukums aizņēma "you ▶" vietu */
 [data-testid="stHorizontalBlock"]:has(.fn-side) { align-items: flex-start; }
 /* (v1.1.153) labā kolonna ritinās kopā ar lapu; kad tās beigas redzamas, paliek uz vietas (pielīp pie ekrāna apakšas) – bez savas ritjoslas */
 [data-testid="stColumn"]:has(.fn-side) { position: sticky; bottom: 16px; align-self: flex-end; min-height: calc(100vh - 88px); }
