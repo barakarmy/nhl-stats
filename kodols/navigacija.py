@@ -825,11 +825,20 @@ IZVELNES_SKRIPTS = """
   // (v1.1.161) TRY un līgas maiņa adresi vairs nemaina (Python: nav_mirkla). Šī daļa darbojas lapas, nevis skripta kadra vidē: kadru Streamlit
   // reizēm pārbūvē tieši pārejas brīdī, un tajos dažos milisekunžu desmitos vēsturē atkal nonāca liekie ieraksti.
   function vesture(w, d) {
-    var V = '161';
+    var V = '162';
     if (w.__nhlVest === V) return;
     w.__nhlVest = V;
+    // (v1.1.162) Streamlit Cloud lietotne ir ietvarā (/~/+/…), un ārējā lapa katrai adreses ziņai pielika VĒL vienu vēstures ierakstu – arī pēc
+    // "Atpakaļ", tāpēc strādāja tikai pirmais "Atpakaļ". Ārējā lapa adresi tagad tikai nomaina; vēsturi veido šī lapa.
+    try {
+      var ar = w.parent, arR = ar !== w && ar.location.origin === w.location.origin && ar.History.prototype.replaceState;
+      if (arR) ar.history.pushState = function (s, t, u) { return arR.call(ar.history, s, t, u); };
+    } catch (e) {}
     var MIRKLA = ['lg', 'tadd', 'tdrop', 'tnon'], psOrig = w.History.prototype.pushState;
     function irMirkla(u) { return MIRKLA.some(function (k) { return u.searchParams.has(k); }); }
+    // (v1.1.162) Fantasy spēlētāja / vārtsarga kartīte (dialogs, ?p= / ?g=). Aizverot to (X, Esc, klikšķis blakus), lapa adresi maina ar jaunu ierakstu,
+    // un nākamais "Atpakaļ" kartīti atvēra vēlreiz. Tagad aizvēršana = atgriešanās iepriekšējā ierakstā (vai, ja tāda nav, – adreses nomaiņa).
+    function irKarte(u) { return !/\\/fantasy-card$/.test(u.pathname) && (u.searchParams.has('p') || u.searchParams.has('g')); }
     function bezMirkla(u) { var x = new URL(u.href); MIRKLA.forEach(function (k) { x.searchParams.delete(k); }); return x.pathname + x.search + x.hash; }
     ['pointerdown', 'keydown'].forEach(function (k) { d.addEventListener(k, function () { w.__nhlDarb = Date.now(); }, true); });
     if (!w.__nhlLapaT) w.__nhlLapaT = Date.now();
@@ -838,6 +847,18 @@ IZVELNES_SKRIPTS = """
         var c = new URL(w.location.href), n = u == null ? null : new URL(u, w.location.href), L = w.__nhlPed || {}, tg = Date.now();
         if (n && n.pathname === c.pathname) {
           if (n.href === c.href) return w.history.replaceState(s, t, u);      // tā pati adrese
+          if (irKarte(c) && !irKarte(n)) {
+            var K = w.__nhlKarte || {};
+            if (K.uz !== c.href || K.no !== n.href) return w.history.replaceState(s, t, u);
+            w.__nhlKarte = null; w.history.back();
+            w.setTimeout(function () { if (w.location.href === c.href) w.history.replaceState(s, t, n.href); }, 600);       // drošībai
+            return;
+          }
+          if (irKarte(n)) {
+            if (irKarte(c)) { if (w.__nhlKarte && w.__nhlKarte.uz === c.href) w.__nhlKarte.uz = n.href; return w.history.replaceState(s, t, u); }      // cita kartīte tajā pašā logā
+            w.__nhlKarte = { no: c.href, uz: n.href }; w.__nhlPed = { uz: n.href, t: tg, m: 0 };
+            return psOrig.call(w.history, s, t, u);
+          }
           if (irMirkla(c) || irMirkla(n)) {                    // mirkļa parametri – tajā pašā ierakstā
             w.__nhlPed = { uz: n.href, no: L.m && L.uz === c.href ? L.no : bezMirkla(c), t: tg, m: 1 };
             return w.history.replaceState(s, t, u);
@@ -857,7 +878,7 @@ IZVELNES_SKRIPTS = """
     };
   }
   try { var vs = d.createElement('script'); vs.textContent = '(' + vesture.toString() + ')(window, document)'; (d.head || d.body).appendChild(vs); vs.remove(); } catch (e) {}
-  if (w.__nhlVest !== '161') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
+  if (w.__nhlVest !== '162') vesture(w, d);          // ja lapas drošības noteikumi ievietotu skriptu neļauj – no šī kadra (kā v1.1.160)
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -876,7 +897,14 @@ IZVELNES_SKRIPTS = """
   }
   function navKlik(e) {
     var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    var a = t.closest('a.nav-a[data-nav]'); if (!a) return;
+    var a = t.closest('a[data-nav]');
+    // (v1.1.162) spēlētāja / komandas šūna: atver arī foto, otrā rinda un tukšā vieta blakus vārdam (lielāks laukums pirkstam); birkas ar paskaidrojumu – nē
+    if (!a && !t.closest('a, button, input, label, summary, .tip, .tbh, .bubble, [data-tip]')) {
+      var su = t.closest('.fn-pc') || t.closest('.fn-tb td, .tb:not(.tb-izv) td'), sa = su ? su.querySelectorAll('a[data-nav]:not(.fn-try, .fn-try-z, .fn-drop)') : [];
+      var iz = w.getSelection ? w.getSelection() : null;
+      if (sa.length === 1 && (!iz || iz.isCollapsed)) a = sa[0];
+    }
+    if (!a) return;
     if (navIet(a.getAttribute('data-nav'))) {
       e.preventDefault(); e.stopPropagation();
       if (!a.matches('.fn-try, .fn-try-z, .fn-drop')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) TRY/DROP nepulsē (React to pašu elementu atdod nākamajam spēlētājam)
