@@ -44,7 +44,7 @@ def nav_saite(veids, k, teksts, cls=""):
         href = iekseja_saite("compare", teams=k)
     else:
         href = iekseja_saite("team", team=k)
-    return (f'<a class="nav-a {cls}" data-nav="{e(veids)}:{e(str(k))}" href="{e(href)}" target="_blank" rel="noopener">'
+    return (f'<a class="nav-a {cls or "nv"}" data-nav="{e(veids)}:{e(str(k))}" href="{e(href)}" target="_blank" rel="noopener">'
             f'{e(teksts)}</a>')
 
 
@@ -209,7 +209,7 @@ def _profils_tukss():
                 '.pf-hk h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--d-d)}'
                 '.pf-hr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:6px 0;'
                 'border-top:1px solid var(--d-b, rgba(127,127,127,.15))}.pf-hr:first-of-type{border-top:0}'
-                '.pf-hr a{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-hr small{color:var(--d-d);font-size:12px}'
+                '.pf-hr a{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-self:start;max-width:100%}.pf-hr small{color:var(--d-d);font-size:12px}'
                 '.pf-hr b{font-variant-numeric:tabular-nums}</style>'
                 f'<div class="pf-hg"><div class="pf-hk"><h4>Hot right now · last 10 days</h4>{_saraksts(pedejas)}</div>'
                 f'<div class="pf-hk"><h4>Season points leaders</h4>{_saraksts(sk)}</div></div>', unsafe_allow_html=True)
