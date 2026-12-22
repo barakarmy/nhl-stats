@@ -350,32 +350,81 @@ def vartsargu_faktori_vesturei(vr, k=VG_K, metode="sv", w=0.0):
     return pd.DataFrame(out, columns=["game_id", "team", "vg"])
 
 
-def ticamie_vartsargi(vr, team, b2b=0, u=None):
+# (v1.1.161) Kurš sāks, kamēr nav paziņots: svars = (startu daļa pēdējās 10 spēlēs + 0.5)² · 4, ja bija pieteikumā iepriekšējā spēlē, · 0.6, ja to
+# sāka (· 0.05, ja šī ir otrā diena pēc kārtas). Koeficienti – no 3 sezonām (7 392 starti): log loss 0.80 → 0.64, šajā sezonā 0.83 → 0.65,
+# otrajā dienā pēc kārtas 0.87 → 0.40. Traumētie (ESPN) atkrīt pavisam. Tā pati formula kā Fantasy (_fan_startu_plans).
+GK_PIET, GK_PED, GK_B2B, GK_DTD, GK_CITS = 4.0, 0.6, 0.05, 0.7, 0.25
+GK_NEVESELS = ("INJURY_RESERVE", "OUT", "SUSPENSION")
+
+
+def vartsargu_statusi(espn, datums=None, dienas=3):
+    """{playerId: (traumas statuss, komanda)} vārtsargiem no ESPN faila (fantasy_espn.csv); {} – ja faila nav vai tas vecāks par `dienas`."""
+    if espn is None or espn.empty or not {"playerId", "trauma", "komanda", "poz"} <= set(espn.columns):
+        return {}
+    x = espn[(espn["poz"].astype(str) == "G") & espn["playerId"].notna()]
+    if "datums" in x.columns:
+        d = pd.to_datetime(x["datums"], errors="coerce").max()
+        tag = pd.Timestamp(datums if datums is not None else pd.Timestamp.now(tz="UTC")).tz_localize(None).normalize()
+        if pd.isna(d) or (tag - d.normalize()).days > dienas:
+            return {}
+    return {int(p): (str(t), str(k)) for p, t, k in zip(x["playerId"], x["trauma"], x["komanda"])}
+
+
+def ticamie_vartsargi(vr, team, b2b=0, u=None, statusi=None, datumi=None):
     """
-    Nākamās spēles ticamie sākuma vārtsargi pēc rotācijas: [(playerId, vārds, varbūtība, attiecība)].
-    Nr. 1 = visvairāk sākumu komandas pēdējās 10 spēlēs. Otrajā spēlē pēc kārtas, ja vakar sāka Nr. 1, biežāk sāk otrs vārtsargs.
+    Nākamās spēles ticamie sākuma vārtsargi: [(playerId, vārds, varbūtība, attiecība)], ticamākais pirmais (sk. GK_…).
+    statusi – vartsargu_statusi(): traumētie un citā komandā aizgājušie atkrīt. datumi – komandas vēl neaizvadīto spēļu dienas līdz šai
+    spēlei ieskaitot: ja pirms tās ir vēl citas, varbūtības iet spēli pa spēlei (kurš sāks nākamo, atkarīgs no tā, kurš sāka iepriekšējo).
+    (-1, "") – vēl nezināms vārtsargs (izsaukts no AHL), ja vesels ir tikai viens.
     """
-    x = vr[(vr["team"] == team) & vr["starter"]].sort_values(["datums", "game_id"])
-    if x.empty:
+    x = vr[vr["team"] == team].sort_values(["datums", "game_id"])
+    if x.empty or not x["starter"].any():
         return []
-    # šīs sezonas sākumi, ja tādu ir vismaz 3 (citādi pēdējie 10 kopā ar iepriekšējo sezonu)
+    st = statusi or {}
     sez_tag = _sezona_no_datuma(x["datums"].iloc[-1])
-    xs = x[x["datums"].map(_sezona_no_datuma) == sez_tag]
-    ped = (xs if len(xs) >= 3 else x).tail(10)
-    sk = ped["playerId"].value_counts()
+    xs = x[x["datums"].map(_sezona_no_datuma) == sez_tag]                # šīs sezonas spēles, ja tādu ir vismaz 3 (citādi arī iepriekšējās)
+    xs = xs if xs["game_id"].nunique() >= 3 else x
+    spl = list(xs["game_id"].drop_duplicates())
+    n_sez, spl = len(spl), spl[-10:]
+    ped = xs[xs["game_id"].isin(spl)]
+    sk = ped.loc[ped["starter"], "playerId"].value_counts()
+    pedeja = ped[ped["game_id"] == spl[-1]]
+    piet, sakts = set(pedeja["playerId"]), next(iter(pedeja.loc[pedeja["starter"], "playerId"]), None)
+    sez = xs.loc[xs["starter"], "playerId"].value_counts()
     vardi = dict(zip(x["playerId"], x["vards"]))
-    ids = list(sk.index[:2])
-    if len(ids) == 1:
-        # tikai viens vārtsargs nesen sācis: bez apstiprinājuma nekad 100% – 15% komandas otrajam vārtsargam (no vēstures)
-        otrie = [i for i in x["playerId"].iloc[::-1].unique() if i != ids[0]][:1]
-        ids += otrie if otrie else [-1]
-        p = {ids[0]: 0.85, ids[1]: 0.15}
-    else:
-        p1 = min(0.85, max(0.5, sk.iloc[0] / sk.sum()))
-        if b2b and x["playerId"].iloc[-1] == ids[0]:
-            p1 = 0.3
-        p = {ids[0]: p1, ids[1]: 1 - p1}
-    return [(pid, vardi.get(pid, ""), pr, (u.attieciba(pid, team) if u is not None else 1.0)) for pid, pr in p.items()]
+    jaunaka = vr[vr["playerId"].isin(set(ped["playerId"]) | set(sez.index))].drop_duplicates("playerId", keep="last")      # vr ir laika secībā
+    jaunaka = dict(zip(jaunaka["playerId"], jaunaka["team"]))
+
+    def der(p):
+        t_, k_ = st.get(int(p), ("", ""))
+        return t_ not in GK_NEVESELS and jaunaka.get(p, team) == team and k_ in ("", "nan", team)
+    kand = set(sk.index) | piet
+    if st:                                                               # atgriežas pēc traumas: pamatvārtsargs, kas pēdējās spēlēs nav bijis
+        kand |= {p for p, c in sez.items() if c >= 5 and st.get(int(p), ("", ""))[0] == "ACTIVE"}
+    kand = sorted({p for p in kand if der(p)} or kand)
+    svars = {}
+    for p in kand:
+        dala = float(sk.get(p, 0)) / len(spl)
+        if not dala and p not in piet:
+            dala = min(0.6, float(sez.get(p, 0)) / max(1, n_sez))
+        svars[p] = (dala + 0.5) ** 2 * (GK_PIET if p in piet else 1.0) * (GK_DTD if st.get(int(p), ("",))[0] == "DAY_TO_DAY" else 1.0)
+    if len(svars) == 1:
+        svars[-1] = GK_CITS
+    ped_d = pd.Timestamp(pedeja["datums"].iloc[0])
+    dn = sorted({pd.Timestamp(d).normalize() for d in (datumi or [])})
+    soli = [(d - i).days == 1 for i, d in zip([ped_d] + dn[:-1], dn)] if dn and dn[0] > ped_d else [bool(b2b)]
+    kas = {sakts: 1.0}                                                   # kurš sāka iepriekšējo spēli
+    for otra in soli:
+        p_ = dict.fromkeys(svars, 0.0)
+        for j, q in kas.items():
+            w = {p: sv * ((GK_B2B if otra else GK_PED) if p == j else 1.0) for p, sv in svars.items()}
+            kopa = sum(w.values())
+            for p in p_:
+                p_[p] += q * w[p] / kopa
+        kas = p_
+    kas = {p: q for p, q in kas.items() if q >= 0.02}
+    kopa = sum(kas.values())
+    return [(p, vardi.get(p, ""), q / kopa, (u.attieciba(p, team) if u is not None else 1.0)) for p, q in sorted(kas.items(), key=lambda z: -z[1])]
 
 
 APSTIPRINAJUMA_VARBUTIBA = {"Confirmed": 1.0, "Expected": 0.9, "Likely": 0.75}
