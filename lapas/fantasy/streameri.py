@@ -173,7 +173,4 @@ def fan_sakuma_tabula_html(lapa):
         f'<tr><td class="l"><b>{laiks(t_)}</b><small>{fan_logo(v)}{e(v)} @<br>{fan_logo(m)}{e(m)}</small></td>'
         f'<td class="l">{suna(v)}</td><td class="l">{suna(m)}</td></tr>' for t_, v, m in speles)
     return (fan_tabulas_ietvars(f'<thead><tr>{fan_th("Game", "l")}{fan_th("Away", "l")}{fan_th("Home", "l")}</tr></thead><tbody>{rindas}</tbody>', "fn-sgt")
-            + '<div class="fn-piez">From Daily Faceoff, checked every 30 minutes before games – refresh the page for the latest. '
-              '✓ Confirmed – announced by the team or beat reporters (with the time it was announced; often already the day before); '
-              'Likely – expected but not confirmed; Projected – no report yet, our estimate from recent starts, rest, back-to-backs and injuries. '
-              '<b>yours</b> – on your roster, <b>FA</b> – free agent in your league. Times – Riga.</div>')
+            + '<div class="fn-piez fn-zim"><span class="fn-sgs ok">✓ Confirmed</span> announced · <span class="fn-sgs lk">Likely</span> expected · <span class="fn-sgs pr">Projected</span> our estimate</div>')
