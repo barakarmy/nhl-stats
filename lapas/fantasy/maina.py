@@ -2,7 +2,8 @@
 # Maketi: A "Divi sastāvi" + C gatavie piedāvājumi + D kategoriju tabula. Kreisajā pusē tavs sastāvs, labajā – citu komandu spēlētāji, vidū darījums.
 #   fan_tr_dati() sagatavo vienu datu paku (visu komandu sastāvi ar vērtību, spēļu dienas 5 nedēļām, vārtsargu startu varbūtības, kategoriju likmes,
 #   labākie brīvie aģenti), pārlūkā skripts FAN_TR_JS visu rāda un pārrēķina uzreiz – bez lapas pārlādes. Sastāvs katrai dienai tiek salikts tāpat kā
-#   fan_optimizet (salīdzināts ar to). Izvēle paliek pārlūkā (sessionStorage), "Players you keep" – localStorage.
+#   fan_optimizet (salīdzināts ar to). Izvēle paliek pārlūkā (sessionStorage), "Players you keep" – localStorage. ?mn=<id> (no Buy low · Sell high,
+#   "Find offers") atver lapu ar šo spēlētāju jau izvēlētu.
 # Spēlētāja vērtība līdz sezonas beigām (ROS):
 #   FP/G – tā pati prognoze, kas My team ("Best estimate", sk. _fan_likmes): sezona ar nelielu formas piedevu, mazs paraugs pievilkts
 #   pozīcijas vidējam, puse no (vārti − xG) – veiksme (v1.1.160; agrāk 50/30/20 % sezona / 30 / 14 dienas – pārbaudē kļūda bija par 13–19 % lielāka),
@@ -57,6 +58,13 @@ def fan_ros_tabula():
         st_ = (n_sez if starp else max(0, n_sez - n_k)) * _fan_vartsarga_dala(x, n_k)
         out.setdefault(int(x["pid"]), {"pid": int(x["pid"]), "name": x["name"], "team": x["team"], "pos": "G", "adj": f_, "atl": st_, "ros": f_ * st_, "varts": True})
     return out
+
+
+def fan_tr_cilnes(akt):
+    """(v1.1.169) Trade sadaļas cilnes abās lapās (saites)."""
+    return ('<div class="fn-ci" role="tablist">' + "".join(
+        f'<a class="nav-a{" akt" if u == akt else ""}" role="tab" aria-selected="{"true" if u == akt else "false"}" data-nav="u:{u}" href="{_html.escape(iekseja_saite(u))}" '
+        f'target="_blank" rel="noopener">{n}</a>' for u, n in (("trade-analyzer", "Trade analyzer"), ("trade-targets", "Buy low · Sell high"))) + '</div>')
 
 
 def _fan_tr_nedelas():
@@ -147,6 +155,8 @@ def fan_tr_dati():
            "sk": sk_k, "kl": [[k, v.replace("-", "−"), FAN_KAT_NOS[k]] for k, v in FAN_KAT.items() if k in kats], "KR": {k: list(FAN_KOM_KR[k]) for k in kom if k in FAN_KOM_KR}, "fs": f"{sez}{sez + 1}"}
     if not demo and not st.session_state.get("_fan_kr_ok"):                   # pārlūkā saglabātie iestatījumi vēl nav nolasīti – skripts mirkli pagaida, lai nerādītu lapu bez sastāva
         out["gd"] = 1
+    if st.session_state.get("_fan_tr_iz"):
+        out["iz"] = st.session_state["_fan_tr_iz"]
     if demo:
         out.update(demo=1, lg=1 if len(T) > 1 else 0, vs="All teams" if len(T) > 1 else out["vs"])      # Pro priekšskatījums: demo komanda pret demo pretinieku, uzreiz ar labāko darījumu
     return out
@@ -169,11 +179,15 @@ def lapa_fan_maina():
     fan_karte_no_adreses()
     if fan_sezona_beigusies():
         return
+    if (mn_ := nav_mirkla("mn").get("mn", "")).isdigit():                      # paliek, līdz aiziet no lapas (pirmajā ielādē lapa izpildās divreiz)
+        st.session_state["_fan_tr_iz"] = {"n": str(time.time_ns()), "i": int(mn_)}
+    elif st.session_state.get("_lapa_iepr") != "trade-analyzer":
+        st.session_state.pop("_fan_tr_iz", None)
     dati = fan_tr_dati()
     if not dati:
         st.info("Fantasy data is not available yet.")
         return
-    st.markdown(FAN_TR_CSS, unsafe_allow_html=True)
+    st.markdown(FAN_TR_CSS + fan_tr_cilnes("trade-analyzer"), unsafe_allow_html=True)
     if not dati["m"] and not dati.get("gd"):
         st.markdown('<div class="fn-k fn-tuks" style="margin:0 0 14px">' + ("Your league has not drafted yet, so there are no rosters to load. You can still compare any two players."
                     if fan_pirms_drafta() else "Add your team on " + _fan_nav_saite("my-team", "My team", "mn-li") + " to see your roster here, offers from your league and the effect on your lineup.")
@@ -295,8 +309,15 @@ function mn(w, d) {
     if (S.n.length && D.lg) { S.pt = P[S.n[0]].o; S.n = S.n.filter(function (i) { return P[i].o === S.pt; }); }
     if (S.pt && !T[S.pt]) S.pt = 0;
     K = K.filter(function (i) { return P[i] && P[i].o === D.m; });
+    if (D.iz && w.__nhlMnIz !== D.iz.n + D.l) { w.__nhlMnIz = D.iz.n + D.l; ieprieks(D.iz.i); }
     if (D.demo && D.lg) { D.tests = 1; x = idejas('yes')[0] || idejas('best')[0] || idejas('one')[0]; if (x) { S.g = x.g; S.n = x.n; S.pt = x.pt; } }
     zimet();
+  }
+
+  function ieprieks(i) {                                 // no Buy low · Sell high: spēlētājs jau izvēlēts, vidū – piedāvājumi viņam
+    var x = P[i]; if (!x) return;
+    S.g = []; S.n = []; S.pt = S.au = 0; S.of = 0; S.qa = S.qb = S.fa = S.fb = ''; S.how = 'yes'; S.op = tel() ? 1 : 0;
+    if (D.m && x.o === D.m) { S.g = [i]; S.tab = 'g'; K = K.filter(function (k) { return k !== i; }); } else { S.n = [i]; S.tab = 'n'; if (D.lg) { S.pt = x.o; S.au = 1; } }
   }
 
   // ---------------- aprēķins: labākais sastāvs katrai dienai (tas pats, kas fan_optimizet) ----------------
