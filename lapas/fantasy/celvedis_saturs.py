@@ -108,7 +108,7 @@ FAN_GD_DALAS = {
         ("League and team name", "Your own names, up to 30 letters. ESPN keeps its own.", ""),
         ("One colour", "13 to choose from, for example Ice blue or Gold.", ""),
         ("Two colours", "10 pairs, for example Northern lights or Sunset.", ""),
-        ("Save", "The only place where you have to press Save. Use original brings back the ESPN names.", ""),
+        ("Save", "The only place where you have to press Save. Use original fills in the ESPN names – press Save after it too.", ""),
     ],
     "sg": [
         ("Signed in", "Your plan and Log out.", ""),
@@ -178,7 +178,7 @@ FAN_GD_LOGI = {
     "mt": [
         (".st-key-fn_lsw_kr", "se", [("Your own names", "League and team name, up to 30 letters. Only here – ESPN keeps its own.", ".st-key-fn_lk [data-testid=stTextInput]"),
                                    ("Colour", "First the single colours, then pairs. It marks this league everywhere on the site.", ".st-key-fn_lsw_kr button"),
-                                   ("Save", "Names and colour change only after Save. Use original brings back the ESPN names.", ".st-key-fn_lk_s button, .st-key-fn_lk_o button, .st-key-fn_lk_c button")]),
+                                   ("Save", "Names and colour change only after Save. Use original fills in the ESPN names – press Save after it too.", ".st-key-fn_lk_s button, .st-key-fn_lk_o button, .st-key-fn_lk_c button")]),
         (".st-key-fan_iest_gatavs", "se", [*FAN_GD_DALAS["se"][:2],
                                            ("Add another league", "It joins the ones you have. Nothing is removed.", ".st-key-fan_liga_cita button"),
                                            ("Remove league", "Asks once more, then deletes it only here – never in ESPN.", ".st-key-fan_liga_dz_v button"),
@@ -385,7 +385,7 @@ FAN_GD_SOLI = {
         ("Read the table", [
             ("The days.", "The number is how many NHL games are played. The ring is full when all 32 teams play. Green – a light night."),
             ("Why light nights matter.", "On busy nights your lineup is full and extra players sit on the bench. On a light night almost everybody you have counts."),
-            ("The boxes.", "Green – an easy opponent, red – a tough one. @ – an away game. B2B (on phones a yellow dot) – second game in two days. A gold frame – our model expects 3.4 or more goals for this team."),
+            ("The boxes.", "Green – an easy opponent, red – a tough one. @ – an away game. B2B (on a phone – a yellow dot in the corner) – second game in two days. A gold frame – our model expects 3.4 or more goals for this team."),
             ("The star.", "★ shows how many of your players are on that team."),
             ("On the right.", "GP – games this week. Light – how many of them on light nights. Left – games still to play."),
         ]),
@@ -564,6 +564,7 @@ FAN_GD_ZIMES = [
     ("Games in your lineup", '<span class="fn-ro st">BOS</span>', "he plays for you", "mt"),
     ("Games in your lineup", '<span class="fn-ro bn">BOS</span>', "he stays on the bench – better players take the spots", "mt"),
     ("Games in your lineup", '<span class="fn-ro out">BOS</span>', "injured, will not play", "mt"),
+    ("Games in your lineup", '<span class="fn-ro st">BOS<sup>B2B</sup></span>', "second game in two days", "mt"),
     ("Games in your lineup", '<span class="fn-pl o">3</span>', "open slots – empty lineup spots that day", "mt"),
     ("Games in your lineup", '<span class="fn-sl bn w">BN</span>', "on your ESPN bench, but he plays tonight", "mt"),
     ("Games in your lineup", '<span class="fn-sl">UTIL</span>', "his spot in your ESPN lineup", "mt"),
@@ -589,7 +590,7 @@ FAN_GD_ZIMES = [
     ("Schedule", '<span class="fn-op">@BOS</span>', "away game; without @ – at home", "sc mt"),
     ("Schedule", '<span class="fn-op vg">BOS</span>', "light night – 7 or fewer NHL games", "sc mt"),
     ("Schedule", '<b class="gd-pt">●</b>', "light night, next to a day", "mt"),
-    ("Schedule", '<span class="fn-op">BOS<sup>B2B</sup></span>', "second game in two days", "sc mt"),
+    ("Schedule", '<span class="fn-op b2z">BOS<sup>B2B</sup></span>', "second game in two days", "sc"),
     ("Schedule", '<span class="fn-op hx">BOS</span>', "our model expects 3.4 or more goals for this team", "sc"),
     ("Schedule", '<span class="fn-mk">★ 4</span>', "four of your players are on this team", "sc"),
     ("Schedule", '<span class="fn-pl cy">4</span>', "4 or more games this week", "sc"),
