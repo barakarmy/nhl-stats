@@ -135,7 +135,8 @@ def fan_sakuma_overview_html():
     if citi:
         h += f'<div class="fn-sgo-v">{e(citi_v)}</div>' + "".join(rinda(r) for r in citi)
     if not h:
-        h = '<div class="fn-tuks">None of your goalies or free agents are confirmed yet.</div>'
+        h = ('<div class="fn-tuks">' + ("None of your goalies or free agents are confirmed yet." if (vis and vis[0]["liga"]) or fan_mans_sastavs() else
+                                        "No confirmed starter to pick up yet.") + '</div>')      # (v1.1.174) bez komandas "tavu vārtsargu" nav
     href = iekseja_saite("pickups", pk="G")
     return (f'<div class="fn-sgo"><div class="fn-sgo-h"><div class="t"><b>Starting goalies {e(dien)}</b>'
             f'<small><b class="sk">{apst}/{2 * len(speles)}</b> confirmed{" · checked " + e(parb) if parb else ""}</small></div>'
