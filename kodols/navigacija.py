@@ -47,11 +47,11 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "trade-targets": '<path d="M7 4v16M3.5 16.5 7 20l3.5-3.5"/><path d="M17 20V4M13.5 7.5 17 4l3.5 3.5"/>',
     "weekly-schedule": '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7.5 14h2M11 14h2M14.5 14h2M7.5 17h2M11 17h2"/>',
     "pricing": '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.6"/>',
-    "getting-started": '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.8M12 17.2v.1"/>',
+    "fantasy-guide": '<path d="M12 6.5C10 4.9 7.200 4.500 4 4.700v13.600c3.200-.2 6 .2 8 1.800 2-1.600 4.800-2 8-1.800V4.700c-3.200-.2-6 .2-8 1.800zM12 6.500v13.600"/>',
     "fantasy": '<path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 6H5.5a2.5 2.5 0 0 0 2.6 3.6M16 6h2.5a2.5 2.5 0 0 1-2.6 3.6M12 13v4M8.5 21h7M9.5 17h5"/>',
 }
 NAV_GRUPU_IK = {"Teams & Players": "_komandas", "Statistika": "_statistika"}
-NAV_ISIE = {}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
+NAV_ISIE = {"Fantasy guide": "Guide"}       # īsāks nosaukums joslā (izvēlnē paliek pilnais)
 NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (datorā)
     "standings": "Standings and team metrics",
     "compare": "Two teams side by side",
@@ -72,12 +72,13 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "fantasy-card": "Form, last 10 games, signals",
     "trade-targets": "Goals vs expected goals – who is due",
     "trade-analyzer": "Rest-of-season value of both sides",
+    "fantasy-guide": "How every page works",
 }
 NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Līgas pārskats": "t", "Teams & Players": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 # Fantasy sadaļa (kopš v1.1.78): apakšējā joslā Home · Overview · Pickups (izvēlne) · Buy/Sell · Schedule
 # kopš v1.1.79: Home · Overview · My team (izvēlne) · Pickups (izvēlne) · More (Buy low · Sell high, Schedule)
-NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "h", "Trade": "m", "Schedule": "m", "How to start": "m"}      # (v1.1.169) Pickups – viena lapa
-NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule", "getting-started": "How to start"}       # īsie nosaukumi apakšējā joslā
+NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "h", "Trade": "m", "Schedule": "m", "Fantasy guide": "m"}      # (v1.1.169) Pickups – viena lapa
+NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule", "fantasy-guide": "Guide"}       # īsie nosaukumi apakšējā joslā
 NAV_GRUPU_IK["My team"] = "_komandas"
 NAV_GRUPU_IK["Trade"] = "trade-targets"
 
@@ -550,7 +551,7 @@ def augseja_josla(aktiva):
                     akt = saraksts[0][1].title == aktiva.title
                     apakssadala[fx] = apakssadala.get(fx, False) or akt
                     with st.container(key=f"navs-{i}-f{fx}" + ("-akt" if akt else "")):
-                        st.page_link(saraksts[0][1], label=nosaukums)
+                        st.page_link(saraksts[0][1], label=NAV_ISIE.get(nosaukums, nosaukums))
                     continue
                 aktivs = any(p.title == aktiva.title for _, p in saraksts)
                 apakssadala[fx] = apakssadala.get(fx, False) or aktivs
@@ -1120,6 +1121,140 @@ IZVELNES_SKRIPTS = """
   }
   try { var ss = d.createElement('script'); ss.textContent = '(' + sturi.toString() + ')(window, document)'; (d.head || d.body).appendChild(ss); ss.remove(); } catch (e) {}
   if (!w.__nhlSturi) sturi(w, d);
+  // ---- (v1.1.170) paskaidrojumi: viens burbulis visām vietām, kur kodā ir title="…" ----
+  // Datorā – pie elementa, tiklīdz uzbrauc (pārlūka paša paskaidrojums parādās pēc sekundes, sīkiem burtiem). Telefonā – pieskaroties, ekrāna apakšā virs
+  // joslas, tieši kā tabulu virsrakstiem; pogās un rindās, kur pieskāriens kaut ko izdara, – turot pirkstu.
+  function skaidro(w, d) {
+    var V = '170', T = 0, el = null, b = null, tur = 0, nost = 0, pir = 0, PG = 'a, button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"], [data-a]';
+    if (w.__nhlSk && w.__nhlSk.v === V) return; if (w.__nhlSk) w.__nhlSk.beigt();
+    function atr(t) {
+      var e = t && t.closest ? t.closest('[title], [data-sk]') : null, s; if (!e || e.closest('svg, iframe')) return null;
+      if ((s = e.getAttribute('title'))) { e.setAttribute('data-sk', s); e.removeAttribute('title'); if (!e.getAttribute('aria-label') && !(e.textContent || '').trim()) e.setAttribute('aria-label', s); }
+      return e.getAttribute('data-sk') ? e : null;
+    }
+    function burb() {
+      if (b && b.isConnected) return b; b = d.createElement('div'); b.className = 'nhl-sk'; b.setAttribute('role', 'tooltip');
+      if (!d.getElementById('nhl-sk-css')) { var c = d.createElement('style'); c.id = 'nhl-sk-css';
+        c.textContent = '.nhl-sk{position:fixed;z-index:1000200;display:none;width:max-content;max-width:min(21rem,calc(100vw - 16px));padding:.45rem .7rem;border-radius:.5rem;border:1px solid rgba(255,255,255,.14);background:#05093a;color:#e8ecff;'
+          + "font:500 12.5px/1.45 Inter,system-ui,sans-serif;letter-spacing:0;text-align:left;box-shadow:0 .25rem 1rem rgba(0,0,0,.35);pointer-events:none}html.gaiss .nhl-sk{background:#fff;color:#1e293b;border-color:rgba(49,51,63,.14);box-shadow:0 .25rem 1rem rgba(0,0,0,.18)}"
+          + '.nhl-sk.ap{left:.5rem!important;right:.5rem;top:auto!important;bottom:calc(82px + env(safe-area-inset-bottom,0px));width:auto;max-width:none;font-size:14.4px;box-shadow:0 -.25rem 1.5rem rgba(0,0,0,.32)}[data-sk]{-webkit-touch-callout:none}'; (d.head || d.body).appendChild(c); }
+      d.body.appendChild(b); return b;
+    }
+    function slept() { w.clearTimeout(T); T = 0; el = null; if (b) b.style.display = 'none'; }
+    function radit(e, ap) {
+      var x = burb(), r = e.getBoundingClientRect(), q, y; el = e; x.textContent = e.getAttribute('data-sk'); x.classList.toggle('ap', !!ap); x.style.left = '0'; x.style.top = '0'; x.style.display = 'block'; if (ap) return;
+      q = x.getBoundingClientRect(); y = r.top - q.height - 7; if (y < 6) y = Math.min(r.bottom + 7, w.innerHeight - q.height - 6);
+      x.style.left = Math.round(Math.max(8, Math.min(w.innerWidth - q.width - 8, r.left + r.width / 2 - q.width / 2))) + 'px'; x.style.top = Math.round(y) + 'px';
+    }
+    function virs(ev) {
+      if (ev.pointerType && ev.pointerType !== 'mouse') return; var e = atr(ev.target); if (e === el) return; var bija = !!el; slept(); if (!e) return;
+      el = e; T = w.setTimeout(function () { if (el === e && e.isConnected) radit(e); }, bija ? 0 : 140);
+    }
+    function sak(ev) {                                     // pieskāriena sākums: turot pirkstu – paskaidrojums arī uz pogas vai rindas
+      nost = 0; if (ev.pointerType === 'mouse') { slept(); return; } pir = 1; var e = atr(ev.target); w.clearTimeout(tur); if (!e || !e.closest(PG) || e.closest('a')) return;
+      tur = w.setTimeout(function () { radit(e, 1); nost = 1; }, 480);
+    }
+    function beidz() { w.clearTimeout(tur); }
+    function klik(ev) {
+      if (!pir) return; pir = 0; if (nost) { nost = 0; ev.preventDefault(); ev.stopPropagation(); return; }
+      var e = atr(ev.target), bija = el; slept(); if (e && e !== bija && !e.closest(PG)) radit(e, 1);
+    }
+    function ritina() { beidz(); if (el) slept(); }
+    var N = [['pointerover', virs], ['pointerdown', sak], ['pointerup', beidz], ['pointercancel', beidz], ['click', klik], ['scroll', ritina], ['wheel', ritina], ['keydown', slept]];
+    N.forEach(function (n) { d.addEventListener(n[0], n[1], { capture: true, passive: n[0] !== 'click' }); });
+    w.__nhlSk = { v: V, beigt: function () { N.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); slept(); if (b) b.remove(); w.__nhlSk = null; } };
+  }
+  try { var sk = d.createElement('script'); sk.textContent = '(' + skaidro.toString() + ')(window, document)'; (d.head || d.body).appendChild(sk); sk.remove(); } catch (e) {}
+  if (!w.__nhlSk) skaidro(w, d);
+  // ---- (v1.1.170) "?" pie Fantasy lapas virsraksta: īsa tūre pašā lapā ----
+  // Soļi nāk no Python (lapas/fantasy/celvedis.py: FAN_GD_DALAS → data-tu): [kur lapā, nosaukums, teksts, ko tabulā pabīdīt redzamu]; telefonam – savs saraksts (m).
+  // Kur lapā: "a || b" – pirmais, kas ir redzams; "a && b" – abi vienā rāmī; "^a" – tikai pirmais tāds elements. Rāda tikai soļus, kuru vieta ir lapā; pārējo ekrānu
+  // aptumšo un uzspiest neļauj. Datorā burbulis ir blakus izgaismotajai vietai, telefonā – ekrāna apakšā. Beigās – tā pati sadaļa pamācībā (Fantasy guide).
+  function ture(w, d) {
+    var V = '170', K = null, L = [], n = 0, O = null, R = null, B = null, E = [], tE = 0, raf = 0, zud = 0, no = null, f0 = null, t0 = 0, vf = null, sak = 0, tb = [], PAD = 7;
+    if (w.__nhlTu && w.__nhlTu.v === V) return; if (w.__nhlTu) w.__nhlTu.beigt();
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    function mierigi() { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; }
+    function tel() { return w.innerWidth <= 640; }
+    function augsa() { return parseFloat(w.getComputedStyle(d.documentElement).getPropertyValue('--tb-top')) || 0; }                // pielipusī augšējā josla (tbTop)
+    function redz(e) { var r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && w.getComputedStyle(e).visibility !== 'hidden'; }
+    function galva() { return d.querySelector('[data-testid="stMain"]'); }
+    function dala(s) { var p = s.charAt(0) === '^', A; try { A = Array.prototype.filter.call(d.querySelectorAll(p ? s.slice(1) : s), redz); } catch (e) { A = []; } return p ? A.slice(0, 1) : A; }
+    function merki(s) { var A = []; s.split(' || ').some(function (v) { A = v.split(' && ').reduce(function (o, x) { return o.concat(dala(x)); }, []); return A.length; }); return A; }
+    function laukums() {                                     // viens rāmis ap visām soļa vietām
+      var tg = Date.now(), q = null; if (tg - tE > 250 || !E.length || !E[0].isConnected) { E = merki(L[n][0]); tE = tg; }
+      E.forEach(function (e) { var r = e.getBoundingClientRect(); if (!r.width || !r.height) return; if (!q) q = { l: r.left, t: r.top, r: r.right, b: r.bottom }; else { q.l = Math.min(q.l, r.left); q.t = Math.min(q.t, r.top); q.r = Math.max(q.r, r.right); q.b = Math.max(q.b, r.bottom); } });
+      return q;
+    }
+    function stils() {
+      if (d.getElementById('nhl-tu-css')) return; var c = d.createElement('style'); c.id = 'nhl-tu-css';
+      c.textContent = '.nhl-tu{position:fixed;inset:0;z-index:1000150;overscroll-behavior:contain;touch-action:none}.nhl-tu *{box-sizing:border-box}.nhl-tu.tk{background:rgba(1,1,28,.74)}.nhl-tu .tu-r{position:fixed;left:0;top:0;border-radius:15px;pointer-events:none;box-shadow:0 0 0 3px #22d3ee,0 0 0 5000px rgba(1,1,28,.74)}.nhl-tu.tk .tu-r{display:none}'
+        + ".nhl-tu .tu-b{position:fixed;left:0;top:0;width:min(350px,calc(100vw - 20px));padding:17px 18px 15px;border-radius:19px;background:#fff;color:#33456b;font:500 15px/1.5 Inter,system-ui,sans-serif;text-align:left;box-shadow:0 18px 50px rgba(0,0,0,.5);cursor:default}.nhl-tu .tu-n{display:block;font:700 12.5px/1 Inter,system-ui,sans-serif;color:#0e7490}"
+        + ".nhl-tu .tu-v{display:block;margin:8px 0 4px;font:700 19px/1.25 'Plus Jakarta Sans',Inter,sans-serif;letter-spacing:-.01em;color:#0b1f4a}.nhl-tu .tu-p{display:flex;align-items:center;gap:9px;margin-top:16px}.nhl-tu .tu-p i{flex:1}"
+        + ".nhl-tu button,.nhl-tu a.nav-a,.nhl-tu a.nav-a:is(:hover,:visited){display:inline-grid;place-items:center;min-height:42px;margin:0;padding:0 16px;border:1px solid rgba(11,31,74,.17)!important;border-radius:13px;background:#fff;color:#0b1f4a!important;font:700 14.5px/1 Inter,system-ui,sans-serif!important;text-decoration:none!important;white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}"
+        + '.nhl-tu button:hover,.nhl-tu a.nav-a:hover{background:#eef4fb}.nhl-tu button.g{border-color:#0e7490!important;background:#0e7490;color:#fff!important}.nhl-tu button.g:hover{background:#0b5f76}.nhl-tu .tu-b .tu-x{position:absolute;right:9px;top:9px;display:grid;width:36px;min-height:36px;padding:0;border:0!important;border-radius:11px;color:#5b6b8c!important;font:500 23px/1 Inter,system-ui,sans-serif!important}.nhl-tu .tu-v{padding-right:26px}.nhl-tu :is(button,a):focus-visible{outline:3px solid #22d3ee;outline-offset:2px}.nhl-tu a.nav-a{border-color:rgba(14,116,144,.45)!important;color:#0e7490!important}'
+        + '@media (max-width:640px){.nhl-tu .tu-b{left:10px;right:10px;width:auto;padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px))}.nhl-tu .tu-p{flex-wrap:wrap}.nhl-tu button,.nhl-tu a.nav-a,.nhl-tu a.nav-a:is(:hover,:visited){min-height:46px}}@media (max-width:365px){.nhl-tu .tu-p{gap:6px}.nhl-tu .tu-p :is(button,a.nav-a,a.nav-a:hover,a.nav-a:visited){padding:0 11px;font-size:13.5px!important}}';
+      (d.head || d.body).appendChild(c);
+    }
+    function burbulis() {
+      var p = n === L.length - 1 || !L.length, s = L[n] || ['', K.n, 'The guide shows how this page works, step by step.'];
+      B.innerHTML = '<button type="button" class="tu-x" data-tg="x" aria-label="Close">×</button>' + (L.length ? '<span class="tu-n">' + (n + 1) + ' / ' + L.length + '</span>' : '') + '<span class="tu-v" id="nhl-tu-v">' + esc(s[1]) + '</span><span id="nhl-tu-t">' + esc(s[2]) + '</span><div class="tu-p">'
+        + (n ? '<button type="button" data-tg="-1">Back</button>' : (L.length > 1 ? '<button type="button" data-tg="x">Skip</button>' : '')) + '<i></i>'
+        + (p ? '<a class="nav-a" data-nav="u:fantasy-guide?gs=' + esc(K.k) + '" href="' + esc(K.h) + '" target="_blank" rel="noopener">Open the guide ›</a><button type="button" class="g" data-tg="x">Done</button>' : '<button type="button" class="g" data-tg="1">Next</button>') + '</div>';
+      var g = B.querySelector('.tu-p button.g'); if (g) g.focus({ preventScroll: true });
+    }
+    function ritinat() {                                    // soļa vieta – redzama, un burbulim blakus ir vieta
+      var q = laukums(), m = galva(), a = augsa(), H = w.innerHeight, W = w.innerWidth, h = B.offsetHeight + 26, b = B.offsetWidth + 26, ok; if (!q || !m) return;
+      ok = q.t >= a + 8 && q.b <= H - (tel() ? h : 10) && (tel() || q.b + h <= H - 8 || q.t - h >= a + 4 || q.r + b <= W - 8 || q.l - b >= 8); if (ok) return;
+      m.scrollBy({ top: q.t - a - (q.b - q.t < 160 ? Math.max(26, Math.min(170, (H - a - h - q.b + q.t) / 2)) : 26), behavior: mierigi() ? 'auto' : 'smooth' });          // mazai vietai – arī tas, kas ir virs tās
+    }
+    function pabidit(s) {                                   // telefonā tabula ir platāka par ekrānu: pabīda, lai redzams tas, par ko ir solis
+      var e = s && merki(s)[0], g = e && e.parentElement, r, q, c; while (g && !(g.scrollWidth > g.clientWidth + 4 && /auto|scroll/.test(w.getComputedStyle(g).overflowX))) g = g.parentElement; if (!g) return;
+      r = e.getBoundingClientRect(); q = g.getBoundingClientRect(); c = g.querySelector('tbody td'); if (r.right <= q.right - 6) return;
+      if (!tb.some(function (x) { return x[0] === g; })) tb.push([g, g.scrollLeft]); g.scrollLeft += r.left - q.left - (c ? c.offsetWidth : 0) - 10;
+    }
+    function uz(i) { n = i; E = []; f0 = vf; t0 = Date.now(); burbulis(); if (L.length) { pabidit(L[n][3]); ritinat(); } }
+    function kadrs() {
+      raf = O ? w.requestAnimationFrame(kadrs) : 0; if (!O) return;
+      var W = w.innerWidth, H = w.innerHeight, a = augsa(), bw = B.offsetWidth, bh = B.offsetHeight, q = L.length ? laukums() : null, tg = Date.now(), f, k, x, y, u;
+      u = d.querySelector('.fn-q[data-tu]'); if (u && u.getAttribute('data-tu') === K.z && (q || !L.length)) zud = 0; else if (!zud) zud = tg; else if (tg - zud > 1200) { if (u && u.getAttribute('data-tu') === K.z && n < L.length - 1) { zud = 0; uz(n + 1); } else beigt(); return; }
+      if (!q) { if (!L.length) { B.style.left = Math.round((W - bw) / 2) + 'px'; B.style.top = Math.round((H - bh) / 2) + 'px'; } return; }
+      f = { l: Math.max(5, q.l - PAD), t: Math.max(a + 3, q.t - PAD), r: Math.min(W - 5, q.r + PAD), b: Math.min(H - (tel() && q.t < H - bh - 90 ? bh + 22 : 5), q.b + PAD) }; if (f.b < f.t + 20) f.b = f.t + 20;
+      vf = f; k = mierigi() || !f0 ? 1 : Math.min(1, (tg - t0) / 280); if (k < 1) { k = 1 - Math.pow(1 - k, 3); f = { l: f0.l + (f.l - f0.l) * k, t: f0.t + (f.t - f0.t) * k, r: f0.r + (f.r - f0.r) * k, b: f0.b + (f.b - f0.b) * k }; }
+      R.style.transform = 'translate(' + f.l.toFixed(1) + 'px,' + f.t.toFixed(1) + 'px)'; R.style.width = (f.r - f.l).toFixed(1) + 'px'; R.style.height = (f.b - f.t).toFixed(1) + 'px'; f = vf;
+      if (tel()) { B.style.left = '10px'; y = f.t > H - bh - 60 ? Math.max(a + 10, 10) : H - bh - 10; B.style.top = Math.round(y) + 'px'; return; }
+      x = Math.max(10, Math.min(W - bw - 10, (f.l + f.r - bw) / 2)); y = Math.max(a + 10, Math.min(H - bh - 10, f.t));
+      if (f.b + 14 + bh <= H - 10) y = f.b + 14; else if (f.t - 14 - bh >= a + 4) y = f.t - 14 - bh; else if (f.r + 14 + bw <= W - 8) x = f.r + 14; else if (f.l - 14 - bw >= 8) x = f.l - 14 - bw; else y = H - bh - 22;
+      B.style.left = Math.round(x) + 'px'; B.style.top = Math.round(y) + 'px';
+    }
+    function atvert(p) {
+      try { K = JSON.parse(p.getAttribute('data-tu')); } catch (e) { return; } beigt(); K.z = p.getAttribute('data-tu'); no = p; sak = galva() ? galva().scrollTop : 0; L = (tel() && K.m ? K.m : K.d).filter(function (s) { return merki(s[0]).length; }); stils();
+      O = d.createElement('div'); O.className = 'nhl-tu' + (L.length ? '' : ' tk'); O.setAttribute('role', 'dialog'); O.setAttribute('aria-modal', 'true'); O.setAttribute('aria-labelledby', 'nhl-tu-v'); O.setAttribute('aria-describedby', 'nhl-tu-t'); O.innerHTML = '<div class="tu-r"></div><div class="tu-b" aria-live="polite"></div>'; d.body.appendChild(O);
+      R = O.firstChild; B = O.lastChild; vf = f0 = null; zud = 0; uz(0); kadrs(); try { w.localStorage.setItem('nhl_ture', '1'); } catch (e) {} d.documentElement.removeAttribute('data-tu0');
+    }
+    function beigt() {                                      // aizver un atgriež lapu, kā tā bija pirms tūres
+      if (raf) w.cancelAnimationFrame(raf); raf = 0; if (!O) return; O.remove(); O = null; tb.forEach(function (x) { if (x[0].isConnected) x[0].scrollLeft = x[1]; }); tb = [];
+      if (no && no.isConnected) { no.focus({ preventScroll: true }); if (galva()) galva().scrollTo({ top: sak, behavior: mierigi() ? 'auto' : 'smooth' }); }
+    }
+    function klik(e) {
+      var t = e.target, p = t && t.closest ? t.closest('.fn-q[data-tu]') : null, g; if (p) { e.preventDefault(); e.stopPropagation(); atvert(p); return; }
+      if (!O || !O.contains(t)) return; if (t.closest('a[data-nav]')) { no = null; w.setTimeout(beigt, 0); return; }
+      g = t.closest('[data-tg]'); e.preventDefault(); e.stopPropagation(); if (!g) return; g = g.getAttribute('data-tg'); if (g === 'x') beigt(); else if (L[n + +g]) uz(n + +g);
+    }
+    function taust(e) {
+      if (!e.isTrusted) return;                              // navIet sūta mākslīgu Enter slēptajam laukam – tas nav lietotāja taustiņš
+      if (!O) { var p = e.target && e.target.closest ? e.target.closest('.fn-q[data-tu]') : null; if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); atvert(p); } return; }
+      if (e.key === 'Escape') beigt(); else if (e.key === 'ArrowRight') { if (L[n + 1]) uz(n + 1); } else if (e.key === 'ArrowLeft') { if (n) uz(n - 1); }
+      else if (e.key === 'Tab') { var F = Array.prototype.slice.call(B.querySelectorAll('button, a')), i = F.indexOf(d.activeElement); F[(i + (e.shiftKey ? F.length - 1 : 1)) % F.length].focus(); } else { if (!O.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } return; }
+      e.preventDefault(); e.stopPropagation();
+    }
+    function izmers() { if (O && L.length) ritinat(); }
+    d.addEventListener('click', klik, true); d.addEventListener('keydown', taust, true); w.addEventListener('resize', izmers);
+    try { if (!w.localStorage.getItem('nhl_ture')) d.documentElement.setAttribute('data-tu0', ''); } catch (e) {}                   // kamēr nav izmantota, "?" divreiz viegli iepulsējas
+    w.__nhlTu = { v: V, atvert: atvert, stav: function () { return O ? { n: n, k: L.length, d: L.map(function (s) { return s[1]; }) } : null; }, beigt: function () { beigt(); d.removeEventListener('click', klik, true); d.removeEventListener('keydown', taust, true); w.removeEventListener('resize', izmers); w.__nhlTu = null; } };
+  }
+  try { var tr = d.createElement('script'); tr.textContent = '(' + ture.toString() + ')(window, document)'; (d.head || d.body).appendChild(tr); tr.remove(); } catch (e) {}
+  if (!w.__nhlTu) ture(w, d);
   // ---- meklētājs un pārejas uz profiliem (kopš v1.1.67) ----
   // navIet("p:8478402") ieraksta vērtību slēptajā Streamlit laukā (mekl_cel) → Python pāriet uz lapu tajā pašā cilnē bez pārlādes.
   function navIet(k) {
@@ -1144,7 +1279,7 @@ IZVELNES_SKRIPTS = """
     var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     var a = t.closest('a[data-nav]');
     // (v1.1.162) spēlētāja / komandas šūna: atver arī foto, otrā rinda un tukšā vieta blakus vārdam (lielāks laukums pirkstam); birkas ar paskaidrojumu – nē
-    if (!a && !t.closest('a, button, input, label, summary, .tip, .tbh, .bubble, [data-tip]')) {
+    if (!a && !t.closest('a, button, input, label, summary, .tip, .tbh, .bubble, [data-tip], [title], [data-sk]')) {
       var su = t.closest('.fn-pc') || t.closest('.fn-tb td, .tb:not(.tb-izv) td'), sa = su ? su.querySelectorAll('a[data-nav]') : [];
       var iz = w.getSelection ? w.getSelection() : null;
       if (sa.length === 1 && (!iz || iz.isCollapsed)) a = sa[0];
