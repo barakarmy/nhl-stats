@@ -20,7 +20,10 @@
 #   adds       – {"mac": limits mačā | -1, "pa_dienam": limits × spēļu dienas, "sez": limits sezonā | -1}
 #   periodi    – {mača periods: ("2026-12-21", "2026-12-27")} pirmā un pēdējā diena (mačs var būt arī 2 nedēļas); nav zināms → tukšs
 #   vecs       – True, ja platforma tikko neatbildēja un rādīta pēdējā izdevusies kopija ("ielade" – kad tā nolasīta)
-#   sov        – {komandas id: {spēlētāja id: (uzvārds, punkti)}} – kas šodien jau savācis punktus sastāvā (tikai punktu līgā; bez soliņa un IR), sp – platformas diena
+#   sov        – {komandas id: {spēlētāja id: (uzvārds, punkti, vārti, piespēles, vārtsarga uzvaras)}} – kas šodien jau savācis punktus sastāvā (bez soliņa un IR; kategoriju līgā
+#                punkti ir 0), sp – platformas diena
+#   vgs        – (v1.1.168) {spēlētāja id: 1 | 2} – vārtsargi, kas šodien jau stājušies vārtos: 1 – spēle vēl turpinās, 2 – uzvara / zaudējums jau ieskaitīts;
+#                None – platforma to nedod
 #   dz_t       – (v1.1.165) spēļu laikā: kad (epoch) mača rezultāts pārlasīts atsevišķi – jaunāks par "ielade" (sk. tiesraide.py)
 # Spēlētāja id → NHL id: fan_uz_nhl(platforma) (ESPN – fantasy_espn.csv).
 
@@ -165,14 +168,14 @@ def _fan_espn_apstradat(d, liga_id, sezona):
     maci, macu_per = _fan_maci_kat(rz["maci"], kat), rz["macu_per"]
     return {"pievieno_no": (fan_sodien() + datetime.timedelta(days=1)).isoformat() if tsp and sp_ and tsp > sp_ and not jau_sodien else None,
             "poz_lim": _fan_espn_poz_lim(sett.get("rosterSettings")), "platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
-            "maci": maci, "macu_per": macu_per, "sov": rz["sov"], "sp": rz["sp"], "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
+            "maci": maci, "macu_per": macu_per, "sov": rz["sov"], "vgs": rz["vgs"], "sp": rz["sp"], "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
             "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
 
 
 def _fan_espn_maci(d):
-    """ESPN schedule → {"maci": {mača periods: {komandas id: {"pret", "pts", "pret_pts", …}}}, "macu_per", "sov", "sp"} (sk. kopīgo formātu faila sākumā).
-    Kategorijas – visas, ko ESPN dod; līgas pašas – _fan_maci_kat."""
-    maci, sov = {}, {}
+    """ESPN schedule → {"maci": {mača periods: {komandas id: {"pret", "pts", "pret_pts", …}}}, "macu_per", "sov", "vgs", "sp"} (sk. kopīgo formātu faila
+    sākumā). Kategorijas – visas, ko ESPN dod; līgas pašas – _fan_maci_kat."""
+    maci, sov, vgs = {}, {}, None
     for m_ in d.get("schedule") or []:
         h_, a_ = m_.get("home") or {}, m_.get("away") or {}
         if not h_.get("teamId") or not a_.get("teamId"):
@@ -187,8 +190,10 @@ def _fan_espn_maci(d):
             s_ = _fan_espn_sovakar(x_)
             if s_:
                 sov[int(x_["teamId"])] = s_
+            if (x_.get("rosterForCurrentScoringPeriod") or {}).get("entries"):
+                vgs = {**(vgs or {}), **_fan_espn_vartos(x_)}
     sta = d.get("status") or {}
-    return {"maci": maci, "macu_per": int(sta.get("currentMatchupPeriod") or 0), "sov": sov, "sp": _fan_skaitlis(d.get("scoringPeriodId") or sta.get("latestScoringPeriod"))}
+    return {"maci": maci, "macu_per": int(sta.get("currentMatchupPeriod") or 0), "sov": sov, "vgs": vgs, "sp": _fan_skaitlis(d.get("scoringPeriodId") or sta.get("latestScoringPeriod"))}
 
 
 def _fan_maci_kat(maci, kat):
@@ -200,15 +205,35 @@ def _fan_maci_kat(maci, kat):
                 for i, m in x.items()} for p, x in maci.items()}
 
 
+def _fan_espn_sodien(en):
+    """(v1.1.168) Sastāva ieraksta šīs dienas statistika: {ESPN stat id: vērtība} vai {} (spēle vēl nav sākusies vai viņš nespēlē)."""
+    pl = (en.get("playerPoolEntry") or {}).get("player") or {}
+    return next((s.get("stats") or {} for s in pl.get("stats") or [] if s.get("statSourceId") == 0 and s.get("statSplitTypeId") == 5), {})
+
+
+def _fan_espn_vartos(x):
+    """(v1.1.168) Vārtsargi, kuru šīsdienas startu ESPN jau ieskaitījis (stat 0): {ESPN id: 1 – vēl spēlē, 2 – uzvara / zaudējums (1, 2, 9) jau ieskaitīts}."""
+    out = {}
+    for en in (x.get("rosterForCurrentScoringPeriod") or {}).get("entries") or []:
+        st_ = _fan_espn_sodien(en)
+        pid = _fan_skaitlis(en.get("playerId") or (en.get("playerPoolEntry") or {}).get("id"))
+        if pid and _fan_skaitlis(st_.get("0")):
+            out[pid] = 2 if any(_fan_skaitlis(st_.get(k)) for k in ("1", "2", "9")) else 1
+    return out
+
+
 def _fan_espn_sovakar(x):
-    """(v1.1.165) Kas šodien (ESPN dienā) jau savācis punktus sastāvā: {ESPN spēlētāja id: (uzvārds, punkti)}. Kategoriju līgā ESPN punktu nedod → {}."""
+    """(v1.1.165) Kas šodien (ESPN dienā) jau savācis punktus sastāvā: {ESPN spēlētāja id: (uzvārds, punkti, vārti, piespēles, uzvaras)}.
+    (v1.1.168) Vārti, piespēles un vārtsarga uzvara – no spēlētāja šīs dienas statistikas: kategoriju līgā ESPN punktu nedod (tur punkti ir 0)."""
     out = {}
     for en in (x.get("rosterForCurrentScoringPeriod") or {}).get("entries") or []:
         pe = en.get("playerPoolEntry") or {}
         pl, p = pe.get("player") or {}, pe.get("appliedStatTotal")
         pid = _fan_skaitlis(en.get("playerId") or pe.get("id") or pl.get("id"))
-        if pid and isinstance(p, (int, float)) and p and FAN_SLOTI.get(en.get("lineupSlotId"), "BE") not in ("BE", "IR"):
-            out[pid] = (str(pl.get("lastName") or str(pl.get("fullName") or "").split(" ", 1)[-1]), round(float(p), 2))
+        st_ = _fan_espn_sodien(en)
+        p, g, a, w = float(p) if isinstance(p, (int, float)) else 0.0, *(_fan_skaitlis(st_.get(k)) or 0 for k in ("13", "14", "1"))
+        if pid and (p or g or a or w) and FAN_SLOTI.get(en.get("lineupSlotId"), "BE") not in ("BE", "IR"):
+            out[pid] = (str(pl.get("lastName") or str(pl.get("fullName") or "").split(" ", 1)[-1]), round(p, 2), g, a, w)
     return out
 
 
