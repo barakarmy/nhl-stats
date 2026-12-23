@@ -789,7 +789,7 @@ def fan_mans_sastavs():
         vietas = dict(FAN_VIETAS_NOKL)
         if d["vietas"]:
             vietas = {k: d["vietas"].get(k, 0) for k in set(FAN_VIETAS_NOKL) | set(d["vietas"])}
-        return fan_espn_kom_rindas(t), vietas, f'{ie.get("lnos") or d["nos"]} · {ie.get("knos") or t["nos"]}'
+        return fan_espn_kom_rindas(t), vietas, f'{ie.get("lnos") or d["nos"]} · {fan_knos(ie) or t["nos"]}'
     if ie.get("avots") == "manual" and ie.get("manual"):
         vietas = dict(FAN_VIETAS_NOKL)
         vietas.update(ie.get("vietas") or {})
@@ -894,9 +894,10 @@ def _fan_izvele_komandu():
         if li.get("komanda") is not None:
             st.session_state["fan_liga_kom"] = li["komanda"]
         return
+    kn = {"knos_id": li["komanda"]} if fan_iest().get("knos") and fan_iest().get("knos_id") is None and li.get("komanda") is not None else {}      # (v1.1.174) paša dotais nosaukums paliek līdzšinējai komandai
     li["komanda"] = v
     st.session_state["_fan_iest_atv"] = False                        # (v1.1.113) komanda izvēlēta → iestatīšana pabeigta (kompakta kartīte)
-    fan_saglabat(liga=li)
+    fan_saglabat(liga=li, **kn)
 
 
 def _fan_manual_maina():
@@ -1092,14 +1093,16 @@ def _fan_iest_liga_karte(d):
         ap = f'League ID {(ie.get("liga") or {}).get("id") or "–"} · not loaded'
     else:
         ap = f'{_fan_dsk(len(ie.get("manual") or []), "player")} · entered by hand'
+    ap_ = ap.split(" · ")                                              # (v1.1.174) katra daļa vienā rindā – jauna rinda nesākas ar "·"
+    ap_h = " ".join(f'<i style="font-style:normal;white-space:nowrap">{e(x)}{" ·" if n_ < len(ap_) else ""}</i>' for n_, x in enumerate(ap_, 1))
     zt, zk = fan_platformas_zime(ie)
     ren = st.session_state.get("_fan_ren") == i
     with st.container(key="fn_lk"):
         with st.container(horizontal=True, gap="small", key="fn_lk_r", vertical_alignment="center"):
             st.markdown(f'<div class="fn-lk fn-kk" style="--k:{fan_ligas_krasa(ie, i)}"><span class="fn-pf {zk}">{e(zt)}</span><div><b>{e(l_)}</b>'
-                        f'<small>{e(k_ + " · " if k_ else "")}{e(ap)}</small></div></div>', unsafe_allow_html=True)
+                        f'<small>{e(k_ + " · " if k_ else "")}{ap_h}</small></div></div>', unsafe_allow_html=True)
             st.button("Edit", key="fn_lk_ed", on_click=_fan_lsw_ren, args=(i,), icon=":material/edit:", type="primary" if ren else "secondary",
-                      help="Change the league name, team name and colour (only here – nothing changes in your league)")
+                      help="Names and colour – only in this app")
         if not ren:
             return
         ol, ok_ = _fan_lsw_orig(i)
@@ -1219,7 +1222,7 @@ def fan_iestatisana(atverts=False):
             ir_sp = ie.get("avots") == "manual" and bool(ie.get("manual"))
             st.markdown(_fan_soli_html([("Enter roster by hand", "ok"), ("Add your players", "ok" if ir_sp else "ak"),
                                         ("Lineup slots", "ak" if ir_sp else "")]), unsafe_allow_html=True)
-            fan_mekl_lauks("fan_man_sar", "Add players – type a name or a team (e.g. rangers)", virsraksts="Your players")
+            fan_mekl_lauks("fan_man_sar", "Add a player or a team", virsraksts="Your players")
             fan_ielimet("fan_man_sar", "your team")                                 # (v1.1.135) no iekopēta lapas teksta
             if not gatavs and fan_vairakas_ligas():                                # (v1.1.132) nosaukums līgu sarakstam
                 st.text_input("League name (optional)", value=ie.get("nos_l") or "", key="fan_liga_nos", max_chars=FAN_NOS_MAX,
@@ -1767,7 +1770,7 @@ def fan_maca_dati(nobide=0, kategorijas=False):
         t2, t1 = kom.get(mm["pret"]), kom.get(li.get("komanda"))
         if t2 is None:
             return {"kluda": "nav"}
-        return {"mans": ie.get("knos") or (t1["nos"] if t1 else "You"), "pret_nos": t2["nos"], "pret_rindas": fan_espn_kom_rindas(t2),
+        return {"mans": fan_knos(ie) or (t1["nos"] if t1 else "You"), "pret_nos": t2["nos"], "pret_rindas": fan_espn_kom_rindas(t2),
                 "rez": (mm["pts"], mm["pret_pts"]) if tagad else None, "per": per, "logs": logs, "tagad": tagad, "veca_ned": False, "espn": True,
                 "kat_rez": (mm.get("kat") or {}, mm.get("pret_kat") or {}) if tagad else None,
                 "kat_jel": (mm.get("jel") or {}, mm.get("pret_jel") or {}) if tagad else None,
@@ -2102,7 +2105,7 @@ def _fan_vadibas_grafiks(ned, rez, r2, vad0, br):
     for j, d in enumerate(dien):
         if d in rez["dienas"]:
             vad += rez["proj_d"].get(d, 0.0) - r2["proj_d"].get(d, 0.0)
-            pts.append((x0 + (j + 1) * cw, vad, True))
+            pts.append((x0 + (j + 1) * cw, vad, bool(ned["sk"].get(d, 0)) or d == dien[-1]))
             vd[d] = vad
     mx = max([abs(v) for _x, v, _ in pts] + [5.0]) * 1.25
     yv = lambda v: H / 2 - v / mx * (H / 2 - 26)                       # noqa: E731
@@ -2480,7 +2483,7 @@ def _fan_ligas_kopsavilkums(k, sn):
         if d is not None:                                   # nosaukumi no platformas, ja līga vēl nav bijusi atvērta (orig_l / orig_k nav saglabāti)
             t_d = next((t for t in d["komandas"] if t["id"] == (sn.get("liga") or {}).get("komanda")), None)
             o["nos"] = sn.get("lnos") or sn.get("orig_l") or d["nos"]
-            o["kom"] = sn.get("knos") or sn.get("orig_k") or (t_d["nos"] if t_d else "")
+            o["kom"] = fan_knos(sn) or (t_d["nos"] if t_d else "") or sn.get("orig_k") or ""
             l_ = o["nos"]
         ms = fan_mans_sastavs()
         if ms is None:
