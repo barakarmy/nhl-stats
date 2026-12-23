@@ -2726,7 +2726,7 @@ html.gaiss .fn-wv { color: var(--d-dz); background: rgba(217,119,6,.14); }
 .fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: var(--d-sark); }
 .fn-cd { font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: none; letter-spacing: .02em; } .fn-cd.driz { color: var(--d-sark); }      /* (v1.1.163) atskaite līdz spēlei */
 .fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: var(--d-sark); background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: var(--d-sark); }
-.fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { white-space: normal !important; overflow: visible !important; }
+.fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; white-space: normal !important; overflow: visible !important; } .fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) > * { margin-left: 0; margin-right: 0; }
 .fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: var(--d-zals); }
 .fn-fo.h { background: rgba(251,146,60,.16); color: var(--d-or); } .fn-fo.c { background: rgba(96,165,250,.16); color: #60a5fa; } .fn-fo.m { background: rgba(148,163,184,.16); color: var(--d-d); }
 html.gaiss .fn-fo { color: var(--d-zals); } html.gaiss .fn-fo.h { color: var(--d-or); } html.gaiss .fn-fo.c { color: #1d4ed8; } html.gaiss .fn-fo.m { color: #475569; }
