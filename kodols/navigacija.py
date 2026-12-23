@@ -888,7 +888,7 @@ IZVELNES_SKRIPTS = """
   // (v1.1.166) Miera animācija – tikai izvēlētās līgas kartītei (data-akt), vārtu gaisma – visām; katrai savs slēdzis iestatījumos (nhl_sturi, nhl_gaisma).
   // Kadrs t = 0 un t = 1 ir tieši parastie stūri (CSS .fn-kk::before / ::after), tāpēc sākums un beigas nav pamanāmas.
   function sturi(w, d) {
-    var V = '166', NS = 'http://www.w3.org/2000/svg', nr = 0;
+    var V = '168', NS = 'http://www.w3.org/2000/svg', nr = 0;
     if (w.__nhlSturi && w.__nhlSturi.v === V) return;
     if (w.__nhlSturi && w.__nhlSturi.beigt) w.__nhlSturi.beigt();
     function el(n, a, p) { var e = d.createElementNS(NS, n), k; for (k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; }
@@ -1073,26 +1073,42 @@ IZVELNES_SKRIPTS = """
       try { w.localStorage.setItem('nhl_fan_rez', JSON.stringify(R)); } catch (e) {}
     }
     function lasitKarti(c) {
-      var a = function (n) { return c.getAttribute('data-' + n); }, sp = {};
+      var a = function (n) { return c.getAttribute('data-' + n); }, sp = {}, sg = a('sg') === null ? null : {};
       (a('sp') || '').split(';').forEach(function (x) { var y = x.split(':'); if (y.length === 3) sp[y[0]] = [y[1], +y[2]]; });
-      return { mp: a('mp'), pt: a('pt') === null ? null : +a('pt'), ku: a('ku'), sd: a('sd'), sp: sp, t: Date.now() };
+      (a('sg') || '').split(';').forEach(function (x) { var y = x.split(':'); if (y.length === 5) sg[y[0]] = [y[1], +y[2], +y[3], +y[4]]; });
+      return { mp: a('mp'), pt: a('pt') === null ? null : +a('pt'), ku: a('ku'), sd: a('sd'), sp: sp, sg: sg, t: Date.now() };
     }
-    function jaunums(v, n, sl) {                            // ["+2.3 Tkachuk", "+2.3"], ["Now leading G, PPP", "G, PPP"] vai "" (nav ko svinēt)
+    function varti(v, n) {                                  // (v1.1.168) kas kopš pēdējās reizes guvis vārtus / piespēles vai kurš vārtsargs uzvarējis: {id: [uzvārds, +G, +A, +W]}
+      var o = {}, i, x, y; if (!v.sg) return o;
+      for (i in n.sg) { x = n.sg[i]; y = v.sg[i] || ['', 0, 0, 0]; if (x[1] > y[1] || x[2] > y[2] || x[3] > (y[3] || 0)) o[i] = [x[0], Math.max(0, x[1] - y[1]), Math.max(0, x[2] - y[2]), Math.max(0, x[3] - (y[3] || 0))]; }
+      return o;
+    }
+    function vartiKat(o) {                                  // kategoriju līgā: ["+1 G Kaprizov \u00b7 +1 W Oettinger", "+1 G \u00b7 +1 W"] vai ""
+      var T = [], I = [];
+      ['G', 'A', 'W'].forEach(function (k, j) {
+        var s = 0, N = []; for (var i in o) if (o[i][j + 1]) { s += o[i][j + 1]; N.push(o[i][0]); }
+        if (s) { I.push('+' + s + ' ' + k); T.push('+' + s + ' ' + k + ' ' + N.slice(0, 2).join(', ') + (N.length > 2 ? ' +' + (N.length - 2) : '')); }
+      });
+      return T.length ? [T.join(' \u00b7 '), I.join(' \u00b7 ')] : '';
+    }
+    function jaunums(v, n, sl) {                            // ["+2.3 Tkachuk", "+2.3"], ["+1 G Kaprizov", "+1 G"], ["Now leading G, PPP", "G, PPP"] vai "" (nav ko svinēt)
       if (!v || v.mp !== n.mp || (v.pt === null) !== (n.pt === null)) return '';
+      var sod = v.sd === n.sd, V_ = n.sg && sod ? varti(v, n) : null;      // spēļu laikā – tikai vārti, piespēles un vārtsarga uzvara, ja platforma tos dod
       if (n.pt === null) {
+        if (V_) return vartiKat(V_);                        // ATOI, SOG u.c. vadība mainās ik pa minūtei
         var vec = String(v.ku || '').split(','), j = String(n.ku || '').split(',').filter(function (x) { return x && vec.indexOf(x) < 0; });
         if (!j.length) return ''; var t = j.slice(0, 3).join(', ') + (j.length > 3 ? ' +' + (j.length - 3) : ''); return ['Now leading ' + t, t];
       }
-      var g = n.pt - v.pt, L = [];                          // kas guva – tikai tās pašas dienas ietvaros (deg arī tad, ja vārtsargs tajā brīdī punktus zaudējis)
-      if (v.sd === n.sd) for (var i in n.sp) { var p = n.sp[i][1] - (v.sp && v.sp[i] ? v.sp[i][1] : 0); if (p >= sl - .05) L.push([n.sp[i][0], p]); }
-      if (!L.length) { g = '+' + g.toFixed(1); return n.pt - v.pt >= sl - .05 ? [g, g] : ''; }
+      var g = n.pt - v.pt, L = [], i, p;                    // kas guva – tikai tās pašas dienas ietvaros (deg arī tad, ja vārtsargs tajā brīdī punktus zaudējis)
+      if (sod) for (i in n.sp) { p = n.sp[i][1] - (v.sp && v.sp[i] ? v.sp[i][1] : 0); if (V_ && v.sg ? V_[i] && p > .05 : p >= sl - .05) L.push([n.sp[i][0], p]); }
+      if (!L.length) { g = '+' + g.toFixed(1); return !(V_ && v.sg) && n.pt - v.pt >= sl - .05 ? [g, g] : ''; }      // bloķēti metieni u.c. sīkumi kopā gaismu neiededz
       L.sort(function (a, b) { return b[1] - a[1]; }); g = '+' + L.reduce(function (a, x) { return a + x[1]; }, 0).toFixed(1);
       return [g + ' ' + L.slice(0, 2).map(function (x) { return x[0]; }).join(', ') + (L.length > 2 ? ' +' + (L.length - 2) : ''), g];
     }
     function gaisma() {
       if (d.visibilityState !== 'visible') return;
       Array.prototype.some.call(d.querySelectorAll('.fn-kk[data-lv]'), function (c) {
-        var lid = c.getAttribute('data-lv'), zim = ['lv', 'mp', 'pt', 'ku', 'sd', 'sp'].map(function (n) { return c.getAttribute('data-' + n); }).join('|');
+        var lid = c.getAttribute('data-lv'), zim = ['lv', 'mp', 'pt', 'ku', 'sd', 'sp', 'sg'].map(function (n) { return c.getAttribute('data-' + n); }).join('|');
         if (c.__zim === zim) return false;
         var n = lasitKarti(c), tx = ieslegts('nhl_gaisma') ? jaunums(redzetie()[lid], n, +c.getAttribute('data-sl') || 1) : '';
         if (tx && (iet || !brivs() || kartites().indexOf(c) < 0)) return false;            // iedegsies, kad kartīte būs redzama un nekas nebūs atvērts
