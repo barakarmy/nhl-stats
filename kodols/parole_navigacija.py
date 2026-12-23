@@ -335,7 +335,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.168"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.169"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -468,20 +468,16 @@ FANTASY_LAPA = (_lapa(("lapa_fantasy", "Fantasy", "fantasy", "emoji_events"), VI
                 if "fantasy" in AKTIVAS_SADALAS else None)
 SADALU_LAPAS = {"statistics": LAPA_STATS, "predictions": PROGNOZES_LAPA, "fantasy": FANTASY_LAPA}   # sadaļa → sākuma lapa (None = izslēgta)
 # FANTASY sadaļas josla (kopš v1.1.78). Pirmais ieraksts – sadaļas sākums /fantasy (Overview = FANTASY_LAPA).
-# Adreses vienā līmenī (Streamlit), bez "fantasy-" priekšā, lai uz VPS (baseUrlPath=/fantasy) būtu /fantasy/waivers utt.
+# Adreses vienā līmenī (Streamlit), bez "fantasy-" priekšā, lai uz VPS (baseUrlPath=/fantasy) būtu /fantasy/pickups utt.
 NAV_FANTASY = [
     {"grupa": "My team", "lapas": [                                                   # kopš v1.1.79
         ("lapa_fan_komanda", "Roster optimizer", "my-team", "groups"),
         ("lapa_fan_karte", "Fantasy card", "fantasy-card", "badge"),
     ]},
-    {"grupa": "Pickups", "lapas": [
-        ("lapa_fan_waivers", "Waiver wire", "waivers", "person_add"),
-        ("lapa_fan_streamers", "Streamers", "streamers", "bolt"),
-        ("lapa_fan_vartsargi", "Goalie streams", "goalie-streams", "sports_hockey"),
-    ]},
+    {"lapa": ("lapa_fan_pickups", "Pickups", "pickups", "person_add")},                                # (v1.1.169) agrāk Waiver wire, Streamers, Goalie streams
     {"grupa": "Trade", "lapas": [                                                     # kopš v1.1.80 – izvēlne
-        ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert"),
         ("lapa_fan_maina", "Trade analyzer", "trade-analyzer", "compare_arrows"),
+        ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert"),
     ]},
     {"lapa": ("lapa_fan_grafiks", "Schedule", "weekly-schedule", "calendar_month")},
     {"lapa": ("lapa_fan_celvedis", "How to start", "getting-started", "help")},                      # kopš v1.1.83 – ceļvedis
@@ -501,6 +497,8 @@ VISAS_LAPAS = ([SAKUMS, PRICING_LAPA] + [p for _, _, saraksts in STRUKTURA for _
 PROFILS_SP = _lapa(("lapa_profils", "Player", "player", "person"), False, "statistics") if STATS_IR else None
 PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), False, "statistics") if STATS_IR else None
 _PROFILI = [p for p in (PROFILS_SP, PROFILS_TS) if p is not None]
+# (v1.1.169) vecās Fantasy adreses – nav izvēlnē, pāradresē uz Pickups (saglabātās grāmatzīmes turpina strādāt)
+_PROFILI += [_lapa(("lapa_fan_uz_pickups", "Pickups", u_, "person_add"), False, "fantasy") for u_ in (("waivers", "streamers", "goalie-streams") if FANTASY_LAPA is not None else ())]
 
 
 
