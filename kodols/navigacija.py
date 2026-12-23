@@ -1290,7 +1290,8 @@ IZVELNES_SKRIPTS = """
       if (!a.matches('.fn-tj-x')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) × izmēģināto maiņu joslā nepulsē (React to pašu elementu atdod nākamajai maiņai)
     }
   }
-  // ---- (v1.1.166) Schedule: dienas galva ir poga – tabulā paliek komandas, kas spēlē visās izvēlētajās dienās (rindu klases d0…d6), dienas kolonna izcelta ----
+  // ---- (v1.1.166) Schedule: dienas galva ir poga – tabulā paliek komandas, kas spēlē izvēlētajās dienās (rindu klases d0…d6), dienas kolonna izcelta, pārējās blāvas ----
+  // (v1.1.171) Vairākas dienas: komandas, kurām tajās ir visvairāk spēļu – trīs dienas pēc kārtas nespēlē neviena, tāpēc agrāk saraksts palika tukšs.
   function grKlik(e) {
     var t = e.target; if (!t || !t.closest || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return;
     var p = t.closest('.kd-i[data-gd], .kd-x'), tb = p && p.closest('table'); if (!tb) return;
@@ -1299,8 +1300,10 @@ IZVELNES_SKRIPTS = """
     else p.setAttribute('aria-pressed', p.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
     L.forEach(function (x) { var i = x.getAttribute('data-gd'), a = x.getAttribute('aria-pressed') === 'true'; if (a) izv.push('d' + i); tb.classList.toggle('g' + i, a); });
     tb.classList.toggle('atl', izv.length > 0);
-    tb.querySelectorAll('tbody tr').forEach(function (r) { var ok = izv.every(function (k) { return r.classList.contains(k); }); r.hidden = !ok; if (ok) n++; });
-    var sk = tb.querySelector('.kd-n'); if (sk) sk.setAttribute('data-n', n);
+    var R = Array.prototype.slice.call(tb.querySelectorAll('tbody tr')), z = izv.length, C = R.map(function (r) { return izv.filter(function (k) { return r.classList.contains(k); }).length; }), mx = z ? Math.max.apply(null, C) : 0;
+    R.forEach(function (r, i) { r.hidden = C[i] !== mx; if (!r.hidden) n++; });
+    var sk = tb.querySelector('.kd-n'), tx = tb.querySelector('.kd-t'), sv = z < 2 ? '' : (mx < z ? mx + ' of ' + z : (z === 2 ? 'both days' : 'all ' + z));
+    if (sk) sk.setAttribute('data-n', n); if (tx) { tx.setAttribute('data-s', sv); tx.setAttribute('data-t', sv && 'play ' + sv + (z === 2 && mx === z ? '' : ' days')); }
   }
   var MEKL_VEIDI = { p: 'Player', g: 'Goalie', r: 'Referee', t: 'Team' };
   function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
