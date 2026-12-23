@@ -240,7 +240,7 @@ def lapa_fan_uz_pickups():
 
 def lapa_fan_pickups():
     e = _html.escape
-    fan_galva("Best pickups", "The best free agents for your team, and who to drop for them.", ligas=False, sanu=True)
+    fan_galva("Best pickups", "Who to add and who to drop.", ligas=False, sanu=True)
     fan_karte_no_adreses()
     if fan_sezona_beigusies():
         return
@@ -275,14 +275,6 @@ def lapa_fan_pickups():
         st.markdown(pro_bloks(f"see every free agent and what each one does for your own lineup – the free plan shows the top {FAN_FREE_RINDAS}."), unsafe_allow_html=True)
     with st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
-    kat, lg = bool(dati["kl"]), bool(dati["lg"])
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Free agents – '
-                + (f"players on no team in your {e(dati['pf'])} league" if lg else f"rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues (goalies ≤ 50%)") + ', healthy, with enough games this season. '
-                + ((f"<b>For you</b> – how much {'your win chance' if kat and any('kb' in x for x in dati['W']) else 'the projected ' + ('value' if kat else 'points') + ' of your best daily lineup'} "
-                    "changes after the add and the drop. Players rostered in 80%+ of leagues are never suggested as drops; pick one yourself under “Choose another”. ") if dati["m"] else
-                   f"<b>Projected</b> – {'value' if kat else 'fantasy points'} per game × games. ")
-                + "The projection is the season average with a little recent form; goalies – by their chance to start (Daily Faceoff, checked every 30 minutes before games, "
-                "otherwise our estimate from recent starts and rest). Trend – change in ESPN rostered % over 7 days.</div>", unsafe_allow_html=True)
 
 
 FAN_PK_CSS = """<style>
@@ -647,7 +639,7 @@ function pk(w, d) {
   function saraksts(X) {
     var G = S.kas === 'G', kad = S.kad, W = D.W[ned(kad)], h, D1, n, nov = D.m ? 'For you' : 'Projected', kl;
     if (kad === 's') {
-      kl = 'ros'; h = '<div class="bp-rh ros"><span>Free agent</span><span class="lab">' + (G ? 'Starts left' : 'Last 14 days') + '</span><span class="lab">Value left</span><span class="lab" title="Change in ESPN rostered % over 7 days">' + kolN() + '</span><span class="lab">' + (D.m && B0.vt < 1 ? 'vs your worst' : nov) + '</span><span></span></div>'
+      kl = 'ros'; h = '<div class="bp-rh ros"><span>Free agent</span><span class="lab">' + (G ? 'Starts left' : 'Last 14 days') + '</span><span class="lab" title="Projected ' + (D.kl.length ? 'category value' : 'points') + ' per game \u00d7 games left">Value left</span><span class="lab" title="Change in ESPN rostered % over 7 days">' + kolN() + '</span><span class="lab">' + (D.m && B0.vt < 1 ? 'vs your worst' : nov) + '</span><span></span></div>'
         + X.map(function (q) {
           var x = P[q.i], g = x.f === 'G', l = x.l === null || x.l === undefined;
           return poga(q, '<span class="bp-sp">' + av(q.i) + vards(x) + '</span>' + (g ? '<span class="bp-nr">' + (G ? '<b>' + x.gl + '</b><small>starts left</small>' : '<b class="tk">\u2013</b>') + '</span>' : '<span class="bp-nr"><b class="' + forma(x) + '">' + (l ? '\u2013' : x.l.toFixed(2)) + '</b><small>season ' + (x.s ? x.s.toFixed(2) : '\u2013') + '</small></span>')
@@ -765,13 +757,13 @@ function pk(w, d) {
     X = planaDati(nd); if (!X) return josla('gd', 'Best moves together', 'working it out\u2026', '', '');
     n = atlic(nd); if (X.length < 2) return nd === 0 && z.r ? josla('', 'Today is locked', esc(z.r), '', '') : '';
     s = X.reduce(function (a, x) { return a + x.v; }, 0);
-    return josla('pl', 'Best ' + X.length + ' moves together <em>' + zm(s, 1) + (kat(nd) ? '%' : '') + '</em>', (kat(nd) ? 'win chance ' : (D.kl.length ? 'value ' : 'points ')) + D.W[nd].n.toLowerCase() + (n && n <= X.length && !nd ? ', with the ' + n + ' adds you have left' : ''),
+    return josla('pl', 'Best ' + X.length + ' moves together <em>' + zm(s, 1) + (kat(nd) ? '%' : '') + '</em>', (kat(nd) ? 'win chance ' : (D.kl.length ? 'value ' : 'points ')) + D.W[nd].n.toLowerCase() + (n && n <= X.length && !nd ? ' \u00b7 uses your ' + dsk(n, 'add') : ''),
       X.map(function (x) { return '<button type="button" class="bp-mv" data-a="mv:' + x.a + ':' + x.m + '">' + av(x.a) + '<span><b>' + esc(P[x.a].sv) + '</b><small>' + (x.m ? 'for ' + esc(P[x.m].sv) : (x.ir ? esc(x.ir) + ' to IR' : 'open spot')) + '</small></span></button>'; }).join(''),
       saite('my-team', 'tadd=' + X.map(function (x) { return x.a; }).join(',') + '&amp;tdrop=' + X.map(function (x) { return x.m; }).join(',') + '&amp;tned=' + (nd ? 1 : 0), 'Try all', 'bp-bt m'));
   }
   function paskaidro() {
     var z = '<span class="bp-dc ', G = S.kas === 'G';
-    if (S.kad === 's') return 'Value left = projected ' + (D.kl.length ? 'category value' : 'points') + ' per game \u00d7 games left.';
+    if (S.kad === 's') return '';
     if (G) return z + 'zv">\u2713</span> confirmed starter \u00b7 ' + z + 'dv">85%</span> chance he starts.';
     if (!D.m) return z + 'zv">NYI</span> opponent that allows many goals.';
     return z + 'zv">NYI</span> fills an open spot \u00b7 ' + z + 'cv">NYI</span> plays instead of someone weaker \u00b7 ' + z + 'so">NYI</span> would sit on your bench.';
