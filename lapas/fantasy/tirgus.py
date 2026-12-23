@@ -1,74 +1,96 @@
-# NHL stats – lapas/fantasy/tirgus.py: Buy low · Sell high /trade-targets (kopš v1.1.78; tā pati loģika kā pirkt / pārdot Shorts).
-# Vārti pret sagaidāmajiem vārtiem (ixG): buy low – vārtu mazāk, nekā pienākas; sell high – vairāk. Arī precizitāte pret līgas vidējo un PDO.
+# NHL stats – lapas/fantasy/tirgus.py: Buy low · Sell high /trade-targets (kopš v1.1.78; jaunais izskats – v1.1.169; tā pati loģika kā pirkt / pārdot Shorts).
+# Vārti pret sagaidāmajiem vārtiem (ixG): sell high – tavi spēlētāji, kas guvuši vairāk, nekā pienākas; buy low – citu komandu spēlētāji, kuriem vārtu
+# ir mazāk (un tādi paši brīvie aģenti – tos var vienkārši paņemt). "Find offers" atver Trade analyzer ar šo spēlētāju, "Add" – Pickups.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
+
+FAN_BS_RINDAS = 8            # cik rindu katrā sarakstā
+FAN_BS_ROST = 40             # bez līgas un brīvajiem aģentiem: tikai tie, kas ir vismaz tik % ESPN līgu
+
+
+def _fan_bs_rinda(r, per, ipasn, poga):
+    """Viena rinda: spēlētājs, josla (gūtie pret sagaidāmajiem vārtiem), starpība, poga."""
+    e = _html.escape
+    g, xg, dif = float(r[f"{per}_g"]), float(r[f"{per}_ixg"]), float(r["dif"])
+    kl, mx = ("s", max(g, xg)) if dif > 0 else ("b", max(g, xg))
+    pl = lambda v: f"{max(0.0, v) / max(mx, 0.1) * 100:.1f}%"                     # noqa: E731
+    k = FAN_KOM_KR.get(str(r["team"]), ("#334155",))[0]
+    return (f'<div class="bs-r"><div class="bs-sp">{fan_foto(r["player_id"], r["team"])}<div class="bs-n"><span class="bs-n1"><b>{fan_karte_saite(r["player_id"], r["name"], "trade-targets")}</b>'
+            f'{fan_statuss_html(r.get("status"))}</span><small>{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))} · {e(str(r["team"]))}{" · " + e(ipasn) if ipasn else ""}</small></div></div>'
+            f'<div class="bs-vj" style="--k:{k}"><div><i style="width:{pl(min(g, xg))}"></i><i class="{kl}" style="width:{pl(abs(dif))}"></i></div>'
+            f'<small><b>{g:.0f}</b> goal{"" if g == 1 else "s"} · <b>{xg:.1f}</b> expected</small></div>'
+            f'<div class="bs-d {kl}"><b>{"+" if dif > 0 else "−"}{abs(dif):.1f}</b><small>goals</small></div>{poga}</div>')
+
+
+def _fan_bs_karte(kl, virs, apr, rindas, tuks):
+    return (f'<section class="bs-k"><div class="bs-v {kl}"><small>{virs}</small><b>{apr}</b></div>'
+            + ("".join(rindas) or f'<div class="bs-t">{tuks}</div>'))
 
 
 def lapa_fan_tirgus():
     e = _html.escape
-    fan_galva("Buy low · Sell high", "Rostered players scoring far below (buy) or above (sell) what their chances are worth.")
+    fan_galva("Buy low · sell high", "Goals follow chances: trade away luck, trade for bad luck.", ligas=False, sanu=True)
     fan_karte_no_adreses()
     df = fan_speletaji()
     if df.empty:
         st.info("Fantasy data is not available yet.")
         return
-    c = st.columns([1.15, 1.5, 1], gap="small")
-    with c[0]:
-        per_n = izvele("Period", list(FAN_PERIODI), default="Season", key="fan_t_per")
-    with c[1]:
-        poz = izvele("Position", ["All", "F", "D"], default="F", key="fan_t_poz")
-    per = FAN_PERIODI[per_n]
-    gp_k = f"fan_t_gp_{per}"
-    with c[2]:
-        gp0 = {"s": fan_slieksnis(10), "l30": fan_slieksnis(6), "l14": min(4, fan_slieksnis(6))}[per]
-        with fan_filtri(f'≥ {st.session_state.get("fan_t_rost", 40)}% · {st.session_state.get(gp_k, gp0)}+ GP'):
-            min_rost = st.number_input("Min rostered %", 0, 100, step=5, key=filtra_nokl("fan_t_rost", 40))
-            min_gp = st.number_input("Min games", 0, 84, step=1, key=filtra_nokl(gp_k, gp0))
-    x = df.copy()
-    if poz == "F":
-        x = x[x["pos"].isin(["C", "L", "R"])]
-    elif poz == "D":
-        x = x[x["pos"] == "D"]
-    buy, sell = fan_tirgus(x, per, min_rost, min_gp)
-    vid = df[df[f"{per}_gp"] >= 1]
-    liga_sh = vid[f"{per}_g"].sum() / max(1, vid[f"{per}_sog"].sum()) * 100
+    with st.container(horizontal=True, gap="small", key="fn_bs_tb", vertical_alignment="center"):
+        st.markdown(FAN_BS_CSS + fan_tr_cilnes("trade-targets"), unsafe_allow_html=True)
+        per = FAN_PERIODI[izvele("", ["Season", "30 days"], default="Season", key="fan_t_per", etiketes={"30 days": "Last 30 days"})]
+    min_gp = {"s": fan_slieksnis(10), "l30": fan_slieksnis(6)}[per]
+    pro, ms, d = ir_funkcija("pro"), fan_mans_sastavs(), fan_liga()
+    mani = {r["pid"] for r in ms[0]} if ms else set()
+    ipasn = {}                                                                  # {spēlētājs: fantasy komanda} – citas līgas komandas
+    if d and mani:
+        m = fan_uz_nhl(d.get("platforma"))
+        ipasn = {m[p["ext_id"]]: t["nos"] for t in d["komandas"] for p in t["sastavs"] if p["ext_id"] in m and m[p["ext_id"]] not in mani}
+    buy, sell = fan_tirgus(df, per, 0, min_gp)
+    buy, sell = buy[buy["dif"] <= -0.5], sell[sell["dif"] >= 0.5]
+    plasi = lambda x: x[x["rostered"] >= FAN_BS_ROST]                            # noqa: E731
+    n = FAN_BS_RINDAS if pro else FAN_FREE_RINDAS
 
-    def sh(r):
-        s_ = r[f"{per}_sog"]
-        return fan_sk(r[f"{per}_g"] / s_ * 100 if s_ else np.nan, "{:.1f}%")
+    def poga(pid, teksts, cels, **prm):
+        return _fan_nav_saite(cels, teksts, cls="bs-p", **prm) if pro and mani else ""
 
-    def dif(r, krasa):
-        return f'<span class="fn-pl {krasa}" style="font-size:13px">{r["dif"]:+.1f}</span>'
-
-    mani, aizn = fan_mani_ids(), fan_ligas_aiznemtie()                 # (v1.1.159) kurš ir tavs, kurš – brīvs tavā līgā
-
-    def vards(r):
-        h = fan_speletajs_suna(r, "trade-targets", ar_rost=False)
-        p_ = int(r["player_id"])
-        z = '<span class="fn-sgz tavs">yours</span>' if p_ in mani else ('<span class="fn-sgz fa">FA</span>' if aizn is not None and p_ not in aizn else "")
-        return h.replace("</small>", f" {z}</small>", 1) if z else h
-
-    def kol(krasa):
-        return [("Player", vards, "l"),
-                ("Rost %", lambda r: fan_sk(r["rostered"], "{:.0f}"), ""),
-                ("G − xG", lambda r: dif(r, krasa), ""),
-                ("Goals", lambda r: fan_sk(r[f"{per}_g"], "{:.0f}"), "b"),
-                ("xG", lambda r: fan_sk(r[f"{per}_ixg"], "{:.1f}"), ""),
-                ("Shots", lambda r: fan_sk(r[f"{per}_sog"], "{:.0f}"), ""),
-                ("Sh %", sh, ""),
-                ("PDO", lambda r: fan_sk(r[f"{per}_pdo"], "{:.1f}"), ""),
-                ("GP", lambda r: fan_sk(r[f"{per}_gp"], "{:.0f}"), ""),
-                ("FP/G", lambda r: fan_sk(r[f"{per}_fp"]), "fp"),
-                ("7d", lambda r: "" if pd.isna(r["delta7"]) or abs(r["delta7"]) < 0.1 else
-                 f'<span class="fn-pl {"z" if r["delta7"] > 0 else "s"}">{r["delta7"]:+.1f}</span>', "")]
+    def rindas(x, teksts="", cels="trade-analyzer", skaits=n, **prm):
+        ats = "mn" if cels == "trade-analyzer" else "tadd"
+        return [_fan_bs_rinda(r, per, ("yours" if int(r["player_id"]) in mani else ipasn.get(int(r["player_id"]), "free agent" if ipasn else "")) if mani else f'{r["rostered"]:.0f}% rostered',
+                              poga(r["player_id"], teksts, cels, **{ats: int(r["player_id"])}, **prm)) for _, r in x.head(skaits).iterrows()]
     if fan_slieksnis(10) < 5 and per == "s" and not fan_starpsezona():          # (v1.1.161) dažās spēlēs G − xG ir tikai nejaušība
-        st.markdown('<div class="fn-pop" style="margin:0 0 10px">Early season: after a handful of games G − xG is mostly noise – these lists become useful '
-                    'after about 10 games.</div>', unsafe_allow_html=True)
-    st.markdown('<div class="fn-sar-v">Buy low – goals should come</div>', unsafe_allow_html=True)
-    st.markdown(fan_tabula([r for _, r in buy[buy["dif"] < 0].head(15).iterrows()], kol("z")), unsafe_allow_html=True)
-    st.markdown('<div class="fn-sar-v" style="color:#fb923c">Sell high – likely to cool off</div>', unsafe_allow_html=True)
-    st.markdown(fan_tabula([r for _, r in sell[sell["dif"] > 0].head(15).iterrows()], kol("o")), unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. {e(per_n)}, all situations. xG – expected goals from the player\'s own shots '
-                f'(ixG); G − xG below zero = fewer goals than his chances deserve. Sh % – goals / shots on goal (league {liga_sh:.1f}%). '
-                'PDO – 5v5 on-ice shooting % + save % (average ≈ 100; far above = lucky, far below = unlucky). Only players rostered in at least '
-                f'{min_rost}% of ESPN leagues – the ones you can actually trade for. '
-                + ("<b>yours</b> – on your roster, <b>FA</b> – free in your league: pick him up instead of trading. " if aizn is not None else "") + '</div>', unsafe_allow_html=True)
+        st.markdown('<div class="fn-pop" style="margin:0 0 12px">Early season: after a handful of games goals minus expected goals is mostly noise – these lists become '
+                    'useful after about 10 games.</div>', unsafe_allow_html=True)
+    find = "Find offers" if ipasn else "Compare"
+    if mani:
+        sk = sell[sell["player_id"].isin(mani)]
+        citi = buy[buy["player_id"].isin(ipasn)] if ipasn else plasi(buy[~buy["player_id"].isin(mani)])
+        brivi = plasi(buy[~buy["player_id"].isin(mani | set(ipasn)) & buy["vesels"]]) if ipasn else buy.head(0)
+        h1 = _fan_bs_karte("s", "Sell high", "Your players who score more than their chances", rindas(sk, find), "None of your players is far above his chances right now.")
+        h2 = _fan_bs_karte("b", "Buy low", "Unlucky players on other teams" if ipasn else "Unlucky players to trade for", rindas(citi, find, skaits=min(n, 6) if len(brivi) else n),
+                           "Nobody is far below his chances right now.")
+        if len(brivi):
+            h2 += '<div class="bs-v maz"><b>Free in your league – just add them</b></div>' + "".join(rindas(brivi, "Add", "pickups", skaits=min(n, 4)))
+    else:
+        h1 = _fan_bs_karte("s", "Sell high", "Players who score more than their chances", rindas(plasi(sell)), "Nobody is far above his chances right now.")
+        h2 = _fan_bs_karte("b", "Buy low", "Unlucky players – the goals should come", rindas(plasi(buy)), "Nobody is far below his chances right now.")
+    st.markdown(f'<div class="bs-g">{h1}</section>{h2}</section></div>', unsafe_allow_html=True)
+    if not pro:
+        st.markdown(pro_bloks(f"see the full lists and offers for your own team – the free plan shows the top {FAN_FREE_RINDAS}."), unsafe_allow_html=True)
+    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Expected goals (xG) – how many goals his own shots are usually worth. Over time goals come back to the chances, so a player '
+                "far above them is worth the most right now, and one far below them is cheaper than he should be. "
+                + ((f"<b>{find}</b> opens the Trade analyzer with that player already picked. " if pro else "") if mani else f"Only players rostered in at least {FAN_BS_ROST}% of ESPN leagues. ")
+                + f"At least {min_gp} games {'this season' if per == 's' else 'in the last 30 days'}. Tap a name for the player card.</div>", unsafe_allow_html=True)
+
+
+FAN_BS_CSS = """<style>
+.st-key-fn_bs_tb { justify-content: space-between !important; flex-wrap: wrap !important; gap: 10px 14px !important; margin: 0; } .st-key-fn_bs_tb .fn-ci { margin: 0; } .st-key-fn_bs_tb [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; } .st-key-fn_bs_tb > div { width: auto !important; flex: none !important; } .st-key-fn_bs_tb .pg-lab { display: none; }
+.bs-g { margin: 4px 0 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; font: 500 14px/1.4 Inter, sans-serif; color: var(--d-t); } .bs-k { min-width: 0; overflow: hidden; border: 1px solid var(--d-b); border-radius: 20px; background: var(--d-galva); box-shadow: var(--d-kart-ena); } .bs-g :is(b, small, i) { font-style: normal; }
+.bs-v { padding: 16px 18px 14px; } .bs-v small { display: block; font: 800 11px/1.2 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; } .bs-v.s small { color: #fdba74; } .bs-v.b small { color: var(--d-zals); } html.gaiss .bs-v.s small { color: #c2410c; } .bs-v b { display: block; margin-top: 5px; font-size: 15px; font-weight: 700; } .bs-v.maz { padding: 13px 18px 11px; border-top: 1px solid var(--d-b2); } .bs-v.maz b { margin: 0; font-size: 13px; color: var(--d-m); }
+.bs-r { display: grid; grid-template-columns: minmax(0, 1fr) 172px 58px 104px; align-items: center; gap: 14px; min-height: 64px; padding: 8px 16px; border-top: 1px solid var(--d-b2); } .bs-r:not(:has(.bs-p)) { grid-template-columns: minmax(0, 1fr) 172px 58px; } .bs-t { padding: 16px 18px 18px; border-top: 1px solid var(--d-b2); color: var(--d-d); font-size: 13.5px; }
+.bs-sp { display: flex; align-items: center; gap: 12px; min-width: 0; } .bs-n { min-width: 0; } .bs-n1 { display: flex; align-items: center; gap: 6px; min-width: 0; } .bs-n1 > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14.5px; font-weight: 700; line-height: 1.3; } .bs-n small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.35; color: var(--d-d); }
+.bs-vj > div { display: flex; height: 9px; border-radius: 99px; overflow: hidden; background: rgba(148,163,184,.13); } .bs-vj i { background: rgba(148,163,184,.55); } .bs-vj i.b { background: repeating-linear-gradient(135deg, var(--d-zals) 0 3px, color-mix(in srgb, var(--d-zals) 25%, transparent) 3px 6px); } .bs-vj i.s { background: #fdba74; } html.gaiss .bs-vj i.s { background: #f97316; } .bs-vj small { display: block; margin-top: 6px; font-size: 11.5px; line-height: 1.2; color: var(--d-d); white-space: nowrap; } .bs-vj small b { font-weight: 700; color: var(--d-t); }
+.bs-d { text-align: right; } .bs-d b { display: block; font: 800 17px/1.1 'Plus Jakarta Sans', Inter, sans-serif; } .bs-d small { font-size: 11px; color: var(--d-d); } .bs-d.s b { color: #fdba74; } html.gaiss .bs-d.s b { color: #c2410c; } .bs-d.b b { color: var(--d-zals); }
+a.nav-a.bs-p, a.nav-a.bs-p:is(:hover, :visited) { justify-self: end; display: grid; place-items: center; height: 38px; padding: 0 14px; border: 1px solid var(--d-seg-loks) !important; border-radius: 12px; background: color-mix(in srgb, var(--d-c) 9%, transparent); color: var(--d-c) !important; font: 700 13px/1 Inter, sans-serif !important; text-decoration: none !important; white-space: nowrap; } @media (hover: hover) { a.nav-a.bs-p:hover { background: rgba(148,163,184,.18); } .bs-r:hover { background: rgba(148,163,184,.07); } }
+@media (max-width: 1400px) { .bs-r { grid-template-columns: minmax(0, 1fr) 132px 54px 100px; gap: 11px; } .bs-r:not(:has(.bs-p)) { grid-template-columns: minmax(0, 1fr) 132px 54px; } }
+@media (max-width: 1200px) { .bs-g { grid-template-columns: minmax(0, 1fr); } .bs-r { grid-template-columns: minmax(0, 1fr) 190px 60px 108px; } .bs-r:not(:has(.bs-p)) { grid-template-columns: minmax(0, 1fr) 190px 60px; } }
+@media (max-width: 640px) { .st-key-fn_bs_tb > div { width: 100% !important; } .st-key-fn_bs_tb [class*="st-key-pgr_"] > div { flex: 1 1 0 !important; } .st-key-fn_bs_tb [class*="st-key-pgr_"] button { width: 100%; } .bs-g { gap: 14px; } .bs-r { grid-template-columns: minmax(0, 1fr) auto; row-gap: 10px; padding: 12px 13px; } .bs-r:not(:has(.bs-p)) { grid-template-columns: minmax(0, 1fr) auto; } .bs-vj { grid-row: 2; grid-column: 1; } .bs-d { grid-row: 1; grid-column: 2; } a.nav-a.bs-p, a.nav-a.bs-p:is(:hover, :visited) { grid-row: 2; grid-column: 2; padding: 0 12px; } }
+</style>"""
