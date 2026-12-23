@@ -40,9 +40,7 @@ NAV_IK = {      # 24×24 līniju ikonas (kā maketos); atslēga – lapas url va
     "_chev": '<path d="M6 9l6 6 6-6"/>',
     "home": '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>',
     "dashboard": '<rect x="3.5" y="3.5" width="7.5" height="9" rx="1.6"/><rect x="13" y="3.5" width="7.5" height="5.5" rx="1.6"/><rect x="13" y="11" width="7.5" height="9.5" rx="1.6"/><rect x="3.5" y="14.5" width="7.5" height="6" rx="1.6"/>',
-    "waivers": '<circle cx="9.5" cy="8" r="3.6"/><path d="M3 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M18.5 8.5v6M15.5 11.5h6"/>',
-    "streamers": '<path d="M13 2.5 4.5 13.5h6.5l-1 8 8.5-11h-6.5z"/>',
-    "goalie-streams": '<path d="M5 4h14v7.5a7 7 0 0 1-14 0z"/><path d="M5 9h14M9 4v13M15 4v13"/>',
+    "pickups": '<circle cx="9.5" cy="8" r="3.6"/><path d="M3 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5"/><path d="M18.5 8.5v6M15.5 11.5h6"/>',
     "my-team": '<circle cx="9" cy="8" r="3.4"/><path d="M2.8 19.5c.6-3.3 3.2-5.3 6.2-5.3s5.6 2 6.2 5.3"/><circle cx="17" cy="9" r="2.6"/><path d="M16.2 14.3c2.6-.3 4.6 1.4 5 4.2"/>',
     "fantasy-card": '<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="11" r="2.4"/><path d="M5.8 16.6c.5-1.7 1.7-2.6 3.2-2.6s2.7.9 3.2 2.6M14 10h4M14 13.5h4"/>',
     "trade-analyzer": '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>',
@@ -70,10 +68,7 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
     "players": "Player stats and leaders",
     "referees": "Referees and their tendencies",
     "facts": "Comebacks, first goals and more",
-    "waivers": "Free agents with your scoring",
-    "streamers": "Most games and soft opponents this week",
-    "goalie-streams": "Projected starts and confirmed starters",
-    "my-team": "Lineup by day, open slots, best adds",
+    "my-team": "Matchup, tasks and lineup by day",
     "fantasy-card": "Form, last 10 games, signals",
     "trade-targets": "Goals vs expected goals – who is due",
     "trade-analyzer": "Rest-of-season value of both sides",
@@ -81,9 +76,8 @@ NAV_APRAKSTI = {        # īss apraksts zem nosaukuma izkrītošajā izvēlnē (
 NAV_APAKSA = {"Karstākie spēlētāji": "h", "Prognozes": "h", "Līgas pārskats": "t", "Teams & Players": "t", "Statistika": "s"}     # pārējās – "m" (Citas)
 # Fantasy sadaļa (kopš v1.1.78): apakšējā joslā Home · Overview · Pickups (izvēlne) · Buy/Sell · Schedule
 # kopš v1.1.79: Home · Overview · My team (izvēlne) · Pickups (izvēlne) · More (Buy low · Sell high, Schedule)
-NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "s", "Trade": "m", "Schedule": "m", "How to start": "m"}
+NAV_APAKSA_FANTASY = {"Overview": "h", "My team": "t", "Pickups": "h", "Trade": "m", "Schedule": "m", "How to start": "m"}      # (v1.1.169) Pickups – viena lapa
 NAV_TB_FANTASY = {"fantasy": "Overview", "trade-targets": "Trade", "weekly-schedule": "Schedule", "getting-started": "How to start"}       # īsie nosaukumi apakšējā joslā
-NAV_GRUPU_IK["Pickups"] = "waivers"
 NAV_GRUPU_IK["My team"] = "_komandas"
 NAV_GRUPU_IK["Trade"] = "trade-targets"
 
@@ -378,6 +372,8 @@ html.skar .kj-skats { display: inline; }
   .st-key-tabbar a[data-testid="stPageLink-NavLink"] p, .tbg span { font-size: 10.5px !important; font-weight: 600 !important; line-height: 1 !important;
     color: inherit !important; white-space: nowrap; margin: 0; }
   .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"], .tbg.akt { color: var(--nav-t-akt) !important; }
+  .st-key-topbar .st-key-tabbar a[data-testid="stPageLink-NavLink"] { color: var(--nav-t) !important; } .st-key-topbar .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"] { color: var(--nav-t-akt) !important; }
+  .st-key-topbar .st-key-tabbar a[data-testid="stPageLink-NavLink"] :is(span, div, p) { font-family: Inter, sans-serif !important; color: inherit !important; }      /* (v1.1.169) lapas un izvēlnes – vienāds uzraksts */
   .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"]::before, .tbg.akt i { background: var(--nav-akc); }
   .st-key-tabbar [class*="-akt"] a[data-testid="stPageLink-NavLink"]::after, .tbg.akt::after { content: ""; position: absolute; top: -1px; left: 50%; width: 26px; height: 3px;
     margin-left: -13px; border-radius: 0 0 3px 3px; background: var(--nav-akc); box-shadow: 0 0 10px var(--nav-akc); }
@@ -506,7 +502,7 @@ def _nav_ikonu_css(struktura):
              f'[class*="st-key-navs-x1"] {{ --ik: {_ik_url("predictions")}; }} [class*="st-key-navs-x2"] {{ --ik: {_ik_url("fantasy")}; }} '
              f'[class*="st-key-navs-x3"] {{ --ik: {_ik_url("pricing")}; }}')
     r.append(f'.tbg[data-izv="t"] {{ --ik: {_ik_url("_komandas")}; }} .tbg[data-izv="s"] {{ --ik: {_ik_url("_statistika")}; }} '
-             f'.tbg[data-izv="m"] {{ --ik: {_ik_url("_citas")}; }} .tbg.tbg-waivers {{ --ik: {_ik_url("waivers")}; }}')
+             f'.tbg[data-izv="m"] {{ --ik: {_ik_url("_citas")}; }}')
     return "<style>\n" + "\n".join(r) + "\n</style>"
 
 
@@ -584,11 +580,11 @@ def augseja_josla(aktiva):
         with st.container(key="tabbar"):              # telefonā: apakšējā josla
             with st.container(key="tbl-home" + ("-akt" if aktiva.title == SAKUMS.title else "")):
                 st.page_link(SAKUMS, label="Home")
-            if fantasy_josla:                         # Fantasy: Overview · My team · Pickups (izvēlnes) · More (Trade, Schedule)
+            if fantasy_josla:                         # Fantasy: Overview · My team (izvēlne) · Pickups · More (Trade, Schedule)
                 ir_m = False
                 for i, (tips, nosaukums, saraksts) in enumerate(struktura):
                     fx = nav_apaksa.get(nosaukums, "m")
-                    if tips == "lapa" and fx == "h":
+                    if tips == "lapa" and fx == "h":                    # Overview, Pickups – uzreiz lapa
                         rec, lp_ = saraksts[0]
                         with st.container(key=f"tbl-u{i}" + ("-akt" if lp_.title == aktiva.title else "")):
                             st.page_link(lp_, label=NAV_TB_FANTASY.get(rec[2], nosaukums))
@@ -798,22 +794,7 @@ IZVELNES_SKRIPTS = """
   if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
   if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
   var mraf = 0;
-  // (v1.1.160) Fantasy: pēc TRY (Best moves, Action feed, tabulas) parāda paneli "Try changes" ar rezultātu, ja tas nav redzams.
-  // Panelis zīmējas pa daļām, tāpēc vietu pārbauda vēl divas reizes; ja lietotājs pats ritina vai pieskaras – vairs neaiztiek.
-  function tryRit() {
-    var x = d.querySelector('.fn-try-rit'), n = x && x.getAttribute('data-n'), m = lapa(); if (!n || !m || w.__nhlTryRit === n) return;
-    w.__nhlTryRit = n;
-    var pats = false, rit = false, st = function () { pats = true; };
-    d.addEventListener('wheel', st, { capture: true, passive: true, once: true }); d.addEventListener('touchstart', st, { capture: true, passive: true, once: true });
-    function vieta() {
-      var k = d.querySelector('.st-key-fn_try'); if (!k || pats) return;
-      var r = k.getBoundingClientRect(), g = d.querySelector('.st-key-topbar'), h = (g ? Math.max(0, g.getBoundingClientRect().bottom) : 0) + 12;
-      if (r.top < h - 4 || r.top > w.innerHeight * 0.6 || (rit && r.top > h + 24 && m.scrollTop > 0)) { rit = true; m.scrollTo({ top: Math.max(0, m.scrollTop + r.top - h), behavior: 'smooth' }); }
-    }
-    w.setTimeout(vieta, 80); w.setTimeout(vieta, 700); w.setTimeout(vieta, 1400);
-    w.setTimeout(function () { d.removeEventListener('wheel', st, { capture: true }); d.removeEventListener('touchstart', st, { capture: true }); }, 1500);
-  }
-  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); tryRit(); }); });
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); }); });
   mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
   var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
              ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
@@ -1152,7 +1133,7 @@ IZVELNES_SKRIPTS = """
   function logsAtv() { return Array.prototype.some.call(d.querySelectorAll('[role="dialog"]'), function (x) { return x.getClientRects().length > 0; }); }      // (v1.1.166) aizvērtais iestatījumu panelis neskaitās
   function gaidaBeigas(a) {               // (v1.1.93) "ielādējas" pulsēšana beidzas, kad atvērts dialogs (spēlētāja kartīte), saite pazudusi vai pēc 10 s
     var t0 = Date.now(), nav0 = a.getAttribute('data-nav'), sakta = false, iv = w.setInterval(function () {
-      // (v1.1.105) arī, ja React šo pašu elementu izmantoja citai saitei (TRY / DROP – nākamais spēlētājs sarakstā vairs nemirgo)
+      // (v1.1.105) arī, ja React šo pašu elementu izmantoja citai saitei (nākamais spēlētājs sarakstā vairs nemirgo)
       // (v1.1.164) un kad izpilde ir beigusies – Fantasy card sarakstā uzspiestā rinda paliek tajā pašā vietā
       var ap = d.querySelector('[data-testid="stApp"]'), st = ap ? ap.getAttribute('data-test-script-state') : '', beidza = sakta && st !== 'running';
       if (st === 'running') sakta = true;
@@ -1164,14 +1145,14 @@ IZVELNES_SKRIPTS = """
     var a = t.closest('a[data-nav]');
     // (v1.1.162) spēlētāja / komandas šūna: atver arī foto, otrā rinda un tukšā vieta blakus vārdam (lielāks laukums pirkstam); birkas ar paskaidrojumu – nē
     if (!a && !t.closest('a, button, input, label, summary, .tip, .tbh, .bubble, [data-tip]')) {
-      var su = t.closest('.fn-pc') || t.closest('.fn-tb td, .tb:not(.tb-izv) td'), sa = su ? su.querySelectorAll('a[data-nav]:not(.fn-try, .fn-try-z, .fn-drop)') : [];
+      var su = t.closest('.fn-pc') || t.closest('.fn-tb td, .tb:not(.tb-izv) td'), sa = su ? su.querySelectorAll('a[data-nav]') : [];
       var iz = w.getSelection ? w.getSelection() : null;
       if (sa.length === 1 && (!iz || iz.isCollapsed)) a = sa[0];
     }
     if (!a) return;
     if (navIet(a.getAttribute('data-nav'))) {
       e.preventDefault(); e.stopPropagation();
-      if (!a.matches('.fn-try, .fn-try-z, .fn-drop')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) TRY/DROP nepulsē (React to pašu elementu atdod nākamajam spēlētājam)
+      if (!a.matches('.fn-tj-x')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) × izmēģināto maiņu joslā nepulsē (React to pašu elementu atdod nākamajai maiņai)
     }
   }
   // ---- (v1.1.166) Schedule: dienas galva ir poga – tabulā paliek komandas, kas spēlē visās izvēlētajās dienās (rindu klases d0…d6), dienas kolonna izcelta ----
