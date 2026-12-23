@@ -1,7 +1,7 @@
 # NHL stats – lapas/fantasy/fantasy.py: Fantasy sadaļas sākums /fantasy – Overview (kopš v1.1.78; makets A, lietotāja izvēle).
 # Šonedēļ: spēles šovakar, vieglās naktis, komandas ar 4 spēlēm, labākais papildinājums; nedēļas josla;
 # 4 bloki – Top pickups, Streamers, Goalie streams, Trade targets (katrs ar saiti uz savu lapu).
-# Kad būs ESPN līgas imports (2. daļa) – virs šī būs bloks "Your week" (mana komanda).
+# Ar pieslēgtu līgu – mačs, Action feed un līgu kartītes (mana_komanda.py).
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 FAN_MAX_ROST = 40          # "brīvais" spēlētājs = ESPN rostered ≤ 40 % (kamēr nav līgas importa)
@@ -31,14 +31,14 @@ def fan_brivie_filtrs(df, max_rost=FAN_MAX_ROST):
     ov = st.session_state.get("_fan_ov_filtrs")
     if ov is not None:                              # (v1.1.142) Overview: visas manas līgas – bez maniem spēlētājiem, brīvs vismaz vienā līgā
         df = df[~df["player_id"].isin(ov["mani"])]
-        if ov["aizn"] is not None and st.session_state.get("fan_ligas_fa", True):
+        if ov["aizn"] is not None:
             return df[~df["player_id"].isin(ov["aizn"])]
         return df[df["rostered"] <= max_rost]
     aizn = fan_ligas_aiznemtie() if "fan_ligas_aiznemtie" in globals() else None
     mani = fan_mani_ids() if "fan_mani_ids" in globals() else set()      # (v1.1.105) paša sastāvs nekad nav "brīvais aģents"
     if mani:
         df = df[~df["player_id"].isin(mani)]
-    if aizn is not None and st.session_state.get("fan_ligas_fa", True):
+    if aizn is not None:
         return df[~df["player_id"].isin(aizn)]
     return df[df["rostered"] <= max_rost]
 
@@ -130,7 +130,7 @@ def _fan_overview_parejais(df):
     c1, c2 = st.columns(2, gap="medium")
     with c1:
         h = "".join(fan_rinda(r, "fantasy", f'{r["l14_fp"]:.2f}', fan_t("FP/G · 14d"), fan_nedelas_punkti(r["team"], ned)) for _, r in pk.head(n_).iterrows())
-        fan_bloks("pick", "Top pickups", fan_lapa_pec_url("waivers"), "Waiver wire", h or '<div class="fn-tuks">No players.</div>')
+        fan_bloks("pick", "Top pickups", fan_lapa_pec_url("pickups"), "Pickups", h or '<div class="fn-tuks">No players.</div>')
         gv = fan_vartsargi(0)
         if not gv.empty:
             gv = gv[(gv["rost"] <= 50) & fan_vg_pietiek(gv, 4) & ~gv["trauma"].isin(FAN_NEVESELS) & (gv["wk"] > 0)].sort_values(["proj", "sv"], ascending=False).head(n_)
@@ -138,12 +138,12 @@ def _fan_overview_parejais(df):
                     f'{e(g.team)} · {g.rost:.0f}% rost · SV {fan_sk(g.sv, "{:.3f}")}</small></div></div><div class="fn-mid">{fan_nedelas_punkti(g.team, ned)}</div>'
                     f'<div class="fn-vl">{g.proj:.1f}<small>{"confirmed " + str(g.apst) if g.apst else "proj. starts"}</small></div></div>'
                     for g in (gv.itertuples() if not gv.empty else []))
-        fan_bloks("vs", "Goalie streams", fan_lapa_pec_url("goalie-streams"), "Goalie streams", h or '<div class="fn-tuks">No goalies.</div>')
+        fan_bloks("vs", "Goalie streams", fan_lapa_pec_url("goalie-streams"), "Goalies", h or '<div class="fn-tuks">No goalies.</div>')
     with c2:
         sr = fan_streameri(df).head(n_)
         h = "".join(fan_rinda(r, "fantasy", f'{r["proj"]:.1f}', "proj. pts", f'<span class="fn-pl cy">{int(r["wk"])} GP</span>')
                     for _, r in sr.iterrows())
-        fan_bloks("str", "Streamers this week", fan_lapa_pec_url("streamers"), "Streamers", h or '<div class="fn-tuks">No games left this week.</div>')
+        fan_bloks("str", "Streamers this week", fan_lapa_pec_url("streamers"), "Pickups", h or '<div class="fn-tuks">No games left this week.</div>')
         buy, sell = fan_tirgus(df)
         h = "".join(fan_rinda(r, "fantasy", f'{r["dif"]:+.1f}', "G − xG", '<span class="fn-pl z">BUY LOW</span>')
                     for _, r in buy.head(3 if pro else 2).iterrows())
@@ -153,5 +153,5 @@ def _fan_overview_parejais(df):
     if not pro:
         st.markdown(pro_bloks("full lists, your own team (My team), player cards and the trade analyzer."), unsafe_allow_html=True)
     st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
-                + fan_t('FP/G uses your scoring (Scoring button on Waiver wire / Streamers / My team). Tap a name for the player card.</div>'),
+                + fan_t('FP/G uses your scoring (Scoring button on Pickups / My team). Tap a name for the player card.</div>'),
                 unsafe_allow_html=True)
