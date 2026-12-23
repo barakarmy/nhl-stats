@@ -76,6 +76,7 @@ def lapa_fantasy():
               ligas=False)   # (v1.1.142) Overview – neitrāls, bez līgas pārslēga
     ir_ligas = any(not fan_liga_tuksa(sn) for sn in fan_ligas()[0]) and not st.session_state.get("_fan_demo")
     fan_karte_no_adreses()
+    fan_nakts_no_adreses()                          # (v1.1.172) "Last night" saraksts logā (nakts.py)
     df = fan_speletaji()
     if df.empty:
         st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
