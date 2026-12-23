@@ -16,7 +16,7 @@ st.markdown("""<style>
 .stApp h1 { font-weight: 800; font-size: 2.05rem; letter-spacing: -0.03em; margin: .2rem 0 .8rem 0; }
 .stApp h2, .stApp h3 { font-weight: 700; letter-spacing: -0.02em; }
 .stApp h5 { font-weight: 700; }
-.stApp [data-testid="stWidgetLabel"] p { font-weight: 600; font-size: .8rem; opacity: .85; }
+.stApp [data-testid="stWidgetLabel"] p { font-weight: 600; font-size: .8rem; }
 .stApp button[data-baseweb="tab"] p { font-weight: 600; }
 
 /* ===== Vispārējais izskats ===== */
@@ -71,7 +71,7 @@ div[data-testid="stElementContainer"]:has(iframe[height="0"]) { position: absolu
 .st-key-nav_skripts { position: absolute !important; width: 0; height: 0; overflow: hidden; margin: 0 !important; padding: 0 !important; }
 
 /* ===== HTML tabula ar uznirstošajiem burbuļiem (spēļu saraksts, uzvedot peli uz "Sp.") ===== */
-.tb-wrap { width: 100%; }
+.tb-wrap { width: 100%; } .tb-wrap > table { margin-bottom: 0 !important; }
 .tb { width: 100%; border-collapse: collapse; font-size: .9rem; }
 .tb th, .tb td { padding: .45rem .65rem; border-bottom: 1px solid rgba(128,128,128,.22); text-align: right; white-space: nowrap; vertical-align: middle; }
 .tb th { font-weight: 600; background: transparent; border-bottom: 2px solid rgba(128,128,128,.4); font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: .82rem; }
@@ -563,13 +563,13 @@ html:not(.gaiss) .pk-d summary { color: var(--t-zils); }
 .psl .dim, .lg-w .dim { color: var(--d-d); } .lg-w .sm { font-size: .72rem; } .lg-w .nw, .psl .nw { white-space: nowrap; }
 .psl .pl, .lg-w .pl { display: inline-flex; align-items: center; padding: .12rem .55rem; border-radius: 99px; font-size: .72rem; font-weight: 800;
   white-space: nowrap; border: 1px solid transparent; vertical-align: 1px; }
-.pl-pick { color: var(--d-zals); background: color-mix(in srgb, var(--d-zals) 14%, transparent); border-color: color-mix(in srgb, var(--d-zals) 40%, transparent) !important; }
-.pl-saved { color: var(--d-c); background: color-mix(in srgb, var(--d-c) 12%, transparent); border-color: color-mix(in srgb, var(--d-c) 35%, transparent) !important; }
+.pl-pick { color: var(--d-zals); background: color-mix(in srgb, var(--d-zf) 14%, transparent); border-color: color-mix(in srgb, var(--d-zf) 40%, transparent) !important; }
+.pl-saved { color: var(--d-c); background: color-mix(in srgb, var(--d-cf) 12%, transparent); border-color: color-mix(in srgb, var(--d-cf) 35%, transparent) !important; }
 .pl-wait { color: var(--d-dzelt-t); background: color-mix(in srgb, var(--d-dzelt) 13%, transparent); border-color: color-mix(in srgb, var(--d-dzelt) 38%, transparent) !important; }
 .pl-no { color: var(--d-d); background: var(--d-flise); border-color: var(--d-b) !important; }
 .pl-pend { color: var(--d-v); background: color-mix(in srgb, var(--d-v) 15%, transparent); }
-.pl-w { color: var(--d-zals); background: color-mix(in srgb, var(--d-zals) 17%, transparent); }
-.pl-l { color: var(--d-sark); background: color-mix(in srgb, var(--d-sark) 15%, transparent); }
+.pl-w { color: var(--d-zals); background: color-mix(in srgb, var(--d-zf) 17%, transparent); }
+.pl-l { color: var(--d-sark); background: color-mix(in srgb, var(--d-sf) 15%, transparent); }
 .pl-p { color: var(--d-d); background: var(--d-flise); }
 .psl { margin: .2rem 0 .6rem; }
 .psl-d { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .7rem; margin: 1.1rem 0 .5rem; }
@@ -594,7 +594,7 @@ html:not(.gaiss) .pk-d summary { color: var(--t-zils); }
   padding: .45rem .55rem; border-bottom: 1px solid var(--d-b); white-space: nowrap; }
 .psl-t td, .lg-t td { padding: .45rem .55rem; border-bottom: 1px solid var(--d-b2); vertical-align: middle; }
 .psl-t .n, .lg-t .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.psl-t tr.pk-on td { background: color-mix(in srgb, var(--d-zals) 9%, transparent); }
+.psl-t tr.pk-on td { background: color-mix(in srgb, var(--d-zf) 9%, transparent); }
 .psl-pd { font-size: .78rem; color: var(--d-d); margin-top: .5rem; }
 html.gaiss .psl-t td, html.gaiss .psl-t th, html.gaiss .lg-t td, html.gaiss .lg-t th { border-left: 0 !important; border-right: 0 !important; }
 .lg-w { border: 1px solid var(--d-b); border-radius: 16px; background: var(--d-kart); box-shadow: var(--d-kart-ena); overflow-x: auto; margin: .3rem 0 .8rem; }
@@ -874,6 +874,7 @@ html:not(.gaiss) :is([data-testid="stMultiSelectDropdown"], [data-testid="stSele
 html:not(.gaiss) [data-testid="stDateInputHeaderPickerPopover"] [role="option"][data-disabled] { opacity: .4; }
 html:not(.gaiss) [data-testid="stTooltipContent"] { background-color: #05093a !important; color: var(--t-teksts) !important; border: 1px solid rgba(255,255,255,.14); }
 /* (v1.1.161) dialogi (arī Streamlit "Page not found", ja adrese nepareiza) tumšajā motīvā bija balti ar gandrīz baltu virsrakstu */
+[data-testid="stDialog"] { background-color: rgba(0,2,26,.68) !important; } html.gaiss [data-testid="stDialog"] { background-color: rgba(11,31,74,.4) !important; }      /* (v1.1.174) lapa aiz loga – aptumšota motīva krāsā (Streamlit deva pelēkdzeltenu miglu) */
 html:not(.gaiss) [data-testid="stDialog"] > div { background-color: #0b1150; color: var(--t-teksts); border: 1px solid rgba(255,255,255,.10); }
 html:not(.gaiss) [data-testid="stDialog"]:not(:has(.fc-h, .fn-dz)) > div * { color: var(--t-teksts) !important; }
 /* izlecošie logi, dialogi un paskaidrojumi ir ārpus .stApp – tas pats burtveidols kā lapā */
