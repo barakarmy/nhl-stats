@@ -16,9 +16,7 @@ def _izv_set(key, v):
 # (v1.1.162) Filtri, kas paliek, kad lietotājs aiziet uz citu lapu (piem., uz spēlētāja lapu) un atgriežas. Streamlit lauka vērtību citādi aizmirst,
 # tiklīdz lauks kādā izpildē netiek zīmēts (pogu grupām izvele / sledzis tas nav vajadzīgs). Noklusējumu šiem laukiem liek ar filtra_nokl(),
 # nevis parametru value – citādi Streamlit brīdina par divkārt dotu vērtību.
-PALIEK_FILTRI = ("sp_kom", "sp_kart", "sp_poz", "vg_kom", "vg_kart", "xg_kom", "kal_dienas", "ti_w", "ti_k", "ti_min",
-                 "fan_w_rost", "fan_w_gp_s", "fan_w_gp_l30", "fan_w_gp_l14", "fan_w_sort", "fan_w_top", "fan_w_tr", "fan_w_toi", "fan_ligas_fa",
-                 "fan_s_rost", "fan_g_rost", "fan_g_gs", "fan_t_rost", "fan_t_gp_s", "fan_t_gp_l30", "fan_t_gp_l14")
+PALIEK_FILTRI = ("sp_kom", "sp_kart", "sp_poz", "vg_kom", "vg_kart", "xg_kom", "kal_dienas", "ti_w", "ti_k", "ti_min")
 
 
 def filtrus_paturet():
@@ -29,7 +27,7 @@ def filtrus_paturet():
 
 
 def filtra_nokl(key, v):
-    """Filtra sākuma vērtība, kamēr lietotājs pats neko nav izvēlējies; atgriež key: st.toggle("…", key=filtra_nokl("fan_w_tr", True))."""
+    """Filtra sākuma vērtība, kamēr lietotājs pats neko nav izvēlējies; atgriež key: st.toggle("…", key=filtra_nokl("ti_k", True))."""
     if key not in st.session_state:
         st.session_state[key] = v
     return key
@@ -58,7 +56,8 @@ def adrese_nonemt(*params):
         st.query_params.from_dict({k_: st.query_params.get_all(k_) for k_ in list(st.query_params) if k_ not in params})
 
 
-NAV_MIRKLA = ("lg", "tadd", "tdrop", "tnon", "tned")       # (v1.1.161) vienreizējie parametri: līgas maiņa un TRY (tned – nākamā nedēļa)
+NAV_MIRKLA = ("lg", "tadd", "tdrop", "tnon", "tned", "pk", "mn")       # (v1.1.161) vienreizējie parametri: līgas maiņa, izmēģināmā maiņa (tned – nākamā nedēļa),
+#                                                                            (v1.1.169) Pickups sākuma skats (pk) un spēlētājs Trade analyzer (mn)
 
 
 def nav_mirkla(*atsl):
