@@ -57,7 +57,7 @@ def _mekl_cb():
 
 
 # (v1.1.111) lapas meklētāji ar vairākiem spēlētājiem: session_state atslēga → izsaucamā funkcija pēc izmaiņas (vai None)
-MEKL_SARAKSTI = {"fan_try_in": None, "fan_try_out": None, "fan_man_sar": "_fan_manual_maina", "fan_tr_a": None, "fan_tr_b": None,
+MEKL_SARAKSTI = {"fan_man_sar": "_fan_manual_maina", "fan_tr_a": None, "fan_tr_b": None,
                  "fan_pret_sar": "_fan_pret_maina"}
 
 
@@ -100,7 +100,7 @@ def _mekl_iet(v):
             # "Atpakaļ" vajadzēja spiest 3–4 reizes
             st.session_state["_nav_mirkla"] = {a: q_.pop(a) for a in NAV_MIRKLA if a in q_}
             if not q_ and not len(st.query_params) and getattr(globals().get("lapas"), "url_path", None) == lp_.url_path:
-                return                                        # tā pati lapa (TRY no Best moves) – parametrus apstrādā tā pati izpilde
+                return                                        # tā pati lapa – parametrus apstrādā tā pati izpilde
             st.switch_page(lp_, query_params=q_)
     elif t_ == "c" and k.count("-") == 1:
         st.session_state.pop("sl_qp_apstradats", None)
