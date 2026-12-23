@@ -175,7 +175,7 @@ def _fan_tr_komponents(dati):
 
 def lapa_fan_maina():
     e = _html.escape
-    fan_galva("Trade analyzer", "Tap players on both sides. The number is their value for the rest of the season.", ligas=False, sanu=True)
+    fan_galva("Trade analyzer", "Tap players on both sides. Number = value for the rest of the season.", ligas=False, sanu=True)
     fan_karte_no_adreses()
     if fan_sezona_beigusies():
         return
@@ -190,19 +190,12 @@ def lapa_fan_maina():
     st.markdown(FAN_TR_CSS + fan_tr_cilnes("trade-analyzer"), unsafe_allow_html=True)
     if not dati["m"] and not dati.get("gd"):
         st.markdown('<div class="fn-k fn-tuks" style="margin:0 0 14px">' + ("Your league has not drafted yet, so there are no rosters to load. You can still compare any two players."
-                    if fan_pirms_drafta() else "Add your team on " + _fan_nav_saite("my-team", "My team", "mn-li") + " to see your roster here, offers from your league and the effect on your lineup.")
+                    if fan_pirms_drafta() else "Add your team on " + _fan_nav_saite("my-team", "My team", "mn-li") + " to see your roster and offers from your league.")
                     + '</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="mn-vieta" data-l="{e(dati["l"])}"><div class="mn-ield">Loading the rosters…</div></div>', unsafe_allow_html=True)
     _fan_tr_komponents(dati)
     with st.container(horizontal=True, gap="small", key="fn_popi"):
         fan_punktu_poga()
-    lg, kat = bool(dati["lg"]), bool(dati["kl"])
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. <b>Value</b> = projected {"category value" if kat else "fantasy points"} per game × team games left (goalies: per start × expected starts). '
-                "The projection is the season average with a little recent form; lucky shooters are marked down, unlucky ones up. "
-                + ("<b>Likely yes</b> – the other team gains at least 5% (a free agent who would fill their open spot counts half). Offers are ranked by what they do for your weekly lineup. " if lg else "") + "Uneven trades: a free roster spot is filled with the best free agent"
-                + (" in your league" if lg else " (≤ 40% rostered)") + ", and without a free spot your lowest-value player is dropped. "
-                + (("<b>Typical week</b> – your best lineup every day, averaged over the next weeks. " if kat else "Weekly points – your best lineup every day. ") if dati["m"] else "")
-                + "Injured players are valued as if healthy – check the status.</div>", unsafe_allow_html=True)
 
 
 FAN_TR_CSS = """<style>
