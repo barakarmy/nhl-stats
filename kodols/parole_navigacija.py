@@ -335,7 +335,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.169"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.170"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -480,7 +480,7 @@ NAV_FANTASY = [
         ("lapa_fan_tirgus", "Buy low · Sell high", "trade-targets", "swap_vert"),
     ]},
     {"lapa": ("lapa_fan_grafiks", "Schedule", "weekly-schedule", "calendar_month")},
-    {"lapa": ("lapa_fan_celvedis", "How to start", "getting-started", "help")},                      # kopš v1.1.83 – ceļvedis
+    {"lapa": ("lapa_fan_celvedis", "Fantasy guide", "fantasy-guide", "menu_book")},                  # pamācība (v1.1.170; agrāk How to start /getting-started)
 ]
 STRUKTURA_FANTASY = []
 if FANTASY_LAPA is not None:
@@ -499,6 +499,7 @@ PROFILS_TS = _lapa(("lapa_tiesnesis_profils", "Referee", "referee", "sports"), F
 _PROFILI = [p for p in (PROFILS_SP, PROFILS_TS) if p is not None]
 # (v1.1.169) vecās Fantasy adreses – nav izvēlnē, pāradresē uz Pickups (saglabātās grāmatzīmes turpina strādāt)
 _PROFILI += [_lapa(("lapa_fan_uz_pickups", "Pickups", u_, "person_add"), False, "fantasy") for u_ in (("waivers", "streamers", "goalie-streams") if FANTASY_LAPA is not None else ())]
+_PROFILI += [_lapa(("lapa_fan_uz_celvedi", "Fantasy guide", "getting-started", "menu_book"), False, "fantasy")] if FANTASY_LAPA is not None else []      # (v1.1.170) vecā adrese → /fantasy-guide
 
 
 
