@@ -2601,6 +2601,7 @@ def _fan_ligas_kopsavilkums(k, sn):
             if dn is not None and dn > 3:
                 o["darbi"].append((1, "a", "Roster", "✎", f"Roster last updated {dn} days ago", "After adds, drops or trades update it",
                                    _fan_nav_saite("my-team", "Update ›", **lg_)))
+        o["nakts"] = fan_nakts_josla(k)                                       # (v1.1.172) "Last night": kā šai komandai gāja pagājušajā naktī (nakts.py)
         if d is not None:
             t_d = next((t for t in d["komandas"] if t["id"] == (sn.get("liga") or {}).get("komanda")), None)
             if t_d is not None:
@@ -2724,6 +2725,7 @@ def fan_visas_ligas_bloks():
         L = [(k, sn) for k, sn in enumerate(L) if not fan_liga_tuksa(sn)]
     if not L:
         return False
+    fan_nakts_ielade([sn for _k, sn in L])                      # (v1.1.172) vakardienas sastāvi visām līgām vienlaikus
     _fan_ov_fragments([_fan_ligas_kopsavilkums(k, sn) for k, sn in L], dict(L))
     return True
 
@@ -2764,15 +2766,16 @@ def _fan_ov_fragments(kop, L):
         + f'<span>your players <b>{len(mani_sod)}</b></span></div></div><div class="fn-bars">{stab}</div></div>', unsafe_allow_html=True)
     # 2) līgu kartītes – vienmēr vienā rindā
     blv = "full" if n <= 3 else ("compact" if n == 4 else "mini")
-    h, akt = "", fan_ligas()[1]
+    h, akt, tg_ = "", fan_ligas()[1], pd.Timestamp.now(tz="UTC")
     for o in kop:
+        nk = o.get("nakts") or ("", None)                            # (v1.1.172) pazūd, kad sākas nākamā spēle (arī tad, ja lapa stāv vaļā)
         td = len([x for x in o["darbi"] if _fan_af_grupa(x[0], x[1], x[2]) != "opt"])
         h += (f'<a class="nav-a fn-gb fn-kk" style="--k:{o["kr"]}"{' data-akt="1"' if o["k"] == akt else ""}{o.get("atr", "")} data-nav="u:my-team?lg={o["k"]}" href="{e(iekseja_saite("my-team", lg=o["k"]))}" '
               f'target="_blank" rel="noopener"><div class="h"><span class="fn-pf {o["zk"]}">{e(o["zt"])}</span><span class="n">{e(o["nos"])}</span></div>'
               f'<div class="tm">{e(o["kom"])}{" · " + e(o["vieta"]) if o["vieta"] else ""}</div>{o["rinda"]}'
               f'<div class="ft"><span><u title="Games your lineup still plays this week">{o["speles"]} games left</u> · <u title="Lineup spots with nobody playing">{o["brivas"]} open</u>{_fan_adds_kart(o)}</span>'
-              f'<span class="td{" z" if not td else ""}">{(str(td) + " to do") if td else "✓ all set"}</span></div></a>')
-    st.markdown(f'<div class="fn-gr {blv}{" tel3" if n >= 3 else ""}" style="--n:{n}">{h}</div>', unsafe_allow_html=True)
+              f'<span class="td{" z" if not td else ""}">{(str(td) + " to do") if td else "✓ all set"}</span></div>{nk[0] if nk[1] is not None and tg_ < nk[1] else ""}</a>')
+    st.markdown((FAN_NAKTS_CSS if "ln-a" in h else "") + f'<div class="fn-gr {blv}{" tel3" if n >= 3 else ""}" style="--n:{n}">{h}</div>', unsafe_allow_html=True)
     # 3) Action feed – laika līnija
     st.markdown(fan_action_feed_html(kop, pirma), unsafe_allow_html=True)
 
