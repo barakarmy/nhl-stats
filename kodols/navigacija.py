@@ -1125,10 +1125,12 @@ IZVELNES_SKRIPTS = """
   // Datorā – pie elementa, tiklīdz uzbrauc (pārlūka paša paskaidrojums parādās pēc sekundes, sīkiem burtiem). Telefonā – pieskaroties, ekrāna apakšā virs
   // joslas, tieši kā tabulu virsrakstiem; pogās un rindās, kur pieskāriens kaut ko izdara, – turot pirkstu.
   function skaidro(w, d) {
-    var V = '170', T = 0, el = null, b = null, tur = 0, nost = 0, pir = 0, PG = 'a, button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"], [data-a]';
+    var V = '173', T = 0, el = null, b = null, tur = 0, nost = 0, pir = 0, PG = 'a, button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"], [data-a]';
     if (w.__nhlSk && w.__nhlSk.v === V) return; if (w.__nhlSk) w.__nhlSk.beigt();
     function atr(t) {
-      var e = t && t.closest ? t.closest('[title], [data-sk]') : null, s; if (!e || e.closest('svg, iframe')) return null;
+      var e = t && t.closest ? t.closest('[title], [data-sk]') : null, s, k = t && t.closest ? t.closest('[class*="st-key-fn_lsw_kr"] button') : null;
+      if (k) { s = (k.textContent || '').trim(); if (s) k.setAttribute('data-sk', s); return s ? k : null; }                      // (v1.1.173) Team settings → Edit: krāsas nosaukums
+      if (!e || e.closest('svg, iframe')) return null;
       if ((s = e.getAttribute('title'))) { e.setAttribute('data-sk', s); e.removeAttribute('title'); if (!e.getAttribute('aria-label') && !(e.textContent || '').trim()) e.setAttribute('aria-label', s); }
       return e.getAttribute('data-sk') ? e : null;
     }
@@ -1168,10 +1170,13 @@ IZVELNES_SKRIPTS = """
   if (!w.__nhlSk) skaidro(w, d);
   // ---- (v1.1.170) "?" pie Fantasy lapas virsraksta: īsa tūre pašā lapā ----
   // Soļi nāk no Python (lapas/fantasy/celvedis.py: FAN_GD_DALAS → data-tu): [kur lapā, nosaukums, teksts, ko tabulā pabīdīt redzamu]; telefonam – savs saraksts (m).
-  // Kur lapā: "a || b" – pirmais, kas ir redzams; "a && b" – abi vienā rāmī; "^a" – tikai pirmais tāds elements. Rāda tikai soļus, kuru vieta ir lapā; pārējo ekrānu
-  // aptumšo un uzspiest neļauj. Datorā burbulis ir blakus izgaismotajai vietai, telefonā – ekrāna apakšā. Beigās – tā pati sadaļa pamācībā (Fantasy guide).
+  // Kur lapā: "a || b" – pirmais, kas ir redzams; "a && b" – abi vienā rāmī; "^a" – tikai pirmais tāds elements; "~a" – cieši ap tekstu; beigās " @k,a,l,z" – rāmis par
+  // tik pikseļiem lielāks. Rāda tikai soļus, kuru vieta ir lapā; pārējo ekrānu aptumšo un uzspiest neļauj. Datorā burbulis ir blakus izgaismotajai vietai, telefonā –
+  // ekrāna apakšā. Beigās – tā pati sadaļa pamācībā (Fantasy guide).
+  // (v1.1.173) Precīzāki rāmji: slīdošajās kartītēs – tikai pilnībā redzamās, garš saraksts turpinās aiz ekrāna malas, nevis tiek pārgriezts. Cits soļu saraksts –
+  // pēc tā, kas lapā redzams (mc), un kamēr atvērts logs (v), piemēram, Team settings.
   function ture(w, d) {
-    var V = '170', K = null, L = [], n = 0, O = null, R = null, B = null, E = [], tE = 0, raf = 0, zud = 0, no = null, f0 = null, t0 = 0, vf = null, sak = 0, tb = [], PAD = 7;
+    var V = '173', K = null, L = [], n = 0, O = null, R = null, B = null, E = [], tE = 0, raf = 0, zud = 0, no = null, f0 = null, t0 = 0, vf = null, sak = 0, tb = [], PAD = 7;
     if (w.__nhlTu && w.__nhlTu.v === V) return; if (w.__nhlTu) w.__nhlTu.beigt();
     function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function mierigi() { return w.matchMedia('(prefers-reduced-motion: reduce)').matches; }
@@ -1179,13 +1184,25 @@ IZVELNES_SKRIPTS = """
     function augsa() { return parseFloat(w.getComputedStyle(d.documentElement).getPropertyValue('--tb-top')) || 0; }                // pielipusī augšējā josla (tbTop)
     function redz(e) { var r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2 && w.getComputedStyle(e).visibility !== 'hidden'; }
     function galva() { return d.querySelector('[data-testid="stMain"]'); }
-    function dala(s) { var p = s.charAt(0) === '^', A; try { A = Array.prototype.filter.call(d.querySelectorAll(p ? s.slice(1) : s), redz); } catch (e) { A = []; } return p ? A.slice(0, 1) : A; }
+    function dala(s) {                                       // → [{ e: elements, c: cieši ap tekstu, m: papildu pikseļi }]
+      var m = / @(-?\\d+),(-?\\d+),(-?\\d+),(-?\\d+)$/.exec(s), z, A; if (m) { s = s.slice(0, m.index); m = m.slice(1).map(Number); } z = s.charAt(0); if (z === '^' || z === '~') s = s.slice(1);
+      try { A = Array.prototype.filter.call(d.querySelectorAll(s), redz); } catch (e) { A = []; } return (z === '^' ? A.slice(0, 1) : A).map(function (e) { return { e: e, c: z === '~', m: m }; });
+    }
     function merki(s) { var A = []; s.split(' || ').some(function (v) { A = v.split(' && ').reduce(function (o, x) { return o.concat(dala(x)); }, []); return A.length; }); return A; }
+    function izmeri(x) {
+      var r = x.e.getBoundingClientRect(), g, z, u, q = null, m = x.m || [0, 0, 0, 0];
+      if (x.c && r.width) {                                  // tikai redzamais teksts, nevis visa šūna
+        g = d.createRange(); u = d.createTreeWalker(x.e, 4); while (u.nextNode()) if (u.currentNode.nodeValue.trim()) { g.selectNodeContents(u.currentNode); z = g.getBoundingClientRect(); if (z.width) q = q ? { left: Math.min(q.left, z.left), top: Math.min(q.top, z.top), right: Math.max(q.right, z.right), bottom: Math.max(q.bottom, z.bottom), width: 1, height: 1 } : z; }
+        if (q) r = q;
+      }
+      return r.width && r.height ? { l: r.left - m[0], t: r.top - m[1], r: r.right + m[2], b: r.bottom + m[3] } : null;
+    }
     function laukums() {                                     // viens rāmis ap visām soļa vietām
-      var tg = Date.now(), q = null; if (tg - tE > 250 || !E.length || !E[0].isConnected) { E = merki(L[n][0]); tE = tg; }
-      E.forEach(function (e) { var r = e.getBoundingClientRect(); if (!r.width || !r.height) return; if (!q) q = { l: r.left, t: r.top, r: r.right, b: r.bottom }; else { q.l = Math.min(q.l, r.left); q.t = Math.min(q.t, r.top); q.r = Math.max(q.r, r.right); q.b = Math.max(q.b, r.bottom); } });
+      var tg = Date.now(), q = null, A, P; if (tg - tE > 250 || !E.length || !E[0].e.isConnected) { E = merki(L[n][0]); tE = tg; }
+      A = E.map(izmeri).filter(Boolean); P = A.filter(function (r) { return r.l >= -3 && r.r <= w.innerWidth + 3; }); (P.length ? P : A).forEach(function (r) { if (!q) q = r; else q = { l: Math.min(q.l, r.l), t: Math.min(q.t, r.t), r: Math.max(q.r, r.r), b: Math.max(q.b, r.b) }; });
       return q;
     }
+    function ja(k) { return !k ? tel() : k.charAt(0) === '!' ? !merki(k.slice(1)).length : !!merki(k).length; }                      // "" – telefons; selektors – redzams; "!selektors" – nav redzams
     function stils() {
       if (d.getElementById('nhl-tu-css')) return; var c = d.createElement('style'); c.id = 'nhl-tu-css';
       c.textContent = '.nhl-tu{position:fixed;inset:0;z-index:1000150;overscroll-behavior:contain;touch-action:none}.nhl-tu *{box-sizing:border-box}.nhl-tu.tk{background:rgba(1,1,28,.74)}.nhl-tu .tu-r{position:fixed;left:0;top:0;border-radius:15px;pointer-events:none;box-shadow:0 0 0 3px #22d3ee,0 0 0 5000px rgba(1,1,28,.74)}.nhl-tu.tk .tu-r{display:none}'
@@ -1197,10 +1214,10 @@ IZVELNES_SKRIPTS = """
       (d.head || d.body).appendChild(c);
     }
     function burbulis() {
-      var p = n === L.length - 1 || !L.length, s = L[n] || ['', K.n, 'The guide shows how this page works, step by step.'];
+      var p = n === L.length - 1 || !L.length, s = L[n] || ['', K.b.n, 'The guide shows how this page works, step by step.'];
       B.innerHTML = '<button type="button" class="tu-x" data-tg="x" aria-label="Close">×</button>' + (L.length ? '<span class="tu-n">' + (n + 1) + ' / ' + L.length + '</span>' : '') + '<span class="tu-v" id="nhl-tu-v">' + esc(s[1]) + '</span><span id="nhl-tu-t">' + esc(s[2]) + '</span><div class="tu-p">'
         + (n ? '<button type="button" data-tg="-1">Back</button>' : (L.length > 1 ? '<button type="button" data-tg="x">Skip</button>' : '')) + '<i></i>'
-        + (p ? '<a class="nav-a" data-nav="u:fantasy-guide?gs=' + esc(K.k) + '" href="' + esc(K.h) + '" target="_blank" rel="noopener">Open the guide ›</a><button type="button" class="g" data-tg="x">Done</button>' : '<button type="button" class="g" data-tg="1">Next</button>') + '</div>';
+        + (p ? '<a class="nav-a" data-nav="u:fantasy-guide?gs=' + esc(K.b.k) + '" href="' + esc(K.b.h) + '" target="_blank" rel="noopener">Open the guide ›</a><button type="button" class="g" data-tg="x">Done</button>' : '<button type="button" class="g" data-tg="1">Next</button>') + '</div>';
       var g = B.querySelector('.tu-p button.g'); if (g) g.focus({ preventScroll: true });
     }
     function ritinat() {                                    // soļa vieta – redzama, un burbulim blakus ir vieta
@@ -1209,7 +1226,7 @@ IZVELNES_SKRIPTS = """
       m.scrollBy({ top: q.t - a - (q.b - q.t < 160 ? Math.max(26, Math.min(170, (H - a - h - q.b + q.t) / 2)) : 26), behavior: mierigi() ? 'auto' : 'smooth' });          // mazai vietai – arī tas, kas ir virs tās
     }
     function pabidit(s) {                                   // telefonā tabula ir platāka par ekrānu: pabīda, lai redzams tas, par ko ir solis
-      var e = s && merki(s)[0], g = e && e.parentElement, r, q, c; while (g && !(g.scrollWidth > g.clientWidth + 4 && /auto|scroll/.test(w.getComputedStyle(g).overflowX))) g = g.parentElement; if (!g) return;
+      var e = s && merki(s)[0], g, r, q, c; e = e && e.e; g = e && e.parentElement; while (g && !(g.scrollWidth > g.clientWidth + 4 && /auto|scroll/.test(w.getComputedStyle(g).overflowX))) g = g.parentElement; if (!g) return;
       r = e.getBoundingClientRect(); q = g.getBoundingClientRect(); c = g.querySelector('tbody td'); if (r.right <= q.right - 6) return;
       if (!tb.some(function (x) { return x[0] === g; })) tb.push([g, g.scrollLeft]); g.scrollLeft += r.left - q.left - (c ? c.offsetWidth : 0) - 10;
     }
@@ -1219,7 +1236,7 @@ IZVELNES_SKRIPTS = """
       var W = w.innerWidth, H = w.innerHeight, a = augsa(), bw = B.offsetWidth, bh = B.offsetHeight, q = L.length ? laukums() : null, tg = Date.now(), f, k, x, y, u;
       u = d.querySelector('.fn-q[data-tu]'); if (u && u.getAttribute('data-tu') === K.z && (q || !L.length)) zud = 0; else if (!zud) zud = tg; else if (tg - zud > 1200) { if (u && u.getAttribute('data-tu') === K.z && n < L.length - 1) { zud = 0; uz(n + 1); } else beigt(); return; }
       if (!q) { if (!L.length) { B.style.left = Math.round((W - bw) / 2) + 'px'; B.style.top = Math.round((H - bh) / 2) + 'px'; } return; }
-      f = { l: Math.max(5, q.l - PAD), t: Math.max(a + 3, q.t - PAD), r: Math.min(W - 5, q.r + PAD), b: Math.min(H - (tel() && q.t < H - bh - 90 ? bh + 22 : 5), q.b + PAD) }; if (f.b < f.t + 20) f.b = f.t + 20;
+      f = { l: Math.max(5, q.l - PAD), t: Math.max(a + 3, q.t - PAD), r: Math.min(W - 5, q.r + PAD), b: Math.min(H + 40, q.b + PAD) }; if (f.b < f.t + 20) f.b = f.t + 20;                        // garš saraksts turpinās aiz burbuļa vai ekrāna malas
       vf = f; k = mierigi() || !f0 ? 1 : Math.min(1, (tg - t0) / 280); if (k < 1) { k = 1 - Math.pow(1 - k, 3); f = { l: f0.l + (f.l - f0.l) * k, t: f0.t + (f.t - f0.t) * k, r: f0.r + (f.r - f0.r) * k, b: f0.b + (f.b - f0.b) * k }; }
       R.style.transform = 'translate(' + f.l.toFixed(1) + 'px,' + f.t.toFixed(1) + 'px)'; R.style.width = (f.r - f.l).toFixed(1) + 'px'; R.style.height = (f.b - f.t).toFixed(1) + 'px'; f = vf;
       if (tel()) { B.style.left = '10px'; y = f.t > H - bh - 60 ? Math.max(a + 10, 10) : H - bh - 10; B.style.top = Math.round(y) + 'px'; return; }
@@ -1228,7 +1245,8 @@ IZVELNES_SKRIPTS = """
       B.style.left = Math.round(x) + 'px'; B.style.top = Math.round(y) + 'px';
     }
     function atvert(p) {
-      try { K = JSON.parse(p.getAttribute('data-tu')); } catch (e) { return; } beigt(); K.z = p.getAttribute('data-tu'); no = p; sak = galva() ? galva().scrollTop : 0; L = (tel() && K.m ? K.m : K.d).filter(function (s) { return merki(s[0]).length; }); stils();
+      try { K = JSON.parse(p.getAttribute('data-tu')); } catch (e) { return; } beigt(); K.z = p.getAttribute('data-tu'); no = p; sak = galva() ? galva().scrollTop : 0; var lg = (K.v || []).filter(function (x) { return ja(x[0]); })[0]; K.b = lg ? { k: lg[1], n: lg[2], h: lg[3] } : { k: K.k, n: K.n, h: K.h };
+      L = (lg ? lg[4] : K.m && ja(K.mc) ? K.m : K.d).filter(function (s) { return merki(s[0]).length; }); stils();
       O = d.createElement('div'); O.className = 'nhl-tu' + (L.length ? '' : ' tk'); O.setAttribute('role', 'dialog'); O.setAttribute('aria-modal', 'true'); O.setAttribute('aria-labelledby', 'nhl-tu-v'); O.setAttribute('aria-describedby', 'nhl-tu-t'); O.innerHTML = '<div class="tu-r"></div><div class="tu-b" aria-live="polite"></div>'; d.body.appendChild(O);
       R = O.firstChild; B = O.lastChild; vf = f0 = null; zud = 0; uz(0); kadrs(); try { w.localStorage.setItem('nhl_ture', '1'); } catch (e) {} d.documentElement.removeAttribute('data-tu0');
     }
