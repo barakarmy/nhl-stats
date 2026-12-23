@@ -8,7 +8,7 @@ FAN_GR_NED = {"This week": 0, "Next week": 1, "In 2 weeks": 2}
 def lapa_fan_grafiks():
     e = _html.escape
     nob = FAN_GR_NED.get(st.session_state.get("fan_gr_ned"), 0)
-    fan_galva("Weekly schedule", "Every team's games by day – light nights and easy matchups highlighted.", ligas=False, sanu=True, nobide=nob)
+    fan_galva("Weekly schedule", "Who plays when.", ligas=False, sanu=True, nobide=nob)
     fan_karte_no_adreses()
     mani_k = fan_mani_komandas()                                       # (v1.1.151) tavu spēlētāju komandas – izceltas
     with st.container(horizontal=True, gap="small", key="fn_gr_tb", vertical_alignment="center"):
@@ -48,11 +48,6 @@ def lapa_fan_grafiks():
     with st.container(key=f"fn_gr_{ned['dienas'][0]:%m%d}"):           # katrai nedēļai sava vieta lapā – dienu atlase nepāriet uz citu nedēļu
         st.markdown(fan_tabula(rindas, kol, "fn-kal", rklase=lambda r: " ".join(f"d{i}" for i, d in enumerate(ned["dienas"]) if d in r["kd"])),
                     unsafe_allow_html=True)
-    st.markdown('<div class="fn-piez">' + ("Tap a day to see only the teams that play then; tap more days to find teams that play on all of them. " if izv else "")
-                + "The ring shows how many NHL games are on that night. Green ring and green underline – light night (≤ 7 games): most fantasy teams have open lineup slots. "
-                + ("★ – your players in the selected league (injured ones are not counted). " if mani_k else "")
-                + ("Colours show how the opponent suits your goalies: green scores few goals, red scores many. " if vart else
-                   "Colours show how the opponent suits your skaters: green allows many goals, red allows few. ")
-                + "@ – away game. <b>B2B</b> (on phones a yellow dot) – back-to-back: played the day before, so tired legs and often the backup goalie. "
-                "Gold outline – our model expects this team to score 3.4+ goals (shown once the game's prediction is out, usually the day before). "
-                "Tap or hover any game for details. Regular-season games, NHL (Eastern) dates.</div>", unsafe_allow_html=True)
+    st.markdown('<div class="fn-piez fn-zim"><span class="fn-op vg">BOS</span> light night (≤ 7 games) · '
+                '<span class="fn-op">BOS<sup>B2B</sup></span> second game in two days · <span class="fn-op hx">BOS</span> 3.4+ goals expected'
+                + (' · <span class="fn-mk">★</span> your players' if mani_k else "") + '</div>', unsafe_allow_html=True)
