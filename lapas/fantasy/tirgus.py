@@ -28,7 +28,7 @@ def _fan_bs_karte(kl, virs, apr, rindas, tuks):
 
 def lapa_fan_tirgus():
     e = _html.escape
-    fan_galva("Buy low · sell high", "Goals follow chances: trade away luck, trade for bad luck.", ligas=False, sanu=True)
+    fan_galva("Buy low · sell high", "Who to trade away and who to get.", ligas=False, sanu=True)
     fan_karte_no_adreses()
     df = fan_speletaji()
     if df.empty:
@@ -75,10 +75,6 @@ def lapa_fan_tirgus():
     st.markdown(f'<div class="bs-g">{h1}</section>{h2}</section></div>', unsafe_allow_html=True)
     if not pro:
         st.markdown(pro_bloks(f"see the full lists and offers for your own team – the free plan shows the top {FAN_FREE_RINDAS}."), unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Expected goals (xG) – how many goals his own shots are usually worth. Over time goals come back to the chances, so a player '
-                "far above them is worth the most right now, and one far below them is cheaper than he should be. "
-                + ((f"<b>{find}</b> opens the Trade analyzer with that player already picked. " if pro else "") if mani else f"Only players rostered in at least {FAN_BS_ROST}% of ESPN leagues. ")
-                + f"At least {min_gp} games {'this season' if per == 's' else 'in the last 30 days'}. Tap a name for the player card.</div>", unsafe_allow_html=True)
 
 
 FAN_BS_CSS = """<style>
