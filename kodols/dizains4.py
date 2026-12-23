@@ -42,7 +42,7 @@ DIZAINS4_CSS = """<style>
 .tb .fb.kh b { flex: none; min-width: 2.4rem; text-align: left; } .kh-j { flex: none; }
 /* (v1.1.162) Hot players: traumas zīme zem vārda */
 .ks-tr { flex: none; font-size: 10px; font-weight: 800; line-height: 1.5; letter-spacing: .03em; padding: 0 5px; border-radius: 5px; background: rgba(248,113,113,.16); color: var(--d-sark); }
-.ks-tr.d { background: rgba(251,146,60,.16); color: #fb923c; } html.gaiss .ks-tr { color: #b91c1c; } html.gaiss .ks-tr.d { color: #c2410c; }
+.ks-tr.d { background: rgba(251,146,60,.16); color: #fb923c; } html.gaiss .ks-tr { color: #b91c1c; } html.gaiss .ks-tr.d { color: var(--d-or); }
 /* pēdējās 5 spēles: burti W / L / O (kā maketā) */
 .fb.f5r { gap: 5px; }
 .f5 { position: relative; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-size: 11px; font-weight: 800;
@@ -51,7 +51,7 @@ DIZAINS4_CSS = """<style>
 .f5.l { color: #fca5a5; background: rgba(248,113,113,.14); box-shadow: inset 0 0 0 1px rgba(248,113,113,.24); }
 .f5.o { color: #fcd34d; background: rgba(251,191,36,.14); box-shadow: inset 0 0 0 1px rgba(251,191,36,.28); }
 html.gaiss .f5.w { color: #047857; background: #d1fae5; box-shadow: none; } html.gaiss .f5.l { color: #b91c1c; background: #fee2e2; box-shadow: none; }
-html.gaiss .f5.o { color: #b45309; background: #fef3c7; box-shadow: none; }
+html.gaiss .f5.o { color: var(--d-dz); background: #fef3c7; box-shadow: none; }
 .f5:hover::after, .f5:focus::after { content: attr(data-tip); position: absolute; right: 50%; bottom: calc(100% + 7px); transform: translateX(50%);
   padding: .3rem .6rem; border-radius: .5rem; background: var(--d-galva); color: var(--d-t); border: 1px solid var(--d-b); font-size: .75rem; font-weight: 600;
   white-space: nowrap; z-index: 40; box-shadow: 0 8px 22px rgba(0,0,20,.3); pointer-events: none; }
@@ -249,7 +249,7 @@ a.kal-cmp.kal-gaida { animation: kalGaida .9s ease-in-out infinite; } @keyframes
 @keyframes meklIzv { from { clip-path: inset(0 calc(100% - 46px) 0 0 round 14px); opacity: .6; } to { clip-path: inset(0 0 0 0 round 14px); opacity: 1; } }
 .mekl-lauks > svg { width: 18px; height: 18px; flex: none; color: var(--d-c, #22d3ee); }
 .mekl-in { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: transparent; color: var(--d-t, #fff); font: 500 16px 'Inter', system-ui, sans-serif; }
-.mekl-in::placeholder { color: var(--d-d, #94a3b8); opacity: .9; }
+.mekl-in::placeholder { color: var(--d-d, #94a3b8); opacity: 1; }
 .mekl-in::-webkit-search-cancel-button { display: none; }
 .mekl-x { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border-radius: 9px; cursor: pointer; font-size: 22px; line-height: 1;
   color: var(--d-d, #94a3b8); }
@@ -296,7 +296,7 @@ html.gaiss .mekl-inl .mekl-sar, html.gaiss .mekl-inl .mekl-lauks { background: #
 @media (min-width: 761px) { .mekl-inl.pl .mekl-sar { position: static; margin-top: 8px; max-height: min(50vh, 400px); box-shadow: none; scroll-margin: 80px 0 24px; } }
 .mekl-cipi { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .mekl-cip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 8px; border-radius: 10px; font-size: 13px; max-width: 100%;
-  background: color-mix(in srgb, var(--d-c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-c) 30%, transparent); }
+  background: color-mix(in srgb, var(--d-cf) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-cf) 30%, transparent); }
 .mekl-cip img { width: 18px; height: 18px; object-fit: contain; flex: none; }
 .mekl-cip b { font-weight: 700; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .mekl-cip small { color: var(--d-d); font-size: 11.5px; white-space: nowrap; flex: none; }
@@ -367,11 +367,11 @@ a[data-nav].kal-gaida { animation: kalGaida .9s ease-in-out infinite; }
 /* (v1.1.117) gaišajā motīvā – iekļautās (style="color:…"; React tās pārraksta kā rgb(…)) spilgtās krāsas tumšākas, lai uz balta fona lasās */
 html.gaiss [style^="color: rgb(52, 211, 153)"], html.gaiss [style*="; color: rgb(52, 211, 153)"], html.gaiss [style^="color:#34d399"] { color: #047857 !important; }
 html.gaiss [style^="color: rgb(248, 113, 113)"], html.gaiss [style*="; color: rgb(248, 113, 113)"], html.gaiss [style^="color:#f87171"] { color: #b91c1c !important; }
-html.gaiss [style^="color: rgb(251, 191, 36)"], html.gaiss [style*="; color: rgb(251, 191, 36)"], html.gaiss [style^="color:#fbbf24"] { color: #b45309 !important; }
-html.gaiss [style^="color: rgb(251, 146, 60)"], html.gaiss [style*="; color: rgb(251, 146, 60)"], html.gaiss [style^="color:#fb923c"] { color: #c2410c !important; }
+html.gaiss [style^="color: rgb(251, 191, 36)"], html.gaiss [style*="; color: rgb(251, 191, 36)"], html.gaiss [style^="color:#fbbf24"] { color: var(--d-dz) !important; }
+html.gaiss [style^="color: rgb(251, 146, 60)"], html.gaiss [style*="; color: rgb(251, 146, 60)"], html.gaiss [style^="color:#fb923c"] { color: var(--d-or) !important; }
 html.gaiss [style^="color: rgb(34, 211, 238)"], html.gaiss [style*="; color: rgb(34, 211, 238)"], html.gaiss [style^="color:#22d3ee"] { color: #0e7490 !important; }
 html.gaiss [style^="color: rgb(167, 139, 250)"], html.gaiss [style*="; color: rgb(167, 139, 250)"], html.gaiss [style^="color:#a78bfa"] { color: #6d28d9 !important; }
-html.gaiss .pf-c.rost { color: #6d28d9; } html.gaiss .pf-c.trauma { color: #b91c1c; } html.gaiss .pf-c.ser { color: #c2410c; } html.gaiss .pf-c.num { color: #0e7490; }
+html.gaiss .pf-c.rost { color: #6d28d9; } html.gaiss .pf-c.trauma { color: #b91c1c; } html.gaiss .pf-c.ser { color: var(--d-or); } html.gaiss .pf-c.num { color: #0e7490; }
 .pf-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 12px; }
 .pf-h b { font: 800 17px 'Plus Jakarta Sans', 'Inter', sans-serif; color: var(--d-t); letter-spacing: -.01em; }
 .pf-h span { font-size: 12.5px; color: var(--d-d); }
@@ -397,7 +397,7 @@ html.gaiss .pf-c.rost { color: #6d28d9; } html.gaiss .pf-c.trauma { color: #b91c
   background: rgba(148,163,184,.14); color: var(--d-t); }
 .pf-verd.karsts { background: rgba(251,146,60,.16); color: #fb923c; }
 .pf-verd.auksts { background: rgba(34,211,238,.14); color: var(--d-c); }
-html.gaiss .pf-verd.karsts { color: #c2410c; } html.gaiss .pf-verd.auksts { color: #0e7490; }
+html.gaiss .pf-verd.karsts { color: var(--d-or); } html.gaiss .pf-verd.auksts { color: #0e7490; }
 .pf-bar { display: grid; grid-template-columns: 76px 1fr 46px; align-items: center; gap: 10px; margin: 8px 0; }
 .pf-bar span { font-size: 12.5px; font-weight: 700; color: var(--d-d); text-transform: uppercase; letter-spacing: .08em; }
 .pf-bar i { display: block; height: 14px; border-radius: 99px; min-width: 4px; }
