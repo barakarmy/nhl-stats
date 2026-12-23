@@ -26,6 +26,10 @@
 #                None – platforma to nedod
 #   dz_t       – (v1.1.165) spēļu laikā: kad (epoch) mača rezultāts pārlasīts atsevišķi – jaunāks par "ielade" (sk. tiesraide.py)
 # Spēlētāja id → NHL id: fan_uz_nhl(platforma) (ESPN – fantasy_espn.csv).
+#
+# KO PLATFORMAI JĀPROT (FAN_PIESLEGEJI ieraksts): ielasit(lid) → līga; uz_nhl() → {ext_id: NHL id}; waivers(lid); rezultats – mačs spēļu laikā (tiesraide.py);
+#   (v1.1.172) dienas_sastavi(lid, d) → funkcija bez parametriem, kas nolasa {komandas id: sastāvs dienā d}; dienas_nr(d) → platformas dienas numurs, ko
+#   salīdzina ar "sp" (abas – "Last night", nakts.py; bez tām kartītē šīs rindas vienkārši nav); notirit() – iztīra atmiņu.
 
 FAN_SLOTI = {0: "C", 1: "LW", 2: "RW", 3: "F", 4: "D", 5: "G", 6: "UTIL", 7: "BE", 8: "IR"}
 FAN_ESPN_STATI = {13: ("pts", "g"), 14: ("pts", "a"), 15: ("pts", "pm"), 17: ("pts", "pim"), 29: ("pts", "sog"), 31: ("pts", "hit"),
@@ -399,6 +403,23 @@ def _fan_espn_nak_sastavi(liga_id, sezona, tsp):
         return {}
 
 
+def fan_espn_dienas_nr(d):
+    """(v1.1.172) ESPN dienas numurs (scoringPeriodId): dienas kopš sezonas pirmās spēles + 1 (2026. g. 29. sept. = 1, 22. dec. = 85) vai None."""
+    raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+    try:
+        n = (d - pd.to_datetime(raw["datums"], errors="coerce").min().date()).days + 1
+        return n if n > 0 else None
+    except Exception:
+        return None
+
+
+def fan_espn_dienas_sastavi(lid, d):
+    """(v1.1.172) Funkcija bez parametriem, kas nolasa visu komandu sastāvus iepriekšējā dienā d – kurš bija sastāvā un kurš uz soliņa: {komandas id: sastāvs}
+    vai {} (kļūda). Atsevišķi no izsaukšanas, lai vairākas līgas var nolasīt vienlaikus (nakts.py)."""
+    nr, sez = fan_espn_dienas_nr(d), fan_espn_sezona()
+    return lambda: _fan_espn_nak_sastavi(lid, sez, nr) if nr else {}
+
+
 def _fan_espn_ir_sodien(sp, tsp):
     """(v1.1.161) Vai ESPN diena tsp ir šodiena (ET)? Pēc pusnakts ET ESPN vēl dažas stundas rāda vakardienu (sp), un spēkā jau ir šodienas sastāvs.
     ESPN dienas numurs = dienas kopš sezonas pirmās spēles + 1 (2026. g. 29. sept. = 1, 21. dec. = 84)."""
@@ -487,6 +508,7 @@ FAN_PIESLEGEJI = {
     "espn": {"nos": "ESPN", "ielasit": fan_espn_ielasit, "uz_nhl": fan_espn_uz_nhl,
              "waivers": lambda lid: fan_espn_waivers(str(lid), fan_espn_sezona()),
              "rezultats": fan_espn_rezultats,                 # (v1.1.165) tikai mača rezultāts spēļu laikā (tiesraide.py)
+             "dienas_sastavi": fan_espn_dienas_sastavi, "dienas_nr": fan_espn_dienas_nr,      # (v1.1.172) kurš spēlēja iepriekšējā dienā (nakts.py)
              "notirit": lambda: (fan_espn_liga.clear(), fan_espn_waivers.clear())},
 }
 
