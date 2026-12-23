@@ -42,8 +42,8 @@ SADALAS = {
         "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Action feed
         "lapas/fantasy/tiesraide.py",             # rezultāts spēļu laikā atjaunojas pats, vārtu gaismas dati – kopš v1.1.165
         "lapas/fantasy/karte.py",                 # Fantasy card (/fantasy-card) un spēlētāja kartīte logā – kopš v1.1.164
-        "lapas/fantasy/waivers.py",               # Waiver wire (/waivers)
-        "lapas/fantasy/streameri.py",             # Streamers (/streamers) un Goalie streams (/goalie-streams)
+        "lapas/fantasy/streameri.py",             # šī vakara sākuma vārtsargi (Overview un Pickups)
+        "lapas/fantasy/pickups.py",               # Pickups (/pickups): labākie brīvie aģenti un kurš viņu dēļ iet prom – kopš v1.1.169
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
         "lapas/fantasy/maina.py",                 # Trade analyzer (/trade-analyzer)
         "lapas/fantasy/grafiks.py",               # Schedule (/weekly-schedule)
