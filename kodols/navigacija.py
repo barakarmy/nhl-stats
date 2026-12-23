@@ -1277,7 +1277,7 @@ IZVELNES_SKRIPTS = """
   }
   function navKlik(e) {
     var t = e.target; if (!t || !t.closest || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-    var a = t.closest('a[data-nav]');
+    var a = t.closest('a[data-nav], [role="button"][data-nav]');      // (v1.1.172) + poga līgas kartītes iekšpusē (Last night)
     // (v1.1.162) spēlētāja / komandas šūna: atver arī foto, otrā rinda un tukšā vieta blakus vārdam (lielāks laukums pirkstam); birkas ar paskaidrojumu – nē
     if (!a && !t.closest('a, button, input, label, summary, .tip, .tbh, .bubble, [data-tip], [title], [data-sk]')) {
       var su = t.closest('.fn-pc') || t.closest('.fn-tb td, .tb:not(.tb-izv) td'), sa = su ? su.querySelectorAll('a[data-nav]') : [];
@@ -1289,6 +1289,10 @@ IZVELNES_SKRIPTS = """
       e.preventDefault(); e.stopPropagation();
       if (!a.matches('.fn-tj-x')) { a.classList.add('kal-gaida'); gaidaBeigas(a); }   // (v1.1.105) × izmēģināto maiņu joslā nepulsē (React to pašu elementu atdod nākamajai maiņai)
     }
+  }
+  function navTaust(e) {                                               // (v1.1.172) tai pašai pogai – Enter / atstarpe
+    var t = e.target; if ((e.key !== 'Enter' && e.key !== ' ') || !t || !t.matches || !t.matches('[role="button"][data-nav]:not(a)')) return;
+    e.preventDefault(); e.stopPropagation(); t.click();
   }
   // ---- (v1.1.166) Schedule: dienas galva ir poga – tabulā paliek komandas, kas spēlē izvēlētajās dienās (rindu klases d0…d6), dienas kolonna izcelta, pārējās blāvas ----
   // (v1.1.171) Vairākas dienas: komandas, kurām tajās ir visvairāk spēļu – trīs dienas pēc kārtas nespēlē neviena, tāpēc agrāk saraksts palika tukšs.
@@ -1470,7 +1474,7 @@ IZVELNES_SKRIPTS = """
       if (mi) inlIet(mi, k_); else meklIet(k_);
     }
   }
-  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['click', grKlik], ['keydown', grKlik], ['input', meklIevade], ['keydown', meklTaust],
+  var reg = [['change', rzMaina], ['click', klik], ['click', meklKlik], ['click', navKlik], ['click', msIzvele], ['click', iestKlik], ['keydown', iestTaust], ['click', grKlik], ['keydown', grKlik], ['keydown', navTaust], ['input', meklIevade], ['keydown', meklTaust],
              ['click', kalCmp], ['click', tbIzv], ['keydown', taustins], ['pointerover', atvert], ['touchstart', atvert], ['focusin', atvert], ['scroll', plan]];
   reg.forEach(function (n) { d.addEventListener(n[0], n[1], true); });
   w.addEventListener('resize', plan);
