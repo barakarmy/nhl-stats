@@ -149,9 +149,9 @@ def lapa_sakums():
                ["Tonight's games: win %", "Model accuracy"], ["Next days", "Why: goalies, lineups, rest", "All probabilities"],
                ["Win % for every game day", "Expected goals & totals", "Why: goalies, lineups, rest", "All probabilities", "Model accuracy"],
                PROGNOZES_LAPA, pr.get("pred", "")),
-              ("fan", "Fantasy", "Waiver pickups, streamers, goalie streams and trade targets for your league.",
+              ("fan", "Fantasy", "The best pickups, goalie starts and trades for your own league.",
                ["Overview, schedule", "Top 3 in every list"], ["Full lists", "My team optimizer", "Trade analyzer, player cards"],
-               ["Full waiver, streamer & goalie lists", "My team: ESPN import, optimizer", "Buy low · Sell high", "Trade analyzer", "Player & goalie cards"],
+               ["Pickups: who to add, who to drop", "My team: ESPN import, optimizer", "Trade analyzer, buy low · sell high", "Player & goalie cards"],
                FANTASY_LAPA, "Fresh pickups and goalie starts every day")]
     sadalas_ = {"stats": "statistics", "pred": "predictions", "fan": "fantasy"}
     kartes = [k for k in kartes if k[5] is not None or sadalas_[k[0]] in SADALU_ADRESES]     # izslēgtās sadaļas bez adreses – nav
@@ -213,7 +213,7 @@ PRICING_RINDAS = [
     ("Why: goalies, lineups, rest, travel", ("n", "y")), ("All probabilities (±1.5, periods, exact scores)", ("n", "y")),
     ("Model accuracy & calibration", ("y", "y")),
     ("Fantasy", None), ("Overview, weekly schedule, how to start", ("y", "y")),
-    ("Waivers, streamers, goalie streams, trade targets", ("top 3", "full lists")),
+    ("Pickups, goalie starts, buy low · sell high", ("top 3", "full lists")),
     ("My team: ESPN import, lineup optimizer, best adds", ("n", "y")), ("Trade analyzer", ("n", "y")),
     ("Player & goalie cards", ("summary", "y")),
 ]
