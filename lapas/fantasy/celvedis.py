@@ -114,10 +114,10 @@ def lapa_fan_celvedis():
         '<div class="fn-gd-sol"><div class="fn-gd-nr">3</div><h4>Use it every day</h4><ul>'
         '<li><b>Morning – Overview:</b> the <b>Action feed</b> tells you what to fix: players who play but sit on your ESPN bench, injured '
         'players in your lineup, goalies who will not start, open slots and the best free agent to fill them.</li>'
-        '<li><b>My team:</b> who fits your lineup each day. <b>TRY</b> any add or <b>DROP</b> any player to see how your week changes – '
-        'nothing changes in your league.</li>'
-        '<li><b>Before the waiver deadline:</b> Waiver wire (sort by "Ice time rising" to beat others to a bigger role) and Streamers.</li>'
-        '<li><b>Evening:</b> Starting goalies (top of Pickups → Goalie streams) – every game\'s starters with ✓ Confirmed / '
+        '<li><b>My team:</b> your matchup and who fits your lineup each day.</li>'
+        '<li><b>Pickups:</b> the best free agents for your team, what each one gives you day by day and who to drop for him. '
+        '<b>Try in my lineup</b> shows your whole week with that move – nothing changes in your league.</li>'
+        '<li><b>Evening:</b> Pickups → Goalies → All games: every game\'s starters with ✓ Confirmed / '
         'Likely, updated every 30 minutes before games – plus the Action feed for your own goalies.</li></ul>'
         '<p><b>Several leagues (Pro):</b> open <b>My team → Team settings → Add another league</b> and set up the next one the same way – an ESPN '
         'league or a roster entered by hand (give it a name, e.g. <i>Yahoo – Friends</i>). A <b>League</b> switch then appears at the top of every '
@@ -133,32 +133,28 @@ def lapa_fan_celvedis():
     # ---- 2. kura lapa kam
     lapas = [
         ("Overview", "Fantasy overview", "fantasy", "Tonight at a glance: games, next puck drop, confirmed goalies. A card for each of your leagues "
-         "with the projected score and win chance, then the Action feed – what to do now, before puck drop and this week, with TRY where you can test it.",
+         "with the projected score and win chance, then the Action feed – what to do now, before puck drop and this week. Open › takes you straight to that move.",
          "Daily, first stop."),
         ("My team", "Roster optimizer", "my-team", "Puts your best players into the lineup day by day (a C/LW player takes the slot that "
-         "leaves room for others). Shows usable starts, games stuck on the bench, open slots, the best adds for those slots and swap ideas. "
+         "leaves room for others). Shows usable starts, games stuck on the bench and open slots, with the Action feed for this league next to the matchup. "
          "Weekly matchup: projected final score against this week's opponent, your win chance, games left, open slots and goalie starts, "
-         "plus a day-by-day table with the running lead and the best adds for days with open slots. With an ESPN league the opponent and "
+         "plus a day-by-day table with the running lead. With an ESPN league the opponent and "
          "points so far load by themselves; with a roster entered by hand tap Set opponent and add his players (without the points so far we estimate them from box scores). "
-         "Try changes: add or drop players and compare projected points before → after – the matchup updates too.", "Daily and before adding anyone."),
+         "When you try a move from Pickups, a thin bar on top shows what it changes – close it to get back to your real roster.", "Daily."),
         ("My team", "Fantasy card", "fantasy-card", "Every player, goalies too: the last 14 days against the season, his last 10 games, this week's opponents "
          "and signals. It opens on the player heating up on your team; the list beside it has your team, the hottest players, who is being picked up "
          "(Rising) and the best free agents. Search any player – a team name shows its roster. Tap a player's name in any table to open the same card.",
          "When you are unsure about one player."),
-        ("Pickups", "Waiver wire", "waivers", "The best free agents with your scoring. With an ESPN league – only players not taken in your "
-         "league; otherwise players rostered in few ESPN leagues (≤ 40% by default). ΔTOI and the \"Only rising ice time\" filter find "
-         "players whose role just grew.", "Long-term adds."),
-        ("Pickups", "Streamers", "streamers", "Free agents whose teams play the most games and the softest opponents this week – pick up for a few "
-         "days, then drop. Opponent chips show B2B and games our model expects to be high-scoring.", "Start of the week and before light nights."),
-        ("Pickups", "Goalie streams", "goalie-streams", "On top – Starting goalies: every game tonight with both teams' starters, "
-         "✓ Confirmed / Likely / Projected, the time it was confirmed and whether the goalie is yours or a free agent. Below – goalies on "
-         "waivers with the most projected starts (a confirmed start counts as a sure one) and easy opponents.", "Evening before games."),
-        ("Trade", "Buy low · Sell high", "trade-targets", "Rostered players scoring far below (buy) or above (sell) what their chances are worth "
-         "(G − xG, shooting %, PDO).", "When planning a trade."),
+        ("Pickups", "Best pickups", "pickups", "The best free agents for your team – tonight, this week, next week or for the rest of the season. With an ESPN league only "
+         "players not taken in your league; otherwise players rostered in few ESPN leagues. Each row shows his games and whether they fill an open spot in your lineup; the panel shows "
+         "what he adds each day and who should go (or choose somebody else). Best moves together finds a set for all the adds you have left. Goalies: chance to start in every game, and "
+         "all of tonight's starters. Sort by the most added players, ice time or a category you need.", "Before every add, and in the evening for goalies."),
         ("Trade", "Trade analyzer", "trade-analyzer", "Your roster is on the left, the other teams' players on the right. Before you pick anyone, the middle shows "
          "ready-made trades that improve your lineup and that the other team should like. Tap a player you want (or one you would give) to see offers just for him, "
          "or tap players on both sides yourself: you see at once who wins, what it does to your next weeks and – in a category league – to every category and "
          "your place in it.", "Before you accept or send a trade."),
+        ("Trade", "Buy low · Sell high", "trade-targets", "Your players who have scored more than their chances are worth – trade them while they look great – and unlucky players on other "
+         "teams who should start scoring. Find offers opens the Trade analyzer with that player already picked.", "When planning a trade."),
         ("Schedule", "Weekly schedule", "weekly-schedule", "Every team's games this week and the next two as a calendar: how busy each night is, how many of "
          "your players play, light nights, easy and tough opponents, back-to-backs. Tap a day – or several – to see only the teams that play then; tap a game for details.",
          "Planning streamers and goalie starts."),
@@ -191,8 +187,8 @@ def lapa_fan_celvedis():
          "We tested it on two seasons: when it says 70%, about 7 of 10 such matchups are won."),
         ("Ice time rising", "More minutes usually come before more points – a promotion to the top line or power play after an injury or a "
          "line change. ΔTOI shows the last 5 games against his season average."),
-        ("Try changes", "On My team you can add or drop players only on the page and see the new usable starts, open slots and projected "
-         "points. Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
+        ("Trying a move", "Try in my lineup on Pickups adds the player and drops the other one only on the page: My team shows the new week, and you can add more moves on top. "
+         "Nothing changes in your ESPN league; with a hand-entered roster you can press Keep to save it."),
         ("Hide a task", "The × next to a task in the Action feed hides it: urgent ones and tonight's until tomorrow, the rest until next week. You can undo it "
          "right away or open the hidden ones at the bottom of the feed. It comes back earlier if another player is involved or it gets more serious. "
          "Nothing changes in your league."),
@@ -202,9 +198,8 @@ def lapa_fan_celvedis():
         ("Adds left", "How many players you can still add in this matchup. ESPN counts the limit for the whole matchup: with 1 add per day you get as many "
          "adds as there are days with NHL games, and you may use them all on one day. After the first game of the day starts, a player you add "
          "counts from the next day."),
-        ("Best moves", "The best adds for your roster. In a category league they are sorted by how much they raise your win chance this week, with "
-         "the categories that change the most. If an injured player can go to a free IR slot, no drop is needed. Players rostered in 80% or more "
-         "of ESPN leagues are never suggested as drops."),
+        ("For you", "What a free agent changes in your own week: your best lineup every day with him and without the player who goes. In a category league it is the change in your "
+         "win chance. If an injured player can go to a free IR slot, nobody has to go. Players rostered in 80% or more of ESPN leagues are never suggested as drops."),
         ("Adds and goalie minimum", "ESPN leagues: the add limit and the minimum goalie starts are read from your league. Other leagues: enter them "
          "in Team settings. My team warns you when the goalie minimum is at risk."),
         ("Waivers", "A free agent with a WAIVERS tag cannot play tonight – you put in a claim and, if you get him, he joins your team on that day."),
@@ -222,8 +217,8 @@ def lapa_fan_celvedis():
         ('<span class="fn-op">BOS<sup>B2B</sup></span>', "Back-to-back – the team also played the day before."),
         ('<span class="fn-op hx">BOS</span>', "Gold outline – our model expects 3.4+ goals for this team (shown once the game's prediction is out, "
          "usually the day before). Tap or hover any game chip for its details."),
-        ('<span class="fn-op apst">BOS ✓</span>', "Goalie streams: this goalie is the confirmed starter in that game."),
-        ('<span class="fn-op cits">BOS</span>', "Goalie streams: another goalie is confirmed for that game – he will not start."),
+        ('<span class="fn-op apst">BOS ✓</span>', "Goalies: this goalie is the confirmed starter in that game."),
+        ('<span class="fn-op cits">BOS</span>', "Goalies: another goalie is confirmed for that game – he will not start."),
         ('<span class="fn-sgs ok">✓ Confirmed</span> <span class="fn-sgs lk">Likely</span> <span class="fn-sgs pr">Projected</span>',
          "Starting goalies: announced / expected but not confirmed / no report yet – our estimate from recent starts, rest, back-to-backs and injuries."),
         ('<span class="fn-ro st">BOS</span>', "My team: he starts – fits an open lineup slot that day."),
@@ -238,8 +233,7 @@ def lapa_fan_celvedis():
         ('<span class="fn-pl cy">4</span> <span class="fn-pl s">2</span>', "Schedule, GP: 4+ games this week (good) / 2 or fewer (bad)."),
         (fan_statuss_html("DAY_TO_DAY") + fan_statuss_html("INJURY_RESERVE"), "Injury status – tap or hover it for the explanation (IR, OUT, DTD, SUSP)."),
         ('<span class="fn-gpz">8 GP</span>', "Small sample – fewer than 15 games this season."),
-        ('<span class="fn-try" style="pointer-events:none">TRY</span> <span class="fn-drop" style="opacity:1;position:static">DROP</span>',
-         "My team: try adding / dropping a player – only on this page."),
+        ('<span class="fn-try-z" style="margin:0">TRY</span>', "My team: a player you are trying from Pickups – only on this page."),
         ('<span class="fn-sz s">☁ Synced</span>', "Your team and settings are saved to your account (Pro) – the same on every device."),
     ]
     h = '<dl class="fn-gd-v" style="margin-top:8px">' + "".join(f"<dt>{a}</dt><dd>{e(b)}</dd>" for a, b in kr) + "</dl>"
