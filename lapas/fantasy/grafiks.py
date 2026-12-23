@@ -1,6 +1,6 @@
 # NHL stats – lapas/fantasy/grafiks.py: Schedule /weekly-schedule (kopš v1.1.78; kā Google Sheet lapa Schedule).
 # (v1.1.166) Nedēļas kalendārs: komandas × dienas (P–Sv), dienas galvā datums, spēļu skaits un tavi spēlētāji; pieskaroties dienai, paliek tikai komandas,
-# kas todien spēlē (skripts: kodols/navigacija.py, grKlik). Šūnās – pretinieki ar grūtības krāsu; šī / nākamā / pēc 2 nedēļām.
+# kas todien spēlē, pārējās dienas – blāvas; vairākas dienas – komandas, kas spēlē visbiežāk no tām (skripts: kodols/navigacija.py, grKlik). Šūnās – pretinieki ar grūtības krāsu; šī / nākamā / pēc 2 nedēļām.
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 FAN_GR_NED = {"This week": 0, "Next week": 1, "In 2 weeks": 2}
 
@@ -34,7 +34,7 @@ def lapa_fan_grafiks():
             return fan_op_html(f'fn-op {fan_pretinieka_klase(pret, vart)}{" vg" if d in ned["vieglas"] else ""}{kl}{" pg" if d < ned["sodien"] else ""}',
                                f'{"" if majas else "<i class=at>@</i>"}{e(pret)}{sup}', fan_op_teksts(r["k"], d, pret, majas, ned, vart) + t)
         return f
-    kol = [((f'<div class="kd-g"><b class="kd-n" data-n="{len(rindas)}"></b>' + ('<small>Tap a day to filter</small><span class="kd-x" role="button" tabindex="0">Show all</span>' if izv else "")
+    kol = [((f'<div class="kd-g"><b class="kd-n" data-n="{len(rindas)}"></b>' + ('<small>Tap a day to filter</small><em class="kd-t" data-t="" data-s=""></em><span class="kd-x" role="button" tabindex="0">Show all</span>' if izv else "")
              + '<i>games</i>' + ('<i>yours</i>' if mani_k else "") + '</div>',),
             lambda r: f'<div class="fn-pc">{fan_logo(r["k"])}<b class="fn-km">{e(r["k"])}</b>'
             + (f'<span class="fn-mk" title="Your players on this team">★ {mani_k[r["k"]]}</span>' if r["k"] in mani_k else "") + '</div>', "l")]
