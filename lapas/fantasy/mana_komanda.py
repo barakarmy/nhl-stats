@@ -1492,7 +1492,10 @@ def lapa_fan_komanda():
         fan_iestatisana(atverts=True)
         return
     rindas, vietas, avots = ms
-    if st.session_state.get("_lapa_iepr") != "my-team":
+    if nav_mirkla("gs").get("gs") == "ie":                           # (v1.1.173) no pamācības "Open Team settings" – uzreiz ar atvērtiem iestatījumiem
+        st.session_state["_fan_iest_atv"] = True
+        st.session_state.pop("_fan_ren", None)
+    elif st.session_state.get("_lapa_iepr") != "my-team":
         st.session_state["_fan_iest_atv"] = False                    # (v1.1.155) Team settings aizveras, aizejot no lapas
         st.session_state.pop("_fan_ren", None)
     _fan_try_ienakot()
