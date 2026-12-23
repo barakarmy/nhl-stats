@@ -545,7 +545,7 @@ def _fc_izcelums(df, mani):
 
 def lapa_fan_karte():
     """Fantasy card (/fantasy-card; ?p=<id> – atvērts spēlētājs, arī vārtsargs)."""
-    fan_galva("Fantasy card", "Every player with your league's scoring – form, schedule and signals.", ligas=False, sanu=True)
+    fan_galva("Fantasy card", "Any player at a glance.", ligas=False, sanu=True)
     df = fan_speletaji()
     if df.empty:
         st.info("Fantasy data is not available yet.")
