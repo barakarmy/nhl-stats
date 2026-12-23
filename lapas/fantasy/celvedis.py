@@ -197,8 +197,8 @@ def lapa_fan_celvedis():
          "right away or open the hidden ones at the bottom of the feed. It comes back earlier if another player is involved or it gets more serious. "
          "Nothing changes in your league."),
         ("Live score", f"While NHL games are on, the score, projection and win chance of your ESPN league update by themselves {fan_live_biezi()} – a red dot marks it. "
-         "When your team gains at least an assist's worth of points or takes over a category, the corners of that league's card flash red and show who scored. "
-         "It also happens when you open the page after the games. You can switch it off with the gear icon (Goal light)."),
+         "When one of your players scores or gets an assist, or your goalie wins, the corners of that league's card flash red and show who it was. "
+         "If you open the page after the games, it flashes once for what your team gained overnight. You can switch it off with the gear icon (Goal light)."),
         ("Adds left", "How many players you can still add in this matchup. ESPN counts the limit for the whole matchup: with 1 add per day you get as many "
          "adds as there are days with NHL games, and you may use them all on one day. After the first game of the day starts, a player you add "
          "counts from the next day."),
