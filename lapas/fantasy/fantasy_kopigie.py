@@ -1008,11 +1008,9 @@ def fan_punktu_poga():
     if kats:                                                   # (v1.1.133) kategoriju līga
         with st.popover("Scoring · categories", icon=":material/scoreboard:"):
             if espn_l:
-                st.markdown(f'<div class="fn-pop">Category league – categories loaded from your {_html.escape(fan_platformas_nos(ie.get("avots")))} league:</div>'
+                st.markdown(f'<div class="fn-pop">Categories from your {_html.escape(fan_platformas_nos(ie.get("avots")))} league:</div>'
                             + '<div class="fn-kat-l">' + "".join(f'<span title="{_html.escape(FAN_KAT_NOS[k])}">{FAN_KAT[k]}</span>' for k in kats)
-                            + '</div><div class="fn-pop" style="margin-top:6px">Value/G = each category per game compared with an average rostered '
-                            'player (1.0 = average, max 3), added up. Lineups, adds and trades use it instead of fantasy points.</div>',
-                            unsafe_allow_html=True)
+                            + '</div>', unsafe_allow_html=True)
                 if (fan_liga() or {}).get("nezin_k"):
                     st.markdown(f'<div class="fn-pop" style="color:#fbbf24">{fan_liga()["nezin_k"]} of your league\'s categories are not '
                                 'counted yet, so the projection leaves them out.</div>', unsafe_allow_html=True)
@@ -1024,7 +1022,7 @@ def fan_punktu_poga():
         if not espn_l:
             _fan_kat_iestatijumi(None)
         pn_ = _html.escape(FAN_PLATFORMAS.get(ie.get("avots"), "ESPN"))
-        st.markdown('<div class="fn-pop">Points per stat – used for FP/G everywhere in Fantasy. '
+        st.markdown('<div class="fn-pop">'
                     + (f"Loaded from your {pn_} league; you can still change them." if avots == "espn" and espn_l else
                        ("You changed these – they no longer follow your league." if espn_l else
                         "Connect your ESPN league on the My team page to load its scoring automatically.")) + '</div>', unsafe_allow_html=True)
@@ -1066,9 +1064,6 @@ def _fan_kat_iestatijumi(kats):
         st.session_state.setdefault("fan_kat_izv", list(kats))
         st.pills("Your league's categories", list(FAN_KAT), format_func=lambda k: FAN_KAT[k], selection_mode="multi", key="fan_kat_izv",
                  on_change=_fan_kat_maina)
-        st.markdown('<div class="fn-pop">Pick the categories your league counts (Yahoo default: G, A, +/-, PPP, SOG, HIT, W, GAA, SV%, SO). '
-                    'Value/G = each category per game compared with an average rostered player (1.0 = average, max 3), added up – '
-                    'lineups, adds and trades use it instead of fantasy points.</div>', unsafe_allow_html=True)
 
 
 def fan_filtri(apraksts):
@@ -2106,6 +2101,15 @@ def fan_sk(x, f="{:.2f}", tuks="–"):
         return tuks
 
 
+def _fan_galva_html(uzr, virsraksts, apraksts):
+    """(v1.1.170) Lapas galva ar "?" pie virsraksta – īsa tūre šajā lapā (celvedis.py: fan_ture_html)."""
+    h, q = lapas_galva(uzr, virsraksts, apraksts), fan_ture_html()
+    if not q:
+        return h
+    i = h.index("</div>", h.index('class="lg-v"'))
+    return h[:i] + q + h[i:]
+
+
 def fan_galva(virsraksts, apraksts, ligas=True, iestatisana=False, sanu=False, nobide=0):
     """Katras Fantasy lapas sākums: CSS, iestatījumu nolasīšana, virsraksts un (ligas=True) līgas kartīte zem tā; sanu=True – līgas kartīte virsraksta rindā pa labi.
     nobide – par cik nedēļām uz priekšu ir lapā redzamā nedēļa (Schedule)."""
@@ -2123,11 +2127,11 @@ def fan_galva(virsraksts, apraksts, ligas=True, iestatisana=False, sanu=False, n
     uzr = f"Fantasy · week of {d0.strftime('%b')} {d0.day} – {d1.strftime('%b') + ' ' if d1.month != d0.month else ''}{d1.day}"
     if sanu:                                                    # (v1.1.164) Fantasy card, (v1.1.166) Schedule
         with st.container(key="galva_fc"):
-            st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
+            st.markdown(_fan_galva_html(uzr, virsraksts, apraksts), unsafe_allow_html=True)
             with st.container(key="gdala_fc"):
                 fan_ligu_parslegs()
     else:
-        st.markdown(lapas_galva(uzr, virsraksts, apraksts), unsafe_allow_html=True)
+        st.markdown(_fan_galva_html(uzr, virsraksts, apraksts), unsafe_allow_html=True)
     if fan_sezona_beigusies():                                  # (v1.1.160)
         st.markdown('<div class="fn-k fn-tuks" style="margin:0 0 12px">The NHL regular season is over, so there are no games to plan. '
                     'These pages start working again when the new schedule is out.</div>', unsafe_allow_html=True)
@@ -2342,6 +2346,10 @@ html.gaiss .fn-op.z { color: #059669; } html.gaiss .fn-op.s { color: #dc2626; }
 .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(0,0,0,.45), -3px 0 0 var(--d-galva); padding-right: 12px; }
 html.gaiss .fn-tb :is(td, th):first-child { box-shadow: inset -1px 0 0 var(--d-b), 8px 0 10px -8px rgba(11,31,74,.18), -3px 0 0 var(--d-galva); }
 .fn-tb td:first-child .fn-pc:has(.fn-ft) { width: 210px; max-width: 210px; }
+.fn-q { display: inline-grid; place-items: center; width: 28px; height: 28px; margin-left: 14px; border-radius: 50%; border: 1px solid var(--d-seg-loks); background: color-mix(in srgb, var(--d-c) 10%, transparent); color: var(--d-c); font: 700 15px/1 Inter, sans-serif; letter-spacing: 0; vertical-align: 7px; cursor: pointer; position: relative; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; } .fn-q:hover { background: color-mix(in srgb, var(--d-c) 22%, transparent); }
+.fn-q::after { content: ""; position: absolute; inset: -9px; border-radius: 50%; } html[data-tu0] .fn-q { animation: fn-qp 1.8s ease-out .8s 3; } @keyframes fn-qp { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--d-c) 55%, transparent); } 70%, 100% { box-shadow: 0 0 0 13px transparent; } } @media (prefers-reduced-motion: reduce) { html[data-tu0] .fn-q { animation: none; } }
+.fn-gb .ft u { text-decoration: none; }
+.fn-zim { line-height: 2.1; }
 /* ēna labajā malā – bez mask-image (tā padara tabulu par "fixed" paskaidrojumu konteineru, un paskaidrojumi telefonā nonāk tabulas vidū) */
 .fn-tw.tb-wrap.tb-vel { -webkit-mask-image: none !important; mask-image: none !important;
   box-shadow: inset -30px 0 20px -20px rgba(0,0,0,.6), var(--d-kart-ena) !important; }
@@ -2686,6 +2694,7 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .fn-sl.w { background: rgba(248,113,113,.2); color: var(--d-sark); } .fn-sl.t { background: rgba(34,211,238,.14); color: var(--d-c); }
 .fn-tb tr.fn-hl td { background: rgba(248,113,113,.07) !important; } html.gaiss .fn-tb tr.fn-hl td { background: rgba(220,38,38,.06) !important; }
 .fn-tb tr.fn-tr-t td { background: rgba(34,211,238,.06) !important; }
+.fn-tb tr.fn-hl td:first-child { background: color-mix(in srgb, #f87171 7%, var(--d-galva)) !important; } html.gaiss .fn-tb tr.fn-hl td:first-child { background: color-mix(in srgb, #dc2626 6%, var(--d-galva)) !important; } .fn-tb tr.fn-tr-t td:first-child { background: color-mix(in srgb, #22d3ee 6%, var(--d-galva)) !important; }      /* (v1.1.170) pielīpošā šūna necaurspīdīga – telefonā zem vārda vairs nespīd cauri ritinātie skaitļi */
 .fn-tb td.sd { background: rgba(34,211,238,.06); } .fn-tb th.sd { background: linear-gradient(rgba(34,211,238,.08), rgba(34,211,238,.08)), var(--d-galva) !important; }
 .fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
 /* (v1.1.156) atlikušie papildinājumi, waivers; tabulā – forma, periods, vārtsarga statuss */
@@ -2821,7 +2830,7 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
   [class*="st-key-fn_mt_tb"] { margin: 0 10px !important; padding: 0 0 10px; }
   .fn-km { width: 29px; } .fn-tb td.c0 .fn-pc:has(.fn-km) { min-width: 98px !important; } .fn-pc .fn-mk { min-width: 28px; padding: 2px 4px; }
   .fn-nowstrip { display: block; margin-bottom: 6px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
-  .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck { display: none; }
+  .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck, .fn-side-af:has(.fn-afg-now, .fn-afg-puck) .fn-sec { display: none; }      /* (v1.1.170) šie uzdevumi telefonā jau ir augšā – virsraksts bez tiem liekas */
   .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
   .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp b { font-size: 13.5px; }
   .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; } .fn-tug-h { font-size: 8.5px !important; letter-spacing: .02em; }
