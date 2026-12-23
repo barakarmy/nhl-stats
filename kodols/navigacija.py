@@ -320,7 +320,7 @@ html.skar .kj-skats { display: inline; }
   .st-key-navlinks [data-testid="stPageLink"], .st-key-navlinks [data-testid="stPageLink"] > div { width: 100% !important; max-width: 100% !important; }
   .st-key-navlinks a[data-testid="stPageLink-NavLink"] { width: 100% !important; margin: 0 !important; box-sizing: border-box; }
   .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"], .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"] {
-    display: flex !important; align-items: center; gap: 12px; min-height: 54px; padding: 10px 12px !important; border-radius: 14px !important;
+    display: flex !important; align-items: center; gap: 12px; min-height: 60px; padding: 10px 12px !important; border-radius: 14px !important;
     background: var(--nav-flise) !important; border: 1px solid var(--nav-mala); color: var(--nav-t-akt) !important; box-shadow: none; }
   .st-key-navlinks [class*="st-key-navs-"] a[data-testid="stPageLink-NavLink"]::before, .st-key-navlinks [class*="st-key-navp-"] a[data-testid="stPageLink-NavLink"]::before {
     width: 34px; height: 34px; border-radius: 10px; background: var(--nav-ik-fons); -webkit-mask: none; mask: none; flex: 0 0 34px; }
