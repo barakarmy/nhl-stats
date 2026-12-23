@@ -1560,7 +1560,30 @@ def _fan_speletaji(p, kats, ned, saku, progn_per):
 
 
 def fan_sodien():
-    return datetime.datetime.now(FAN_ET).date()
+    """Spēļu diena (ET datums). (v1.1.168) Pēc pusnakts ET vēl iepriekšējā diena, kamēr nav beigusies tās pēdējā spēle (rietumkrasta vakaros līdz ~1:45 ET) –
+    citādi lapa jau rādītu nākamo dienu ar 0 spēlēm, kaut spēles vēl notiek."""
+    return _fan_vienreiz(("sodien",), _fan_sodien)
+
+
+def _fan_sodien():
+    tg = pd.Timestamp.now(tz="UTC")
+    et = tg.tz_convert(FAN_ET)
+    d = et.date()
+    if et.hour < 5:
+        v = d - datetime.timedelta(days=1)
+        try:
+            sk = _fan_sodien_sakumi(VERSIJA, v)                       # mana_komanda.py: {komanda: sākums UTC}
+            raw = RAW_VISS if "RAW_VISS" in globals() else RAW
+            if raw is not None and not raw.empty and "datums" in raw:  # spēles, kuru rezultāts jau ir datos, ir beigušās
+                x = raw[pd.to_datetime(raw["datums"], errors="coerce").dt.date == v]
+                beig = set(x["home_team"].astype(str)) | set(x["away_team"].astype(str))
+                sk = {k: t for k, t in sk.items() if k not in beig}
+            tb = fan_nhl_tablo(v) if sk else {}                        # tiesraide.py: kura spēle vēl notiek; nav pieejams – pēc pulksteņa
+            if any(tb[k]["st"] in ("pre", "in") if k in tb else tg - t < FAN_SPELE_BEIG for k, t in sk.items()):
+                return v
+        except Exception:
+            pass
+    return d
 
 
 def _fan_kal_rs():
@@ -2756,7 +2779,7 @@ html.gaiss .fn-mc-c.y { color: #b45309; }
 .fn-rd { text-align: center; padding: 8px 4px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-flise); display: flex; flex-direction: column; gap: 1px; }
 .fn-rd small { font: 800 10.5px Inter, sans-serif; letter-spacing: .06em; color: var(--d-d); text-transform: uppercase; }
 .fn-rd b { font: 800 14px Inter, sans-serif; color: var(--d-t); } .fn-rd span { font-size: 11px; color: var(--d-d); }
-.fn-rd em { font-style: normal; font: 800 10.5px Inter, sans-serif; color: #fbbf24; } .fn-rd em.z { color: var(--d-d); font-weight: 600; }
+.fn-rd em { font-style: normal; font: 800 10.5px Inter, sans-serif; color: #fbbf24; } .fn-rd em.z { color: var(--d-d); font-weight: 600; } .fn-rd em.z.lv { color: #ff6b78; font-weight: 800; }
 .fn-rd.sd { border-color: rgba(34,211,238,.5); background: rgba(34,211,238,.07); } .fn-rd.pg { opacity: .45; }
 .fn-mc-lg { color: var(--d-d); font-size: 11.5px; margin: 6px 0 2px; }
 .fn-mc2 .fn-mc-tip { margin-top: 12px; }
