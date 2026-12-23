@@ -100,9 +100,15 @@ def _tirgus_dati(home, away, pr):
     return {k_: v_ for k_, v_ in out.items() if v_} or None
 
 
+def _ar_zimi(v, proc=False):
+    """(v1.1.168) Vesels skaitlis ar zīmi: "+2" / "-1"; nulle – bez zīmes ("0", nevis "-0"). proc=True – daļa kā procenti ("+2%")."""
+    x = f"{v:+.0%}" if proc else f"{v:+.0f}"
+    return x[1:] if x.strip("+-%") == "0" else x
+
+
 def _starpiba_html(d):
     kl = " pl" if d >= 5 else (" mn" if d <= -5 else "")
-    return f'<span class="d{kl}">{d:+.0f} pp</span>'
+    return f'<span class="d{kl}">{_ar_zimi(d)} pp</span>'
 
 
 def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=None, tirgus=None):
@@ -123,10 +129,10 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
                     cipi.append(_gk_cips(T(f"{kom} {uzv} (gaidāms)" if stat else f"{kom} {uzv} ~{pv * 100:.0f}% pēc rotācijas"), "", "vartsargs"))
     fv_h, fv_a = f.get("vartsargi", (1.0, 1.0))
     if abs(fv_h - 1) >= 0.02 or abs(fv_a - 1) >= 0.02:
-        cipi.append(_gk_cips(T(f"vārtsargu ietekme: {home} vārti {fv_h - 1:+.0%}, {away} vārti {fv_a - 1:+.0%}"), "", "vartsargs"))
+        cipi.append(_gk_cips(T(f"vārtsargu ietekme: {home} vārti {_ar_zimi(fv_h - 1, True)}, {away} vārti {_ar_zimi(fv_a - 1, True)}"), "", "vartsargs"))
     sk_h, sk_a, sd_h, sd_a, inf_h, inf_a = f.get("sastavs") or (1.0, 1.0, 0.0, 0.0, None, None)
     if abs(sk_h - 1) >= 0.02 or abs(sk_a - 1) >= 0.02:
-        cipi.append(_gk_cips(T(f"sastāvs: {home} vārti {sk_h - 1:+.0%}, {away} vārti {sk_a - 1:+.0%}"),
+        cipi.append(_gk_cips(T(f"sastāvs: {home} vārti {_ar_zimi(sk_h - 1, True)}, {away} vārti {_ar_zimi(sk_a - 1, True)}"),
                              "info" if max(sk_h, sk_a) > 1.02 and min(sk_h, sk_a) >= 0.98 else "", "sastavs"))
     for kom, inf, sd in ((home, inf_h, sd_h), (away, inf_a, sd_a)):
         if inf and inf["trukst"] and sd <= -5:                  # svarīgākie trūkstošie (pēc ierastā laika laukumā)
@@ -142,9 +148,9 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
         cipi.append(_gk_cips(T("play-off")))
     kh, ka, n_h2h = f["h2h"]
     if n_h2h and (abs(kh - 1) > 0.005 or abs(ka - 1) > 0.005):
-        cipi.append(_gk_cips(T(f"H2H ({n_h2h} sp.): {home} {kh - 1:+.0%}, {away} {ka - 1:+.0%}")))
+        cipi.append(_gk_cips(T(f"H2H ({n_h2h} sp.): {home} {_ar_zimi(kh - 1, True)}, {away} {_ar_zimi(ka - 1, True)}")))
     if nor and abs(nor["tiesnesu_koef"] - 1) > 0.005:
-        cipi.append(_gk_cips(T(f"tiesneši: noraidījumi {nor['tiesnesu_koef'] - 1:+.0%}")))
+        cipi.append(_gk_cips(T(f"tiesneši: noraidījumi {_ar_zimi(nor['tiesnesu_koef'] - 1, True)}")))
 
     tic = {"Augsta": ("", "High confidence"), "Vidēja": ("vid", "Medium confidence"), "Zema": ("zem", "Low confidence")}[pr["ticamiba"]]
     sak = pd.Timestamp(sakums)
@@ -173,7 +179,7 @@ def prognozes_karte_html(home, away, sakums, tiesn_txt, pr, nor, mod, vartsargi=
         for izn, nos in (("2", away), ("X", "X"), ("1", home)):
             d = (x[izn] - tv[izn]) * 100
             kl = "pl" if d >= 5 else ("mn" if d <= -5 else "")
-            dal.append(f'{e(nos)} {tv[izn] * 100:.0f}% <span class="{kl}">({d:+.0f})</span>')
+            dal.append(f'{e(nos)} {tv[izn] * 100:.0f}% <span class="{kl}">({_ar_zimi(d)})</span>')
         tm = (f'<div class="gk-tm" title="{e(T("Tirgus varbūtības no Pinnacle koeficientiem bez uzcenojuma; iekavās – modelis mīnus tirgus, procentpunktos"))}">'
               f'{e(T("Tirgus pamatlaikā"))}: ' + " · ".join(dal) + "</div>")
     # flīzes: uzvarētājs ar OT (favorīts) un kopējie vārti
@@ -745,7 +751,7 @@ def _bankrola_svg(a):
                       f'<div>{spele_t}</div>'
                       f'<div><b>{e(str(r["izvele"]))}</b> @ {float(r["koef"]):.2f} · stake {float(r["likme_pct"]) * 100:.1f}%</div>'
                       f'<div><b style="color:{k_}">{rt}</b>{gala} · {float(r["pelna_bank"]):+.1f} u.</div>'
-                      f'<div class="bk-b">Bankroll {y[i]:.0f} <small style="opacity:.6;font-weight:600">({y[i] - B:+.0f})</small></div>')
+                      f'<div class="bk-b">Bankroll {y[i]:.0f} <small style="opacity:.6;font-weight:600">({_ar_zimi(y[i] - B)})</small></div>')
         poz = "pa-k" if i < n * 0.2 else "pa-l" if i > n * 0.8 else ""
         kr_i = rk.get(x.iloc[i - 1]["rezultats"], (kr,))[0] if i else kr
         joslas.append(f'<div class="bk-s" tabindex="0" style="left:{i * solis - solis / 2:.3f}%;width:{solis:.3f}%;--bk-k:{kr_i}">'
@@ -1029,7 +1035,7 @@ def lapa_prognozes():
     elif starpibas:
         d, kom_, pret, pm_, pt_ = max(starpibas, key=lambda z: abs(z[0]))
         kk.append(kpi_kartite(T("Biggest gap vs market"), f'<span class="s">{e(kom_)}</span><span class="n">{e(T("pret {}", pret))}</span>',
-                              f"model {pm_ * 100:.0f}% · market {pt_ * 100:.0f}% · {d:+.0f} pp"))      # (v1.1.162) īsāk – 1300 px ekrānā beigas nogriezās
+                              f"model {pm_ * 100:.0f}% · market {pt_ * 100:.0f}% · {_ar_zimi(d)} pp"))      # (v1.1.162) īsāk – 1300 px ekrānā beigas nogriezās
     else:
         kk.append(kpi_kartite(T("Biggest gap vs market"), '<span class="s">–</span>', T("no odds for these games yet")))
     kk.append(kpi_kartite(T("Lineup alerts"), f'<span class="s">{brid_kom}</span>',
