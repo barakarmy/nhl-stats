@@ -72,7 +72,7 @@ def fan_tirgus(df, per="s", min_rost=40, min_gp=None):
 
 def lapa_fantasy():
     e = _html.escape
-    fan_galva("Fantasy overview", "What to do in your leagues tonight and this week. Updates every morning, goalie news before games.",
+    fan_galva("Fantasy overview", "What to do tonight and this week.",
               ligas=False)   # (v1.1.142) Overview – neitrāls, bez līgas pārslēga
     ir_ligas = any(not fan_liga_tuksa(sn) for sn in fan_ligas()[0]) and not st.session_state.get("_fan_demo")
     fan_karte_no_adreses()
@@ -81,15 +81,12 @@ def lapa_fantasy():
         st.info("Fantasy data is not available yet (sezonas/fantasy_advanced.csv).")
         return
     if not ir_ligas:                                # kopš v1.1.83: komanda vēl nav iestatīta → saite uz ceļvedi
-        lp_gd = fan_lapa_pec_url("getting-started")
+        lp_gd = fan_lapa_pec_url("fantasy-guide")
         if lp_gd is not None:
             with st.container(key="fn_saite_gd_ov"):
-                st.page_link(lp_gd, label="New here? How to start ›")
+                st.page_link(lp_gd, label="New here? Fantasy guide ›")
     try:
-        if ir_ligas and fan_visas_ligas_bloks():    # (v1.1.146) vienkāršotais Overview – tikai svarīgākais visām līgām
-            st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. Projections use each league\'s scoring. Tap a name for the player card.</div>',
-                        unsafe_allow_html=True)
-        else:                                       # bez līgām – vispārīgais Overview ar "Make it yours"
+        if not (ir_ligas and fan_visas_ligas_bloks()):      # (v1.1.146) ar līgām – tikai svarīgākais visām līgām; bez līgām – vispārīgais Overview ar "Make it yours"
             fan_tava_nedela_bloks()
             with fan_ar_ligu({}):
                 _fan_overview_parejais(df)
@@ -152,6 +149,3 @@ def _fan_overview_parejais(df):
         fan_bloks("tr", "Trade targets", fan_lapa_pec_url("trade-targets"), "Buy low · Sell high", h)
     if not pro:
         st.markdown(pro_bloks("full lists, your own team (My team), player cards and the trade analyzer."), unsafe_allow_html=True)
-    st.markdown(f'<div class="fn-piez">{e(fan_svaigums())}. "Free agent" = rostered in ≤ {FAN_MAX_ROST}% of ESPN leagues. '
-                + fan_t('FP/G uses your scoring (Scoring button on Pickups / My team). Tap a name for the player card.</div>'),
-                unsafe_allow_html=True)
