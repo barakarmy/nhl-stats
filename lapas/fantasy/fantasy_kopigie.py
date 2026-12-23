@@ -492,7 +492,7 @@ FAN_PLATFORMAS = {"espn": "ESPN", "fantrax": "Fantrax", "yahoo": "Yahoo"}      #
 FAN_LIGAS_ATSL = ("avots", "liga", "manual", "vietas", "pts", "gpts", "pts_avots", "pret", "pret_nos", "pret_rez", "pret_ned", "nos_l", "tips_l", "kat", "manual_ts",
                   "lnos", "knos", "orig_l", "orig_k", "krasa",
                   "uid", "adds_ned", "gs_min", "kat_p")    # (v1.1.160) kat_p – platformas līgas kategorijas ([] = punktu līga), ja platforma brīdi neatbild; (v1.1.156) papildinājumi nedēļā, vārtsargu startu minimums; (v1.1.142) lnos / knos – paša dotie nosaukumi; orig_l / orig_k – platformas nosaukumi
-FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try_in", "fan_try_out", "_fan_pret_atv", "_fan_liga_kl",
+FAN_LIGU_SESIJA = ("fan_man_sar", "fan_pret_sar", "fan_liga_kom", "fan_liga_id", "fan_try", "_fan_pk_iz", "_fan_tr_iz", "_fan_pret_atv", "_fan_liga_kl",
                    "fan_iest_avots", "fan_pret_nos", "fan_pret_ra", "fan_pret_rb", "fan_liga_nos", "fan_liga_izv", "fan_tips_l", "fan_kat_izv",
                    "fan_adds_ned", "fan_gs_min", "fan_tr_a", "fan_tr_b", "fan_tr_partn")
 
@@ -1971,7 +1971,7 @@ def fan_speletajs_suna(r, lapa_url, ar_rost=True):
            '<span class="fn-gpz" title="No games yet this season – the projection comes from last season">0 GP</span>' if gp_ == 0 and ks_ > 0 else "")
     return (f'<div class="fn-pc">{fan_foto(r["player_id"], r["team"])}<div class="fn-nm"><div class="fn-nr"><b>{fan_karte_saite(r["player_id"], r["name"], lapa_url)}'
             f'</b>{fan_statuss_html(r.get("status"))}{gpz}</div><small>{fan_logo(r["team"])}{e(str(r["team"]))} · {e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))}{rost}'
-            f'{_fan_waiver_birka(r["player_id"], fan_waivers()) if lapa_url in ("waivers", "streamers") else ""}</small></div></div>')
+            f'{_fan_waiver_birka(r["player_id"], fan_waivers()) if lapa_url == "pickups" else ""}</small></div></div>')
 
 
 def fan_nedelas_punkti(kom, ned=None, vartsargam=False):
@@ -2672,9 +2672,8 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .st-key-fn_lk [data-testid="InputInstructions"] { display: none; }
 .st-key-fn_lk [data-testid="stBaseButton-secondaryFormSubmit"] { background: var(--d-flise) !important; color: var(--d-t) !important; border: 1px solid var(--d-b) !important; }
 .st-key-fn_lk label p { color: var(--d-d) !important; font-size: 12px !important; }
-/* (v1.1.149) My team: rīkjosla, mačs vienā kartītē, sastāva ESPN vieta, Best moves */
+/* (v1.1.149) My team: rīkjosla, mačs vienā kartītē, sastāva ESPN vieta */
 [class*="st-key-fn_mt_tb"] { flex-wrap: wrap !important; row-gap: 8px !important; margin: -14px 0 2px !important; }
-[class*="st-key-fn_try_p"] { background: var(--d-galva) !important; border: 1px solid var(--d-b) !important; border-radius: 18px !important; box-shadow: var(--d-kart-ena); }
 [class*="st-key-fn_mt_tb"] > div { width: auto !important; flex: none !important; }
 [class*="st-key-fn_mt_tb"] [class*="st-key-pg_fan_k_ned"] .pg-lab { display: none; }
 .fn-mt-st { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-height: 40px; }
@@ -2682,7 +2681,6 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .fn-iest-st .fn-iest-vecs { margin: 0 0 8px; }
 .fn-mc.fn-mc1 .fn-mc-sc { margin-top: 14px; border-top: 1px solid var(--d-b); padding-top: 4px; }
 .fn-mc-t2 th.l { text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--d-d); white-space: nowrap; }
-.fn-try-v { font-weight: 800; font-size: 15px; margin-bottom: 2px; } .fn-try-v span { font-size: 11px; color: var(--d-c); background: rgba(34,211,238,.12); padding: 2px 8px; border-radius: 99px; margin-left: 6px; }
 .fn-sl { display: inline-block; font: 800 10px Inter, sans-serif; padding: 2px 6px; border-radius: 5px; background: var(--d-flise); color: var(--d-d); letter-spacing: .03em; }
 .fn-sl.bn { background: rgba(148,163,184,.14); } .fn-sl.ir { background: rgba(248,113,113,.10); color: var(--d-sark); }
 .fn-sl.w { background: rgba(248,113,113,.2); color: var(--d-sark); } .fn-sl.t { background: rgba(34,211,238,.14); color: var(--d-c); }
@@ -2690,26 +2688,13 @@ html.gaiss .fn-kk { --ka: color-mix(in srgb, var(--k) 82%, #0b1f4a); --kb: color
 .fn-tb tr.fn-tr-t td { background: rgba(34,211,238,.06) !important; }
 .fn-tb td.sd { background: rgba(34,211,238,.06); } .fn-tb th.sd { background: linear-gradient(rgba(34,211,238,.08), rgba(34,211,238,.08)), var(--d-galva) !important; }
 .fn-ros-v { margin-top: 18px; } .fn-ros-v span b { color: var(--d-t, inherit); }
-.fn-bm { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--d-galva); border: 1px solid var(--d-b); margin-bottom: 8px; }
-.fn-bm .v { font: 800 17px Inter, sans-serif; color: var(--d-zals); min-width: 44px; } html.gaiss .fn-bm .v { color: #059669; }
-.fn-bm .tx { flex: 1; min-width: 0; } .fn-bm .tx b { display: block; font-size: 14px; } .fn-bm .tx small { display: block; margin-top: 3px; color: var(--d-d); font-size: 12px; line-height: 1.4; } .fn-bm .tx b { line-height: 1.35; }
-.fn-bm a.fn-try { flex: none; }
-/* (v1.1.156) Best moves: uzvaras iespēja, kategoriju čipi, atlikušie papildinājumi, waivers; tabulā – forma, periods, vārtsarga statuss */
-.fn-bm .v i { display: block; font: 700 10px Inter, sans-serif; color: var(--d-d); font-style: normal; margin-top: 2px; white-space: nowrap; }
-.fn-kc { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
-.fn-kc i { font: 800 11px Inter, sans-serif; font-style: normal; padding: 3px 7px; border-radius: 6px; background: rgba(52,211,153,.13); color: var(--d-zals); }
-.fn-kc i.m { background: rgba(248,113,113,.13); color: var(--d-sark); }
-html.gaiss .fn-kc i { color: #047857; } html.gaiss .fn-kc i.m { color: #b91c1c; }
+/* (v1.1.156) atlikušie papildinājumi, waivers; tabulā – forma, periods, vārtsarga statuss */
 .fn-wv { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .05em; padding: 3px 6px; border-radius: 5px; background: rgba(251,191,36,.16); color: #fbbf24; vertical-align: 2px; white-space: nowrap; }
 html.gaiss .fn-wv { color: #b45309; background: rgba(217,119,6,.14); }
 .fn-ti b small { font-weight: 500; }
-.fn-sec.fn-bmh { margin-top: 20px !important; }
-.fn-bmh { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .fn-al { font-size: 12px; font-weight: 700; color: var(--d-d); white-space: nowrap; } .fn-al b { color: var(--d-t); }
 .fn-al u { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 4px; background: rgba(148,163,184,.3); text-decoration: none; }
 .fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: var(--d-sark); }
-.fn-nd { font-size: 12px; color: var(--d-d); line-height: 1.5; margin-top: 2px; }
-.fn-nd-a { font-size: 13px; color: var(--d-m); } .fn-nd-a b { color: var(--d-t); }      /* (v1.1.163) papildinājumu šonedēļ vairs nav */
 .fn-cd { font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: none; letter-spacing: .02em; } .fn-cd.driz { color: #f87171; } html.gaiss .fn-cd.driz { color: #dc2626; }      /* (v1.1.163) atskaite līdz spēlei */
 .fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: var(--d-sark); background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: var(--d-sark); }
 html.gaiss .fn-mc-c.rr, html.gaiss .fn-mc-c.rr b { color: #b91c1c; }
@@ -2797,8 +2782,6 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
 .fn-tug-h .tr0 { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fn-tug-h .tr0 span + span { display: none; }
 @media (max-width: 640px) { .fn-tug-h .tr0 span { display: none; } .fn-tug-h .tr0 span + span { display: inline; } }      /* (v1.1.163) telefonā garš nosaukums aizņēma "you ▶" vietu */
 [data-testid="stHorizontalBlock"]:has(.fn-side) { align-items: flex-start; }
-/* (v1.1.153) labā kolonna ritinās kopā ar lapu; kad tās beigas redzamas, paliek uz vietas (pielīp pie ekrāna apakšas) – bez savas ritjoslas */
-[data-testid="stColumn"]:has(.fn-side) { position: sticky; bottom: 16px; align-self: flex-end; min-height: calc(100vh - 88px); }
 .fn-side-af .fn-sec, [data-testid="stColumn"]:has(.fn-side) .fn-sec { margin-top: 0; }
 .fn-nowstrip { display: none; }
 .fn-km { display: inline-block; width: 38px; flex: none; }      /* (v1.1.157) Schedule: zvaigznītes vienā kolonnā */
@@ -2839,7 +2822,6 @@ html.gaiss .fn-tug .p.g { color: #059669; } html.gaiss .fn-tug .p.y { color: #b4
   .fn-km { width: 29px; } .fn-tb td.c0 .fn-pc:has(.fn-km) { min-width: 98px !important; } .fn-pc .fn-mk { min-width: 28px; padding: 2px 4px; }
   .fn-nowstrip { display: block; margin-bottom: 6px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
   .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck { display: none; }
-  [data-testid="stColumn"]:has(.fn-side) { position: static; min-height: 0; }
   .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
   .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp b { font-size: 13.5px; }
   .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; } .fn-tug-h { font-size: 8.5px !important; letter-spacing: .02em; }
@@ -2913,7 +2895,7 @@ a.nav-a.fn-ti-u { flex: none; color: var(--d-c) !important; font-weight: 800; bo
 html.gaiss a.nav-a.fn-ti-u { color: #0e7490 !important; }
 .fn-ti-s { margin: 2px 0 8px 22px; font-size: 12.5px; color: var(--d-d); } .fn-ti-s ~ .fn-ti-h { margin-left: 22px; }
 .fn-side-af .fn-ti { position: relative; } .fn-side-af a.nav-a.fn-ah { position: absolute; top: 5px; right: 6px; width: 28px; height: 28px; margin: 0; }      /* My team šaurā kolonna */
-.fn-side-af .fn-ti:has(a.fn-ah):not(:has(a.fn-try)) .tx { padding-right: 24px; } .fn-side-af .fn-ti:has(a.fn-ah):has(a.fn-try) { min-height: 58px; } .fn-side-af .fn-ti:has(a.fn-ah) a.fn-try { align-self: flex-end; }
+.fn-side-af .fn-ti:has(a.fn-ah) .tx { padding-right: 24px; }
 .fn-side-af .fn-ti-h { flex-wrap: wrap; gap: 3px 10px; } .fn-side-af .fn-ti-h > b { order: 2; flex: 1 1 100%; } .fn-side-af .fn-ti-h > a { margin-left: auto; }
 .fn-allset { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 12px; margin: 4px 0 4px;
   background: color-mix(in srgb, var(--d-zals) 9%, transparent); border: 1px solid color-mix(in srgb, var(--d-zals) 40%, transparent); }
@@ -2928,7 +2910,7 @@ html.gaiss a.nav-a.fn-ti-u { color: #0e7490 !important; }
   .fn-gr.tel3 .fn-pf, .fn-gr.tel3 .s, .fn-gr.tel3 .tm, .fn-gr.tel3 small, .fn-gr.tel3 .ft span:first-child { display: none; }
   .fn-gr.compact .h, .fn-gr.tel3 .h { padding-right: 0; }
   .fn-gr.compact .w, .fn-gr.tel3 .w { position: static; display: inline-block; margin-top: 6px; }
-  .fn-ti { flex-wrap: wrap; } .fn-ti .tx { flex-basis: 100%; order: 3; } .fn-ti a.fn-td-go, .fn-ti a.fn-try { order: 4; margin-left: auto; }
+  .fn-ti { flex-wrap: wrap; } .fn-ti .tx { flex-basis: 100%; order: 3; } .fn-ti a.fn-td-go { order: 4; margin-left: auto; }
   .fn-ti { position: relative; } .fn-ti a.nav-a.fn-ah { position: absolute; top: 4px; right: 5px; width: 36px; height: 34px; margin: 0; } .fn-ah-t { display: none; }      /* (v1.1.164) */
   .fn-ti:has(a.fn-ah):not(:has(.ch)) .tx { padding-right: 32px; } .fn-ti:has(a.fn-ah) .ch { max-width: calc(100% - 44px); }
   .fn-ti-h { flex-wrap: wrap; gap: 4px 10px; } .fn-ti-h > b { order: 2; flex: 1 1 100%; } .fn-ti-h > a { margin-left: auto; } .fn-ti-h .ch { display: none; }
@@ -3035,34 +3017,20 @@ a.nav-a.fn-mvb-t { color: var(--d-c) !important; font-weight: 700; font-size: 13
 .fn-mvb-r.o b { font-weight: 600; color: var(--d-m); }
 .fn-mvb-r small { color: var(--d-d); font-size: 12px; white-space: nowrap; flex: none; }
 @media (max-width: 900px) { .fn-mvb { grid-template-columns: 1fr; gap: 8px; } }
-/* (v1.1.103) Try: poga sarakstos, zīme tabulā, salīdzinājuma rinda */
-/* (v1.1.153) viena TRY poga visur: vienāds izmērs, teksts centrā */
-.fn-try { display: inline-flex; align-items: center; justify-content: center; flex: none; align-self: center; box-sizing: border-box; width: 56px; height: 30px; padding: 0;
-  border-radius: 10px; font: 800 11.5px/1 'Inter', sans-serif; letter-spacing: .08em; text-indent: .08em; white-space: nowrap; vertical-align: middle;
-  color: var(--d-c) !important; background: color-mix(in srgb, var(--d-c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--d-c) 50%, transparent) !important;
-  text-decoration: none !important; transition: background .15s, color .15s; }
+/* (v1.1.169) izmēģinātās maiņas: šaurā josla augšā (My team, Pickups) un birka pie spēlētāja */
 .fn-try-z { display: inline-flex; align-items: center; height: 18px; box-sizing: border-box; margin-left: 6px; padding: 0 6px; border-radius: 6px; font: 800 10px/1 'Inter', sans-serif;
-  letter-spacing: .06em; white-space: nowrap; color: #0b1f4a !important; background: var(--d-c); text-decoration: none !important; }
-html.gaiss .fn-try-z { color: #fff !important; background: #0e7490; }
-[data-testid="stMarkdownContainer"] a.nav-a.fn-try:not(:hover) { color: var(--d-c) !important; }
-html.gaiss [data-testid="stMarkdownContainer"] a.nav-a.fn-try:not(:hover) { color: #0e7490 !important; }
-[data-testid="stMarkdownContainer"] a.nav-a.fn-try { font-weight: 800 !important; font-size: 11.5px !important; line-height: 1 !important; }
-a.fn-try-z:hover { filter: brightness(1.12); }
-a.fn-try-z::after { content: '×'; margin-left: 4px; font-size: 12px; }
-/* (v1.1.106) vispārējais a.nav-a:hover (ciāns teksts + punktēta apakšējā līnija) pogām neder */
-a.nav-a.fn-try-z, a.nav-a.fn-drop { border-bottom: 0 !important; } a.nav-a.fn-try, a.nav-a.fn-try-z, a.nav-a.fn-drop { outline-offset: 2px; }
-a.nav-a.fn-try:hover { color: #0b1f4a !important; background: var(--d-c); } a.nav-a.fn-try-z:hover { color: #0b1f4a !important; }
-html.gaiss a.nav-a.fn-try:hover, html.gaiss a.nav-a.fn-try-z:hover, a.nav-a.fn-drop:hover { color: #fff !important; }
-.fn-drop { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font: 800 10px 'Inter', sans-serif; letter-spacing: .06em; vertical-align: 1px;
-  color: #fff !important; background: #ef4444; text-decoration: none !important; opacity: 0; transition: opacity .15s; line-height: 1.35; }
-html.gaiss .fn-drop { background: #dc2626; }
-.fn-drop:hover { filter: brightness(1.12); }
-.fn-tb tr:hover .fn-drop, .fn-drop:focus-visible { opacity: 1; }
-.fn-tb td:first-child .fn-drop { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
-@media (hover: none) { .fn-drop { display: none !important; } }    /* telefonā – lauks Drop joslā Try changes */
-.fn-rw:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto auto; }
-.fn-mv:has(.fn-try) { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) auto auto; }
-.fn-try-r { font-size: 13.5px; color: var(--d-t); margin: 4px 0 10px; line-height: 1.7; }
+  letter-spacing: .06em; white-space: nowrap; color: #0b1f4a !important; background: var(--d-c); } html.gaiss .fn-try-z { color: #fff !important; background: #0e7490; }
+.st-key-fn_tj { align-items: center !important; flex-wrap: nowrap !important; gap: 10px !important; margin: 0 0 14px; padding: 8px 9px 8px 16px !important; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--d-c) 45%, transparent);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--d-c) 20%, transparent), color-mix(in srgb, var(--d-c) 7%, transparent)); } .st-key-fn_tj > div { width: auto !important; flex: none !important; } .st-key-fn_tj > div:first-child { flex: 1 1 0 !important; min-width: 0; } .st-key-fn_tj [data-testid="stMarkdownContainer"] { margin-bottom: 0 !important; }
+.fn-tj { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 36px; font: 500 13.5px/1.35 Inter, sans-serif; color: var(--d-m); } .fn-tj-l { font: 800 11px/1 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: var(--d-c); }
+.fn-tj-m { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 12px; border-radius: 99px; background: rgba(148,163,184,.16); color: var(--d-t); } .fn-tj-m:has(a) { padding-right: 4px; } .fn-tj b { font-weight: 800; color: var(--d-t); }
+.fn-tj-r { margin-left: auto; } .fn-tj-r b { font-size: 16px; } .fn-tj-r b.z { color: var(--d-zals); } .fn-tj-r b.s { color: var(--d-sark); } a.nav-a.fn-tj-x, a.nav-a.fn-tj-x:hover { display: grid; place-items: center; width: 24px; height: 24px; border: 0 !important; border-radius: 50%; color: var(--d-m) !important; } a.fn-tj-x svg { width: 12px; height: 12px; } a.nav-a.fn-tj-x:hover { background: rgba(148,163,184,.25); }
+.st-key-fan_try_reset button { width: 38px !important; min-width: 0 !important; height: 38px !important; min-height: 0 !important; padding: 0 !important; border-radius: 11px !important; } .st-key-fan_try_reset button p { display: none; } .st-key-fan_try_reset button [data-testid="stIconMaterial"] { margin: 0 !important; } .st-key-fan_try_keep button { height: 38px !important; min-height: 0 !important; border-radius: 11px !important; white-space: nowrap; }
+@media (max-width: 640px) { .st-key-fn_tj { align-items: flex-start !important; padding: 9px 8px 10px 13px !important; } .fn-tj { gap: 6px 8px; font-size: 13px; } .fn-tj-r { margin-left: 0; flex: 1 1 100%; } .st-key-fan_try_keep button p { font-size: 13px !important; } }
+/* (v1.1.169) sadaļas cilnes (Trade analyzer · Buy low / Sell high) */
+.fn-ci { display: inline-flex; margin: 0 0 15px; padding: 3px; border-radius: 12px; border: 1px solid var(--d-b); background: var(--d-seg); } .fn-ci a.nav-a, .fn-ci a.nav-a:is(:hover, :visited) { display: grid; place-items: center; height: 34px; padding: 0 14px; border: 0 !important; border-radius: 9px; font: 600 13.5px/1 Inter, sans-serif !important; color: var(--d-m) !important; text-decoration: none !important; white-space: nowrap; }
+.fn-ci a.nav-a:hover { color: var(--d-t) !important; } .fn-ci a.nav-a.akt, .fn-ci a.nav-a.akt:is(:hover, :visited) { background: var(--d-seg-akt); box-shadow: inset 0 0 0 1px var(--d-seg-loks); color: var(--d-t) !important; pointer-events: none; } @media (max-width: 640px) { .fn-ci { display: flex; } .fn-ci a.nav-a { flex: 1; padding: 0 4px; font-size: 13px !important; } }
+a.nav-a.fn-li, a.nav-a.fn-li:is(:hover, :visited) { color: var(--d-c) !important; font-weight: 700; text-decoration: none !important; border-bottom: 0; } a.nav-a.fn-li:hover { text-decoration: underline !important; text-underline-offset: 3px; }
 .fn-nr > .fn-try-z { flex: none; margin-left: 0; }
 .fn-g4.fn-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .st-key-fn_vietas [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 8px !important; }
@@ -3110,8 +3078,7 @@ div[role="dialog"] .fn-tw { background: transparent; box-shadow: none; } div[rol
   .fn-mv > .fn-nm:first-child { grid-area: d; } .fn-mv > .fn-ar { display: none; } .fn-mv > .fn-nm:nth-child(3) { grid-area: a; }
   .fn-mv > .fn-pl { grid-area: p; grid-column: auto; justify-self: end; align-self: center; }
   .fn-mv .fn-nm b { white-space: normal; overflow: visible; }
-  .fn-rw:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .fn-mv:has(.fn-try) { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "d p t" "a p t"; } .fn-mv > .fn-try { grid-area: t; align-self: center; }
+
 }
 </style>"""
 FAN_CSS = FAN_CSS.replace("/*KRASU_CSS*/", "\n".join(
