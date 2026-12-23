@@ -2589,7 +2589,7 @@ def _fan_ligas_kopsavilkums(k, sn):
             if f"={pid_(x)}&" not in sov_t.replace('"', "&"):                      # tas pats papildinājums jau ir šovakara uzdevumos
                 if x["ir"]:                                                    # IR un papildinājums – viens uzdevums
                     o["darbi"] = [d_ for d_ in o["darbi"] if not (d_[2] == "This week" and "to IR</b>" in str(d_[4]))]
-                t_, sp_ = _fan_gajiens_tx(x, "fantasy")
+                t_, sp_ = _fan_gajiens_tx(x)            # (v1.1.171) saites kā citiem uzdevumiem – uz My team; Overview tās pārraksta uz sevi ar līgu (_fan_ov_saites)
                 o["darbi"].append((3, "g", "This week", "＋", f"{gaj_v}: " + t_[0].lower() + t_[1:], f'{_fan_ieg_t(x)} · {sp_}',
                                    fan_pickup_saite(pid_(x), x["drop"]["pid"] if x["drop"] else None, lg=k, pirms=pirms if gaj_v != "Best move" else ())))
         # sastāvs ar roku – vecs
