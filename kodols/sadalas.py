@@ -48,6 +48,7 @@ SADALAS = {
         "lapas/fantasy/tirgus.py",                # Buy low · Sell high (/trade-targets)
         "lapas/fantasy/maina.py",                 # Trade analyzer (/trade-analyzer)
         "lapas/fantasy/grafiks.py",               # Schedule (/weekly-schedule)
+        "lapas/fantasy/celvedis_saturs.py",       # Fantasy guide un "?" tūres teksti, telefona aplikācijas saite – kopš v1.1.173
         "lapas/fantasy/celvedis.py",              # Fantasy guide (/fantasy-guide) un "?" tūre katrā Fantasy lapā (v1.1.170; agrāk How to start)
     ]},
 }
