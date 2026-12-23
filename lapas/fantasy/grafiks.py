@@ -49,5 +49,5 @@ def lapa_fan_grafiks():
         st.markdown(fan_tabula(rindas, kol, "fn-kal", rklase=lambda r: " ".join(f"d{i}" for i, d in enumerate(ned["dienas"]) if d in r["kd"])),
                     unsafe_allow_html=True)
     st.markdown('<div class="fn-piez fn-zim"><span class="fn-op vg">BOS</span> light night (≤ 7 games) · '
-                '<span class="fn-op">BOS<sup>B2B</sup></span> second game in two days · <span class="fn-op hx">BOS</span> 3.4+ goals expected'
+                '<span class="fn-op b2z">BOS<sup>B2B</sup></span> second game in two days · <span class="fn-op hx">BOS</span> 3.4+ goals expected'
                 + (' · <span class="fn-mk">★</span> your players' if mani_k else "") + '</div>', unsafe_allow_html=True)
