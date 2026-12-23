@@ -14,12 +14,23 @@ DIZAINS_CSS = """<style>
   --d-kart: rgba(9,14,66,.55); --d-kart-ena: 0 10px 30px rgba(0,0,25,.18); --d-c: #22d3ee; --d-c2: #67e8f9; --d-v: #a78bfa; --d-p: #f472b6;
   --d-seg: rgba(255,255,255,.04); --d-seg-h: rgba(255,255,255,.06); --d-seg-akt: rgba(34,211,238,.13); --d-seg-loks: rgba(34,211,238,.34);
   --d-flise: rgba(255,255,255,.035); --d-galva: #070c52; --d-sliede: rgba(255,255,255,.08); --d-x: rgba(255,255,255,.16);
-  --d-zals: #34d399; --d-dzelt: #fbbf24; --d-dzelt-t: #fcd34d; --d-sark: #f87171; }
-html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.80); --d-d: rgba(11,31,74,.64); --d-b: rgba(11,31,74,.10); --d-b2: rgba(11,31,74,.07);
-  --d-kart: rgba(255,255,255,.76); --d-kart-ena: 0 1px 2px rgba(11,31,74,.04), 0 14px 34px rgba(11,31,74,.08); --d-c: #0891b2; --d-c2: #0e7490;
-  --d-v: #7c3aed; --d-p: #db2777; --d-seg: rgba(255,255,255,.78); --d-seg-h: rgba(11,31,74,.05); --d-seg-akt: rgba(8,145,178,.12);
+  --d-zals: #34d399; --d-dzelt: #fbbf24; --d-dzelt-t: #fcd34d; --d-sark: #f87171;
+  --d-cf: #22d3ee; --d-zf: #34d399; --d-sf: #f87171; --d-dz: #fbbf24; --d-or: #fb923c; --d-lv: #ff6b79; --d-pag: .72; }      /* (v1.1.174) -f – toņi un stabiņi (bez teksta); dz, or, lv – teksts: dzeltens, oranžs, tiešraide; pag – pagājušo dienu blāvums */
+html.gaiss { --d-t: #0b1f4a; --d-m: rgba(11,31,74,.82); --d-d: rgba(11,31,74,.69); --d-b: rgba(11,31,74,.10); --d-b2: rgba(11,31,74,.07);
+  --d-kart: rgba(255,255,255,.76); --d-kart-ena: 0 1px 2px rgba(11,31,74,.04), 0 14px 34px rgba(11,31,74,.08); --d-c: #0b6680; --d-c2: #0a546a;
+  --d-v: #6d28d9; --d-p: #be185d; --d-seg: rgba(255,255,255,.78); --d-seg-h: rgba(11,31,74,.05); --d-seg-akt: rgba(8,145,178,.12);
   --d-seg-loks: rgba(8,145,178,.38); --d-flise: rgba(11,31,74,.035); --d-galva: #f5f8fc; --d-sliede: rgba(11,31,74,.08); --d-x: rgba(11,31,74,.16);
-  --d-zals: #059669; --d-dzelt: #d97706; --d-dzelt-t: #b45309; --d-sark: #dc2626; }
+  --d-zals: #046b4b; --d-dzelt: #d97706; --d-dzelt-t: #964206; --d-sark: #b51919;
+  --d-cf: #0891b2; --d-zf: #059669; --d-sf: #dc2626; --d-dz: #964206; --d-or: #a83306; --d-lv: #c81e3a; --d-pag: .8; }      /* (v1.1.174) tekstiem tumšākas – uz gaiša fona vismaz 4.5 : 1 */
+
+/* (v1.1.174) galvenās pogas (Done, Save, Connect, Keep …): tumšāks fons – baltais teksts salasāms abos motīvos */
+button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]) { background-color: #0e7490; border-color: #0e7490; }
+button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]):is(:hover, :active, :focus-visible) { background-color: #155e75; border-color: #155e75; }
+.stApp button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-primaryFormSubmit"]) :is(p, [data-testid="stIconMaterial"]) { color: #fff; }
+
+[data-testid="stPopoverBody"] button:is([data-variant="segmented_control"], [data-variant="pills"], [data-testid^="stBaseButton-segmented_control"], [data-testid^="stBaseButton-pills"]) { color: var(--d-m) !important; border-color: var(--d-b) !important; background: var(--d-seg) !important; }
+[data-testid="stPopoverBody"] button:is([data-variant="segmented_control"], [data-variant="pills"], [data-testid^="stBaseButton-segmented_control"], [data-testid^="stBaseButton-pills"]):hover { color: var(--d-t) !important; border-color: var(--d-seg-loks) !important; }
+[data-testid="stPopoverBody"] button:is([data-variant="segmented_control"], [data-variant="pills"]):is([data-selected="true"], [aria-pressed="true"], [aria-checked="true"]), [data-testid="stPopoverBody"] button:is([data-testid="stBaseButton-segmented_controlActive"], [data-testid="stBaseButton-pillsActive"]) { color: var(--d-t) !important; border-color: var(--d-cf) !important; background: color-mix(in srgb, var(--d-cf) 20%, transparent) !important; }
 
 /* ----- lapas galva ----- */
 [class*="st-key-galva_"] { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
@@ -124,7 +135,7 @@ html .kpi-v { color: var(--d-t); }
   border: 1px solid var(--d-b); color: var(--d-d); }
 .kser.k { background: rgba(251,191,36,.12); border-color: rgba(251,191,36,.38); color: var(--d-dzelt-t); }
 .kser svg { width: 11px; height: 11px; }
-.fb.kf .kst b { background: var(--d-c); } .fb.kf .kst b.v { background: var(--d-v); }
+.fb.kf .kst b { background: var(--d-cf); } .fb.kf .kst b.v { background: var(--d-v); }
 
 /* ----- šaurāki ekrāni: tabula kartītē ritinās horizontāli (virsraksta rinda pielīp lodziņa augšā) ----- */
 @media (max-width: 1400px) {
