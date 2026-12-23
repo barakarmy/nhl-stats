@@ -103,11 +103,11 @@ NAV_CSS = """<style>
 /* ===== NAVIGĀCIJA (kopš v1.1.57) – krāsas abiem motīviem ===== */
 :root { --nav-h: 64px; --nav-pad: calc(max(0px, (100vw - 1500px) / 2) + 5rem); --nav-fons: rgba(3,6,42,.68); --nav-mala: rgba(255,255,255,.10); --nav-t: rgba(232,237,247,.70); --nav-t-akt: #ffffff;
   --nav-akt-fons: rgba(34,211,238,.10); --nav-akt-loks: rgba(34,211,238,.30); --nav-akc: #22d3ee; --nav-hover: rgba(255,255,255,.07);
-  --nav-izv-fons: rgba(6,10,48,.97); --nav-ik-fons: rgba(34,211,238,.12); --nav-ik: #67e8f9; --nav-apr: rgba(232,237,247,.52);
+  --nav-izv-fons: rgba(6,10,48,.97); --nav-ik-fons: rgba(34,211,238,.12); --nav-ik: #67e8f9; --nav-apr: rgba(232,237,247,.6);
   --nav-flise: rgba(255,255,255,.04); --nav-cips: rgba(255,255,255,.05); --nav-fons-aizsegs: rgba(0,0,22,.60); --nav-ena: 0 20px 48px rgba(0,0,20,.60); }
 html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); --nav-t: rgba(11,31,74,.76); --nav-t-akt: #0b1f4a;
-  --nav-akt-fons: rgba(8,145,178,.10); --nav-akt-loks: rgba(8,145,178,.32); --nav-akc: #0891b2; --nav-hover: rgba(11,31,74,.05);
-  --nav-izv-fons: rgba(255,255,255,.98); --nav-ik-fons: rgba(8,145,178,.10); --nav-ik: #0e7490; --nav-apr: rgba(11,31,74,.56);
+  --nav-akt-fons: rgba(8,145,178,.10); --nav-akt-loks: rgba(8,145,178,.32); --nav-akc: #0b6680; --nav-hover: rgba(11,31,74,.05);
+  --nav-izv-fons: rgba(255,255,255,.98); --nav-ik-fons: rgba(8,145,178,.10); --nav-ik: #0e7490; --nav-apr: rgba(11,31,74,.69);
   --nav-flise: rgba(11,31,74,.035); --nav-cips: rgba(255,255,255,.75); --nav-fons-aizsegs: rgba(11,31,74,.28); --nav-ena: 0 20px 48px rgba(11,31,74,.18); }
 @media (max-width: 1240px) { :root { --nav-h: 58px; } }
 @media (max-width: 768px) { :root { --nav-pad: 1rem; } }
@@ -228,7 +228,7 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 .atj-r .n { flex: 1; min-width: 0; } .atj-r .h { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .atj-r .s { color: var(--nav-apr, var(--nav-t)); font-size: 11.5px; white-space: nowrap; min-width: 64px; text-align: right; }
 .atj-r .adm { font-size: 9.5px; font-weight: 800; color: #fbbf24; border: 1px solid rgba(251,191,36,.45); border-radius: 5px; padding: 0 4px; margin-left: 6px; }
-html.gaiss .atj-r .adm { color: #b45309; border-color: rgba(180,83,9,.45); }
+html.gaiss .atj-r .adm { color: var(--d-dz); border-color: rgba(180,83,9,.45); }
 .atj-ft { display: block; margin-top: 6px; font-size: 11px; color: var(--nav-apr, var(--nav-t)); }
 .cips.atj.izv .atj-pop { left: 0; right: auto; width: min(400px, calc(100vw - 58px)); }
 .cips.atj.izv:is(:hover, :focus, :focus-within) .atj-pop { display: none; } .cips.atj.izv.atv .atj-pop { display: block; }   /* (v1.1.130) izvēlnē – ar pieskārienu */
@@ -272,7 +272,7 @@ html:not(.gaiss) .iest-pan { background: #0c1366; } html.gaiss .iest-pan { backg
 .iest-pl.pl-free { color: var(--nav-t); background: rgba(148,163,184,.18); }
 .iest-pl.pl-pro { color: #22d3ee; background: rgba(34,211,238,.14); }
 .iest-pl.pl-admin { color: #fbbf24; background: rgba(251,191,36,.15); }
-html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { color: #b45309; }
+html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { color: var(--d-dz); }
 .iest-konts > span b { color: #fbbf24; font-weight: 800; }
 .iest-iziet { flex: none; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t-akt); font: 700 12.5px 'Inter', sans-serif;
   padding: 7px 12px; border-radius: 10px; cursor: pointer; }
