@@ -167,7 +167,7 @@ def pro_lapa(url=None):
             pass
 
 
-PRO_LAPU_APR = {"my-team": "See who actually fits your lineup each day, open slots, bench games and the best adds – for your own league.",
+PRO_LAPU_APR = {"my-team": "See who actually fits your lineup each day, empty spots, bench games and the best adds – for your own league.",
                 "trade-analyzer": "Compare both sides of a trade by rest-of-season value and see what it does to your lineup.",
                 "fantasy-card": "Every player – form against the season, his last 10 games, this week's opponents and signals."}
 
