@@ -881,7 +881,7 @@ function pk(w, d) {
   function panelisT() {
     var nd = tnd(), s = sezV(), k = S.mv.length, W = D.W[nd], n = W.n.toLowerCase(), h, p0, p1, v, rl = D.rl || [0, 0], sk, q, i, vz = D.kl.length ? 'value' : 'points';
     if (k) {
-      v = s ? S.mv.reduce(function (t, x) { return t + (x[0] ? P[x[0]].v : 0) - (x[1] ? P[x[1]].v : 0); }, 0) : S.mv.reduce(function (t, x, j) { return t + mainaM(BK[j], x[0], x[1], nd).v; }, 0);
+      v = s ? S.mv.reduce(function (t, x) { return t + (x[0] ? P[x[0]].v : 0) - (x[1] ? P[x[1]].v : 0); }, 0) : S.mv.reduce(function (t, x, j) { return t + +mainaM(BK[j], x[0], x[1], nd).v.toFixed(1); }, 0);           // redzamo skaitļu summa: 2.7 − 1.5 = 1.2
       p0 = s ? null : summas(B0, nd).p; p1 = s ? null : summas(BZ, nd).p; q = p0 === null ? '' : 'win chance <b>' + Math.round(p0 * 100) + '%</b> → <b class="' + kr(p1 - p0, .005).trim() + '">' + Math.round(p1 * 100) + '%</b>';
       h = kat(nd) && !s ? '<b class="n' + kr((p1 - p0) * 100, .5) + '" title="All your moves together">' + zm((p1 - p0) * 100, 0) + '%</b><span class="d">' + q + ' ' + n + '</span>'
         : '<b class="n' + kr(v, s ? .5 : .049) + '" title="All your moves together">' + zm(v, s ? 0 : 1) + '</b><span class="d">projected ' + vz + ' ' + (s ? 'for the rest of the season' : n) + (q ? ' · ' + q : '') + '</span>';
@@ -960,7 +960,7 @@ function pk(w, d) {
     else if (k === 'pf') S.pf = x;
     else if (k === 'all') { S.mv = (PLN[+x] || []).map(function (y) { return [y.a, y.m]; }); sinh(); }
     else if (k === 'cl') { S.mv = []; S.pv = ''; S.pq = ''; bz(); S.pend = '[]'; S.pt = Date.now(); w.clearTimeout(sT); nav('u:' + (mans() ? 'my-team' : 'pickups') + '?tat=0'); if (mans()) return; }
-    else if (k === 'sn') { w.clearTimeout(sT); S.pend = JSON.stringify(S.mv); S.pt = Date.now(); b.classList.add('kal-gaida'); nav('u:my-team?tset=' + tset() + '&tned=' + (tnd() ? 1 : 0)); return; }
+    else if (k === 'sn') { w.clearTimeout(sT); S.pv = ''; S.pq = ''; S.pend = JSON.stringify(S.mv); S.pt = Date.now(); b.classList.add('kal-gaida'); nav('u:my-team?tset=' + tset() + '&tned=' + (tnd() ? 1 : 0)); return; }
     else if (k === 'keep') { w.clearTimeout(sT); nav('u:my-team?tset=' + tset() + '&tkeep=1'); return; }
     else if (k === 'mv') { S.izv = +x; S.met = +a[2]; S.ci = 0; if (tel(1240)) S.op = 1; }
     else if (k === 'vel') S.n = (S.n || 12) + 20;
