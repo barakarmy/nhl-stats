@@ -232,7 +232,7 @@ def _fan_pk_komponents(dati):
     import hashlib
     import streamlit.components.v1 as components
     v = hashlib.md5(FAN_PK_JS.encode()).hexdigest()[:8]
-    js = json.dumps(dati, ensure_ascii=False, separators=(",", ":"), default=str).replace("<", "\<")
+    js = json.dumps(dati, ensure_ascii=False, separators=(",", ":"), default=str).replace("<", chr(92) + "u003c")   # "<" datos → atsoļa svītra + u003c, lai JSON nesabeidz <script>; ar chr(92), jo kopējot kodu "u003c" ar atsoļa svītru mēdz pārvērsties par "<" un JSON vairs nav lasāms
     components.html(f'<script type="application/json" id="dt">{js}</script><script>(function () {{ var w = window.parent, d = w.document;\n' + FAN_PK_JS.replace("__V__", v)
                     + f"\nif (!w.__nhlPk || w.__nhlPk.v !== '{v}') {{ try {{ var s = d.createElement('script'); s.textContent = '(' + pk.toString() + ')(window, document)'; "
                     "(d.head || d.body).appendChild(s); s.remove(); } catch (e) {} if (!w.__nhlPk) pk(w, d); }\nw.__nhlPk.dati(document.getElementById('dt').textContent, " + str(fan_dati_nr("pk", js)) + "); })();</script>", height=0)
@@ -367,7 +367,7 @@ function pk(w, d) {
     so: '<path d="M4 2.500v9M1.800 9.300L4 11.500l2.200-2.200M10 11.500v-9M7.800 4.700L10 2.500l2.200 2.200"/>', ok: '<path d="M2.500 7.500l3 3 6-7"/>', ir: '<path d="M7 2.500v9M2.500 7h9"/>' };
   function ik(k) { return '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IK[k] + '</svg>'; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); }
   function zm(v, n) { var r = Math.abs(v).toFixed(n); return (+r === 0 ? '' : (v > 0 ? '+' : '−')) + r; }                       // skaitlis ar zīmi
   function kr(v, m) { return v > (m || .049) ? ' zl' : (v < -(m || .049) ? ' sk' : ''); }                                           // zaļš / sarkans
   function dsk(n, v) { return n + ' ' + v + (n === 1 ? '' : 's'); }
