@@ -18,6 +18,8 @@
 #   pievieno_no – diena (ISO), no kuras šobrīd pievienots spēlētājs spēlētu, ja šodiena platformā jau slēgta; citādi None
 #   poz_lim    – {"G": 4} – cik šīs pozīcijas spēlētāju drīkst būt komandā
 #   adds       – {"mac": limits mačā | -1, "pa_dienam": limits × spēļu dienas, "sez": limits sezonā | -1}
+#   mainas     – (v1.1.176) līgas noteikumi maiņām (trade): {"beigas": pēdējais brīdis (UTC, ISO) | None, "izsk_h": cik stundu līga pieņemtu maiņu izskata | None,
+#                "veto": cik pretbalsu to atceļ | 0, "max": cik maiņu sezonā | -1} vai None, ja platforma to nedod; komandām "mainas_sk" – cik maiņu jau izdarīts
 #   periodi    – {mača periods: ("2026-12-21", "2026-12-27")} pirmā un pēdējā diena (mačs var būt arī 2 nedēļas); nav zināms → tukšs
 #   vecs       – True, ja platforma tikko neatbildēja un rādīta pēdējā izdevusies kopija ("ielade" – kad tā nolasīta)
 #   sov        – {komandas id: {spēlētāja id: (uzvārds, punkti, vārti, piespēles, vārtsarga uzvaras)}} – kas šodien jau savācis punktus sastāvā (bez soliņa un IR; kategoriju līgā
@@ -161,7 +163,7 @@ def _fan_espn_apstradat(d, liga_id, sezona):
         mt = tc.get("matchupAcquisitionTotals")
         kom.append({"id": int(t.get("id") or 0), "nos": nos.strip(), "abbr": t.get("abbrev", ""), "sastavs": sast, "rek": rek,
                     "vieta": int(vt) if vt else None,
-                    "adds_sez": _fan_skaitlis(tc.get("acquisitions")),
+                    "adds_sez": _fan_skaitlis(tc.get("acquisitions")), "mainas_sk": _fan_skaitlis(tc.get("trades")),
                     "adds_mac": {str(k): _fan_skaitlis(v) or 0 for k, v in mt.items()} if isinstance(mt, dict) else None})
     if not kom:
         return {"kluda": "empty"}
@@ -173,7 +175,7 @@ def _fan_espn_apstradat(d, liga_id, sezona):
     return {"pievieno_no": (fan_sodien() + datetime.timedelta(days=1)).isoformat() if tsp and sp_ and tsp > sp_ and not jau_sodien else None,
             "poz_lim": _fan_espn_poz_lim(sett.get("rosterSettings")), "platforma": "espn", "ielade": datetime.datetime.now(datetime.timezone.utc).isoformat(), "nos": sett.get("name") or f"League {liga_id}", "komandas": kom, "vietas": vietas, "pts": pts, "gpts": gpts, "tips": tips, "nezin": nezin,
             "maci": maci, "macu_per": macu_per, "sov": rz["sov"], "vgs": rz["vgs"], "sp": rz["sp"], "periodi": _fan_espn_periodi(sett.get("scheduleSettings"), macu_per), "kat": kat, "nezin_k": nezin_k,
-            "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
+            "adds": _fan_espn_adds(sett.get("acquisitionSettings")), "mainas": _fan_espn_mainas(sett.get("tradeSettings")), "gs_min": _fan_espn_gs_min(sett.get("scoringSettings"))}
 
 
 def _fan_espn_maci(d):
@@ -351,6 +353,20 @@ def _fan_espn_adds(a):
     m, s = _fan_skaitlis(a.get("matchupAcquisitionLimit")), _fan_skaitlis(a.get("acquisitionLimit"))
     lab = lambda x: x if x is not None and x > 0 else -1               # noqa: E731
     return {"mac": lab(m), "pa_dienam": bool(a.get("matchupLimitPerScoringPeriod")), "sez": lab(s)}
+
+
+def _fan_espn_mainas(t):
+    """(v1.1.176) ESPN tradeSettings {"deadlineDate": 1772125200000 (ms), "revisionHours": 48, "vetoVotesRequired": 1, "max": -1} → kopīgais formāts."""
+    if not isinstance(t, dict):
+        return None
+    dl, h, v, m = (_fan_skaitlis(t.get(k)) for k in ("deadlineDate", "revisionHours", "vetoVotesRequired", "max"))
+    beigas = None
+    if dl and dl > 0:
+        try:
+            beigas = datetime.datetime.fromtimestamp(dl / 1000, datetime.timezone.utc).isoformat()
+        except Exception:
+            beigas = None
+    return {"beigas": beigas, "izsk_h": h if h is not None and h >= 0 else None, "veto": max(0, v or 0), "max": m if m is not None and m > 0 else -1}
 
 
 def _fan_espn_poz_lim(r):
