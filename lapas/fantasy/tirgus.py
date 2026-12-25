@@ -16,9 +16,9 @@ def _fan_bs_rinda(r, per, ipasn, poga):
     k = FAN_KOM_KR.get(str(r["team"]), ("#334155",))[0]
     return (f'<div class="bs-r"><div class="bs-sp">{fan_foto(r["player_id"], r["team"])}<div class="bs-n"><span class="bs-n1"><b>{fan_karte_saite(r["player_id"], r["name"], "trade-targets")}</b>'
             f'{fan_statuss_html(r.get("status"))}</span><small>{e(FAN_POZ.get(str(r["pos"]), str(r["pos"])))} · {e(str(r["team"]))}{f' · <span class="bs-ip">{e(ipasn)}</span>' if ipasn else ""}</small></div></div>'
-            f'<div class="bs-vj" style="--k:{k}"><div><i style="width:{pl(min(g, xg))}"></i><i class="{kl}" style="width:{pl(abs(dif))}"></i></div>'
+            f'<div class="bs-vj" style="--k:{k}" title="Expected: how many goals his shots are usually worth"><div><i style="width:{pl(min(g, xg))}"></i><i class="{kl}" style="width:{pl(abs(dif))}"></i></div>'
             f'<small><b>{g:.0f}</b> goal{"" if g == 1 else "s"} · <b>{xg:.1f}</b> expected</small></div>'
-            f'<div class="bs-d {kl}"><b>{"+" if dif > 0 else "−"}{abs(dif):.1f}</b><small>goals</small></div>{poga}</div>')
+            f'<div class="bs-d {kl}" title="{"More goals than his chances are worth. It will probably slow down" if dif > 0 else "Fewer goals than his chances are worth. They should still come"}"><b>{"+" if dif > 0 else "−"}{abs(dif):.1f}</b><small>goals</small></div>{poga}</div>')
 
 
 def _fan_bs_karte(kl, virs, apr, rindas, tuks):
