@@ -210,7 +210,7 @@ def _fc_galvenais_skaitlis(r):
     g14, gs = (pd.to_numeric(r.get(k), errors="coerce") for k in ("l14_gp", "s_gp"))
     if not fan_starpsezona() and pd.notna(v14) and g14 >= 1:
         d_ = _fc_delta(v14, vs) if gs > g14 else ""
-        return v14, f"{vien} · last 14 days", (f'<div class="fc-dv">{d_}<small>season {_fc_f(vs)}</small></div>' if d_ else ""), "l14"
+        return v14, f"{vien} · last 14 days", (f'<div class="fc-dv" title="The last 14 days against his season average">{d_}<small>season {_fc_f(vs)}</small></div>' if d_ else ""), "l14"
     if not fan_starpsezona() and pd.notna(vs) and gs >= 1:
         return vs, f"{vien} · season", '<div class="fc-dv"><small>no games in the<br>last 14 days</small></div>', "s"
     return r.get("fpx"), f"{vien} · projected", "", ""
@@ -223,13 +223,14 @@ def _fc_hero(r, sp, kick, poga=False, ikona="", ar_ligu=False):
     d7 = r.get("delta7")
     d7_h = f' <i class="{"g" if d7 > 0 else "r"}" title="change in 7 days">{d7:+.1f}</i>' if pd.notna(d7) and abs(d7) >= .5 else ""
     meta = (f'<span>{fan_logo(kom)}{e(kom)} · {e(_fc_poz(pid, r["pos"]))}{" · #" + x["num"] if x.get("num") else ""}</span>'
-            + (f'<span>{r["rostered"]:.0f}% rostered{d7_h}</span>' if pd.notna(r.get("rostered")) else "") + _fc_statuss(pid, ar_ligu) + fan_statuss_html(r.get("status")))
+            + (f'<span title="On how many of 100 ESPN teams he is">{r["rostered"]:.0f}% rostered{d7_h}</span>' if pd.notna(r.get("rostered")) else "") + _fc_statuss(pid, ar_ligu) + fan_statuss_html(r.get("status")))
     v, par, dl, per = _fc_galvenais_skaitlis(r)
     if not pro:
         v, par, dl, per = r.get("s_fp"), f'{fan_t("FP/G")} · season · {_fan_dsk(int(r["s_gp"]) if pd.notna(r.get("s_gp")) else 0, "game")}', "", ""
     q = "".join(f'<div><b>{fan_sk(r.get(f"{per}_{k}"), "{:.0f}")}</b><small>{n}</small></div>' for k, n in (("g", "G"), ("a", "A"), ("ppp", "PPP"), ("sog", "SOG"))) if per else ""
     augsa = _fc_augsa(pid, r["name"], kom, x.get("num", ""), kick, meta,
-                      f'<div class="fc-n"><div class="fc-nv"><b>{_fc_f(v)}</b><small>{par}</small></div>{dl}{f"<div class=fc-q>{q}</div>" if q else ""}</div>', ikona)
+                      f'<div class="fc-n"><div class="fc-nv" title="{fan_t("FP/G: fantasy points per game")}"><b>{_fc_f(v)}</b><small>{par}</small></div>{dl}'
+                      + (f'<div class="fc-q" title="His totals {"in the last 14 days" if per == "l14" else "this season"}">{q}</div>' if q else "") + "</div>", ikona)
     if not pro:
         return _fc_ietvars(kom, augsa)
     ned, k_, k2 = fan_nedela(0), int(r.get("wk") or 0), len(fan_nedela(1)["kom"].get(kom, {}))
