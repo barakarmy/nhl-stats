@@ -216,7 +216,7 @@ def _fan_tr_komponents(dati):
     import hashlib
     import streamlit.components.v1 as components
     v = hashlib.md5(FAN_TR_JS.encode()).hexdigest()[:8]
-    js = json.dumps(dati, ensure_ascii=False, separators=(",", ":")).replace("<", "\<")
+    js = json.dumps(dati, ensure_ascii=False, separators=(",", ":")).replace("<", chr(92) + "u003c")   # "<" datos → atsoļa svītra + u003c, lai JSON nesabeidz <script>; ar chr(92), jo kopējot kodu "u003c" ar atsoļa svītru mēdz pārvērsties par "<" un JSON vairs nav lasāms
     components.html(f'<script type="application/json" id="dt">{js}</script><script>(function () {{ var w = window.parent, d = w.document;\n' + FAN_TR_JS.replace("__V__", v)
                     + f"\nif (!w.__nhlMn || w.__nhlMn.v !== '{v}') {{ try {{ var s = d.createElement('script'); s.textContent = '(' + mn.toString() + ')(window, document)'; "
                     "(d.head || d.body).appendChild(s); s.remove(); } catch (e) {} if (!w.__nhlMn) mn(w, d); }\nw.__nhlMn.dati(document.getElementById('dt').textContent, " + str(fan_dati_nr("mn", js)) + "); })();</script>", height=0)
@@ -324,7 +324,7 @@ function mn(w, d) {
     sl: '<rect x="3" y="6.200" width="8" height="5.600" rx="1.300"/><path d="M4.700 6.200V4.600a2.300 2.300 0 0 1 4.600 0v1.600"/>', at: '<path d="M8.500 3l-4 4 4 4"/>' };
   function ik(k) { return '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IK[k] + '</svg>'; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); }
   function zm(v, n) { var r = Math.abs(v).toFixed(n || 0); return (+r === 0 ? '' : (v > 0 ? '+' : '−')) + r; }                    // skaitlis ar zīmi
   function kr(v) { return v > .5 ? ' zl' : (v < -.5 ? ' sk' : ''); }                                                                 // zaļš / sarkans
   function ord(n) { return n + (n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th')); }
