@@ -1318,6 +1318,12 @@ def _fan_ros_brivs(rindas0, vietas, aizn):
     return n, lim, lim - n - sum(1 for r in rindas0 if _fan_ir_vesels(r))
 
 
+def _fan_try_uz_ir(rindas0, vietas, pari, sl):
+    """(v1.1.178) Izmēģināta maiņa "Nobody – move Rantanen to IR first": kurus pārceļ uz IR vietu, lai jaunajiem sastāvā ir vieta (tie paši, ko rāda panelis)."""
+    n = sum(1 for a, d in pari if a and not d)
+    return [r["pid"] for r in _fan_uz_ir(rindas0, vietas)][:max(0, n - max(0, _fan_ros_brivs(rindas0, vietas, _fan_ros_aiznemts(rindas0, sl))[2]))] if n else []
+
+
 def _fan_tuksas(rindas, vietas, aizn, rez, sl):
     """Tukšās sastāva vietas: [(vieta, spēlētājs no soliņa, kurš tur der un šajā nedēļā vēl spēlē, | None), …]."""
     sols = sorted([r for r in rindas if sl.get(r["pid"], "BE") == "BE" and not r["out"] and _fan_paliek(r) and rez["proj_sp"].get(r["pid"], 0) > 0],
@@ -1346,7 +1352,8 @@ def _fan_sastavs_bloks(rindas0, rindas, pari, vietas, rez, nob, plat, viet):
     t_in, t_out = [a for a, _d in pari if a], [d for _a, d in pari if d]
     R, jauni = {r["pid"]: r for r in rindas}, {r["pid"]: r for r in rindas if r["pid"] in t_in}
     R_out = {r["pid"]: r["varts"] for r in rindas0}
-    kur = {}
+    kur, uz_ir = {}, _fan_try_uz_ir(rindas0, vietas, pari, sl)
+    sl.update({p_: "IR" for p_ in uz_ir})
     aizn = _fan_ros_aiznemts(rindas0, sl, pari, jauni, None if any(r.get("slots") for r in rindas0) else vietas, kur)
     sk, lim, brv = _fan_ros_brivs(rindas0, vietas, aizn)
     tuk = _fan_tuksas(rindas, vietas, aizn, rez, sl)
@@ -1386,13 +1393,16 @@ def _fan_sastavs_bloks(rindas0, rindas, pari, vietas, rez, nob, plat, viet):
         lab = "Bench" if v == "BE" else v
         if izm or r.get("lidz_d"):
             vh = rv("DROP", "z", "You are trying to drop him" if izm and not r.get("lidz_d") else "You dropped him – he counts only until the end of today")
+        elif pid in uz_ir:
+            vh = rv("IR", "a", f"Move him to the IR spot{f' in {pn}' if pn else ''} first. That frees the roster spot for the new player")
         elif r.get("no_d"):
             d_ = _fan_spelu_diena_no(r["no_d"]) or r["no_d"]              # (v1.1.168) pirmā diena ar spēlēm, ne vienkārši rītdiena
             vh = rv("NEW", "t", f"You added him after today's games started – he can play from {DN_EN[d_.weekday()]} {d_.day}")
         else:
             vh = rv(lab, ("bn" if v == "BE" else "") + (" w" if _brid(r) else ""), (("On your bench" + (" – but he plays tonight" if _brid(r) else "")) if v == "BE" else
                     "On injured reserve" if v == "IR" else f"In your {v} spot") + (f" in {pn}" if pn else (" – best lineup by our projection" if v not in ("BE", "IR") else "")))
-        zem = (f'<span class="fn-fo m fn-iro" title="{e(pn) or "Your league"} lets you add nobody while a healthy player is in an IR spot">MOVE OUT OF IR</span>' if _fan_ir_vesels(r) and not izm else "")
+        zem = (f'<span class="fn-fo m fn-iro" title="{e(pn) or "Your league"} lets you add nobody while a healthy player is in an IR spot">MOVE OUT OF IR</span>' if _fan_ir_vesels(r) and not izm else
+               '<span class="fn-fo m fn-iro">MOVE TO IR</span>' if pid in uz_ir else "")
         tr(vh, sp(r, zem), " ".join(x for x in (gr, "fn-out" if izm or r.get("lidz_d") else "fn-hl" if _brid(r) else "") if x), r, dn, None if izm and q is None else rez["proj_sp"].get(pid, 0))
         a = next((a for a, d in pari if d == pid and a in jauni and jauni[a]["varts"] == r["varts"]), None)
         if a:
@@ -2334,7 +2344,7 @@ def _fan_vadibas_grafiks(ned, rez, r2, vad0, br):
     for j, d in enumerate(dien):
         if d not in rez["dienas"]:
             fon += (f'<rect x="{x0 + j * cw:.0f}" y="6" width="{cw:.0f}" height="{H - 30}" fill="rgba(128,128,160,.06)"/>'
-                    f'<text x="{x0 + (j + .5) * cw:.0f}" y="{H / 2 + 24:.0f}" class="nt">played</text>')
+                    f'<text x="{x0 + (j + .5) * cw:.0f}" y="{H / 2 + 24:.0f}" class="nt">{"played" if ned["sk"].get(d, 0) else "no games"}</text>')
         elif ned["sk"].get(d, 0) == 0:
             fon += (f'<rect x="{x0 + j * cw:.0f}" y="6" width="{cw:.0f}" height="{H - 30}" fill="rgba(128,128,160,.06)"/>'
                     + (f'<text x="{x0 + (j + .5) * cw:.0f}" y="{H / 2 + (24 if vd.get(d, 0) >= 0 else -14):.0f}" class="nt">no games</text>'
@@ -2363,7 +2373,7 @@ def _fan_vadibas_grafiks(ned, rez, r2, vad0, br):
         if sd and sakusas_:                                            # (v1.1.168) šovakar spēles jau sākušās – vietas vairs nav aizpildāmas
             pilns = "played" if len(sakusas_) == 2 * ned["sk"].get(d, 0) and sakusas_ <= fan_beigusas() else "live"
         if d not in rez["dienas"] or ned["sk"].get(d, 0) == 0:
-            kart += f'<div class="fn-rd pg{sd}"><small>{DN_EN[d.weekday()]} {d.day}</small><b>–</b><span>{"played" if d not in rez["dienas"] else "no games"}</span></div>'
+            kart += f'<div class="fn-rd pg{sd}"><small>{DN_EN[d.weekday()]} {d.day}</small><b>–</b><span>{"played" if d not in rez["dienas"] and ned["sk"].get(d, 0) else "no games"}</span></div>'
             continue
         a_, b_ = rez["proj_d"].get(d, 0.0), r2["proj_d"].get(d, 0.0)
         ps_ = (f'You: {_fan_dsk(rez["starti_d"].get(d, 0), "game")}, {a_:.1f} projected points&#10;Opponent: {_fan_dsk(r2["starti_d"].get(d, 0), "game")}, {b_:.1f}&#10;'
