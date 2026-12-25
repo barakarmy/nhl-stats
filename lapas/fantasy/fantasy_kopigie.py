@@ -2492,7 +2492,7 @@ a.nav-a.fn-sgo-a:hover { background: color-mix(in srgb, var(--d-zf) 14%, transpa
 [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { padding: 8px 8px 10px; }
 @media (min-width: 641px) { [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { width: 400px !important; } }      /* (v1.1.174) */
 @media (min-width: 1001px) { body:has([class*="st-key-fn_mt_hd"]) [data-testid="stPopoverBody"]:has(.st-key-fn_lsw_menu) { width: 470px !important; } }
-.st-key-fn_lsw_menu { gap: 2px !important; min-width: min(430px, 86vw); }
+.st-key-fn_lsw_menu { gap: 2px !important; width: 100%; min-width: 0; }
 .st-key-fn_lsw_menu [data-testid="stTextInput"] input { background: var(--d-flise) !important; color: var(--d-t) !important; }
 .st-key-fn_lsw_menu [data-testid="stTextInput"] input::placeholder { color: var(--d-d) !important; opacity: 1 !important; }
 .st-key-fn_lsw_menu [data-testid="InputInstructions"] { display: none; }
