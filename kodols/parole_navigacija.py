@@ -148,7 +148,7 @@ def _auth_komponents():
 
 
 # Pieteikšanās ekrāns (kopš 11.12.2026 – dizains "C2 · viss centrā"): zīmola zils fons ar režģi, centra aplis un sarkanā centra līnija,
-# "ICE MATH / NHL stats" ar sadaļām, paroles lauks ar apakšlīniju (iedegas ciānā), acs poga (Streamlit iebūvētā "Show password",
+# "ICE MATH / HOCKEY" (kopš v1.1.179) ar sadaļām, paroles lauks ar apakšlīniju (iedegas ciānā), acs poga (Streamlit iebūvētā "Show password",
 # agrāk paslēpta), xG līkne apakšā. Lauks un kļūda – Streamlit elementi ar position: fixed; dekors – LOGIN_DEKORS (neklikšķināms).
 LOGIN_CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
@@ -185,9 +185,9 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
 .lc-likne svg { width: 100%; height: 100%; }
 .lc-zimols { position: fixed; top: 50%; left: 31%; transform: translate(-50%, -50%); z-index: 900; width: min(460px, 44vw);
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; color: #fff; animation: login-iebid .55s cubic-bezier(.2,.8,.2,1) both; }
-.lc-zimols .lc-mazs { font-size: .78rem; letter-spacing: .34em; color: #67e8f9; font-weight: 700; text-transform: uppercase; }
-.lc-zimols .lc-liels { font-size: clamp(3rem, 7.2vw, 5.6rem); line-height: .95; font-weight: 800; letter-spacing: -.035em; margin: .35rem 0 .7rem; }
-.lc-zimols .lc-liels span { font-weight: 300; color: rgba(255,255,255,.72); }
+.lc-zimols .lc-mazs { font-size: clamp(1rem, 1.9vw, 1.5rem); line-height: 1; letter-spacing: .62em; text-indent: .62em; color: #67e8f9; font-weight: 700; text-transform: uppercase;
+  margin-bottom: 1.15rem; }
+.lc-zimols .lc-liels { font-size: clamp(3rem, 7.2vw, 5.6rem); line-height: .95; font-weight: 800; letter-spacing: -.03em; margin: 0 0 .75rem; white-space: nowrap; }
 .lc-zimols .lc-cipi { display: flex; flex-wrap: wrap; gap: .45rem; }
 .lc-zimols .lc-cipi span { font-size: .74rem; color: rgba(255,255,255,.78); border: 1px solid rgba(255,255,255,.18); border-radius: 999px;
   padding: .28rem .7rem; background: rgba(255,255,255,.04); }
@@ -225,7 +225,7 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
   background: rgba(103,232,249,.35); box-shadow: 0 0 18px rgba(103,232,249,.6); }
 .lc2-linija { position: fixed; left: 0; right: 0; top: 44%; height: 2px; z-index: 3;
   background: linear-gradient(90deg, transparent, rgba(239,68,68,.16) 25%, rgba(239,68,68,.16) 75%, transparent); }
-.lc-zimols { top: 33%; left: 50%; width: min(620px, 90vw); text-align: center; }
+.lc-zimols { top: 31.5%; left: 50%; width: min(620px, 90vw); text-align: center; }
 .lc-zimols .lc-liels { font-size: clamp(3.2rem, 8vw, 6.4rem); }
 .lc-zimols .lc-cipi { justify-content: center; }
 .lc-forma { top: 63%; left: 50%; width: min(360px, 82vw); height: 170px; text-align: center; }
@@ -240,8 +240,9 @@ header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecor
   .lc-forma { top: 62%; left: 50%; width: 82vw; }
   .stApp [data-testid="stTextInput"] { top: calc(62% + 2px); left: 50%; width: 82vw !important; }
   .login-err { top: calc(62% + 46px); left: 50%; width: 82vw; }
-  .lc2-aplis, .lc2-linija { top: 30%; }
+  .lc2-aplis, .lc2-linija { top: 42%; }
 }
+@media (max-height: 520px) { .lc-zimols .lc-cipi { display: none; } }                      /* telefons guļus: vieta tikai logo un paroles laukam */
 </style>"""
 LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div class="lc2-linija"></div><div class="lc2-aplis"></div><div class="lc-likne"><svg viewBox="0 0 1200 300" preserveAspectRatio="none">
 <defs><linearGradient id="lcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22d3ee" stop-opacity=".22"/><stop offset="1" stop-color="#22d3ee" stop-opacity="0"/></linearGradient></defs>
@@ -249,8 +250,8 @@ LOGIN_DEKORS = """<div class="login-dekors"><div class="lc-rezgis"></div><div cl
 <path d="M0,230 C90,210 140,170 220,182 C300,194 340,120 430,128 C520,136 560,200 650,170 C740,140 780,70 880,86 C980,102 1030,40 1200,52" fill="none" stroke="#22d3ee" stroke-width="2.2" stroke-opacity=".75"/>
 <path d="M0,260 C120,250 200,238 300,240 C420,242 500,214 600,220 C720,227 800,196 900,190 C1000,184 1100,170 1200,160" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-opacity=".45" stroke-dasharray="5 7"/>
 <g fill="#22d3ee"><circle cx="220" cy="182" r="4"/><circle cx="430" cy="128" r="4"/><circle cx="650" cy="170" r="4"/><circle cx="880" cy="86" r="4"/></g></svg></div>
-<div class="lc-zimols"><div class="lc-mazs">Ice Math</div><div class="lc-liels">NHL <span>stats</span></div>
-<div class="lc-cipi"><span>Predictions</span><span>xG</span><span>Fantasy</span><span>Referees</span></div></div>
+<div class="lc-zimols"><div class="lc-liels">ICE MATH</div><div class="lc-mazs">Hockey</div>
+<div class="lc-cipi"><span>Stats</span><span>Fantasy</span><span>Picks</span></div></div>
 
 <div class="lc-forma"><div class="lc-lbl">PASSWORD</div><div class="lc-mez login-mez">Press <b>Enter ↵</b> to sign in</div></div></div>"""
 
@@ -335,7 +336,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.178"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.179"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [

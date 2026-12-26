@@ -45,7 +45,8 @@ def _parladet_mainitos_modulus():
 
 _parladet_mainitos_modulus()
 
-st.set_page_config(page_title="NHL stats", page_icon=":material/sports_hockey:", layout="wide",
+# (v1.1.179) cilnes virsraksts – "Ice Math Fantasy" u.c. (ieliek augseja_josla); te iepriekšējais, lai tas katrā klikšķī nemirgo
+st.set_page_config(page_title=st.session_state.get("_cilnes_nos", "Ice Math Hockey"), page_icon=":material/sports_hockey:", layout="wide",
                    initial_sidebar_state="collapsed")
 VALODA = i18n.sakt()          # vienmēr "en" (kopš 11.12.2026 lietotne tikai angliski; i18n.FIKSETA_VALODA)
 T = i18n.T

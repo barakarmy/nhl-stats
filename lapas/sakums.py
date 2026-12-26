@@ -5,8 +5,9 @@
 SAKUMS_CSS = """<style>
 .sk-galva { text-align: center; margin: 1.2rem 0 1.8rem; }
 .sk-galva .sk-u { font-size: 12px; font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: var(--d-c); }
-.sk-galva h1 { font: 800 44px 'Plus Jakarta Sans', 'Inter', sans-serif !important; letter-spacing: -.035em; margin: .3rem 0 .4rem !important; color: var(--d-t); }
+.sk-galva h1 { font: 800 44px 'Plus Jakarta Sans', 'Inter', sans-serif !important; letter-spacing: -.035em; word-spacing: .07em; margin: .3rem 0 .4rem !important; color: var(--d-t); }
 .sk-galva p { color: var(--d-d); font-size: 16px; margin: 0; }
+.sk-galva h1 [data-testid="stHeaderActionElements"] { display: none !important; }                  /* (v1.1.179) citādi virsraksts nav tieši vidū */
 .st-key-sk_kartes { display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px !important; max-width: 1180px; margin: 0 auto; }
 .st-key-sk_kartes > div { width: 100% !important; min-width: 0; height: 100%; }
 .st-key-sk_kartes > div > [class*="st-key-sk_k_"], .st-key-sk_kartes [class*="st-key-sk_k_"] { height: 100%; }
@@ -79,6 +80,9 @@ html.gaiss .st-key-sk_k_stats { --sk-tx: #0e7490; } html.gaiss .st-key-sk_k_pred
 .sk-jw { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .sk-tr { text-align: center; color: var(--d-d); font-size: 14.5px; margin: 26px auto 0; max-width: 980px; line-height: 1.7; }
 .sk-tr a { text-decoration: none !important; font-weight: 700; } .sk-tr a.sk-tr-a { color: #fbbf24 !important; } .sk-tr a.sk-tr-c { color: var(--d-c) !important; }
+/* (v1.1.179) gaišajā motīvā dzeltenais teksts uz balta nebija salasāms */
+html.gaiss .sk-tr a.sk-tr-a, html.gaiss .sk-li li.no svg, html.gaiss .sk-li li.no b { color: #b45309 !important; }
+html.gaiss [class*="st-key-sk_pro_"] a[data-testid="stPageLink-NavLink"] p { color: #b45309 !important; -webkit-text-fill-color: #b45309 !important; }
 .sk-tr a { border-radius: 7px; transition: background .12s, box-shadow .12s; } .sk-tr a:hover { background: rgba(148,163,184,.17); box-shadow: 0 0 0 4px rgba(148,163,184,.17); }
 .sk-jt { flex: 1 1 320px; color: var(--d-t); font-size: 15px; line-height: 1.5; } .sk-jt b { color: #fbbf24; }
 .sk-not { display: inline-flex; padding: 10px 18px; border-radius: 12px; font-weight: 800; font-size: 14.5px; background: #22d3ee; color: #04263a !important;
@@ -130,13 +134,13 @@ def lapa_sakums():
     if SAKUMS_ADRESE:                              # (v1.1.86) VPS: pamatlapa ir atsevišķa lietotne (piem. "/") → pāradresē turp
         import streamlit.components.v1 as components
         # komponenta iframe (sandbox) pats nedrīkst pārvietot lapu – skriptu ievieto lietotnes lapā, tur location.replace ir atļauts
-        js = "location.replace(" + json.dumps(SAKUMS_ADRESE).replace("<", "\\u003c") + ")"
-        components.html("<script>try{var d=window.parent.document,s=d.createElement('script');s.textContent=" + json.dumps(js).replace("<", "\\u003c")
+        js = "location.replace(" + json.dumps(SAKUMS_ADRESE).replace("<", chr(92) + "u003c") + ")"
+        components.html("<script>try{var d=window.parent.document,s=d.createElement('script');s.textContent=" + json.dumps(js).replace("<", chr(92) + "u003c")
                         + ";d.body.appendChild(s)}catch(e){}</script>", height=0)
         st.markdown(f'<a href="{e(SAKUMS_ADRESE)}" target="_top">Home ›</a>', unsafe_allow_html=True)
         return
     st.markdown(SAKUMS_CSS, unsafe_allow_html=True)
-    st.markdown('<div class="sk-galva"><div class="sk-u">Ice Math</div><h1>NHL stats</h1>'
+    st.markdown('<div class="sk-galva"><div class="sk-u">Welcome to</div><h1>Ice Math Hockey</h1>'
                 '<p>Choose a section – statistics, game predictions or fantasy hockey tools</p></div>', unsafe_allow_html=True)
     # (v1.1.94) "Pass" kartītes: zīme (Free / Free preview / Pro), ✓ kas ir plānā, 🔒 kas ir Pro, poga Enter apakšā (visām vienā augstumā)
     pro = ir_funkcija("pro")
@@ -154,6 +158,7 @@ def lapa_sakums():
                ["Pickups: who to add, who to drop", "My team: ESPN import, optimizer", "Trade analyzer, buy low · sell high", "Player & goalie cards"],
                FANTASY_LAPA, "Fresh pickups and goalie starts every day")]
     sadalas_ = {"stats": "statistics", "pred": "predictions", "fan": "fantasy"}
+    logo_v = {"stats": "Stats", "pred": "Picks", "fan": "Fantasy"}                          # (v1.1.179) tas pats vārds, kas logo sadaļā
     kartes = [k for k in kartes if k[5] is not None or sadalas_[k[0]] in SADALU_ADRESES]     # izslēgtās sadaļas bez adreses – nav
     if not kartes:
         st.info("No sections are enabled (NHL_SADALAS).")
@@ -175,7 +180,7 @@ def lapa_sakums():
                 li += "".join(f'<li class="no">{SK_SLEDZ} {e(x)} <b>PRO</b></li>' for x in pro_)
             with st.container(key=f"sk_k_{k_}"):
                 st.markdown(f'<div class="sk-ik">{SK_IK[k_]}</div><span class="sk-tg">{zime}</span>'
-                            f'<div class="sk-nm">{e(v_)} pass</div><div class="sk-v">{e(v_)}</div><div class="sk-a">{e(a_)}</div>'
+                            f'<div class="sk-nm">Ice Math {logo_v[k_]}</div><div class="sk-v">{e(v_)}</div><div class="sk-a">{e(a_)}</div>'
                             f'<div class="sk-perf"></div><ul class="sk-li">{li}</ul>'
                             + (f'<a class="sk-ar" href="{e(SADALU_ADRESES[sadalas_[k_]])}" target="_top">Enter {e(v_.lower())} ›</a>' if lp_ is None else ""),
                             unsafe_allow_html=True)

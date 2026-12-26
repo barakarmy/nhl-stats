@@ -89,6 +89,18 @@ RIPA_SVG = ('<svg class="ripa" viewBox="0 0 52 44" aria-hidden="true"><ellipse c
             '<path d="M19.5 9.2h13v2.3h-8.6l4 2.9-4 2.9h8.8v2.3H19.5v-2.1l5-3.1-5-3.1z" fill="#000039"/></svg>')
 
 
+# (v1.1.179) logo vārds aiz "ICE MATH" katrai sadaļai; pamatlapā, cenu lapā un kājenē – Hockey
+ZIMOLA_VARDI = {"statistics": "Stats", "predictions": "Picks", "fantasy": "Fantasy"}
+
+
+def zimola_vards(lapa):
+    return ZIMOLA_VARDI.get(lapas_sadala(lapa), "Hockey")
+
+
+def zimola_html(vards):
+    return f'<div><span class="t2">ICE MATH</span><span class="t1">{_html.escape(vards)}</span></div>'
+
+
 def _ik_url(nos):
     s = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' "
          "stroke-linecap='round' stroke-linejoin='round'>" + NAV_IK[nos].replace('"', "'") + "</svg>")
@@ -139,14 +151,14 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 .st-key-topbar a[data-testid="stPageLink-NavLink"] { text-decoration: none !important; }
 .st-key-topbar, .st-key-topbar p, .st-key-topbar a, .st-key-topbar .nav-title { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif !important; }
 
-/* ----- zīmols: ripa + ICE MATH / NHL stats; neredzama saite pāri visam zīmolam (ved uz Fakti) ----- */
+/* ----- zīmols: ripa + ICE MATH + sadaļas vārds (HOCKEY, STATS, PICKS, FANTASY – kopš v1.1.179); neredzama saite pāri visam zīmolam (ved uz pamatlapu) ----- */
 .st-key-brand { position: relative; gap: 0 !important; }
 .zim { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .zim .ripa { width: 42px; height: 36px; display: block; flex: none; }
 .zim .ripa-ena { fill: rgba(0,0,20,.45); } html.gaiss .zim .ripa-ena { fill: rgba(11,31,74,.16); }
-.zim .t1 { display: block; font-size: 9px; font-weight: 700; letter-spacing: .32em; line-height: 1; color: var(--nav-ik); margin-bottom: 4px; }
-.zim .t2 { display: block; font-size: 19px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--nav-t-akt); }
-.zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
+.zim .t2, .zim .t1 { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-weight: 800; line-height: 1; }
+.zim .t2 { font-size: 18px; letter-spacing: .005em; word-spacing: .08em; color: var(--nav-t-akt); }
+.zim .t1 { margin-top: 5px; font-size: 10px; letter-spacing: .3em; text-transform: uppercase; color: var(--nav-ik); }
 .st-key-brand [data-testid="stElementContainer"]:has([data-testid="stPageLink"]) { position: absolute !important; inset: 0; z-index: 2; opacity: 0 !important; }
 .st-key-brand a[data-testid="stPageLink-NavLink"], .st-key-brand a[data-testid="stPageLink-NavLink"] * { color: transparent !important; }   /* (v1.1.117) "Home" nekad neredzams (arī pārlādes laikā) */
 .st-key-brand [data-testid="stPageLink"], .st-key-brand a[data-testid="stPageLink-NavLink"] { display: block !important; width: 100% !important; height: 100% !important; }
@@ -273,6 +285,7 @@ html:not(.gaiss) .iest-pan { background: #0c1366; } html.gaiss .iest-pan { backg
 .iest-pl.pl-pro { color: #22d3ee; background: rgba(34,211,238,.14); }
 .iest-pl.pl-admin { color: #fbbf24; background: rgba(251,191,36,.15); }
 html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { color: var(--d-dz); }
+@media (max-width: 350px) { .st-key-topbar .iest-pl { display: none; } }       /* (v1.1.179) ļoti šauros telefonos – lai logo un pogas ietilpst */
 .iest-konts > span b { color: #fbbf24; font-weight: 800; }
 .iest-iziet { flex: none; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t-akt); font: 700 12.5px 'Inter', sans-serif;
   padding: 7px 12px; border-radius: 10px; cursor: pointer; }
@@ -280,8 +293,8 @@ html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { co
 .iest-iziet.ieiet { background: #22d3ee; border-color: #22d3ee; color: #04263a; } .iest-iziet.ieiet:hover { background: #67e8f9; color: #04263a; }
 @media (max-width: 640px) { .iest-pan { left: 12px; right: 12px !important; width: auto; }
   .iest-skats { flex-wrap: wrap; } .iest-skats > span { flex: 1 1 100%; } .iest-skats .iest-seg { flex: 1 1 100%; } .iest-skats .iest-seg button { flex: 1; } }
-.kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }
-html.skar .kj-skats { display: inline; }
+.kj a.kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }      /* (v1.1.179) datorā tiešām paslēpts */
+html.skar .kj a.kj-skats { display: inline-flex; }
 
 /* ----- apakšējā josla (tikai telefonā) ----- */
 .st-key-tabbar { display: none !important; }
@@ -289,7 +302,7 @@ html.skar .kj-skats { display: inline; }
 /* ===== Planšete un telefons: josla – zīmols, motīva poga, ☰; saites – izvēlnes lapā ===== */
 @media (max-width: 1240px) {
   .st-key-topbar { gap: .6rem !important; }
-  .zim .ripa { width: 38px; height: 32px; } .zim .t2 { font-size: 17px; }
+  .zim .ripa { width: 38px; height: 32px; } .zim .t2 { font-size: 17px; } .zim .t1 { font-size: 9.5px; }
   .izv-poga { display: inline-grid; }
   .st-key-navlinks { display: none !important; }
   .st-key-topbar.izv-atv .st-key-navlinks, .st-key-topbar:has(.izv-poga:focus) .st-key-navlinks, .st-key-topbar .st-key-navlinks:focus-within {
@@ -515,6 +528,8 @@ IZV_POGA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 def augseja_josla(aktiva):
     """Fiksēta josla augšā: zīmols, saites (grupām – izkrītošā izvēlne), čips "Atjaunots", motīva poga (to ievieto skripts), ☰;
     telefonā arī apakšējā josla. Visas saites ir st.page_link (pāreja starp lapām bez lapas pārlādes)."""
+    st.session_state["_cilnes_nos"] = f"Ice Math {zimola_vards(aktiva)}"        # (v1.1.179) cilnes virsraksts tāds pats kā logo
+    st.set_page_config(page_title=st.session_state["_cilnes_nos"])
     _str_css = SADALU_STRUKTURA.get(lapas_sadala(aktiva)) or STRUKTURA
     st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(_str_css) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
@@ -534,8 +549,7 @@ def augseja_josla(aktiva):
     ar_meklesanu = STATS_IR and lapas_sadala(aktiva) in MEKLESANAS_SADALAS
     with st.container(key="topbar"):
         with st.container(key="brand"):
-            st.markdown(f'<div class="zim">{RIPA_SVG}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>',
-                        unsafe_allow_html=True)
+            st.markdown(f'<div class="zim">{RIPA_SVG}{zimola_html(zimola_vards(aktiva))}</div>', unsafe_allow_html=True)
             st.page_link(SAKUMS, label="Home")                # kopš v1.1.73 zīmols ved uz pamatlapu
         with st.container(key="navlinks"):            # datorā – saišu rinda; planšetē / telefonā – izvēlnes lapa (☰)
             st.markdown('<div class="izv-galva"><b>Menu</b><span class="izv-x" role="button" aria-label="Close">×</span></div>',
