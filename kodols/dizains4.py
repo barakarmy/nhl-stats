@@ -174,23 +174,25 @@ html:not(.gaiss) .rzb-logo { filter: drop-shadow(0 0 1px rgba(255,255,255,.55)) 
   .st-key-datums_lauks::after { font-size: 13.5px; }
 }
 
-/* ----- kājene (kopš v1.1.61, B variants – centrēta): ripa ar nosaukumu, datu avoti, atruna, YouTube kanāls, versija ----- */
-.kj { max-width: 760px; margin: 3.5rem auto 0; padding-top: 22px; border-top: 1px solid var(--d-b); text-align: center;
+/* ----- kājene (kopš v1.1.179 – viena "Ice Math Hockey" visās lapās): logo, statuss, saites, datu avoti, atruna, versija ----- */
+.kj { max-width: 760px; margin: 3.5rem auto 0; padding-top: 24px; border-top: 1px solid var(--d-b); text-align: center;
   color: var(--d-m); font-size: 12.5px; line-height: 1.5; }
-.kj-zim { display: flex; align-items: center; justify-content: center; gap: 9px; white-space: nowrap; margin-bottom: 10px; text-align: left; }
-.kj-ripa { width: 34px; height: 29px; flex: none; } .kj-ena { fill: rgba(0,0,20,.45); } html.gaiss .kj-ena { fill: rgba(11,31,74,.16); }
-.kj-zim .t1 { display: block; font-size: 8px; font-weight: 700; letter-spacing: .32em; color: var(--d-c); line-height: 1; margin-bottom: 3px; }
-.kj-zim .t2 { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 15px; font-weight: 800; letter-spacing: -.02em;
-  color: var(--d-t); line-height: 1; }
-.kj-zim .t2 em { font-style: normal; font-weight: 300; opacity: .72; }
-.kj-l2 { margin-top: 6px; color: var(--d-d); font-size: 11.5px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 4px; }
+.kj-zim { display: flex; align-items: center; justify-content: center; gap: 10px; white-space: nowrap; margin-bottom: 12px; text-align: left; }
+.kj-ripa { width: 40px; height: 34px; flex: none; } .kj-ena { fill: rgba(0,0,20,.45); } html.gaiss .kj-ena { fill: rgba(11,31,74,.16); }
+.kj-zim .t2, .kj-zim .t1 { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-weight: 800; line-height: 1; }
+.kj-zim .t2 { font-size: 17px; letter-spacing: .005em; word-spacing: .08em; color: var(--d-t); }
+.kj-zim .t1 { margin-top: 5px; font-size: 9.5px; letter-spacing: .3em; text-transform: uppercase; color: var(--d-c); }
+.kj-st { color: var(--d-t); font-size: 13px; font-weight: 600; margin-bottom: 10px; text-wrap: balance; }
+.kj-sa { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-bottom: 14px; font-size: 13px; }
+.kj-sa > span { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; }
+.kj-l3 { margin: 4px auto 0; color: var(--d-d); font-size: 11.5px; max-width: 640px; text-wrap: balance; } .kj-l3 b { color: var(--d-t); font-weight: 700; }
+.kj-l2 { margin-top: 8px; color: var(--d-d); font-size: 11.5px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; row-gap: 4px; }
 .kj-l2 > span { display: inline-flex; align-items: center; }
-.kj-l3 { margin: 4px 0 2px; color: var(--d-d); font-size: 11.5px; } .kj-l3 b { color: var(--d-t); font-weight: 700; }
-.kj-l2 > span + span::before { content: "·"; margin: 0 8px; color: var(--d-d); }
-.kj a { color: var(--d-c2) !important; text-decoration: none !important; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
-.kj-yt { width: 16px; height: 16px; flex: none; color: #ff4e45; }
+.kj-l2 > span + span:not(:has(> .kj-skats))::before, html.skar .kj-l2 > span + span::before { content: "·"; margin: 0 8px; color: var(--d-d); }
+.kj a, .kj a.nav-a { color: var(--d-c2) !important; text-decoration: none !important; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.kj-yt { width: 16px; height: 16px; flex: none; color: #ff4e45; } .kj-pa { width: 15px; height: 15px; flex: none; }
 .kj-v { font-size: 11px; letter-spacing: .04em; }
-@media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-l2 { flex-direction: column; } .kj-l2 > span + span::before { display: none; } }
+@media (max-width: 640px) { .kj { margin-top: 2.5rem; padding-bottom: 5.5rem; } .kj-sa { gap: 4px; } .kj-sa > span { flex: 1 1 100%; gap: 4px 12px; } .kj-sa a { padding: 6px 4px; } }
 
 /* ----- (v1.1.64) paskaidrojumi telefonā – tieši virs apakšējās joslas ar nelielu atstarpi (nevis zem tās) ----- */
 @media (max-width: 768px) {
