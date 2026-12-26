@@ -63,22 +63,33 @@ lapas.run()
 
 
 KANALA_SAITE = "https://www.youtube.com/@IceMathHockey"          # kājenē: Ice Math YouTube kanāls (atveras jaunā cilnē)
+KONTAKTS = "icemathhockey@gmail.com"                             # kājenē: kanāla publiskais e-pasts (tas pats, kas YouTube); "" – nerādīt
+KAJENES_STATUSS = "Early version. Fantasy beta soon, full launch for the {sezona} season."      # (v1.1.179) "" – nerādīt
 YT_SVG = ('<svg class="kj-yt" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4'
           'A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8C5.8 19 12 19 12 19s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12'
           'a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3z"/></svg>')
+PASTA_SVG = ('<svg class="kj-pa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" '
+             'aria-hidden="true"><rect x="3" y="5.500" width="18" height="13" rx="2.500"/><path d="M4 7.500l8 6 8-6"/></svg>')
 
 
 def kajene_html():
-    """Lapas apakšā (kopš v1.1.61 – centrēta): kanāla ripa ar nosaukumu, datu avoti un atjaunošanas laiks, īsa atruna,
-    YouTube kanāls un versija. Aprēķinu skaidrojumi ir pašās lapās (paraksti zem tabulām)."""
+    """Viena "Ice Math Hockey" kājene visās lapās (kopš v1.1.179; centrēta – kopš v1.1.61): logo, versijas statuss, saites uz sadaļām,
+    YouTube kanāls un e-pasts, datu avoti un atjaunošanas laiks, atruna. Aprēķinu skaidrojumi ir pašās lapās (paraksti zem tabulām)."""
     e = _html.escape
     h_, m_ = DATU_ATJAUNINASANA_LV[0]
     ripa = RIPA_SVG.replace('class="ripa"', 'class="kj-ripa"').replace('class="ripa-ena"', 'class="kj-ena"')
-    return (f'<div class="kj"><div class="kj-zim">{ripa}<div><span class="t1">ICE MATH</span><span class="t2">NHL <em>stats</em></span></div></div>'
-            f'<div class="kj-l1">{e(T("Dati: NHL un Scouting The Refs · atjaunojas katru rītu {}", f"{h_:02d}:{m_:02d}"))}</div>'
+    sadalas_ = "".join(f'<a class="nav-a" data-nav="u:{s_}" href="{e(iekseja_saite(s_))}" target="_blank" rel="noopener">{e(v_)}</a>'
+                       for s_, v_ in (("statistics", "Stats"), ("predictions", "Picks"), ("fantasy", "Fantasy")) if SADALU_LAPAS.get(s_) is not None)
+    statuss = f'<div class="kj-st">{e(KAJENES_STATUSS.format(sezona=PRO_CENAS["sezona"]))}</div>' if KAJENES_STATUSS else ""
+    pasts = f'<a href="mailto:{KONTAKTS}">{PASTA_SVG}{KONTAKTS}</a>' if KONTAKTS else ""
+    return (f'<div class="kj"><div class="kj-zim">{ripa}<div><span class="t2">ICE MATH</span><span class="t1">Hockey</span></div></div>{statuss}'
+            f'<div class="kj-sa"><span>{sadalas_}</span>'
+            f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a>{pasts}</span></div>'
+            f'<div class="kj-l1">Data: NHL, ESPN, Daily Faceoff &amp; Scouting The Refs · full update every morning at {h_:02d}:{m_:02d}</div>'
             f'{_kajenes_laiks()}'
-            f'<div class="kj-l2"><span>{e(T("Tikai informācijai – statistiski modeļi, nav garantija un nav likmju ieteikums"))}</span>'
-            f'<span><a href="{KANALA_SAITE}" target="_blank" rel="noopener noreferrer">{YT_SVG}@IceMathHockey</a></span>'
+            '<div class="kj-l3">For information only – statistical models, not a guarantee or betting advice. '
+            'Independent project, not affiliated with the NHL, its teams or any fantasy platform.</div>'
+            f'<div class="kj-l2"><span>© {pd.Timestamp.now(tz=da.LV_TZ).year} Ice Math Hockey</span>'
             f'<span><a class="kj-skats" role="button" tabindex="0">Desktop site</a></span>'      # (v1.1.83) tikai skārienekrāniem; skripts
             f'<span class="kj-v">{e(APP_VERSIJA)}</span></div></div>')
 
