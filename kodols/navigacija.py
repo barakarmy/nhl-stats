@@ -302,7 +302,8 @@ html.skar .kj a.kj-skats { display: inline-flex; }
 /* (v1.1.181) telefonā: spēlētāja vārds paliek redzams zem joslas, kad kartītes augša ir aizritināta (skripts: vards) */
 .nhl-vards { display: none; }
 @media (max-width: 760px) {
-  .nhl-vards { display: flex; align-items: baseline; gap: 7px; position: fixed; z-index: 999; top: var(--nav-h); left: 0; right: 0; box-sizing: border-box; padding: 6px var(--nav-pad) 9px; cursor: pointer;
+  /* (v1.1.182) sākas 3 px zem joslas malas: joslas apakšējā 1 px līnija ir puscaurspīdīga, un caur to spīdēja ritināmais teksts */
+  .nhl-vards { display: flex; align-items: baseline; gap: 7px; position: fixed; z-index: 999; top: calc(var(--nav-h) - 3px); left: 0; right: 0; box-sizing: border-box; padding: 9px var(--nav-pad); cursor: pointer;
     background: #02043b; border-bottom: 1px solid var(--nav-mala); white-space: nowrap;      /* joslas krāsa, tikai necaurspīdīga – lai vārds vienmēr skaidri lasāms */
     font: 600 15px/1.2 'Plus Jakarta Sans', 'Inter', sans-serif; opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; -webkit-tap-highlight-color: transparent; }
   html.gaiss .nhl-vards { background: #fbfcff; } .nhl-vards.red { opacity: 1; visibility: visible; transition: opacity .16s; }
