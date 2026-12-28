@@ -215,6 +215,7 @@ def lapa_sakums():
 PRICING_RINDAS = [
     ("Statistics", None), ("All statistics pages, profiles, referees", ("y", "y")),
     ("Predictions", None), ("Win probabilities", ("tonight", "all days")), ("Expected goals, totals", ("y", "y")),
+    ("Player picks (who gets a point or scores)", ("top 1", "all + results")),
     ("Why: goalies, lineups, rest, travel", ("n", "y")), ("All probabilities (±1.5, periods, exact scores)", ("n", "y")),
     ("Model accuracy & calibration", ("y", "y")),
     ("Fantasy", None), ("Overview, weekly schedule, how to start", ("y", "y")),
