@@ -83,7 +83,7 @@ NAV_GRUPU_IK["My team"] = "_komandas"
 NAV_GRUPU_IK["Trade"] = "trade-targets"
 
 # Kanāla ripa (logo C variants: ciāna krāsās), tā pati, kas maketos
-RIPA_SVG = ('<svg class="ripa" viewBox="0 0 52 44" aria-hidden="true"><ellipse class="ripa-ena" cx="26" cy="31" rx="24" ry="9.5"/>'
+RIPA_SVG = ('<svg class="ripa" width="42" height="36" viewBox="0 0 52 44" aria-hidden="true"><ellipse class="ripa-ena" cx="26" cy="31" rx="24" ry="9.5"/>'
             '<path d="M3 15v12a23 10 0 0 0 46 0V15z" fill="#0891b2"/><path d="M3 19.5a23 10 0 0 0 46 0v4.2a23 10 0 0 1-46 0z" fill="#0e7490"/>'
             '<ellipse cx="26" cy="15" rx="23" ry="10" fill="#67e8f9" stroke="#a5f3fc" stroke-width="1"/>'
             '<path d="M19.5 9.2h13v2.3h-8.6l4 2.9-4 2.9h8.8v2.3H19.5v-2.1l5-3.1-5-3.1z" fill="#000039"/></svg>')
@@ -296,6 +296,9 @@ html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { co
 .kj a.kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }      /* (v1.1.179) datorā tiešām paslēpts */
 html.skar .kj a.kj-skats { display: inline-flex; }
 
+/* (v1.1.180) kamēr ielādējas cita lapa, josla nedzēšas (Streamlit vecos elementus padara blāvus) */
+.st-key-topbar [data-stale="true"] { opacity: 1 !important; transition: none !important; }
+
 /* ----- apakšējā josla (tikai telefonā) ----- */
 .st-key-tabbar { display: none !important; }
 
@@ -371,7 +374,7 @@ html.skar .kj a.kj-skats { display: inline-flex; }
     padding: 10px 16px calc(18px + env(safe-area-inset-bottom, 0px)) !important; }
   .st-key-navlinks > div:has(.izv-galva)::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; margin: 0 auto 10px;
     background: var(--nav-mala); }
-  .st-key-tabbar { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0 !important; position: fixed !important; z-index: 1001;
+  .st-key-tabbar { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 !important; position: fixed !important; z-index: 1001;
     left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); height: 64px; width: auto !important; padding: 0 4px !important;
     background: var(--nav-izv-fons); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border: 1px solid var(--nav-mala); border-radius: 20px;
     box-shadow: var(--nav-ena); }
@@ -525,13 +528,18 @@ PLANA_ZIME = {"free": ("Free", "free"), "admin": ("Admin", "admin")}          # 
 IZV_POGA_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'
 
 
+# (v1.1.180) Pēdējais stils joslas CSS blokā: kad tas ir pārlūkā, ir ielādējies viss lapas izskats un saturu drīkst rādīt (parole_navigacija.py: IELADES_SKRIPTS)
+IELADES_BEIGAS = '<style class="lp-css">.lp-css { display: none; }</style>'
+
+
 def augseja_josla(aktiva):
     """Fiksēta josla augšā: zīmols, saites (grupām – izkrītošā izvēlne), čips "Atjaunots", motīva poga (to ievieto skripts), ☰;
     telefonā arī apakšējā josla. Visas saites ir st.page_link (pāreja starp lapām bez lapas pārlādes)."""
     st.session_state["_cilnes_nos"] = f"Ice Math {zimola_vards(aktiva)}"        # (v1.1.179) cilnes virsraksts tāds pats kā logo
     st.set_page_config(page_title=st.session_state["_cilnes_nos"])
     _str_css = SADALU_STRUKTURA.get(lapas_sadala(aktiva)) or STRUKTURA
-    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(_str_css) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS, unsafe_allow_html=True)
+    st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(_str_css) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS
+                + "\n" + IELADES_BEIGAS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
     # kopš v1.1.73: sadaļa – pamatlapa / Predictions / Fantasy (josla: saites starp sadaļām) vai statistika (pilnā izvēlne);
     # kopš v1.1.75 – pēc lapas sadaļas (LAPU_SADALA); izslēgtās sadaļas (NHL_SADALAS) joslā netiek rādītas
@@ -624,8 +632,6 @@ def augseja_josla(aktiva):
             else:
                 _tb = [(k_, lp_, nos_) for k_, s_, nos_ in (("st", "statistics", "Stats"), ("h1", "predictions", "Predictions"), ("fan", "fantasy", "Fantasy"))
                        if (lp_ := SADALU_LAPAS.get(s_)) is not None]
-                st.markdown(f'<style>.st-key-tabbar {{ grid-template-columns: repeat({1 + len(_tb)}, minmax(0, 1fr)) !important; }}</style>',
-                            unsafe_allow_html=True)
                 for k_, lp_, nos_ in _tb:
                     with st.container(key=f"tbl-{k_}" + ("-akt" if lp_.title == aktiva.title else "")):
                         st.page_link(lp_, label=nos_)
@@ -782,8 +788,11 @@ IZVELNES_SKRIPTS = """
     }
     w.setTimeout(function () { w.requestAnimationFrame(solis); }, 350);
   }
+  function pavelcRedz(wr) {              // (v1.1.180) lapa vēl ir zem ielādes ripas → pakustina tikai tad, kad saturs redzams
+    if (/^[sl]$/.test(d.documentElement.getAttribute('data-ld') || '')) w.setTimeout(function () { pavelcRedz(wr); }, 200); else pavelc(wr);
+  }
   var io = w.IntersectionObserver ? new w.IntersectionObserver(function (ee) {
-    ee.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio >= 0.6) { pavelc(x.target); io.unobserve(x.target); } });
+    ee.forEach(function (x) { if (x.isIntersecting && x.intersectionRatio >= 0.6) { pavelcRedz(x.target); io.unobserve(x.target); } });
   }, { threshold: [0.6] }) : null;
   function tbSkats() {
     d.querySelectorAll('.tb-wrap').forEach(function (wr) {
@@ -1056,7 +1065,7 @@ IZVELNES_SKRIPTS = """
       var v = null; try { v = w.localStorage.getItem(k); } catch (e) {} return v === null ? !(k === 'nhl_sturi' && mazak()) : v !== '0';
     }
     function brivs() {                                      // nav atvērts logs, izvēlne vai meklētājs un lapa neko nerēķina
-      if (d.querySelector('[data-testid="stApp"][data-test-script-state="running"]')) return false;
+      if (d.documentElement.hasAttribute('data-ld') || d.querySelector('[data-testid="stApp"][data-test-script-state="running"]')) return false;
       // (v1.1.166) skaita tikai redzamos: aizvērtais iestatījumu panelis paliek lapā un līdz pārlādei apturēja gan animācijas, gan rezultāta atjaunošanu
       return !Array.prototype.some.call(d.querySelectorAll('[role="dialog"], [data-testid="stPopoverBody"], .mekl-inl.atv, .st-key-topbar.izv-atv'), function (x) { return x.getClientRects().length > 0; });
     }
@@ -1614,6 +1623,7 @@ IZVELNES_SKRIPTS = """
     });
   }
   function piemerot() { var t = tumss(), de = d.documentElement; de.classList.toggle('tumss', t); de.classList.toggle('gaiss', !t);
+    arejai({ nhl: 'motivs', m: t ? 'tumss' : 'gaiss' });              // (v1.1.180) telefona ikonas lapa: augšējās joslas krāsa
     iframes(t); tabuBultas(t); tumsieLauki(t);
     if (d.getElementById('nhl-iest')) iestPanelis(); }
   // ---- iestatījumi (kopš v1.1.83): zobrata poga joslā (motīva pogas vietā) → panelis: motīvs, tabulu kustība, skats telefonā.
