@@ -902,6 +902,267 @@ def lapa_picks(md):
     picks_aktualie(md)
 
 
+# ============================================================================
+# PROGNOZES → PLAYER PICKS (v1.1.183): kuri spēlētāji šovakar visticamāk tiks pie punkta vai gūs vārtus (speletaju_picks.py – tā pati formula, ko
+# lieto Shorts picks video). Bez koeficientiem, tāpēc redzams visiem; free – 1. izvēle un ieskaite, pārējais – Pro. Teksti – angliski tieši kodā.
+# ============================================================================
+SPP_CSS = """<style>
+.spp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 4px 0 14px; }
+.spp-k { position: relative; min-width: 0; background: var(--d-kart); border: 1px solid var(--d-b); border-radius: 20px; box-shadow: var(--d-kart-ena); padding: 16px 18px 13px; color: var(--d-t); }
+.spp-a { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.spp-f { flex: none; width: 62px; height: 62px; border-radius: 50%; background-color: #e8eef6; background-size: 150% auto; background-position: 50% 12%; background-repeat: no-repeat; }
+html:not(.gaiss) .spp-f { background-color: #141c66; }
+.spp-n { min-width: 0; flex: 1; } .spp-n b { display: block; font-size: 17px; font-weight: 800; line-height: 1.2; overflow-wrap: anywhere; }
+.spp-n b a { color: inherit !important; text-decoration: none; } .spp-n b a:hover { text-decoration: underline; }
+.spp-n span { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-size: 12.5px; color: var(--d-d); white-space: nowrap; }
+.spp-n img { width: 18px; height: 18px; object-fit: contain; }
+.spp-p { flex: none; text-align: right; } .spp-p b { display: block; font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1; color: var(--d-c); }
+.spp-p small { font-size: 11px; color: var(--d-d); }
+.spp-j { height: 6px; border-radius: 6px; background: var(--d-sliede); overflow: hidden; margin: 13px 0 11px; }
+.spp-j i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--d-c), var(--d-v), var(--d-p)); }
+.spp-r { display: flex; flex-wrap: wrap; gap: 6px; } .spp-r span { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; background: var(--d-flise); border: 1px solid var(--d-b2); color: var(--d-t); }
+.spp-s { display: flex; justify-content: space-between; gap: 8px; margin-top: 11px; font-size: 11.5px; color: var(--d-d); }
+.spp-s .w { color: var(--d-zals); font-weight: 800; } .spp-s .l { color: var(--d-sark); font-weight: 800; }
+.spp-t { min-width: 640px !important; } .spp-t td b a { color: inherit !important; text-decoration: none; } .spp-t td b a:hover { text-decoration: underline; }
+.spp-t img { width: 1.25rem; height: 1.25rem; object-fit: contain; vertical-align: -4px; margin-right: 5px; }
+.spp-t td.hi { font-weight: 800; color: var(--d-c); } .spp-t td.vd { white-space: nowrap; }
+.spp-v { font-size: 1.05rem; font-weight: 800; color: var(--d-t); margin: 1.1rem 0 .45rem; }
+@media (max-width: 1100px) { .spp { grid-template-columns: minmax(0, 1fr); gap: 10px; } }
+@media (max-width: 560px) { .spp-k { padding: 14px 14px 11px; } .spp-n b { font-size: 16px; } .spp-p b { font-size: 27px; } .spp-f { width: 54px; height: 54px; }
+  .spp-t .lk { display: none; } .spp-t th, .spp-t td { padding-left: 6px !important; padding-right: 6px !important; } .spp-t img { width: 1.1rem; height: 1.1rem; margin-right: 4px; }
+  .spp-t.spp-pl { min-width: 600px !important; } .spp-t td.vd { min-width: 136px; } .spp-t.spp-z { min-width: 420px !important; } .spp-t.spp-z th:last-child { width: 99%; } }
+</style>"""
+SPP_VEIDI = {"Points": "POINT", "Goals": "GOAL"}
+SPP_KO = {"POINT": "to get a point", "GOAL": "to score"}
+
+
+def _spp_modulis():
+    """speletaju_picks.py (None – fails nav augšupielādēts; tad cilnes nav). Ja fails mainījies, pārlādē."""
+    try:
+        import importlib
+        import speletaju_picks as m
+        mt = os.path.getmtime(m.__file__)
+        if getattr(m, "_nhl_mtime", mt) != mt:
+            m = importlib.reload(m)
+        m._nhl_mtime = mt
+        return m
+    except Exception:
+        return None
+
+
+@st.cache_resource(show_spinner=False, max_entries=1)
+def _spp_baze(versija):
+    """Uzkrātās summas visai sezonai (speletaju_picks.Baze) vai None, ja nav metienu vai xG modeļa."""
+    import xg as xgm
+    sp, m, mod = _ielasit_papildu_visu("speletaji"), _ielasit_papildu_visu("metieni"), xgm.ielasit_modeli()
+    if sp is None or m is None or sp.empty or m.empty or not mod:
+        return None
+    return _spp_modulis().Baze(sp, m[["datums", "game_id", "pretinieks", "metejs"]].assign(xg=xgm.xg_varbutibas(m, mod)))
+
+
+@st.cache_data(show_spinner=False, max_entries=2)
+def _spp_vesture(versija, _B):
+    """Visas šīs sezonas izvēles ar rezultātiem: saglabātās (speletaju_picks.csv) un pirms tām – pārrēķinātās tikai no iepriekšējo dienu datiem."""
+    m = _spp_modulis()
+    return m.visa_vesture(_B, _ielasit_papildu_visu("speletaji"), ielasit_visu(VERSIJA)[0], m.ielasit_arhivu())
+
+
+def _spp_dati():
+    """(modulis, bāze, vēsture) vai None."""
+    m = _spp_modulis()
+    if m is None:
+        return None
+    v = _statistikas_v() + (m._nhl_mtime,)
+    try:
+        B = _spp_baze(v)
+        return (m, B, _spp_vesture(v + (da._mt(da.DATU_MAPE / "speletaju_picks.csv"),), B)) if B is not None else None
+    except Exception as ex:
+        print(f"Player picks: {type(ex).__name__}: {ex}")               # redzams tikai servera žurnālā
+        return None
+
+
+def _spp_vards(pid, vards):
+    e = _html.escape
+    if "statistics" not in AKTIVAS_SADALAS:
+        return e(str(vards))
+    return f'<a class="nav-a" data-nav="p:{int(pid)}" href="{e(iekseja_saite("player", id=int(pid)))}" target="_blank" rel="noopener">{e(str(vards))}</a>'
+
+
+def _spp_sen(n):
+    """1 → '1st', 2 → '2nd' …"""
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _spp_laiks(sak):
+    s = pd.Timestamp(sak)
+    s = (s.tz_localize("UTC") if s.tzinfo is None else s).tz_convert(da.LV_TZ)
+    return f"{PK_DIENAS[s.weekday()]} {s:%H:%M}"
+
+
+def _spp_iemesli(B, r, veids):
+    """Līdz 3 īsi iemesli: sērija, pēdējās 10, vidējais, pretinieka aizsardzība, mājas ledus – spēcīgākie pirmie."""
+    dn = int(speletaju_dn(r["diena"]))
+    g = B.d[(B.d["playerId"] == int(r["playerId"])) & (B.d["dn"] < dn)]
+    if g.empty:
+        return []
+    kol, n = ("points", "point") if veids == "POINT" else ("goals", "goal"), len(g)
+    v = (g[kol[0]].to_numpy() > 0)
+    ser = int(np.argmax(~v[::-1])) if (~v).any() else n
+    p10, out = int(v[-10:].sum()), []
+    if ser >= (4 if veids == "POINT" else 2):
+        out.append((60 + ser * 3, f"{ser}-game {kol[1]} streak"))
+    elif p10 >= (7 if veids == "POINT" else 4):
+        out.append((40 + p10 * 3, f"{kol[1].capitalize()} in {p10} of last 10"))
+    if veids == "POINT":
+        out.append((52, f"{g['points'].mean():.2f} points a game"))
+    else:
+        out.append((52, f"{g['xg'].mean():.2f} expected goals a game"))
+        if g["sog"].mean() >= 2.8:
+            out.append((44, f"{g['sog'].mean():.1f} shots a game"))
+    az, _ = B.aizsardziba(dn)
+    if str(r["pret"]) in az:
+        vieta = sorted(az, key=lambda k: -az[k]).index(str(r["pret"])) + 1
+        if vieta <= 10:
+            out.append((62 - vieta * 2, f"{r['pret']} allows the most chances" if vieta == 1 else f"{r['pret']} allows the {_spp_sen(vieta)}-most chances"))
+    if int(r["majas"]):
+        out.append((30, "At home"))
+    return [x for _, x in sorted(out, reverse=True)[:3]]
+
+
+def speletaju_dn(diena):
+    return (pd.Timestamp(str(diena)[:10]) - pd.Timestamp("2000-01-01")).days
+
+
+def _spp_karte(B, r, veids, saglabats):
+    e = _html.escape
+    sez = int(str(SEZONA)[:4]) if SEZONA else datetime.date.today().year
+    foto = f"https://assets.nhle.com/mugs/nhl/{sez}{sez + 1}/{e(str(r['komanda']))}/{int(r['playerId'])}.png"
+    p = float(r["p"])
+    if saglabats:
+        kad_ = pd.to_datetime(saglabats, utc=True, errors="coerce")
+        st_ = f"<span>✓ saved{'' if pd.isna(kad_) else f' {kad_.tz_convert(da.LV_TZ):%d.%m %H:%M}'}</span>"
+    else:
+        st_ = "<span>preliminary</span>"
+    dtd = " · day-to-day" if str(r.get("statuss") or "") == "DAY_TO_DAY" else ""
+    poz = {"L": "LW", "R": "RW"}.get(str(r["pozicija"]), str(r["pozicija"]))
+    return (f'<div class="spp-k"><div class="spp-a"><span class="spp-f" role="img" aria-label="{e(str(r["vards"]))}" style="background-image:url(\'{foto}\')"></span>'
+            f'<div class="spp-n"><b>{_spp_vards(r["playerId"], r["vards"])}</b><span><img src="{e(da.logo_url(str(r["komanda"])))}" alt="">{e(str(r["komanda"]))} · {e(poz)} · '
+            f'{"vs" if int(r["majas"]) else "@"} {e(str(r["pret"]))}</span></div><div class="spp-p"><b>{p * 100:.0f}%</b><small>{SPP_KO[veids]}</small></div></div>'
+            f'<div class="spp-j"><i style="width:{p * 100:.0f}%"></i></div><div class="spp-r">{"".join(f"<span>{e(x)}</span>" for x in _spp_iemesli(B, r, veids))}</div>'
+            f'<div class="spp-s"><span>{_spp_laiks(r["sakums_utc"])}{dtd}</span>{st_}</div></div>')
+
+
+def _spp_tabula(B, k, veids, izv):
+    """Pārējie kandidāti: līdz 20, sakārtoti pēc izvēlētā veida."""
+    x = k[~k["playerId"].isin(izv)].sort_values(veids, ascending=False).head(20)
+    if x.empty:
+        return ""
+    dn = speletaju_dn(x["diena"].iloc[0])
+    az, _ = B.aizsardziba(dn)
+    vietas = {q: j for j, q in enumerate(sorted(az, key=lambda q: -az[q]), 1)}
+    g10 = B.d[(B.d["dn"] < dn) & B.d["playerId"].isin(x["playerId"])].groupby("playerId").tail(10).groupby("playerId")
+    p10, v10 = g10["points"].agg(lambda s: int((s > 0).sum())), g10["goals"].agg(lambda s: int((s > 0).sum()))
+    tr = []
+    for j, r in enumerate(x.to_dict("records"), 1):
+        pid = int(r["playerId"])
+        tr.append(f'<tr><td class="n dim">{j}</td><td class="vd"><img src="{_html.escape(da.logo_url(str(r["komanda"])))}" alt=""><b>{_spp_vards(pid, r["vards"])}</b></td>'
+                  f'<td class="nw">{"vs" if r["majas"] else "@"} {_html.escape(str(r["pret"]))}</td><td class="nw dim lk">{_spp_laiks(r["sakums_utc"])}</td>'
+                  f'<td class="n{" hi" if veids == "POINT" else ""}">{r["POINT"] * 100:.0f}%</td><td class="n{" hi" if veids == "GOAL" else ""}">{r["GOAL"] * 100:.0f}%</td>'
+                  f'<td class="n">{r["vid_p"]:.2f}</td><td class="n">{r["vid_xg"]:.2f}</td><td class="n">{p10.get(pid, 0)} / {v10.get(pid, 0)}</td><td class="n">{_spp_sen(vietas[str(r["pret"])]) if str(r["pret"]) in vietas else "–"}</td></tr>')
+    galva = ('<thead><tr><th class="n">#</th><th>Player</th><th>Opp</th><th class="lk">Time</th><th class="n" title="Chance of at least one point">Point</th><th class="n" title="Chance of at least one goal">Goal</th>'
+             '<th class="n" title="Points per game this season">P/GP</th><th class="n" title="Expected goals per game this season">xG/GP</th>'
+             '<th class="n" title="Games with a point / with a goal in the last 10">Last 10 P / G</th>'
+             '<th class="n" title="Opponent rank in chances allowed (expected goals against per game, last 30 days): 1st = allows the most">Opp chances allowed</th></tr></thead>')
+    return f'<div class="lg-w"><table class="lg-t spp-t spp-pl">{galva}<tbody>{"".join(tr)}</tbody></table></div>'
+
+
+def _spp_zurnals(x):
+    """Rezultāti pa dienām (jaunākā augšā)."""
+    e, tr = _html.escape, []
+    for d_, y in x.groupby("diena", sort=False):
+        w, l_ = int((y["rezultats"] == "W").sum()), int((y["rezultats"] == "L").sum())
+        pap = "" if y["saglabats"].astype(str).str.len().gt(3).any() else ' · <span class="dim">recalculated</span>'
+        rez = f'<span class="{"pos" if w > l_ else "neg" if w < l_ else ""}">{w}-{l_}</span>' if w + l_ else "waiting for results"
+        tr.append(f'<tr class="lg-day"><td colspan="5"><b>{_pk_diena(pd.Timestamp(d_))}</b> · {rez}{pap}</td></tr>')
+        for r in y.to_dict("records"):
+            pl = {"W": ("✓", "w"), "L": ("✗", "l"), "N": ("DNP", "p")}.get(r["rezultats"], ("pending", "pend"))
+            tr.append(f'<tr><td class="vd"><img src="{e(da.logo_url(str(r["komanda"])))}" alt=""><b>{_spp_vards(r["playerId"], r["vards"])}</b></td><td class="nw">{"vs" if int(r["majas"]) else "@"} {e(str(r["pret"]))}</td>'
+                      f'<td class="n">{float(r["p"]) * 100:.0f}%</td><td>{_pk_pill(*pl)}</td><td class="nw dim">{e(str(r["teksts"]))}</td></tr>')
+    return ('<div class="lg-w"><table class="lg-t spp-t spp-z"><thead><tr><th>Player</th><th>Opp</th><th class="n">Chance</th><th>Result</th><th>Line</th></tr></thead>'
+            f'<tbody>{"".join(tr)}</tbody></table></div>')
+
+
+def lapa_speletaju_picks(diena, speles, pro):
+    """Cilne Player picks: ieskaite, dienas izvēles, pārējie kandidāti (Pro), rezultāti pa dienām (Pro)."""
+    dati = _spp_dati()
+    if dati is None:
+        st.info("Player picks need this season's player and shot data – they will appear after the first games.")
+        return
+    m, B, vest = dati
+    st.markdown(SPP_CSS, unsafe_allow_html=True)
+    e = _html.escape
+    t1, n1, p1 = m.ieskaite(vest, "POINT")
+    t2, n2, p2 = m.ieskaite(vest, "GOAL")
+    beig = vest[(vest["veids"] == "POINT") & vest["rezultats"].isin(["W", "L"])]
+    d10 = beig[beig["diena"].isin(sorted(beig["diena"].unique())[-10:])] if len(beig) else beig
+    t3, n3, _ = m.ieskaite(d10, "POINT")
+    lk = [int(((y["rezultats"] == "W").sum())) for _, y in d10.groupby("diena")] if len(d10) else []
+    t4, n4, _ = m.ieskaite(beig[beig["vieta"] == 1], "POINT")
+    kk = [kpi_kartite("Point picks · season", f'<span class="s">{t1}–{n1 - t1}</span>', f"{100 * t1 / n1:.0f}% got a point · model said {100 * p1:.0f}%" if n1 else "no results yet"),
+          kpi_kartite("Last 10 game days", f'<span class="s">{t3}–{n3 - t3}</span>', f"{100 * t3 / n3:.0f}% got a point" if n3 else "no results yet", likne=likne_svg(lk)),
+          kpi_kartite("Goal picks · season", f'<span class="s">{t2}–{n2 - t2}</span>', f"{100 * t2 / n2:.0f}% scored · model said {100 * p2:.0f}%" if n2 else "no results yet"),
+          ]
+    kk.insert(1, kpi_kartite("No. 1 pick of the day", f'<span class="s">{t4}–{n4 - t4}</span>', f"{100 * t4 / n4:.0f}% got a point" if n4 else "no results yet"))
+    st.markdown(f'<div class="kk-r">{"".join(kk)}</div>', unsafe_allow_html=True)
+    if not diena:
+        st.info("There are no upcoming games in the schedule right now.")
+    else:
+        with st.container(key="frinda_spp"):
+            veids = SPP_VEIDI[izvele("", list(SPP_VEIDI), key="spp_veids")]
+        stat = m.traumu_statusi(da.ielasit_tabulu("fantasy_espn"))
+        sl = [(int(r["game_id"]), r["majas_komanda"], r["viesu_komanda"], r["sakuma_laiks_utc"]) for _, r in speles.iterrows()]
+        k = m.kandidati(B, sl, diena, stat)
+        arh = m.ielasit_arhivu()
+        sg = arh[(arh["diena"].astype(str) == str(diena)) & (arh["veids"] == veids)] if len(arh) else arh
+        sg = sg[[stat.get(int(p), "") not in m.NESPELE for p in sg["playerId"]]] if len(sg) else sg
+        kartes = [(r, r["saglabats"]) for r in sg.to_dict("records")]
+        truk = m.N_PICK - len(kartes)
+        if truk > 0 and len(k):
+            jauni = m.atlasit(k, veids, truk, [int(r["playerId"]) for r, _ in kartes])
+            kartes += [(dict(r, p=r[veids]), "") for r in jauni.to_dict("records")]
+        kartes.sort(key=lambda z: -float(z[0]["p"]))
+        if not kartes:
+            st.info("Nobody stands out for this day.")
+        redz = kartes if pro else kartes[:1]
+        st.markdown('<div class="spp">' + "".join(_spp_karte(B, r, veids, s_) for r, s_ in redz) + "</div>", unsafe_allow_html=True)
+        if not pro:
+            st.markdown(pro_bloks("all picks of the day, the next days, the next 20 best players and every result this season."), unsafe_allow_html=True)
+        else:
+            if any(not s_ for _, s_ in kartes):
+                st.caption("Preliminary – the picks of the day are saved in the morning before the games and no longer change; a player ruled out before his game is replaced by the next one.")
+            tab = _spp_tabula(B, k, veids, [int(r["playerId"]) for r, _ in kartes]) if len(k) else ""
+            if tab:
+                st.markdown(f'<div class="spp-v">Next best</div>{tab}', unsafe_allow_html=True)
+    if pro and len(vest):
+        x = vest[vest["veids"] == SPP_VEIDI.get(st.session_state.get("spp_veids"), "POINT")]
+        dd = list(dict.fromkeys(x["diena"]))
+        st.markdown('<div class="spp-v">Results</div>' + _spp_zurnals(x[x["diena"].isin(dd[:5])]), unsafe_allow_html=True)
+        if len(dd) > 5:
+            with st.expander(f"All {len(dd)} game days this season"):
+                st.markdown(_spp_zurnals(x[~x["diena"].isin(dd[:5])]), unsafe_allow_html=True)
+    with st.expander("How player picks work"):
+        st.markdown(
+            "- **Player:** his own average this season and in the last 21 days, pulled toward the league average (the fewer games, the more). For goals – 35% actual goals and "
+            "65% expected goals (shot quality).\n"
+            "- **Opponent:** how many expected goals the opponent allowed per game in the last 30 days compared with the league.\n"
+            "- **Home ice** adds a little.\n"
+            f"- **Pick of the day:** the {m.N_PICK} players with the highest chance – at least {m.MIN_P['POINT'] * 100:.0f}% for a point, {m.MIN_P['GOAL'] * 100:.0f}% for a goal – among those who played in one of "
+            "their team's last two games and are not ruled out. Points come first: a goal in one single game is much harder to predict.\n"
+            "- **Record:** picks are saved before the games. Days before the archive started are marked “recalculated” – the same formula, using only the games played before that day. "
+            "Players who did not play are not counted.")
+    st.caption("A mathematical estimate from the available data, not a guarantee.")
+
+
 def speles_prognoze(home, away, sak, po, md):
     """Modeļa prognoze vienai nākamajai spēlei (ar atpūtu, ceļu un ticamajiem / paziņotajiem vārtsargiem): (pr, vs_h, st_h, vs_a, st_a).
     (v1.1.162) Kešota: dienas vai skata maiņa Predictions lapā jau aprēķinātās spēles vairs nerēķina no jauna."""
@@ -930,33 +1191,39 @@ def _speles_prognoze_kess(versija, home, away, sak, po, _md):
 
 
 def lapa_prognozes():
-    md = modela_dati(da.modela_versija())                # pārrēķina tikai, kad mainās spēles / vārtsargi / metieni / iestatījumi
     adm = ir_funkcija("tirgus")                          # (v1.1.87) publiski – statistikas modelis; koeficienti, picks, modelis pret tirgu – admin
-    SADALAS = ["Spēles"] + (["Picks", "Pick history"] if adm else []) + ["Accuracy"] + (["Modelis pret tirgu"] if adm else [])   # (v1.1.138)
+    SADALAS = (["Spēles"] + (["Player picks"] if _spp_modulis() else []) + (["Picks", "Pick history"] if adm else []) + ["Accuracy"]     # (v1.1.138); Player picks – v1.1.183
+               + (["Modelis pret tirgu"] if adm else []))
     dienas = _prognozu_dienas()
     pro = ir_funkcija("pro")
     if not pro:
         dienas = dienas[:1]                              # (v1.1.89) free: tikai tuvākā spēļu diena
+    if st.query_params.get("picks") == "history":         # (v1.1.138) v1.1.137 saites ?view=picks&picks=history
+        st.query_params["view"] = "history"
+        adrese_nonemt("picks")
+    izv_adrese("prog_sad2", "view", {"Spēles": "games", "Player picks": "players", "Accuracy": "accuracy", "Picks": "picks",     # (v1.1.137) F5 saglabā skatu
+                                     "Pick history": "history", "Modelis pret tirgu": "model-vs-market"})
+    spel = _izv_vertiba("prog_sad2", SADALAS, "Spēles") == "Player picks"       # (v1.1.183) šai cilnei – savs virsraksts
     with st.container(key="galva_prog"):
-        st.markdown(lapas_galva("Modelis", "Prognozes", "Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · "
+        st.markdown(lapas_galva("Statistical model", "Player picks", "The players most likely to get a point or score – from their own numbers, the opponent's defense and home ice")
+                    if spel else lapas_galva("Modelis", "Prognozes", "Puasona modelis ar vārtsargiem, atpūtu, ceļu un sastāviem · "
                                 "taisnīgais koeficients = 1 / varbūtība · pamatlaiks") if adm else
                     lapas_galva("Statistical model", "Game predictions", "Win probabilities and expected goals from team strength, xG, "
                                 "goalies, rest, travel and lineups · regulation time"), unsafe_allow_html=True)
         with st.container(key="gdala_prog"):
-            if st.query_params.get("picks") == "history":                    # (v1.1.138) v1.1.137 saites ?view=picks&picks=history
-                st.query_params["view"] = "history"
-                adrese_nonemt("picks")
-            izv_adrese("prog_sad2", "view", {"Spēles": "games", "Accuracy": "accuracy", "Picks": "picks",     # (v1.1.137) F5 saglabā skatu
-                                             "Pick history": "history", "Modelis pret tirgu": "model-vs-market"})
             sadala = _izv_vertiba("prog_sad2", SADALAS, "Spēles")
             if sadala != "Pick history":
                 adrese_nonemt("market", "status")
-            if sadala == "Spēles" and dienas:
+            if sadala in ("Spēles", "Player picks") and dienas:
                 etik = {d: et for d, et, _ in dienas}     # pogu redzamie nosaukumi (vērtība – datums)
                 diena = izvele("", list(etik), key="prog_diena", etiketes=etik)
             else:
                 diena = None
             izvele("", SADALAS, key="prog_sad2")
+    if sadala == "Player picks":                         # (v1.1.183) spēlētāju punkti un vārti – nav atkarīgi no komandu modeļa
+        lapa_speletaju_picks(diena, next((gg for d, _, gg in dienas if d == diena), None), pro)
+        return
+    md = modela_dati(da.modela_versija())                # pārrēķina tikai, kad mainās spēles / vārtsargi / metieni / iestatījumi
     if md[1] is None:
         st.info("The model has no data yet (neither this season nor DB).")
         return
