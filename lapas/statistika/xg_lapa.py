@@ -2,7 +2,7 @@
 # Šo failu izpilda app.py (kopīgā vārdu telpā ar pārējiem failiem) – to nepalaiž atsevišķi.
 
 # ============================================================================
-# LAPA: xG (paredzamie vārti) – komandas, spēlētāji, vārtsargi; tikai pamatlaiks, bez tukšajiem vārtiem
+# LAPA: xG (paredzamie vārti) – komandas un vārtsargi: tikai pamatlaiks, bez tukšajiem vārtiem; spēlētāji (v1.1.182): visi metieni
 # ============================================================================
 XG_BISTAMS = 0.09                 # "bīstams metiens" (high-danger) – xG ≥ 0.09: ~ceturtā daļa metienu, ≈ katrs 7. kļūst par vārtiem
                                   # (tāds pats slieksnis kā onice.py / shorts.py; proporcija atbilst Natural Stat Trick HD iespējām)
@@ -68,6 +68,31 @@ def _metienu_xg_kess(versija, dala):
     return m[["game_id", "komanda", "pretinieks", "sastavs", "xg", "varti", "uz_vartiem", "bistams", "metejs", "vartsargs", "x", "y"]]
 
 
+def metieni_visi_dati(dala=None):
+    """(v1.1.182) Spēlētāja xG: visi neblokētie metieni, arī papildlaikā un tukšos vārtos (bez metienu sērijas) – tā to skaita vairums citu lapu.
+    Viens un tas pats skaitlis ir spēlētāja kartītē, šajā lapā (Players) un komandas Luck cilnē. Komandām un vārtsargiem paliek metienu_xg_dati.
+    Kolonnas: game_id, komanda, sastavs, metejs, varti, uz_vartiem, xg, bistams, tuksi, x, y. None – nav metienu vai modelī nav tukšo vārtu koeficientu."""
+    return _metieni_visi_kess(_statistikas_v() + (da._mt(da.BASE / "xg.py"),), dala)
+
+
+@st.cache_data(show_spinner=False, max_entries=3)
+def _metieni_visi_kess(versija, dala):
+    try:
+        import xg as xgm
+        m, mod = ielasit_papildu("metieni", versija), xgm.ielasit_modeli()
+        tuksi = xgm.tuksu_xg(m, mod)
+    except Exception:
+        return None
+    if tuksi is None:
+        return None
+    x = pd.DataFrame({"game_id": pd.to_numeric(m["game_id"], errors="coerce"), "komanda": m["komanda"], "sastavs": m["sastavs"],
+                      "metejs": pd.to_numeric(m["metejs"], errors="coerce"), "varti": pd.to_numeric(m["varti"], errors="coerce").fillna(0),
+                      "uz_vartiem": m["tips"].astype(str).isin(["sog", "goal"]).astype(int), "xg": xgm.xg_varbutibas(m, mod).fillna(tuksi),
+                      "tuksi": tuksi.notna(), "x": m["x"], "y": m["y"]})
+    x["bistams"] = ((x["xg"] >= XG_BISTAMS) & ~x["tuksi"]).astype(int)
+    return x[x["xg"].notna() & x["metejs"].notna()]
+
+
 def _xg_vards(veids, pid, vardi):
     """(v1.1.162) Vārds ar saiti uz spēlētāja / vārtsarga lapu (kā Players tabulā); nezināmam – tikai numurs."""
     if pd.isna(pid):
@@ -124,6 +149,8 @@ def lapa_xg():
     augsa = st.container()
     with st.expander("What is xG and how to read this section", expanded=False):
         st.markdown(XG_PASKAIDROJUMS)
+        st.markdown("**Players view:** a player's ixG counts every unblocked shot he took, also in overtime and into an empty net (no shootout) – the same "
+                    "number as on his player card. Teams and goalies: regulation with a goalie in net.")
     with st.container(key="frinda_xg"):
         skats = izvele("View", ["Komandas", "Spēlētāji", "Vārtsargi"], key="xg_skats")
         sastavs = izvele("Sastāvs", list(XG_SASTAVI), key="xg_sast")
@@ -189,6 +216,11 @@ def lapa_xg():
     komandas = ["Visas komandas"] + sorted(da.KOMANDAS)
     kom = st.selectbox("Komanda", komandas, key="xg_kom", format_func=lambda x: x if x == "Visas komandas" else komandas_etikete(x))
     if skats == "Spēlētāji":
+        visi = metieni_visi_dati(SEZ_DALA)
+        if visi is not None:                                                # (v1.1.182) tie paši metieni, kas spēlētāja kartītē; 5v5 / PP / PK – bez tukšajiem vārtiem
+            savi, sast = visi.merge(pdf, on=["game_id", "komanda"]), XG_SASTAVI[sastavs][0]
+            if sast:
+                savi = savi[(savi["sastavs"] == sast) & ~savi["tuksi"]]
         x = savi if kom == "Visas komandas" else savi[savi["komanda"] == kom]
         if x.empty:
             st.info("No data for this view.")
@@ -211,12 +243,14 @@ def lapa_xg():
                                "ixG_sp": st.column_config.NumberColumn("ixG/sp", format="%.2f"), "kval": st.column_config.NumberColumn("xG/metiens", format="%.3f"),
                                "Bistami": st.column_config.NumberColumn("Bīstami")},
                 paskaidr={"Sp.": "Games in which the player took at least one shot (in the selected filter)",
-                          "Metieni": "Unblocked shots (on goal, missed and goals), regulation", "Vārtos": "Shots on goal (including goals)",
+                          "Metieni": "Unblocked shots (on goal, missed and goals)" + (", with overtime and empty net" if visi is not None else ", regulation"),
+                          "Vārtos": "Shots on goal (including goals)",
                           "ixG": "Expected goals from the player's own shots – how many goals he “deserved” to score",
                           "Vārti − ixG": "+ finishes better than an average player from the same positions (sniper or luck), − worse",
                           "ixG/sp": "ixG per game", "xG/metiens": "Average shot quality – higher = shoots from more dangerous areas",
                           "Bīstami": f"Metieni ar xG ≥ {XG_BISTAMS:.2f}"})
-        st.caption("Top 60 by ixG. Sort with the “Sort” button.")
+        st.caption("Top 60 by ixG" + (" · every unblocked shot, with overtime and empty net (no shootout), same as on the player card" if visi is not None else "")
+                   + ". Sort with the “Sort” button.")
         return
 
     # vārtsargi: GSAx
