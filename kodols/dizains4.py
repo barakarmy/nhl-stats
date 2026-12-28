@@ -218,7 +218,7 @@ html.gaiss .stApp .cel-c.l { border-top-color: #06b6d4 !important; } html.gaiss 
 
 /* ----- (v1.1.63) pielīpošā virsraksta rinda nedaudz virs lodziņa / zem joslas malas – virs tās ritinot nekas nespīd cauri ----- */
 html .stApp .tb-wrap:not(.der) > .tb > thead th { top: -3px !important; padding-top: calc(.72rem + 3px) !important; }
-html .stApp .tb-wrap.der > .tb > thead th { top: calc(var(--tb-top, 0px) - 6px) !important; padding-top: calc(.72rem + 6px) !important; }
+html .stApp .tb-wrap.der > .tb > thead th { top: calc(var(--tb-top, 0px) - 9px) !important; padding-top: calc(.72rem + 6px) !important; }      /* (v1.1.182) −9: arī zem joslas 1 px līnijas */
 
 /* ----- (v1.1.63) Kalendārs: laiks – saite uz salīdzinājumu (⇄); telefonā katra spēle vienā rindā, tiesneši zem tās ----- */
 .fb.kal-t { display: inline-flex; }
