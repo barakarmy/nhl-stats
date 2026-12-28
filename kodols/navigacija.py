@@ -299,6 +299,18 @@ html.skar .kj a.kj-skats { display: inline-flex; }
 /* (v1.1.180) kamēr ielādējas cita lapa, josla nedzēšas (Streamlit vecos elementus padara blāvus) */
 .st-key-topbar [data-stale="true"] { opacity: 1 !important; transition: none !important; }
 
+/* (v1.1.181) telefonā: spēlētāja vārds paliek redzams zem joslas, kad kartītes augša ir aizritināta (skripts: vards) */
+.nhl-vards { display: none; }
+@media (max-width: 760px) {
+  .nhl-vards { display: flex; align-items: baseline; gap: 7px; position: fixed; z-index: 999; top: var(--nav-h); left: 0; right: 0; box-sizing: border-box; padding: 6px var(--nav-pad) 9px; cursor: pointer;
+    background: #02043b; border-bottom: 1px solid var(--nav-mala); white-space: nowrap;      /* joslas krāsa, tikai necaurspīdīga – lai vārds vienmēr skaidri lasāms */
+    font: 600 15px/1.2 'Plus Jakarta Sans', 'Inter', sans-serif; opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; -webkit-tap-highlight-color: transparent; }
+  html.gaiss .nhl-vards { background: #fbfcff; } .nhl-vards.red { opacity: 1; visibility: visible; transition: opacity .16s; }
+  .nhl-vards span { flex: none; color: var(--d-d); } .nhl-vards b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 800; font-size: 20px; letter-spacing: -.03em; text-transform: uppercase; color: var(--d-t); }
+  .nhl-vards.fc { gap: 5px; font-size: 20px; font-weight: 300; letter-spacing: -.02em; } .nhl-vards.fc span { color: var(--d-t); } .nhl-vards.fc b { text-transform: none; letter-spacing: -.02em; }
+  .nhl-vards.logs { top: 0; padding: 10px 26px 11px; background: #0b1150; }
+}
+
 /* ----- apakšējā josla (tikai telefonā) ----- */
 .st-key-tabbar { display: none !important; }
 
@@ -715,7 +727,25 @@ IZVELNES_SKRIPTS = """
       tbVel(wr);
     });
   }
-  function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); }); }
+  function plan() { if (!raf) raf = w.requestAnimationFrame(function () { tbTop(); tbDer(); vards(); }); }
+  function vards() {                      // (v1.1.181) telefonā: kad spēlētāja kartītes augša aizritināta, zem joslas paliek viņa vārds (profils, Fantasy card, kartīte logā)
+    var lg = d.querySelector('[data-testid="stDialog"] .fc-h .fc-v'), h = lg || d.querySelector('.pf-hero .pf-v, .st-key-fc_kr .fc-h .fc-v'), b = lg ? null : josla(),
+      k = lg ? lg.closest('[role="dialog"]') : d.querySelector('.stApp'), v = d.querySelector('.nhl-vards'), red = false, z;
+    if (h && k && w.innerWidth <= 760) {
+      var a = h.getBoundingClientRect(), y = b ? b.getBoundingClientRect().bottom : 0; z = lg ? k : h.closest('.st-key-fc_kr'); z = z && z.getBoundingClientRect();
+      red = a.height > 0 && a.bottom < y + 6 && (!z || z.bottom > y + 90);      // z – vieta, kas ir par šo spēlētāju (zem Fantasy card ir citu spēlētāju saraksts)
+    }
+    if (v && (!h || v.parentElement !== k)) { v.remove(); v = null; }
+    if (!red) { if (v) v.classList.remove('red'); return; }
+    if (!v) {
+      v = d.createElement('div'); v.setAttribute('aria-hidden', 'true'); v.className = 'nhl-vards' + (h.classList.contains('fc-v') ? ' fc' : '') + (lg ? ' logs' : '');
+      v.addEventListener('click', function () { (lg ? k.closest('[data-testid="stDialog"]') : d.querySelector('[data-testid="stMain"]')).scrollTo({ top: 0, behavior: w.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); });
+      k.appendChild(v); v.getBoundingClientRect();              // lai pirmoreiz arī parādās pakāpeniski
+    }
+    if (v.__h !== h.innerHTML) { v.__h = h.innerHTML; v.innerHTML = h.innerHTML; }
+    if (lg) { v.style.left = z.left + 'px'; v.style.width = z.width + 'px'; }
+    v.classList.add('red');
+  }
   function tbIzv(e) {                     // tabula ar detaļām (tb-izv): klikšķis rindai atver / aizver zem tās esošo detaļu rindu
     var t = e.target; if (!t || !t.closest || t.closest('a, .bubble')) return;
     var tr = t.closest('table.tb-izv > tbody > tr'); if (!tr || tr.classList.contains('tb-det')) return;
@@ -837,7 +867,7 @@ IZVELNES_SKRIPTS = """
   if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
   if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
   var mraf = 0;
-  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); rsSinh(); }); });
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); rsSinh(); vards(); }); });
   mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
   var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
              ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
