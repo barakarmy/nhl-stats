@@ -432,6 +432,7 @@ def fan_kratuve_sinh():
                 v = _fan_kr_komponents()(lasit=True, key="fan_kr_lasit", default=None)
         except Exception:
             v = ""
+        st.session_state["_ld_gaida"] = v is None        # (v1.1.180) lapa paliek zem ielādes ripas, līdz pārlūks atbild (ne ilgāk par 2,5 s)
         if v is not None:                                # None – pārlūks vēl nav atbildējis (tad ar noklusējumu; pēc atbildes – pārlāde)
             st.session_state["_fan_kr_ok"] = True
             try:
