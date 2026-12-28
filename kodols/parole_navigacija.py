@@ -346,7 +346,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.181"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.182"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -386,7 +386,9 @@ NAV = [
 #   v = tā pati lapa rēķina no jauna (filtrs, poga)                  g = gatava
 #   p = lapa gatava, bet vēl gaida pārlūkā glabātos Fantasy iestatījumus
 # IELADES_SKRIPTS seko zīmei un ieliek <html data-ld="…">, CSS to izpilda: s = pirmā atvēršana (redzama tikai ripa), l = cita lapa (redzama arī josla),
-# v = pārrēķins (vecais saturs paliek un kļūst blāvs, pēc 0,45 s virs tā maza ripa), bez atribūta = viss redzams. Saturu nerāda, kamēr pārlūkā nav lapas
+# v = pārrēķins (vecais saturs paliek un kļūst blāvs, virs tā maza ripa), bez atribūta = viss redzams. (v1.1.182) Ripu rāda tikai tad, ja tiešām jāgaida:
+# citai lapai pēc 1 s, pārrēķinam pēc 1,2 s (--ldd) – telefonā gandrīz katrs klikšķis aizņem 0,5–1,1 s, un agrāk tā uz mirkli iezibējās. Pie sekundes
+# robežas tā nevis iezibas, bet tikai sāk iekrāsoties (0,35 s). Pogai ↻ (My team) tikmēr griežas pati ikona. Saturu nerāda, kamēr pārlūkā nav lapas
 # izskata (.lp-css – joslas CSS bloka pēdējais stils, kodols/navigacija.py; agrāk uz mirkli bija redzams milzīgs, nenoformēts logo) un kamēr skripts nav
 # uzzīmējis Pickups, Trade analyzer vai Fantasy guide saturu (.gat). Katrai gaidīšanai ir robeža (skriptā "lim"), pēc kuras saturs parādās tik un tā;
 # ja skripts vispār nestrādā, nekas netiek slēpts. Stāvokli apzināti nenosaka ar CSS :has() – telefonā tas katru filtru palēnināja par ~0,4 s.
@@ -400,11 +402,12 @@ html[data-ld="l"] [data-testid="stMainBlockContainer"] > [data-testid="stVertica
 html[data-ld="s"] .stApp::before, html[data-ld="s"] .stApp::after { visibility: hidden; }
 html[data-ld="v"] [data-testid="stPopover"] { opacity: .33; transition: opacity 1s ease-in .5s; }
 .st-key-auth_sild { display: none !important; }
-.nhl-ld { display: none; position: fixed; inset: 0; z-index: 999; place-items: center; pointer-events: none; opacity: 0; animation: nhlLdN .18s ease-out var(--ldd, 0s) forwards;
+.nhl-ld { display: none; position: fixed; inset: 0; z-index: 999; place-items: center; pointer-events: none; opacity: 0; animation: nhlLdN var(--ldt, .18s) ease-out var(--ldd, 0s) forwards;
   --ldf: drop-shadow(1.5px 0 0 #03083c) drop-shadow(-1.5px 0 0 #03083c) drop-shadow(0 1.5px 0 #03083c) drop-shadow(0 -1.5px 0 #03083c) drop-shadow(0 0 12px rgba(34,211,238,.4)); }
 html.gaiss .nhl-ld { --ldf: drop-shadow(1.5px 0 0 #0b1f4a) drop-shadow(-1.5px 0 0 #0b1f4a) drop-shadow(0 1.5px 0 #0b1f4a) drop-shadow(0 -1.5px 0 #0b1f4a) drop-shadow(0 6px 14px rgba(11,31,74,.22)); }
-html[data-ld] .nhl-ld { display: grid; } html[data-ld="l"] .nhl-ld { --ldd: .25s; } html[data-ld="v"] .nhl-ld { --ldd: .45s; --ldz: 68px; }
-@keyframes nhlLdN { to { opacity: 1; } }
+html[data-ld] .nhl-ld { display: grid; } html[data-ld="l"] .nhl-ld { --ldd: 1s; --ldt: .35s; } html[data-ld="v"] .nhl-ld { --ldd: 1.2s; --ldt: .35s; --ldz: 68px; }
+@keyframes nhlLdN { to { opacity: 1; } } @keyframes nhlGr { to { transform: rotate(360deg); } }
+html[data-ld="v"] .st-key-fan_liga_atj button:focus [data-testid="stIconMaterial"] { animation: nhlGr .8s linear infinite; }
 .nhl-ld .fn { position: absolute; opacity: 0; font: 16px Inter, sans-serif; } .nhl-ld .fn.pj { font-family: 'Plus Jakarta Sans', sans-serif; }
 .nhl-ld .st{font-size:var(--ldz,92px);width:1em;height:1em;perspective:5.2em;filter:var(--ldf)}
 .nhl-ld .cn{position:relative;width:1em;height:1em;transform-style:preserve-3d;animation:nhlRipa 2.6s linear var(--ldd,0s) infinite}
@@ -482,8 +485,8 @@ def ielades_zime(z):
 
 def _aizturet_lapu():
     """(v1.1.180) Tās pašas lapas pārrēķinā (filtrs, poga) lapas elementus aiztur un nosūta reizē, kad lapa gatava: vecais saturs nomainās pret jauno vienā
-    mirklī, un tieši tad pazūd ripa. Klikšķis pa vidu rēķinu pārtrauc tāpat kā līdz šim. Atgriež nosūtīšanas funkciju; None – ja Streamlit iekšiene ir
-    mainījusies (tad elementi parādās pa vienam, kā agrāk)."""
+    mirklī, un tieši tad pazūd ripa. Klikšķis pa vidu rēķinu pārtrauc tāpat kā līdz šim. Atgriež nosūtīšanas funkciju (pirms – ko nosūtīt pirms satura);
+    None – ja Streamlit iekšiene ir mainījusies (tad elementi parādās pa vienam, kā agrāk)."""
     try:
         from streamlit.runtime.scriptrunner import get_script_run_ctx
         ctx = get_script_run_ctx()
@@ -500,8 +503,10 @@ def _aizturet_lapu():
         else:
             sutit(zina)
 
-    def izsutit():
+    def izsutit(pirms=None):
         ctx._enqueue = sutit
+        if pirms:
+            pirms()
         for z_ in rinda:
             sutit(z_)
     ctx._enqueue = krat
@@ -533,8 +538,7 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
         ta_pati = st.session_state.get("_ld_lapa") == url         # (v1.1.180) šī lapa jau ir ekrānā → tikai pārrēķins
         st.session_state["_ld_lapa"] = url if ta_pati else None        # ātri klikšķi: arī pārtraukta izpilde nepadara to par "jaunu"
         st.session_state["_ld_gaida"] = False
-        zime = st.empty()
-        zime.html(ielades_zime("v" if ta_pati else "j"))
+        zime = st.html(ielades_zime("v" if ta_pati else "j"))          # (v1.1.182) uzreiz ar zīmi, nevis caur st.empty(): citādi tā uz 20–130 ms pazuda un saturs iemirgojās
         izsutit = _aizturet_lapu() if ta_pati else None
         gatava = True
         try:
@@ -557,10 +561,12 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
             if gaida:
                 st.session_state["_ld_gaidits"] = True             # gaida tikai vienreiz sesijā
             st.session_state["_ld_lapa"] = url if (gatava or ta_pati) and not gaida else None
-            if izsutit:
-                izsutit()
-            if gatava:
+            def beigas():
                 zime.html(ielades_zime("p" if gaida else "g"))
+            if izsutit:                                        # (v1.1.182) zīme pirms satura: lielā lapā ripa vēl 0,1–0,2 s stāvēja virs jau jaunā satura
+                izsutit(beigas if gatava else None)
+            elif gatava:
+                beigas()
     _izsaukt.__name__ = funkcijas_nosaukums
     return _izsaukt
 
