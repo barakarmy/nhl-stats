@@ -6,7 +6,8 @@
 # ============================================================================
 st.markdown("""<style>
 /* ===== Fonti: virsraksti un sadaļu nosaukumi - Plus Jakarta Sans, teksts - Inter (Google Fonts; ja nav pieejams, tiek lietots sistēmas fonts) ===== */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+""" + ("" if "fonts.googleapis" in globals().get("IELADES_HTML", "") else      # (v1.1.180) fontus jau ielādē ielādes ripa (parole_navigacija.py); divreiz – burti uz mirkli nomainītos
+       "@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');") + """
 .stApp, .stApp p, .stApp li, .stApp label, .stApp [data-testid="stMarkdownContainer"],
 .stApp [data-testid="stCaptionContainer"] { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6, .stApp [data-testid="stHeading"] *,
