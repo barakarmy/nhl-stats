@@ -60,24 +60,6 @@ def _pf_mmss(minutes):
     return f"{s_ // 60}:{s_ % 60:02d}"
 
 
-@st.cache_data(show_spinner=False, max_entries=3)
-def _pf_metieni_kess(versija, dala):
-    """(v1.1.181) Visi neblokētie metieni ar xG, arī papildlaikā un tukšos vārtos (bez metienu sērijas) – tā spēlētāja xG skaita TV un vairums citu lapu.
-    None – xG modelis vēl ir vecais (bez tukšo vārtu koeficientiem); tad lapa rāda tikai pamatlaiku, kā līdz šim."""
-    try:
-        import xg as xgm
-        m, mod = ielasit_papildu("metieni", versija), xgm.ielasit_modeli()
-        tuksi = xgm.tuksu_xg(m, mod)
-    except Exception:
-        return None
-    if tuksi is None:
-        return None
-    x = pd.DataFrame({"metejs": pd.to_numeric(m["metejs"], errors="coerce"), "varti": pd.to_numeric(m["varti"], errors="coerce").fillna(0),
-                      "xg": xgm.xg_varbutibas(m, mod).fillna(tuksi), "tuksi": tuksi.notna(), "x": m["x"], "y": m["y"]})
-    x["bistams"] = ((x["xg"] >= XG_BISTAMS) & ~x["tuksi"]).astype(int)
-    return x[x["xg"].notna() & x["metejs"].notna()]
-
-
 def _pf_nak(kom, n=5):
     """Komandas nākamās spēles: [(laiks, pretinieks, mājās?)]."""
     x = da.nakamas_speles(KAL, 40, komanda=kom) if KAL is not None else None
@@ -353,22 +335,15 @@ def _profils_speletajs(pid, sk):  # noqa: C901
                                                     f"({len(grupa)}) · 50 = average")
             st.markdown('<div class="pf-js">' + "".join(_pf_josla(a_, b_, c_) for a_, b_, c_ in rr) + "</div>", unsafe_allow_html=True)
 
-    # veiksme pēc xG + metienu karte
-    m, mv = metienu_xg_dati(VERSIJA, SEZ_DALA), _pf_metieni_kess(_statistikas_v() + (da._mt(da.BASE / "xg.py"),), SEZ_DALA)
+    # veiksme pēc xG + metienu karte: visi metieni (xg_lapa.py: metieni_visi_dati) – viens skaitlis visās lapās; None (vecais xG modelis) – tikai pamatlaiks
+    visi = metieni_visi_dati(SEZ_DALA) if "metieni_visi_dati" in globals() else None
+    m = visi if visi is not None else metienu_xg_dati(VERSIJA, SEZ_DALA)
     shm = m[m["metejs"] == pid] if m is not None else None
-    visi = mv[mv["metejs"] == pid] if mv is not None else None               # (v1.1.181) visi metieni; None – vecais xG modelis
     adv = _pf_fails("fantasy_advanced.csv", VERSIJA)
     ar = None
     if adv is not None and not adv.empty and "player_id" in adv.columns:
         a_ = adv[adv["player_id"] == pid]
         ar = None if a_.empty else a_.iloc[0]
-    pamatl = ""
-    if visi is not None and not visi.empty:
-        pg_, px_ = (int(shm["varti"].sum()), float(shm["xg"].sum())) if shm is not None else (0, 0.0)
-        if len(visi) > (len(shm) if shm is not None else 0):
-            pamatl = (f'<div style="margin:12px 0 2px;font-size:13px;line-height:1.45;color:var(--d-d)">Regulation with a goalie in net (as on the xG page): '
-                      f'<b style="color:var(--d-t)">{pg_}</b> goal{"" if pg_ == 1 else "s"}, <b style="color:var(--d-t)">{px_:.1f}</b> expected</div>')
-        shm = visi
     if shm is not None and not shm.empty:
         ixg = float(shm["xg"].sum())
         gol = int(shm["varti"].sum())
@@ -386,7 +361,7 @@ def _profils_speletajs(pid, sk):  # noqa: C901
             st.markdown(
                 f'<div class="pf-xg"><div class="pf-xgl"><div class="pf-verd {kl}">{e(verd)}</div>'
                 f'<div class="pf-bar"><span>Goals</span><i class="g" style="width:{gol / mx * 100:.0f}%"></i><b>{gol}</b></div>'
-                f'<div class="pf-bar"><span>Expected</span><i class="x" style="width:{ixg / mx * 100:.0f}%"></i><b>{ixg:.1f}</b></div>{pamatl}'
+                f'<div class="pf-bar"><span>Expected</span><i class="x" style="width:{ixg / mx * 100:.0f}%"></i><b>{ixg:.1f}</b></div>'
                 f'<div class="pf-grid mini"><div><small>Goals − xG</small><b>{S_minus(f"{dl:+.1f}")}</b></div>'
                 f'<div><small>Unblocked shots</small><b>{len(shm)}</b></div>'
                 f'<div><small>xG per shot</small><b>{ixg / max(len(shm), 1):.3f}</b></div>'
