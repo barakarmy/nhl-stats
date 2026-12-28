@@ -343,9 +343,29 @@ def T_html(s):
     return _tr_html(s) if _HTML_RX.search(s) else _tr(s)
 
 
+# (v1.1.180) Ja teksta blokā vienā rindā ir divas $ zīmes, Streamlit pārlūkā ielādē formulu bibliotēku, ja ir ":vārds:" – emocijzīmes (kopā ~500 KB), un, kamēr
+# tās nav klāt, bloku nerāda. Mūsu CSS tādas vietas gadās nejauši (img[src$="…"], :hover::after), tāpēc lapas izskats ieradās līdz pat sekundei vēlāk
+# nekā saturs – uz mirkli bija redzams milzīgs logo. Šeit tās pieraksta citādi: pārlūkam nozīme tā pati, bet Streamlit tur formulu vairs neredz.
+_STILS_RX = re.compile(r"(<style\b.*?</style>)", re.S)
+_KOLI_RX = re.compile(r":(?!material/|streamlit:)([\w+-]+)(?=:)", re.A)
+
+
+@functools.lru_cache(maxsize=32)
+def _viegls_stils(css):
+    return _KOLI_RX.sub(r":\1/**/", css).replace("$=", " $=")
+
+
+def _viegls(t):
+    if not t.lstrip()[:1] == "<" or (":" not in t and "$" not in t):
+        return t
+    if "<style" not in t:
+        return _KOLI_RX.sub(r"&#58;\1", t)
+    return "".join(_viegls_stils(x) if i % 2 else _KOLI_RX.sub(r"&#58;\1", x) for i, x in enumerate(_STILS_RX.split(t)))
+
+
 def T_jebkas(x):
     if isinstance(x, str):
-        return T_html(x)
+        return _viegls(T_html(x))
     return x
 
 
