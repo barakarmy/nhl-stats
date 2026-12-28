@@ -528,8 +528,9 @@ def _kt_veiksme_cilne(kom, tdf, kop):
                 _pf_sekcija("Game by game · last 15", "bars = xG (cyan – for, purple – against) · dots = actual goals (regulation)")
                 st.markdown(f'<div class="kt-gr"><svg viewBox="0 0 {40 + len(j) * 46} 122" preserveAspectRatio="xMinYMid meet">'
                             f'<line x1="20" y1="100" x2="{30 + len(j) * 46}" y2="100" class="ax"/>{sv_}</svg></div>', unsafe_allow_html=True)
-    # spēlētāji: G pret ixG
-    m = metienu_xg_dati(VERSIJA, SEZ_DALA)
+    # spēlētāji: G pret ixG – (v1.1.182) visi metieni, tāpat kā spēlētāja kartītē un xG lapā
+    visi = metieni_visi_dati(SEZ_DALA) if "metieni_visi_dati" in globals() else None
+    m = visi if visi is not None else metienu_xg_dati(VERSIJA, SEZ_DALA)
     if m is not None and not m.empty:
         mm = m[m["komanda"] == kom].groupby("metejs").agg(G=("varti", "sum"), ixG=("xg", "sum"), Shots=("xg", "size"))
         g, _s = _kt_speletaji(kom)
@@ -544,7 +545,8 @@ def _kt_veiksme_cilne(kom, tdf, kop):
                 "Goals − ixG": [S_minus(f"{x_:+.1f}") for x_ in mm["d"]],
                 "Verdict": ["Running hot" if d_ >= 2 else ("Due for goals" if d_ <= -2 else "As expected") for d_ in mm["d"]]})
             with st.container(key="karte_kt_lkp"):
-                _pf_sekcija("Players · goals vs expected", "10+ unblocked shots in regulation · top = scoring above chances")
+                _pf_sekcija("Players · goals vs expected", ("every unblocked shot, with overtime and empty net" if visi is not None else "regulation") +
+                            " · 10+ shots · top = scoring above chances")
                 _pf_tabula(tab)
 
 
