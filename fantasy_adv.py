@@ -216,5 +216,17 @@ def main():
     return 0
 
 
+def speletaju_izveles():
+    """(v1.1.183) Dienas "Player picks" → sezonas/speletaju_picks.csv. Te, jo šis ir pēdējais solis pēc jauniem spēlētāju datiem un ESPN statusiem,
+    un ikdienas darbplūsma saglabā visu mapi sezonas/. Kļūda galveno tabulu neietekmē."""
+    try:
+        import speletaju_picks
+        speletaju_picks.saglabat()
+    except Exception as ex:                                              # noqa: BLE001
+        print(f"Player picks netika saglabāti: {type(ex).__name__}: {ex}")
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    _rez = main()
+    speletaju_izveles()
+    sys.exit(_rez)
