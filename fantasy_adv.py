@@ -8,6 +8,8 @@ Katram spēlētājam trīs periodi: visa sezona (s_), pēdējās 30 dienas (l30_
   INDIVIDUĀLIE (visas situācijas, bez metieniem tukšos vārtos):
     toi_gp (min), sog60, iff60 (neblokētie mēģinājumi), icf60 (visi mēģinājumi = Corsi),
     ixg60, iscf60 (iespējas, xG ≥ 0.045), ihdcf60 (bīstamās iespējas, xG ≥ 0.09), g_ixg (vārti − ixG = "veiksme")
+    Kopš 28.12.2026 ixg60 un g_ixg ir ar metieniem tukšos vārtos (kā vārtos g): agrāk vārti tos skaitīja, bet ixG nē, un, piem., spēlētājs ar 4 vārtiem
+    tukšos vārtos izskatījās veiksmīgs, kaut patiesībā neveicās.
   ON-ICE 5v5 (no maiņu datiem, sezonas/onice.csv):
     toi5_gp, cf60, ca60, cf_pct, xgf60, xga60, xgf_pct, scf60, sca60, hdcf60, hdca60, pdo (vārtu realizācija + atvairītie)
   ESPN: rostered (% līgu), rostered_7d (izmaiņa 7 dienās), status (ACTIVE / DAY_TO_DAY / OUT / INJURY_RESERVE)
@@ -70,8 +72,8 @@ def uzvaras_varti(va):
     return pd.DataFrame(out)
 
 
-def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None):
-    """Viena perioda rādītāji (indekss: playerId)."""
+def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None, mv=None):
+    """Viena perioda rādītāji (indekss: playerId). m – metieni ar vārtsargu vārtos, mv – visi metieni (arī tukšos vārtos) ixG aprēķinam."""
     s = sp[(sp["datums"] >= no) & (sp["datums"] <= lidz)]
     g = s.groupby("playerId").agg(gp=("game_id", "nunique"), G=("goals", "sum"), A=("assists", "sum"), P=("points", "sum"),
                                   SOG=("sog", "sum"), HIT=("hits", "sum"), BLK=("blockedShots", "sum"), TOI=("toi_m", "sum"),
@@ -97,7 +99,8 @@ def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None):
     mm = m[(m["datums"] >= no) & (m["datums"] <= lidz)]
     mg = mm.groupby("metejs")
     g["iFF"] = mg.size().reindex(g.index).fillna(0)
-    g["ixG"] = mg["xg"].sum().reindex(g.index).fillna(0)
+    mv = m if mv is None else mv
+    g["ixG"] = mv[(mv["datums"] >= no) & (mv["datums"] <= lidz)].groupby("metejs")["xg"].sum().reindex(g.index).fillna(0)
     g["iSC"] = mm[mm["xg"] >= IESPEJA].groupby("metejs").size().reindex(g.index).fillna(0)
     g["iHD"] = mm[mm["xg"] >= BISTAMS].groupby("metejs").size().reindex(g.index).fillna(0)
     if bl is not None:
@@ -165,9 +168,11 @@ def main():
     sp["playerId"] = pd.to_numeric(sp["playerId"], errors="coerce")
     sp["toi_m"] = sp["toi"].map(_toi)
     mod = xgm.ielasit_modeli()
-    m["xg"] = xgm.xg_varbutibas(m, mod)
-    m = m[m["xg"].notna()].copy()                                    # bez tukšajiem vārtiem un metienu sērijas
+    m["xg"], tuksi = xgm.xg_varbutibas(m, mod), getattr(xgm, "tuksu_xg", lambda *_: None)(m, mod)
     m["metejs"] = pd.to_numeric(m["metejs"], errors="coerce")
+    mv = m.assign(xg=m["xg"].fillna(tuksi)) if tuksi is not None else m
+    mv = mv[mv["xg"].notna()]                                        # visi metieni, arī tukšos vārtos (bez metienu sērijas)
+    m = m[m["xg"].notna()].copy()                                    # bez tukšajiem vārtiem un metienu sērijas
     bl = _tikai_rs(_lasit("bloketi.csv"))
     if bl is not None:
         bl = bl[pd.to_numeric(bl["tuksi"], errors="coerce").fillna(0) == 0].copy()
@@ -186,7 +191,7 @@ def main():
     dfs = [pamats]
     for pfx, dienas in PERIODI:
         no = sp["datums"].min() if dienas is None else (pd.Timestamp(lidz) - timedelta(days=dienas - 1)).strftime("%Y-%m-%d")
-        dfs.append(periods(sp, m, bl, oi, va, no, lidz, pfx, fo, gw))
+        dfs.append(periods(sp, m, bl, oi, va, no, lidz, pfx, fo, gw, mv))
     t = pd.concat(dfs, axis=1).copy()
     t["rostered"], t["rostered_7d"], t["status"] = np.nan, np.nan, ""
     e = _lasit("fantasy_espn.csv")
