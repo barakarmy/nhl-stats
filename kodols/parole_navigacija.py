@@ -151,7 +151,7 @@ def _auth_komponents():
 # "ICE MATH / HOCKEY" (kopš v1.1.179) ar sadaļām, paroles lauks ar apakšlīniju (iedegas ciānā), acs poga (Streamlit iebūvētā "Show password",
 # agrāk paslēpta), xG līkne apakšā. Lauks un kļūda – Streamlit elementi ar position: fixed; dekors – LOGIN_DEKORS (neklikšķināms).
 LOGIN_CSS = """<style>
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400&display=swap');      /* pārējos biezumus ielādē ielādes ripa (IELADES_HTML) */
 header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"], footer { display: none !important; }
 .stApp .stMainBlockContainer, .stApp [data-testid="stMainBlockContainer"] { padding: 0 !important; max-width: none !important; }
 .stApp [data-testid="stTextInput"] { position: fixed !important; z-index: 1000; margin: 0 !important; }
@@ -273,6 +273,8 @@ def _nepareizo_pauze(tagad=None):
 
 def check_password():
     if st.session_state.get("password_correct"):
+        if st.session_state.get("_auth_vieta"):
+            st.container(key="auth_lasit")               # (v1.1.180) tukša vieta, kur bija komponents: citādi pirmajā pārejā visa josla pabīdās un tiek pārbūvēta
         return True
     parole = _parole() or ""                             # (v1.1.95) bez APP_PASSWORD – publiskais režīms (sk. publisks())
     pub = publisks()
@@ -289,6 +291,7 @@ def check_password():
 
     saglabats = None                                     # atcerētā pieteikšanās no pārlūka (localStorage); None = pārlūks vēl nav atbildējis
     try:
+        st.session_state["_auth_vieta"] = True
         with st.container(key="auth_lasit"):
             saglabats = _auth_komponents()(lasit=True, key="nhl_auth_lasit", default=None)
     except Exception:
@@ -300,6 +303,8 @@ def check_password():
 
     def entered():
         ievade = str(st.session_state.get("password", ""))
+        if not ievade:                                   # (v1.1.180) lēnā atvērumā Streamlit to izsauc otrreiz jau pēc pareizas paroles (bez vērtības) – agrāk tas izrakstīja
+            return
         lim, atsl = None, None
         for l_, p_ in _paroles_limeni(parole):           # admin / free / parastā parole
             if hmac.compare_digest(ievade.encode(), p_.encode()):
@@ -318,7 +323,12 @@ def check_password():
     if saglabats is None and st.query_params.get("ievade") != "1" and st.query_params.get("login") != "1":
         # Pārlūks vēl nav atbildējis, vai pieteikšanās ir saglabāta: paroles lauks netiek veidots vispār
         # (citādi pēc atbildes tas uz mirkli paliek redzams, kamēr lapa pārzīmējas).
-        # Rezerve vienā elementā (pats sevi slēpj): ja atbilde nepienāk 4 s laikā, parādās saite uz paroles ievadi.
+        # Tikmēr redzama ielādes ripa. Rezerve vienā elementā (pats sevi slēpj): ja atbilde nepienāk 4 s laikā, ripas vietā parādās saite uz paroles ievadi.
+        st.html(ielades_zime("w"))
+        with st.container(key="auth_sild", height=1, border=False):      # (v1.1.180) neredzams: pārlūks jau tagad ielādē saites, pogas un lauka programmu – citādi pirmajā kadrā to vietā būtu pelēki laukumi
+            st.page_link(SAKUMS, label="Home")
+            st.button("Go", key="_sild_p")
+            st.text_input("Search", key="_sild", label_visibility="collapsed")
         st.markdown('<div style="visibility:hidden;animation:login-rezerve 0s linear 4s forwards;text-align:center;margin-top:35vh;font-size:.9rem">'
                     '<style>@keyframes login-rezerve { to { visibility: visible; } }</style>'
                     + ('<a href="?viesis=1" target="_self">Continue</a></div>' if pub else '<a href="?ievade=1" target="_top">Enter password</a></div>'),
@@ -336,7 +346,7 @@ def check_password():
     return False
 
 
-APP_VERSIJA = "v1.1.179"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
+APP_VERSIJA = "v1.1.180"   # formāts v1.1.N: N palielina par 1 ar katru izmaiņu      # palielini, kad augšupielādē jaunu app.py; redzama lapas apakšā
 NAV_REZIMS = "pielagots"   # "pielagots" = augšējā josla ar hover izvēlnēm; "standarta" = Streamlit iebūvētā augšējā navigācija
 
 NAV = [
@@ -369,9 +379,133 @@ NAV = [
 ]
 
 
-# (v1.1.99) Ielādes ripa (variants B: griežas → palēninās → apgulstas → paceļas, 3 s cikls bez lēciena; kopš v1.1.101 bez ēnas; v1.1.114 – guļot ar seju uz augšu, blīvāka mala). Rāda lapas vidū, kamēr lapa
-# rēķinās; parādās tikai pēc 0,45 s (ātrās lapas to neredz) un pazūd, tiklīdz lapas funkcija beigusies.
-IELADES_HTML = ('<style>.nhl-ld{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:999;pointer-events:none;display:flex;flex-direction:column;align-items:center;opacity:0;animation:nhlLdIn .25s ease-out .45s forwards;padding:18px 30px 16px;border-radius:22px;background:rgba(6,10,61,.55);border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 50px rgba(0,0,20,.45);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}html.gaiss .nhl-ld{background:rgba(255,255,255,.62);border-color:rgba(11,31,74,.12);box-shadow:0 18px 44px rgba(11,31,74,.18)}@keyframes nhlLdIn{to{opacity:1}}.nhl-ld .st{width:90px;height:90px;perspective:420px;display:grid;place-items:center}.nhl-ld .coin{position:relative;width:62px;height:62px;transform-style:preserve-3d}.nhl-ld .coin i{position:absolute;inset:0;border-radius:50%;background:#0891b2}.nhl-ld .coin i.f{background:radial-gradient(circle at 45% 38%,#a5f3fc,#22d3ee 55%,#0891b2);display:grid;place-items:center;font:900 22px Inter,sans-serif;color:#0b1f4a;font-style:normal}.nhl-ld .t{font:600 12.5px Inter,sans-serif;color:var(--d-d,#8a94b0);margin-top:14px}.nhl-ld .cB{animation:nhlCB 3s infinite;transform-style:preserve-3d}@keyframes nhlCB{0%{transform:rotateX(0) rotateY(0);animation-timing-function:cubic-bezier(.2,.5,.5,1)}55%{transform:rotateX(14deg) rotateY(1260deg);animation-timing-function:ease-in}74%{transform:rotateX(76deg) rotateY(1440deg);animation-timing-function:ease-out}80%{transform:rotateX(70deg) rotateY(1450deg);animation-timing-function:ease-in-out}86%{transform:rotateX(76deg) rotateY(1440deg);animation-timing-function:cubic-bezier(.5,0,.8,.5)}100%{transform:rotateX(0) rotateY(1800deg)}}@media (prefers-reduced-motion:reduce){.nhl-ld .cB{animation-duration:9s}}</style><div class="nhl-ld" role="status" aria-label="Loading"><div class="st"><div class="cB"><div class="coin"><i class="f" style="transform:translateZ(-10px) rotateY(180deg)">Σ</i><i style="transform:translateZ(-9.5px)"></i><i style="transform:translateZ(-9px)"></i><i style="transform:translateZ(-8.5px)"></i><i style="transform:translateZ(-8px)"></i><i style="transform:translateZ(-7.5px)"></i><i style="transform:translateZ(-7px)"></i><i style="transform:translateZ(-6.5px)"></i><i style="transform:translateZ(-6px)"></i><i style="transform:translateZ(-5.5px)"></i><i style="transform:translateZ(-5px)"></i><i style="transform:translateZ(-4.5px)"></i><i style="transform:translateZ(-4px)"></i><i style="transform:translateZ(-3.5px)"></i><i style="transform:translateZ(-3px)"></i><i style="transform:translateZ(-2.5px)"></i><i style="transform:translateZ(-2px)"></i><i style="transform:translateZ(-1.5px)"></i><i style="transform:translateZ(-1px)"></i><i style="transform:translateZ(-0.5px)"></i><i style="transform:translateZ(0px)"></i><i style="transform:translateZ(0.5px)"></i><i style="transform:translateZ(1px)"></i><i style="transform:translateZ(1.5px)"></i><i style="transform:translateZ(2px)"></i><i style="transform:translateZ(2.5px)"></i><i style="transform:translateZ(3px)"></i><i style="transform:translateZ(3.5px)"></i><i style="transform:translateZ(4px)"></i><i style="transform:translateZ(4.5px)"></i><i style="transform:translateZ(5px)"></i><i style="transform:translateZ(5.5px)"></i><i style="transform:translateZ(6px)"></i><i style="transform:translateZ(6.5px)"></i><i style="transform:translateZ(7px)"></i><i style="transform:translateZ(7.5px)"></i><i style="transform:translateZ(8px)"></i><i style="transform:translateZ(8.5px)"></i><i style="transform:translateZ(9px)"></i><i style="transform:translateZ(9.5px)"></i><i class="f" style="transform:translateZ(10px)">Σ</i></div></div></div><div class="t">Loading…</div></div>')
+# ===== IELĀDES EKRĀNS (v1.1.180; ripa kopš v1.1.99) =====
+# Ripa ir pats pirmais lapas elements, tāpēc redzama no pirmā brīža: atverot, atsvaidzinot, pēc paroles un pārejot uz citu lapu. Saturs tikmēr ir paslēpts
+# un parādās tajā pašā kadrā, kurā ripa pazūd. Serveris lapas sākumā ieliek zīmi (ielades_zime):
+#   w = gaida, vai pārlūkā saglabāta pieteikšanās                    j = rēķina jaunu lapu
+#   v = tā pati lapa rēķina no jauna (filtrs, poga)                  g = gatava
+#   p = lapa gatava, bet vēl gaida pārlūkā glabātos Fantasy iestatījumus
+# IELADES_SKRIPTS seko zīmei un ieliek <html data-ld="…">, CSS to izpilda: s = pirmā atvēršana (redzama tikai ripa), l = cita lapa (redzama arī josla),
+# v = pārrēķins (vecais saturs paliek un kļūst blāvs, pēc 0,45 s virs tā maza ripa), bez atribūta = viss redzams. Saturu nerāda, kamēr pārlūkā nav lapas
+# izskata (.lp-css – joslas CSS bloka pēdējais stils, kodols/navigacija.py; agrāk uz mirkli bija redzams milzīgs, nenoformēts logo) un kamēr skripts nav
+# uzzīmējis Pickups, Trade analyzer vai Fantasy guide saturu (.gat). Katrai gaidīšanai ir robeža (skriptā "lim"), pēc kuras saturs parādās tik un tā;
+# ja skripts vispār nestrādā, nekas netiek slēpts. Stāvokli apzināti nenosaka ar CSS :has() – telefonā tas katru filtru palēnināja par ~0,4 s.
+# Ripa ir 3D cilindrs (2 virsmas + 24 malas plāksnītes) bez fona kartītes; tumšā kontūra un mirdzums neļauj tai saplūst ar to, kas ir zem tās.
+IELADES_CSS = """
+.stApp { background: linear-gradient(135deg, #000066 0%, #000039 52%, #000024 100%) !important; } html.gaiss .stApp { background: #eef3fa !important; }
+[data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > :is(.nhl-ld, .lp-z)) { position: absolute !important; width: 0 !important; height: 0 !important;
+  margin: 0 !important; overflow: visible !important; opacity: 1 !important; }
+html:is([data-ld="s"], [data-ld="l"]) [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > * { opacity: 0; pointer-events: none; transition: none; }
+html[data-ld="l"] [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"]:has(> .st-key-topbar) { opacity: 1; pointer-events: auto; }
+html[data-ld="s"] .stApp::before, html[data-ld="s"] .stApp::after { visibility: hidden; }
+html[data-ld="v"] [data-testid="stPopover"] { opacity: .33; transition: opacity 1s ease-in .5s; }
+.st-key-auth_sild { display: none !important; }
+.nhl-ld { display: none; position: fixed; inset: 0; z-index: 999; place-items: center; pointer-events: none; opacity: 0; animation: nhlLdN .18s ease-out var(--ldd, 0s) forwards;
+  --ldf: drop-shadow(1.5px 0 0 #03083c) drop-shadow(-1.5px 0 0 #03083c) drop-shadow(0 1.5px 0 #03083c) drop-shadow(0 -1.5px 0 #03083c) drop-shadow(0 0 12px rgba(34,211,238,.4)); }
+html.gaiss .nhl-ld { --ldf: drop-shadow(1.5px 0 0 #0b1f4a) drop-shadow(-1.5px 0 0 #0b1f4a) drop-shadow(0 1.5px 0 #0b1f4a) drop-shadow(0 -1.5px 0 #0b1f4a) drop-shadow(0 6px 14px rgba(11,31,74,.22)); }
+html[data-ld] .nhl-ld { display: grid; } html[data-ld="l"] .nhl-ld { --ldd: .25s; } html[data-ld="v"] .nhl-ld { --ldd: .45s; --ldz: 68px; }
+@keyframes nhlLdN { to { opacity: 1; } }
+.nhl-ld .fn { position: absolute; opacity: 0; font: 16px Inter, sans-serif; } .nhl-ld .fn.pj { font-family: 'Plus Jakarta Sans', sans-serif; }
+.nhl-ld .st{font-size:var(--ldz,92px);width:1em;height:1em;perspective:5.2em;filter:var(--ldf)}
+.nhl-ld .cn{position:relative;width:1em;height:1em;transform-style:preserve-3d;animation:nhlRipa 2.6s linear var(--ldd,0s) infinite}
+.nhl-ld .cn>span{position:absolute;inset:0;border-radius:50%;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%23b9f6ff'/%3E%3Cstop offset='.5' stop-color='%2367e8f9'/%3E%3Cstop offset='1' stop-color='%2338cfe8'/%3E%3C/linearGradient%3E%3Ccircle cx='50' cy='50' r='50' fill='%23e6fdff'/%3E%3Ccircle cx='50' cy='50' r='47' fill='url(%23g)'/%3E%3Cpolygon points='27.6,20.0 72.4,20.0 72.4,33.2 46.9,33.2 61.2,47.6 61.2,52.4 46.4,66.8 73.0,66.8 73.0,80.0 26.0,80.0 26.0,67.4 45.4,50.0 27.6,33.2' fill='%2304123d'/%3E%3C/svg%3E") center/100% 100%;transform:translateZ(.1225em)}
+.nhl-ld .cn>.p{transform:rotateY(180deg) translateZ(.1225em)}
+.nhl-ld .cn>b{position:absolute;left:50%;top:50%;width:.1448em;height:.249em;margin:-.1245em 0 0 -.0724em;transform:rotate(var(--r)) translateY(-.4965em) rotateX(90deg);background:linear-gradient(var(--g),var(--g)),linear-gradient(#17b3d0 0 33%,#0b6f8c 33% 67%,#17b3d0 67%)}
+@keyframes nhlRipa{0%{transform:translateY(0) rotateX(59.3deg) rotateY(0deg)}5%{transform:translateY(0) rotateX(59.3deg) rotateY(0deg)}
+7.5%{transform:translateY(0) rotateX(59.2deg) rotateY(.4deg)}10%{transform:translateY(-.007em) rotateX(57deg) rotateY(7.3deg)}
+12.5%{transform:translateY(-.022em) rotateX(52.2deg) rotateY(19.6deg)}15%{transform:translateY(-.043em) rotateX(45.4deg) rotateY(36.9deg)}
+17.5%{transform:translateY(-.068em) rotateX(37.6deg) rotateY(59.1deg)}20%{transform:translateY(-.095em) rotateX(29.4deg) rotateY(86.1deg)}
+22.5%{transform:translateY(-.123em) rotateX(21.5deg) rotateY(118deg)}25%{transform:translateY(-.149em) rotateX(14.6deg) rotateY(154.7deg)}
+27.5%{transform:translateY(-.172em) rotateX(9.6deg) rotateY(196.2deg)}30%{transform:translateY(-.189em) rotateX(7.1deg) rotateY(242.1deg)}
+32.5%{transform:translateY(-.199em) rotateX(7deg) rotateY(292deg)}35%{transform:translateY(-.2em) rotateX(7deg) rotateY(345.5deg)}
+37.5%{transform:translateY(-.2em) rotateX(7deg) rotateY(401.7deg)}40%{transform:translateY(-.2em) rotateX(7deg) rotateY(460deg)}
+42.5%{transform:translateY(-.2em) rotateX(7deg) rotateY(519.4deg)}45%{transform:translateY(-.2em) rotateX(7deg) rotateY(579deg)}
+47.5%{transform:translateY(-.2em) rotateX(7deg) rotateY(637.7deg)}50%{transform:translateY(-.2em) rotateX(7deg) rotateY(694.8deg)}
+52.5%{transform:translateY(-.2em) rotateX(7deg) rotateY(749.3deg)}55%{transform:translateY(-.197em) rotateX(7.1deg) rotateY(800.4deg)}
+57.5%{transform:translateY(-.188em) rotateX(8.4deg) rotateY(847.7deg)}60%{transform:translateY(-.174em) rotateX(11.3deg) rotateY(890.7deg)}
+62.5%{transform:translateY(-.155em) rotateX(15.5deg) rotateY(929deg)}65%{transform:translateY(-.134em) rotateX(20.7deg) rotateY(962.7deg)}
+67.5%{transform:translateY(-.111em) rotateX(26.5deg) rotateY(991.6deg)}70%{transform:translateY(-.087em) rotateX(32.7deg) rotateY(1015.9deg)}
+72.5%{transform:translateY(-.064em) rotateX(38.8deg) rotateY(1035.8deg)}75%{transform:translateY(-.043em) rotateX(44.7deg) rotateY(1051.6deg)}
+77.5%{transform:translateY(-.025em) rotateX(50deg) rotateY(1063.6deg)}80%{transform:translateY(-.011em) rotateX(54.4deg) rotateY(1072deg)}
+82.5%{transform:translateY(-.002em) rotateX(57.5deg) rotateY(1077.3deg)}85%{transform:translateY(0) rotateX(59.1deg) rotateY(1079.8deg)}
+87.5%{transform:translateY(.006em) rotateX(62deg) rotateY(1080deg)}90%{transform:translateY(.001em) rotateX(59.8deg) rotateY(1080deg)}
+92.5%{transform:translateY(-.001em) rotateX(58.9deg) rotateY(1080deg)}95%{transform:translateY(0) rotateX(59.3deg) rotateY(1080deg)}
+100%{transform:translateY(0) rotateX(59.3deg) rotateY(1080deg)}}
+@media (prefers-reduced-motion: reduce) { .nhl-ld .cn { animation-duration: 9s !important; } }
+"""
+IELADES_SKRIPTS = """
+(function () {
+  var w = window, d = document, h = d.documentElement, vecs = w.__nhlLd, bija = false, atkl = false, atsl = '', t0 = 0, tm = null, zinots = false, areja = false;
+  if (vecs) { bija = vecs.bija(); vecs.beigt(); }
+  try { if (w.localStorage.getItem('nhl_motivs') === 'gaiss') h.classList.add('gaiss'); } catch (e) {}
+  // atvērta no telefona ikonas (nhl-ikona, cita vietne): ārējai lapai pasaka, ka lietotne ielādējas un kad saturs ir redzams – tad tā noņem savu ielādes ekrānu
+  try { areja = w.top !== w && !w.top.document; } catch (e) { areja = true; }
+  function zina(v) { if (areja) try { w.top.postMessage({ nhl: v }, '*'); } catch (e) {} }
+  function liec(s) {
+    if (s ? h.getAttribute('data-ld') !== s : h.hasAttribute('data-ld')) { if (s) h.setAttribute('data-ld', s); else h.removeAttribute('data-ld'); }
+    if (!s && !zinots) { zinots = true; zina('gatavs'); }
+  }
+  function sk() {
+    var z = d.querySelector('.lp-z'), k = z ? z.getAttribute('data-z') : '', a = d.querySelector('.stApp'), iet = !a || a.getAttribute('data-test-script-state') !== 'notRunning', css, vel, zk, lim;
+    clearTimeout(tm);
+    if (k === 'v') { liec('v'); return; }
+    if (k === 'g' && atkl) { liec(''); return; }
+    if (k !== 'g') atkl = false;
+    if (!k && d.querySelector('.login-dekors')) { liec(''); return; }                                  // pieteikšanās lapa
+    css = !!d.querySelector('.lp-css'); vel = k === 'g' && !!d.querySelector('.bp-vieta:not(.gat), .mn-vieta:not(.gat), .gd-vieta:not(.gat)');
+    if (k === 'g' && css && !vel) { atkl = bija = true; liec(''); return; }
+    zk = [k, iet, css, vel].join(); if (zk !== atsl) { atsl = zk; t0 = Date.now(); }
+    lim = k === 'w' ? 4000 : k === 'p' ? 2500 : k === 'g' ? (css ? 4000 : 1500) : !iet ? 1500 : 15000;      // ms: ilgāk negaida – parāda to, kas ir
+    if (Date.now() - t0 >= lim) { liec(iet && k !== 'g' ? 'v' : ''); return; }
+    liec(bija ? 'l' : 's'); tm = setTimeout(sk, lim - (Date.now() - t0) + 20);
+  }
+  var mo = new MutationObserver(sk);
+  mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-z', 'data-test-script-state', 'class'] });
+  w.__nhlLd = { bija: function () { return bija; }, beigt: function () { mo.disconnect(); clearTimeout(tm); } };
+  zina('dzivs'); sk();
+})();
+"""
+# Rāda ar st.html (nevis st.markdown): pārlūkam tam vajag daudz mazāk programmas, tāpēc ripa parādās ātrāk. Fonti sāk ielādēties jau kopā ar ripu
+# (neredzamais teksts .fn), lai saturs uzreiz parādītos īstajos burtos (tāpēc kodols/stils.py tos otrreiz vairs neprasa).
+IELADES_HTML = ("<style>@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');</style>"
+                f'<style>{IELADES_CSS}</style><div class="nhl-ld" role="status" aria-label="Loading">'
+                + "".join(f'<span class="fn{k_}" style="font-weight:{w_}" aria-hidden="true">Ice</span>' for k_, w_ in (("", 400), ("", 500), ("", 600), (" pj", 500), (" pj", 600), (" pj", 700), (" pj", 800)))
+                + '<div class="st"><div class="cn"><span></span><span class="p"></span>'
+                + "".join(f'<b style="--r:{15 * k_}deg;--g:rgba({"255,255,255" if g_ > 0 else "0,20,60"},{abs(g_) * (.2 if g_ > 0 else .26):.2f})"></b>'      # gaisma no augšas kreisās
+                          for k_, g_ in ((k_, float(np.cos(np.radians(15 * k_ + 48)))) for k_ in range(24))) + '</div></div></div>'
+                f'<script>{IELADES_SKRIPTS}</script>')
+
+
+def ielades_zime(z):
+    return f'<span class="lp-z" data-z="{z}"></span>'
+
+
+def _aizturet_lapu():
+    """(v1.1.180) Tās pašas lapas pārrēķinā (filtrs, poga) lapas elementus aiztur un nosūta reizē, kad lapa gatava: vecais saturs nomainās pret jauno vienā
+    mirklī, un tieši tad pazūd ripa. Klikšķis pa vidu rēķinu pārtrauc tāpat kā līdz šim. Atgriež nosūtīšanas funkciju; None – ja Streamlit iekšiene ir
+    mainījusies (tad elementi parādās pa vienam, kā agrāk)."""
+    try:
+        from streamlit.runtime.scriptrunner import get_script_run_ctx
+        ctx = get_script_run_ctx()
+        sutit = ctx._enqueue
+        parbaudit = sutit.__self__._maybe_handle_execution_control_request         # vai lietotājs pa to laiku nav nospiedis ko citu
+    except Exception:
+        return None
+    rinda = []
+
+    def krat(zina):
+        parbaudit()
+        if len(zina.metadata.delta_path):                  # elementi ar vietu lapā; arī "ref_hash" – atsauce uz elementu, kas pārlūkā jau ir (secība jāsaglabā!)
+            rinda.append(zina)
+        else:
+            sutit(zina)
+
+    def izsutit():
+        ctx._enqueue = sutit
+        for z_ in rinda:
+            sutit(z_)
+    ctx._enqueue = krat
+    return izsutit
 
 
 def lapas_kluda(ex, url):
@@ -396,21 +530,37 @@ def _lazy(funkcijas_nosaukums, sadala=None, url=None):
     def _izsaukt():
         globals()["_TABULU_SKAITS"][0] = 0                # tabulu numerācija katrā lapas izpildē sākas no jauna (stabilas kārtošanas atslēgas)
         globals()["_TB_KONT"][0] = 0
-        if not ir_piekluve(sadala, url):
-            abonementa_lapa(sadala)
-            return
-        if url in PRO_LAPAS and not ir_funkcija("pro"):       # (v1.1.89) Pro lapas free plānā
-            pro_lapa(url)
-            return
-        vieta = st.empty()
-        vieta.markdown(IELADES_HTML, unsafe_allow_html=True)
+        ta_pati = st.session_state.get("_ld_lapa") == url         # (v1.1.180) šī lapa jau ir ekrānā → tikai pārrēķins
+        st.session_state["_ld_lapa"] = url if ta_pati else None        # ātri klikšķi: arī pārtraukta izpilde nepadara to par "jaunu"
+        st.session_state["_ld_gaida"] = False
+        zime = st.empty()
+        zime.html(ielades_zime("v" if ta_pati else "j"))
+        izsutit = _aizturet_lapu() if ta_pati else None
+        gatava = True
         try:
-            globals()[funkcijas_nosaukums]()
+            if not ir_piekluve(sadala, url):
+                abonementa_lapa(sadala)
+            elif url in PRO_LAPAS and not ir_funkcija("pro"):     # (v1.1.89) Pro lapas free plānā
+                pro_lapa(url)
+            else:
+                try:
+                    globals()[funkcijas_nosaukums]()
+                finally:
+                    st.session_state["_lapa_iepr"] = url           # (v1.1.102) iepriekšējā lapa (Fantasy card atiestatās, ienākot no citas)
         except Exception as ex:                                # (v1.1.162) st.stop() / st.rerun() nav Exception – tie iet cauri kā līdz šim
             lapas_kluda(ex, url)
+        except BaseException as ex:                            # st.rerun() / pāreja uz citu lapu: ripa paliek, kamēr nākamā izpilde pabeigs
+            gatava = type(ex).__name__ != "RerunException"
+            raise
         finally:
-            vieta.empty()
-            st.session_state["_lapa_iepr"] = url                    # (v1.1.102) iepriekšējā lapa (Fantasy card atiestatās, ienākot no citas)
+            gaida = gatava and not ta_pati and st.session_state.get("_ld_gaida") and not st.session_state.get("_ld_gaidits")
+            if gaida:
+                st.session_state["_ld_gaidits"] = True             # gaida tikai vienreiz sesijā
+            st.session_state["_ld_lapa"] = url if (gatava or ta_pati) and not gaida else None
+            if izsutit:
+                izsutit()
+            if gatava:
+                zime.html(ielades_zime("p" if gaida else "g"))
     _izsaukt.__name__ = funkcijas_nosaukums
     return _izsaukt
 
@@ -509,6 +659,13 @@ if NAV_REZIMS == "pielagots":
     lapas = st.navigation(VISAS_LAPAS + _PROFILI, position="hidden")
 else:
     lapas = st.navigation({**({"NHL stats": [ZIMOLA_LAPA]} if ZIMOLA_LAPA else {}), **{n: [p for _, p in s] for t, n, s in STRUKTURA}, "Profiles": _PROFILI, "Sections": [SAKUMS] + [p for p in SADALU_LAPAS.values() if p is not None]}, position="top")
+
+try:
+    st.html(IELADES_HTML, unsafe_allow_javascript=True)      # (v1.1.180) ielādes ripa – vienmēr pirmais elements un vienmēr tāds pats (citādi animācija sāktos no jauna)
+except TypeError:                                            # vecāks Streamlit bez skripta atbalsta: ielādes ripas nav, viss pārējais strādā
+    st.html(IELADES_HTML)
+if st.session_state.get("_ld_url") != lapas.url_path:        # atvērta cita lapa: pārlūks iepriekšējās saturu jau ir izmetis → tā nav "tā pati lapa"
+    st.session_state["_ld_url"], st.session_state["_ld_lapa"] = lapas.url_path, None
 
 if not check_password():
     st.stop()
