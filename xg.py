@@ -3,9 +3,17 @@ xg.py – paredzamo vārtu (xG) modelis no metienu datiem (metieni.py).
 
 xG = varbūtība, ka neblokēts metiens kļūs par vārtiem, pēc tā, NO KURIENES un KĀ tas izdarīts:
 attālums un leņķis, metiena veids, atlēciens, ātrais uzbrukums, sastāvs (5v5 / vairākums / mazākums).
-Metieni tukšos vārtos un metienu sērija netiek iekļauti (tie neko nepasaka par komandu vai vārtsargu stiprumu).
+Metieni tukšos vārtos un metienu sērija netiek iekļauti (tie neko nepasaka par komandu vai vārtsargu stiprumu);
+tukšajiem vārtiem ir atsevišķs vienkāršs modelis (tuksu_xg), lai spēlētājam var parādīt arī visu metienu kopsummu.
 
-Lokāli (reizi sezonā, pēc metienu vēstures lejupielādes):
+Divi modeļi vienā failā (sezonas/vesture/xg_modelis.json):
+  "tabulas" (kopš 28.12.2026) – precīzais. Metiena iespēja = σ(b0 + Σ tabula[grupa]): katra grupa ir 2–4 pazīmes, sadalītas intervālos. Atšķirībā no vecā
+      katram metiena veidam ir sava attāluma un leņķa līkne, un atlēcienam ņem vērā, cik sen bija iepriekšējais metiens un cik tālu ripa
+      pārvietojās uz sāniem (vārtsargs vēl nav paspējis pārbīdīties). Aprēķinam vajag tikai numpy; visus metienus dod kopā (vajag iepriekšējo metienu).
+  "koef" – vecā loģistiskā regresija; paliek kā rezerve (vecākam kodam vai tabulai bez vajadzīgajām kolonnām).
+Pārbaude uz neredzētas 2025/26 sezonas: log loss 0,2237 → 0,2177, AUC 0,745 → 0,764.
+
+Lokāli (reizi sezonā, pēc metienu vēstures lejupielādes; precīzajam modelim vajag pip install scikit-learn):
     python xg.py --apmacit
 → apmāca uz visām DB sezonām, izņemot pēdējo, pārbauda uz pēdējās (log loss un AUC pret vienkāršu bāzi),
   tad apmāca gala modeli uz visām sezonām → sezonas/vesture/xg_modelis.json
@@ -52,7 +60,8 @@ def pazimes(m):
 
 
 MODELA_KOL = ["game_id", "period", "period_type", "komanda", "pretinieks", "varti", "attalums", "lenkis", "veids", "atleciens", "atrais", "tuksi",
-              "sastavs", "vartsargs"]                 # (v1.1.162) metieni.csv kolonnas, kas vajadzīgas xG un prognožu modelim
+              "sastavs", "vartsargs",                 # (v1.1.162) metieni.csv kolonnas, kas vajadzīgas xG un prognožu modelim
+              "sek", "x", "y", "saviem", "pretiniekiem"]      # (v1.1.181) precīzajam modelim
 
 
 def _derigi_maska(m):
@@ -64,9 +73,107 @@ def derigi(m):
     return m[_derigi_maska(m)]
 
 
-def apmacit(m, l2=1.0):
-    """Loģistiskā regresija (L2) → {'nosaukumi': [...], 'koef': [...]}."""
+# ---------------------------------------------------------------- precīzais modelis (v1.1.181): summējamas tabulas
+TAB_KOL = {"game_id", "period", "komanda", "sek", "x", "y", "saviem", "pretiniekiem"}        # bez šīm kolonnām – vecais modelis
+TAB_VEIDI = ["wrist", "snap", "slap", "backhand", "tip-in", "deflected", "wrap-around"]      # kods = vieta sarakstā; pārējie veidi – pēdējais kods
+TAB_ROBEZAS = {                                       # intervālu robežas: att / att_r – attālums (sīki / rupji), len – leņķis, dt – sekundes kopš savas komandas
+    "att": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30, 32, 34, 36, 38, 41, 44, 47, 50, 54, 58, 62, 66, 72, 80, 100, 130],
+    "att_r": [4, 6, 8, 10, 13, 17, 22, 28, 35, 45, 60], "len": [2, 5, 8, 12, 16, 20, 25, 30, 35, 40, 46, 52, 60, 70, 80, 90.01],
+    "dt": [1, 2, 3, 4, 6, 10, 20, 40], "dt_p": [2, 4, 6, 9, 14, 25, 45],                     # iepriekšējā metiena, dt_p – kopš pretinieka metiena
+    "sanis": [.01, 8, 20, 35, 50, 70, 95], "cels": [.01, 5, 12, 25, 40]}                     # atlēcienam: leņķa maiņa (°) un ripas ceļš (pēdas)
+TAB_IZMERI = {"veids": 8, "sastavs": 4, "atleciens": 2, "atrais": 2, "skaits": 16}
+TAB_GRUPAS = [["att", "len", "veids"], ["att_r", "veids", "sastavs"], ["att_r", "dt", "sanis", "atleciens"], ["att_r", "cels", "dt"],
+              ["att_r", "dt_p", "atrais"], ["skaits", "att_r"]]
+
+
+def _ieprieksejais(m):
+    """Katram metienam – ko par to saka iepriekšējais neblokētais metiens tajā pašā spēlē un periodā (ja tas nebija vārti): sekundes kopš savas komandas metiena
+    (dt) vai pretinieka metiena (dt_p; 60 = nav bijis vai sen), un atlēcienam (≤ 3 s) – leņķa maiņa grādos (sanis) un ripas ceļš pēdās (cels)."""
+    n, sk = len(m), lambda k: _skaitlis(m[k]).to_numpy(float)
+    gid, sek, per, x, y, g = sk("game_id"), sk("sek"), sk("period"), sk("x"), sk("y"), sk("varti")
+    kom = pd.factorize(m["komanda"])[0]
+    o = np.lexsort((np.arange(n), sek, gid))
+    p = np.full(n, -1)
+    p[o[1:]] = o[:-1]                                                    # iepriekšējais metiens (rindas numurs)
+    der = (p >= 0) & (gid[p] == gid) & (per[p] == per) & (g[p] == 0)
+    laiks = np.clip(sek - sek[p], 0, 60)
+    sava = der & (kom[p] == kom)
+    dt, dt_p = np.where(sava, laiks, 60.0), np.where(der & ~sava, laiks, 60.0)
+    zy, dx = np.where(x >= 0, y, -y), 89 - np.abs(x)
+    len_ = np.degrees(np.arctan2(zy, np.maximum(dx, .1)))
+    atl = sava & (dt <= 3)
+    return dt, dt_p, np.where(atl, np.abs(len_ - len_[p]), 0.0), np.where(atl, np.hypot(np.abs(x) - np.abs(x[p]), zy - zy[p]), 0.0)
+
+
+def _kodi(m, robezas):
+    """Pazīmju kodi (intervāla numurs) katram metienam; m – visi metieni pēc kārtas (vajag iepriekšējo)."""
+    dt, dt_p, sanis, cels = _ieprieksejais(m)
+    ko = lambda k, v: np.searchsorted(np.array(robezas[k], float), np.nan_to_num(v), side="right")
+    att, len_ = _skaitlis(m["attalums"], 35.0).to_numpy(float), _skaitlis(m["lenkis"], 30.0).to_numpy(float)
+    vk = {v: i for i, v in enumerate(TAB_VEIDI)}
+    skaits = lambda k: _skaitlis(m[k], 5).clip(3, 6).to_numpy(int) - 3
+    return {"att": ko("att", att), "att_r": ko("att_r", att), "len": ko("len", len_), "dt": ko("dt", dt), "dt_p": ko("dt_p", dt_p), "sanis": ko("sanis", sanis),
+            "cels": ko("cels", cels), "veids": m["veids"].astype(str).str.lower().map(vk).fillna(len(TAB_VEIDI)).to_numpy(int),
+            "sastavs": m["sastavs"].astype(str).map({"5v5": 0, "PP": 1, "SH": 2, "EV": 3}).fillna(0).to_numpy(int),
+            "atleciens": (_skaitlis(m["atleciens"]) > 0).to_numpy(int), "atrais": (_skaitlis(m["atrais"]) > 0).to_numpy(int),
+            "skaits": skaits("saviem") * 4 + skaits("pretiniekiem")}
+
+
+def _tab_izmers(k, robezas):
+    return TAB_IZMERI.get(k) or len(robezas[k]) + 1
+
+
+def _apmacit_tabulas(m):
+    """Pakāpenisko koku modelis (scikit-learn), kurā vienā kokā drīkst būt tikai vienas grupas pazīmes – tāpēc to precīzi var pārrakstīt kā tabulu summu."""
+    from sklearn.ensemble import HistGradientBoostingClassifier
+    kodi, mk = _kodi(m, TAB_ROBEZAS), _derigi_maska(m).to_numpy()
+    X = np.column_stack([kodi[k] for g in TAB_GRUPAS for k in g]).astype(np.float32)[mk]
+    y, grupas, i = _skaitlis(m["varti"]).to_numpy(int)[mk], [], 0
+    for g in TAB_GRUPAS:
+        grupas.append(set(range(i, i + len(g))))
+        i += len(g)
+    h = HistGradientBoostingClassifier(max_iter=420, learning_rate=.045, max_leaf_nodes=12, min_samples_leaf=250, l2_regularization=8.0,
+                                       interaction_cst=grupas, early_stopping=False, random_state=0).fit(X, y)
+    b0, tabulas = float(h.decision_function(np.zeros((1, i), np.float32))[0]), []
+    for g, kol in zip(TAB_GRUPAS, grupas):
+        izm = [_tab_izmers(k, TAB_ROBEZAS) for k in g]
+        Z = np.zeros((int(np.prod(izm)), i), np.float32)
+        Z[:, min(kol):max(kol) + 1] = np.stack(np.meshgrid(*[np.arange(v) for v in izm], indexing="ij"), -1).reshape(-1, len(g))
+        tabulas.append([round(float(v), 3) for v in h.decision_function(Z) - b0])
+    return {"b0": b0, "robezas": TAB_ROBEZAS, "grupas": TAB_GRUPAS, "tabulas": tabulas}
+
+
+def _apmacit_tuksos(m, l2=0.5):
+    """Metieni tukšos vārtos: loģistiskā regresija pēc attāluma un leņķa → 4 koeficienti."""
     from scipy.optimize import minimize
+    m = m[(_skaitlis(m["tuksi"]) == 1) & (m["period_type"].astype(str) != "SO") & m["attalums"].notna()]
+    if len(m) < 200:
+        return None
+    X, y = _tuksu_pazimes(m), _skaitlis(m["varti"]).to_numpy()
+    f = lambda w: np.sum(np.logaddexp(0, X @ w)) - np.sum(y * (X @ w)) + l2 * np.sum(w[1:] ** 2)
+    return [round(float(v), 4) for v in minimize(f, np.zeros(4), method="BFGS").x]
+
+
+def _tuksu_pazimes(m):
+    att = _skaitlis(m["attalums"], 60.0).clip(3, 200).to_numpy(float)
+    return np.column_stack([np.ones(len(m)), att / 50, np.log(att), _skaitlis(m["lenkis"], 30.0).to_numpy(float) / 45])
+
+
+def tuksu_xg(m, modelis):
+    """(v1.1.181) xG metieniem tukšos vārtos (pārējiem NaN); None – modelī tādu koeficientu nav."""
+    w = (modelis or {}).get("tuksi")
+    if not w:
+        return None
+    mk = ((_skaitlis(m["tuksi"]) == 1) & (m["period_type"].astype(str) != "SO") & m["attalums"].notna()).to_numpy()
+    out = np.full(len(m), np.nan)
+    out[mk] = 1 / (1 + np.exp(-(_tuksu_pazimes(m[mk]) @ np.array(w, float))))
+    return pd.Series(out, index=m.index)
+
+
+def apmacit(m, l2=1.0, precizais=True):
+    """Loģistiskā regresija (L2) → {'nosaukumi': [...], 'koef': [...]}; ja ir scikit-learn, klāt arī precīzais modelis un tukšo vārtu koeficienti."""
+    from scipy.optimize import minimize
+    visi = m
     m = derigi(m)
     X, nos = pazimes(m)
     y = _skaitlis(m["varti"]).to_numpy()
@@ -82,11 +189,23 @@ def apmacit(m, l2=1.0):
     w0 = np.zeros(X.shape[1])
     w0[0] = math.log(max(1e-3, y.mean()) / (1 - max(1e-3, y.mean())))
     w = minimize(f, w0, jac=True, method="L-BFGS-B", options={"maxiter": 1000}).x
-    return {"nosaukumi": nos, "koef": [float(v) for v in w]}
+    out = {"nosaukumi": nos, "koef": [float(v) for v in w]}
+    if precizais and TAB_KOL <= set(visi.columns):
+        out["tuksi"] = _apmacit_tuksos(visi)
+        try:
+            out.update(_apmacit_tabulas(visi))
+        except ImportError:
+            print("  Precīzais xG modelis izlaists: vajag scikit-learn (pip install scikit-learn).")
+    return out
 
 
 def xg_varbutibas(m, modelis):
-    """xG katram metienam (tukšie vārti un metienu sērija → NaN)."""
+    """xG katram metienam (tukšie vārti un metienu sērija → NaN). m – visi spēles metieni (precīzajam modelim vajag arī iepriekšējo metienu)."""
+    if modelis and modelis.get("tabulas") and TAB_KOL <= set(m.columns):
+        mk, kodi, z = _derigi_maska(m).to_numpy(), _kodi(m, modelis["robezas"]), np.full(len(m), float(modelis["b0"]))
+        for g, t in zip(modelis["grupas"], modelis["tabulas"]):
+            z += np.array(t, float).reshape([_tab_izmers(k, modelis["robezas"]) for k in g])[tuple(kodi[k] for k in g)]
+        return pd.Series(np.where(mk, 1 / (1 + np.exp(-z)), np.nan), index=m.index)
     out = pd.Series(np.nan, index=m.index)
     d = m.loc[_derigi_maska(m), ["attalums", "lenkis", "atleciens", "atrais", "veids", "sastavs"]]
     if d.empty or not modelis:
@@ -100,8 +219,9 @@ def xg_varbutibas(m, modelis):
 
 
 def novertet(m, modelis):
-    d = derigi(m)
-    p = np.clip(xg_varbutibas(d, modelis).to_numpy(), 1e-9, 1 - 1e-9)
+    mk = _derigi_maska(m)
+    d = m[mk]
+    p = np.clip(xg_varbutibas(m, modelis)[mk].to_numpy(), 1e-9, 1 - 1e-9)
     y = _skaitlis(d["varti"]).to_numpy()
     b = y.mean()
     ll = float(-np.mean(y * np.log(p) + (1 - y) * np.log(1 - p)))
@@ -210,12 +330,13 @@ def main():
     treni = pd.concat([dati[s] for s in sezonas[:-1]], ignore_index=True)
     mod_p = apmacit(treni)
     p = novertet(dati[sezonas[-1]], mod_p)
+    v = novertet(dati[sezonas[-1]], {k: mod_p[k] for k in ("nosaukumi", "koef")})
     print(f"\nPārbaude uz {sezonas[-1]} ({p['metieni']} metieni): log loss {p['logloss']:.4f} (bāze {p['logloss_baze']:.4f}), "
-          f"AUC {p['auc']:.3f}; xG kopā {p['xg_kopa']:.0f} pret {p['varti']} vārtiem")
+          f"AUC {p['auc']:.3f}; xG kopā {p['xg_kopa']:.0f} pret {p['varti']} vārtiem; vecais modelis – {v['logloss']:.4f}, AUC {v['auc']:.3f}")
     gala = apmacit(pd.concat(dati.values(), ignore_index=True))
     gala.update({"sezonas": sezonas, "parbaude": p, "izveidots": pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:%M UTC")})
     with open(MODELA_FAILS, "w", encoding="utf-8") as f:
-        json.dump(gala, f, ensure_ascii=False, indent=2)
+        json.dump(gala, f, ensure_ascii=False)
     print(f"Saglabāts: {MODELA_FAILS}")
     return 0
 
