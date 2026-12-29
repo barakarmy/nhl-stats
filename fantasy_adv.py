@@ -116,7 +116,7 @@ def periods(sp, m, bl, oi, va, no, lidz, pfx, fo=None, gw=None, mv=None):
     out["toi_gp"] = _r(g["TOI"] / g["gp"])
     for k, n in (("SOG", "sog60"), ("iFF", "iff60"), ("iCF", "icf60"), ("ixG", "ixg60"), ("iSC", "iscf60"), ("iHD", "ihdcf60")):
         out[n] = _r(g[k] / h, 3 if n == "ixg60" else 2)
-    out["g_ixg"] = _r(g["G"] - g["ixG"])
+    out["g_ixg"] = _r(g["G"] - g["ixG"], 3)                       # (v1.1.184) ar 2 zīmēm 7,746 → 7,75 → lapā "+7.8", bet profila kartītē "+7.7"
     if oi is not None:
         o = oi[(oi["datums"] >= no) & (oi["datums"] <= lidz) & (oi["sit"] == "5v5")]
         a = o.groupby("playerId")[["toi", "CF", "CA", "xGF", "xGA", "SCF", "SCA", "HDCF", "HDCA", "GF", "GA", "SF", "SA"]].sum()
