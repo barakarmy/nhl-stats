@@ -57,7 +57,7 @@ def fan_pk_dati():
     """Datu paka pārlūka daļai (FAN_PK_JS) vai None. P – spēlētāji {id: n vārds, t komanda, p pozīcija, g FP/G (vārtsargam – startā), v vērtība līdz sezonas beigām,
     gl atlikušās spēles, e derīgās vietas, r rostered %, d7 – tā izmaiņa nedēļā, s / l – FP/G sezonā / 14 dienās, dt – spēles laika izmaiņa, k likmes pa kategorijām,
     q dispersija, st {diena: starta varbūtība}, cf – apstiprinātie starti, nd / ld – no / līdz kurai dienai ir komandā, wv – waivers diena; manējiem: o, out, is (IR vietā), nc (neizmetams),
-    sg (≥ 80 % paņemts), jn (izmēģina)}; R – mans sastāvs; F – brīvie; W – nedēļas {n, d [[diena, nosaukums, datums, spēles, vieglā, atlikusi]], p prognoze pa dienām,
+    sg (≥ 80 % paņemts, mazā līgā vairāk; sl – robeža), jn (izmēģina)}; R – mans sastāvs; F – brīvie; W – nedēļas {n, d [[diena, nosaukums, datums, spēles, vieglā, atlikusi]], p prognoze pa dienām,
     b / bv – brīvās vietas laukuma spēlētājiem / vārtsargiem, ps – spēlētāju prognoze, pr / kb – mačs}; S – {komanda: {diena: [pretinieks, klase, klase vārtsargam]}}.
     Dienas – numuri no šodienas."""
     df = fan_speletaji()
@@ -71,6 +71,7 @@ def fan_pk_dati():
         ms = None                                                              # sastāva spēlētājus, kuru free datos nav, un lapa palika uz "Looking for…")
     kats = fan_kategorijas() or []
     lk, ros, wv, no_ = fan_kat_likmes() if kats else {}, fan_ros_tabula(), fan_waivers(), fan_pievieno_no()
+    sarg = _fan_sargats() if "_fan_sargats" in globals() else FAN_SARGATS                                                      # (v1.1.184) no cik % paņemtus neiesaka izmest (mazās līgās vairāk nekā 80)
     vietas = ms[1] if ms else dict(FAN_VIETAS_NOKL)
     pari = _fan_try_pari(ms[0]) if ms else []                                  # izmēģinātās maiņas pieskaita pārlūks
     rindas = ms[0] if ms else []
@@ -133,7 +134,7 @@ def fan_pk_dati():
             x["k"] = [round(float(l_.get(k) or 0), 5) for k in (("w", "so", "sv", "sa", "ga") if r["varts"] else sk_k)]
         if mans:
             ir_ = r.get("slots") == "IR" or bool(r.get("ir_v"))
-            for k, ir in (("o", True), ("is", ir_), ("nc", ir_ or r.get("drop_ok") is False), ("sg", (r.get("rost") or 0) >= FAN_SARGATS)):
+            for k, ir in (("o", True), ("is", ir_), ("nc", ir_ or r.get("drop_ok") is False), ("sg", (r.get("rost") or 0) >= sarg)):
                 if ir:
                     x[k] = 1
         else:
@@ -175,7 +176,7 @@ def fan_pk_dati():
     akt = sum(1 for r in rindas if (r.get("slots") != "IR" or _fan_ir_vesels(r)) and not r.get("ir_v") and _fan_paliek(r)) + (_fan_nesasaistito_skaits(rindas) if ms else 0)
     kom = {x["t"] for x in P.values()}
     sez = int(str(SEZONA)[:4]) if SEZONA else sod.year
-    out = {"l": f'{ie.get("avots")}:{(ie.get("liga") or {}).get("id")}:{(ie.get("liga") or {}).get("komanda")}' if ms and d else f"m{fan_ligas()[1]}" if ms else "nav", "m": 1 if ms else 0,
+    out = {"l": f'{ie.get("avots")}:{(ie.get("liga") or {}).get("id")}:{(ie.get("liga") or {}).get("komanda")}' if ms and d else f"m{fan_ligas()[1]}" if ms else "nav", "m": 1 if ms else 0, "sl": sarg,
            "lg": 1 if d else 0, "no": no, "W": W, "P": P, "R": [int(r["pid"]) for r in rindas], "F": [x for x in fa if x in P], "S": {k: v for k, v in S.items() if k in kom},
            "V": [int(vietas.get(k, 0)) for k in FAN_SLOTU_SECIBA], "G": int(vietas.get("G", 0)), "gl": int(((d or {}).get("poz_lim") or {}).get("G") or 0) if ms else 0,
            "br": lim - akt if lim else 99, "rl": [akt, lim], "rk": 1 if ms and ie.get("avots") == "manual" and not demo else 0, "ui": [int(r["pid"]) for r in _fan_uz_ir(rindas, vietas)] if ms else [], "tr": pari, "sk": sk_k,
@@ -754,7 +755,7 @@ function pk(w, d) {
     }
     if (izv !== null && !ir(L, izv)) L.push(izv);
     ko = bz0.L.filter(function (m) { return !ir(L, m) && !ir(bz0.ad, m) && !aiznemts(m, i) && P[m].ld === undefined && !P[m].is; }).sort(function (a, b) { return P[a].v - P[b].v; });
-    h = '<div class="bp-ks' + (izv === 0 ? ' nav' : '') + '"><span class="bp-lb">Who goes' + (kad === 't' && L.length ? '<i> · whole week</i>' : '') + '</span>' + (L.length ? '' : '<div class="bp-nt">Everybody you could drop is better than ' + esc(x.sv) + ' or rostered in 80%+ of leagues.</div>') + L.map(r).join('');
+    h = '<div class="bp-ks' + (izv === 0 ? ' nav' : '') + '"><span class="bp-lb">Who goes' + (kad === 't' && L.length ? '<i> · whole week</i>' : '') + '</span>' + (L.length ? '' : '<div class="bp-nt">Everybody you could drop is better than ' + esc(x.sv) + ' or rostered in ' + (D.sl || 80) + '%+ of leagues.</div>') + L.map(r).join('');
     if (ko.length) h += '<button type="button" class="bp-ci" data-a="ci" aria-expanded="' + !!S.ci + '">' + (S.ci ? 'Show less' : 'Choose another') + ik('up') + '</button>' + (S.ci ? '<div class="bp-cs" data-sc="ci">' + ko.map(r).join('') + '</div>' : '');
     return h + '</div>';
   }
