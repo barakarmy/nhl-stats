@@ -335,6 +335,8 @@ def fan_espn_kom_rindas(t, platforma=None):
     nedr = {m[p["ext_id"]] for p in t["sastavs"] if p["ext_id"] in m and p.get("drop_ok") is False}
     rit = {m[p["ext_id"]] for p in t["sastavs"] if p["ext_id"] in m and p.get("no_rit")}         # (v1.1.161) pēc pirmās spēles sākuma: pievienots …
     aiz = {m[p["ext_id"]] for p in t["sastavs"] if p["ext_id"] in m and p.get("aiziet")}         # … un izmests
+    ir_r, no_ir = ({m[p["ext_id"]] for p in t["sastavs"] if p["ext_id"] in m and p.get(k)} for k in ("ir_rit", "no_ir"))      # (v1.1.184) pārcelts uz IR / no IR
+    s_rit = {m[p["ext_id"]]: p["slots_rit"] for p in t["sastavs"] if p["ext_id"] in m and p.get("slots_rit")}
     sod = fan_sodien()
     for r in rr:                                                   # (v1.1.150) ESPN "Can't drop" – neiesaka izmest
         if r["pid"] in nedr:
@@ -343,6 +345,12 @@ def fan_espn_kom_rindas(t, platforma=None):
             r["no_d"] = sod + datetime.timedelta(days=1)
         if r["pid"] in aiz:
             r["lidz_d"], r["drop_ok"] = sod, False
+        if r["pid"] in ir_r:                                       # platformā jau pārcelts – vietu sastāvā no rītdienas neaizņem ("ir_v" – kā IR vieta sastāvam ar roku)
+            r["ir_v"] = r["ir_rit"] = True
+        if r["pid"] in no_ir:
+            r["no_ir"] = True
+        if r["pid"] in s_rit:
+            r["slots_rit"] = s_rit[r["pid"]]
     return rr
 
 
@@ -351,7 +359,22 @@ def _fan_paliek(r):
     return not r.get("lidz_d")
 
 
-FAN_SARGATS = 80          # (v1.1.156) spēlētāju, kas ir ≥ 80 % ESPN līgu, neiesaka izmest
+FAN_SARGATS = 80          # (v1.1.156) spēlētāju, kas ir ≥ 80 % ESPN līgu, neiesaka izmest (mazās līgās robeža ir augstāka – _fan_sargats)
+
+
+def _fan_sargats():
+    """(v1.1.184) No cik % paņemtu spēlētāju neiesaka izmest. ESPN procenti nāk no ~10 komandu līgām: tur 80 % ir apmēram 57 % vietā pēc popularitātes no
+    visiem, kas līgā ir sastāvos. 4–8 komandu līgā virs 80 % ir gandrīz katrs sastāvā, tāpēc robežu ņem tajā pašā vietā pēc kārtas (4 komandas – ~96 %);
+    citādi lapa nekad nevienu neieteiktu izmest un gājienu nebūtu."""
+    d = (fan_liga() if fan_ir_platforma(fan_iest().get("avots")) else None) or {}
+    n = len(d.get("komandas") or []) * sum(int(v) for k, v in (d.get("vietas") or {}).items() if k != "IR")
+
+    def _rekins():
+        es = _fan_espn(VERSIJA)
+        r = pd.to_numeric(es["rostered"], errors="coerce").dropna().sort_values(ascending=False) if not es.empty and "rostered" in es else []
+        i = max(0, round(0.57 * n) - 1)
+        return min(99, max(FAN_SARGATS, int(r.iloc[i]))) if len(r) > i else FAN_SARGATS
+    return _fan_vienreiz(("sargats", VERSIJA, n), _rekins) if n else FAN_SARGATS
 
 
 def _fan_ir_vesels(r):
@@ -365,14 +388,14 @@ def _fan_uz_ir(rindas, vietas):
     (v1.1.160) ESPN IR vietā drīkst likt gan IR, gan OUT (vispirms ilgi traumētos – IR)."""
     if not any(r.get("slots") for r in rindas):
         return []
-    n = int((vietas or {}).get("IR", 0)) - sum(1 for r in rindas if r.get("slots") == "IR" and _fan_paliek(r) and not _fan_ir_vesels(r))
-    k_ = [r for r in rindas if r.get("slots") not in (None, "IR") and str(r["statuss"]) in ("INJURY_RESERVE", "OUT") and _fan_paliek(r)]
+    n = int((vietas or {}).get("IR", 0)) - sum(1 for r in rindas if (r.get("slots") == "IR" or r.get("ir_rit")) and _fan_paliek(r) and not _fan_ir_vesels(r))
+    k_ = [r for r in rindas if r.get("slots") not in (None, "IR") and not r.get("ir_rit") and str(r["statuss"]) in ("INJURY_RESERVE", "OUT") and _fan_paliek(r)]
     return sorted(k_, key=lambda r: str(r["statuss"]) != "INJURY_RESERVE")[:max(0, n)]
 
 
 def _fan_nesasaistito_skaits(rindas):
     """(v1.1.160) Cik manas platformas komandas spēlētāju (ne IR vietā) lietotne neatpazina – tie nav rindās, bet vietu sastāvā aizņem."""
-    return sum(1 for p in _fan_nesasaistitie_sar(rindas) if p.get("slots") != "IR")
+    return sum(1 for p in _fan_nesasaistitie_sar(rindas) if p.get("slots") != "IR" and not p.get("ir_rit"))
 
 
 def _fan_nesasaistitie_sar(rindas):
@@ -406,9 +429,10 @@ def _fan_ir_vajag(rindas, vietas, papild=0):
 
 def _fan_izmetamie(rindas, rez, fpx=None, izsl=(), sargat=True):
     """(v1.1.156) Kandidāti izmešanai pēc prognozes šonedēļ (mazākā pirmā): laukuma spēlētāji, kurus drīkst izmest, nav IR vietā,
-    kopumā (FP/G) nav labāki par pievienojamo un nav plaši paņemti (≥ 80 % ESPN līgu)."""
+    kopumā (FP/G) nav labāki par pievienojamo un nav plaši paņemti (≥ 80 % ESPN līgu; _fan_sargats)."""
+    sl = _fan_sargats() if sargat else 101
     k_ = [r for r in rindas if not r["varts"] and r.get("slots") != "IR" and not r.get("ir_v") and r.get("drop_ok", True) and not r.get("jauns")
-          and r["pid"] not in izsl and (fpx is None or r["fp"] < float(fpx)) and not (sargat and (r.get("rost") or 0) >= FAN_SARGATS)]
+          and r["pid"] not in izsl and (fpx is None or r["fp"] < float(fpx)) and (r.get("rost") or 0) < sl]
     return sorted(k_, key=lambda r: (rez["proj_sp"].get(r["pid"], 0), r["fp"]))
 
 
@@ -492,9 +516,12 @@ def _fan_kat_svari(k0):
     return out
 
 
-def _fan_gajiens(rindas, vietas, rez, nobide, md, k0, jauns, r, varianti, ir, wv):
-    """Labākais no izmešanas variantiem (varianti – rindas; None – nevienu) vienam pievienojamajam: uzvaras iespēja, ja ir kategoriju mačs, citādi punkti."""
-    lab = None
+def _fan_gajiens(rindas, vietas, rez, nobide, md, k0, jauns, r, varianti, ir, wv, izvele=None):
+    """Labākais no izmešanas variantiem (varianti – rindas; None – nevienu) vienam pievienojamajam: uzvaras iespēja, ja ir kategoriju mačs, citādi punkti.
+    izvele – (v1.1.184) (jau ieteiktais [pievieno, izmet], {kas šovakar jāliek sastāvā}): starp praktiski vienādiem izmetamajiem (< 0,5) patur jau
+    ieteikto (sk. _fan_noturet) un neiesaka izmest to, kuru "Start tonight" tikko lika likt sastāvā."""
+    lab = lab_v = None
+    turet, sakt = izvele or (None, ())
     for m in varianti:
         rr = _fan_izmest(rindas, m["pid"] if m else None) + [jauns]
         z = fan_optimizet(rr, vietas, nobide, rez["ned"].get("logs"))
@@ -503,8 +530,9 @@ def _fan_gajiens(rindas, vietas, rez, nobide, md, k0, jauns, r, varianti, ir, wv
         if k0:
             x["_k1"] = fan_kat_prognoze(md, rr, vietas, z, nobide, r2=k0["r2"])
             x["dp"] = (x["_k1"]["p"] - k0["p"]) * 100
-        if lab is None or (x["dp"] if k0 else x["ieg"]) > (lab["dp"] if k0 else lab["ieg"]) + 1e-9:
-            lab = x
+        v_ = (x["dp"] if k0 else x["ieg"]) + (0.5 if turet == (jauns["pid"], int(m["pid"]) if m else 0) else 0.0) - (0.5 if m and m["pid"] in sakt else 0.0)
+        if lab is None or v_ > lab_v + 1e-9:
+            lab, lab_v = x, v_
     return lab
 
 
@@ -523,7 +551,7 @@ def _fan_gajieni_gatavi(out, k0, n):
     return out
 
 
-def fan_gajieni(rindas, vietas, rez, kand, nobide=0, md=None, n=6):
+def fan_gajieni(rindas, vietas, rez, kand, nobide=0, md=None, n=6, izvele=None):
     """(v1.1.156) Labākie gājieni (Action feed un Overview; tos pašus skaitļus Pickups lapā rēķina pārlūks): brīvais laukuma spēlētājs + ko izmest (ja vajag).
     [{"r": aģents, "drop": rinda | None, "ir": rinda | None, "ieg": punkti / vērtība, "sp": spēles, "dp": uzvaras iespējas izmaiņa | None,
       "kat": [(kategorija, izmaiņa)], "varts": vārtsargs?}]. Kategoriju līgā ar pretinieku kārto pēc uzvaras iespējas, citādi – pēc punktiem.
@@ -557,7 +585,7 @@ def fan_gajieni(rindas, vietas, rez, kand, nobide=0, md=None, n=6):
     for apm, r, jauns in kk:
         if not kat and (apm <= slieksnis or (len(out) >= n and apm <= sorted((x["ieg"] for x in out), reverse=True)[n - 1])):
             break
-        lab = _fan_gajiens(rindas, vietas, rez, nobide, md, k0, jauns, r, _fan_izmetamie(rindas, rez, r.fpx, uz_ir)[:3] if pilns else [None], ir, wv)
+        lab = _fan_gajiens(rindas, vietas, rez, nobide, md, k0, jauns, r, _fan_izmetamie(rindas, rez, r.fpx, uz_ir)[:3] if pilns else [None], ir, wv, izvele)
         if lab and (lab["dp"] >= 0.5 if kat else lab["ieg"] > slieksnis):
             out.append(lab)
     return _fan_gajieni_gatavi(out, k0, n)
@@ -719,9 +747,9 @@ def _fan_vg_izmetamie(rindas, vietas, rez, sk):
     d = fan_liga() if fan_ir_platforma(fan_iest().get("avots")) else None
     lim = ((d or {}).get("poz_lim") or {}).get("G")
     vg = [r for r in rindas if r["varts"] and _fan_paliek(r)]
-    st_ = {r["pid"]: sum(_fan_gaidamie_starti(r, rez).values()) for r in vg}
+    st_, sl = {r["pid"]: sum(_fan_gaidamie_starti(r, rez).values()) for r in vg}, _fan_sargats()
     vaj = sorted((r for r in vg if r.get("drop_ok", True) and not r.get("jauns") and r.get("slots") != "IR" and not r.get("ir_v")
-                  and (r.get("rost") or 0) < FAN_SARGATS and st_[r["pid"]] < sk - 0.25), key=lambda r: (st_[r["pid"]], r["fp"]))
+                  and (r.get("rost") or 0) < sl and st_[r["pid"]] < sk - 0.25), key=lambda r: (st_[r["pid"]], r["fp"]))
     if lim and len(vg) >= lim:
         return vaj[:3]
     if not _fan_pilns(rindas, vietas):
@@ -729,7 +757,7 @@ def _fan_vg_izmetamie(rindas, vietas, rez, sk):
     return vaj[:2] + sorted(_fan_izmetamie(rindas, rez, None, {x["pid"] for x in _fan_uz_ir(rindas, vietas)}), key=lambda r: r["fp"])[:3]
 
 
-def fan_vartsargu_gajieni(rindas, vietas, rez, nobide=0, md=None, n=3, visi=False):
+def fan_vartsargu_gajieni(rindas, vietas, rez, nobide=0, md=None, n=3, visi=False, izvele=None):
     """(v1.1.169) Tas pats, kas fan_gajieni, brīvajiem vārtsargiem (+ "st" – {diena: starta varbūtība}). visi – arī tie, kas neko daudz nedod."""
     from types import SimpleNamespace
     g = _fan_vartsargi_bazi(VERSIJA)
@@ -749,21 +777,35 @@ def fan_vartsargu_gajieni(rindas, vietas, rez, nobide=0, md=None, n=3, visi=Fals
     out = []
     for _v, j, st_ in sorted(kk, key=lambda x: -x[0])[:7]:
         r = SimpleNamespace(player_id=j["pid"], name=j["name"], team=j["team"], pos="G", fpx=j["fp"])
-        lab = _fan_gajiens(rindas, vietas, rez, nobide, md, k0, j, r, _fan_vg_izmetamie(rindas, vietas, rez, sum(st_.values())), ir, wv)
+        lab = _fan_gajiens(rindas, vietas, rez, nobide, md, k0, j, r, _fan_vg_izmetamie(rindas, vietas, rez, sum(st_.values())), ir, wv, izvele)
         if lab and (visi or (lab["dp"] >= 0.5 if kat else lab["ieg"] > 0.5)):
             out.append(dict(lab, st=st_))
     return _fan_gajieni_gatavi(out, k0, n)
 
 
-def _fan_gajieni_pec(rindas, vietas, kand, md, pirms=(), rez=None):
+def _fan_gajieni_pec(rindas, vietas, kand, md, pirms=(), rez=None, izvele=None):
     """(v1.1.169) Labākie gājieni (laukuma spēlētāji un vārtsargi kopā) pēc jau ieplānotajiem: pirms = [[pievieno, izmet], …] – tie paši skaitļi,
     ko rāda Pickups lapa, kad šie gājieni ir izmēģināti. kand=None – tikai labākais vārtsargs (arī tad, ja viņš daudz nedod)."""
     rr = _fan_try_sastavs(rindas, pirms) if pirms else rindas
     rz = rez or fan_maca_rez(rr, vietas, 0, fan_optimizet(rr, vietas, 0))
     if kand is None:
-        return fan_vartsargu_gajieni(rr, vietas, rz, 0, md, 1, visi=True)
+        return fan_vartsargu_gajieni(rr, vietas, rz, 0, md, 1, visi=True, izvele=izvele)
     k_ = kand[~kand["player_id"].isin([a for a, _d in pirms])] if pirms and not kand.empty else kand
-    return sorted(fan_gajieni(rr, vietas, rz, k_, 0, md) + fan_vartsargu_gajieni(rr, vietas, rz, 0, md), key=lambda x: -(x["ieg"] if x["dp"] is None else x["dp"]))[:6]
+    return sorted(fan_gajieni(rr, vietas, rz, k_, 0, md, izvele=izvele) + fan_vartsargu_gajieni(rr, vietas, rz, 0, md, izvele=izvele), key=lambda x: -(x["ieg"] if x["dp"] is None else x["dp"]))[:6]
+
+
+def _fan_noturet(k, gaj):
+    """(v1.1.184) Kurš gājiens ir "Best move", ja vairāki dod praktiski to pašu. Spēļu laikā skaitļi mainās ik minūti, un divi vienādi vārtsargi citādi mainītos
+    vietām: patur jau ieteikto, kamēr cits nav labāks vismaz par 0,5 (% punkti vai punkti). Pirmoreiz no vienādiem ņem to, kas ir vairāk ESPN līgās (labāks arī vēlāk)."""
+    if not gaj:
+        return gaj
+    v_, kl = (lambda x: x["ieg"] if x["dp"] is None else x["dp"]), (lambda x: (int(x["r"].player_id), int(x["drop"]["pid"]) if x["drop"] else 0))      # noqa: E731
+    atm = st.session_state.setdefault("fan_ieteikts", {})
+    x = next((x for x in gaj if kl(x) == atm.get(k) and v_(gaj[0]) - v_(x) < 0.5), None)
+    if x is None:
+        x = max((y for y in gaj if v_(gaj[0]) - v_(y) < 0.1), key=lambda y: _fan_proc(getattr(y["r"], "rostered", None) if y["r"].pos != "G" else y["jr"].get("rost")) or 0)
+    atm[k] = kl(x)
+    return [x] + [y for y in gaj if y is not x]
 
 
 def fan_forma():
@@ -1281,10 +1323,13 @@ _FAN_SO_SVG = ('<svg class="fn-so" viewBox="0 0 14 14" width="11" height="11" fi
                'aria-hidden="true"><path class="a" d="M4 5.5 7 2.5l3 3"/><path class="z" d="M4 8.500l3 3 3-3"/></svg>')
 
 
-def _fan_ros_sloti(rindas, vietas):
-    """{spēlētājs: vieta sastāvā}. Platformai – kā tur ir; sastāvam ar roku – labākais izkārtojums pēc prognozes."""
+def _fan_ros_sloti(rindas, vietas, rit=False):
+    """{spēlētājs: vieta sastāvā}. Platformai – kā tur ir; sastāvam ar roku – labākais izkārtojums pēc prognozes. rit – (v1.1.184) vietas rītdienas
+    sastāvā, ja platformā tās jau ir citas: pēc tām skaita aizņemtās un tukšās vietas."""
+    if rit and any(r.get("slots_rit") for r in rindas):
+        return {r["pid"]: r.get("slots_rit") or r.get("slots") or "BE" for r in rindas}
     if any(r.get("slots") for r in rindas):
-        return {r["pid"]: r.get("slots") or "BE" for r in rindas}
+        return {r["pid"]: "IR" if r.get("ir_rit") else r.get("slots") or "BE" for r in rindas}      # (v1.1.184) uz IR jau pārceltais – pie IR, kaut arī stāsies spēkā rīt
     out = {r["pid"]: "IR" if r.get("ir_v") else "BE" for r in rindas}
     akt = [r for r in rindas if not r.get("ir_v") and not r["out"]]
     out.update(_fan_sadale(sorted([r for r in akt if not r["varts"]], key=lambda r: -r["fp"]), {k: int((vietas or {}).get(k) or 0) for k in FAN_SLOTU_SECIBA}))
@@ -1297,7 +1342,7 @@ def _fan_ros_aiznemts(rindas0, sl, pari=(), jauni=None, vietas=None, kur=None):
     """{vieta: cik aizņemtas} – arī ar spēlētājiem, ko lietotne nav atpazinusi. Izmēģinātais ieņem izmestā vietu, ja tai der, citādi – soliņu; ar roku
     ievadītam sastāvam (vietas) – pirmo tukšo vietu, kur viņš der. kur: tajā ieraksta {pid: vieta}."""
     n, R = {}, {r["pid"]: r for r in rindas0}
-    for v in [sl[r["pid"]] for r in rindas0 if _fan_paliek(r)] + [p.get("slots") or "BE" for p in _fan_nesasaistitie_sar(rindas0)]:
+    for v in [sl[r["pid"]] for r in rindas0 if _fan_paliek(r)] + ["IR" if p.get("ir_rit") else p.get("slots") or "BE" for p in _fan_nesasaistitie_sar(rindas0)]:
         n[v] = n.get(v, 0) + 1
     for a, d in pari:
         v = sl.get(d) if d in R and _fan_paliek(R[d]) else None
@@ -1352,15 +1397,19 @@ def _fan_sastavs_bloks(rindas0, rindas, pari, vietas, rez, nob, plat, viet):
     t_in, t_out = [a for a, _d in pari if a], [d for _a, d in pari if d]
     R, jauni = {r["pid"]: r for r in rindas}, {r["pid"]: r for r in rindas if r["pid"] in t_in}
     R_out = {r["pid"]: r["varts"] for r in rindas0}
-    kur, uz_ir = {}, _fan_try_uz_ir(rindas0, vietas, pari, sl)
+    kur, uz_ir, slr = {}, _fan_try_uz_ir(rindas0, vietas, pari, sl), _fan_ros_sloti(rindas0, vietas, True)
     sl.update({p_: "IR" for p_ in uz_ir})
-    aizn = _fan_ros_aiznemts(rindas0, sl, pari, jauni, None if any(r.get("slots") for r in rindas0) else vietas, kur)
+    slr.update({p_: "IR" for p_ in uz_ir})
+    aizn = _fan_ros_aiznemts(rindas0, slr, pari, jauni, None if any(r.get("slots") for r in rindas0) else vietas, kur)
     sk, lim, brv = _fan_ros_brivs(rindas0, vietas, aizn)
-    tuk = _fan_tuksas(rindas, vietas, aizn, rez, sl)
+    tuk = _fan_tuksas(rindas, vietas, aizn, rez, slr)
     viet_c = any(int(vietas.get(k) or 0) for k in ("C", "LW", "RW"))      # līgā ir atsevišķas C / LW / RW vietas – rāda visas, kas der
 
+    sakt = _fan_sakt_pari(rindas0, rez, vietas) if nob == 0 else {}        # (v1.1.184) kas šovakar jāliek sastāvā un kura vietā – tie paši pāri, kas Action feed
+    uz_sola = {x["o"]["pid"]: x["r"] for x in sakt.values() if x["o"] is not None}
+
     def _brid(r):                                                          # spēlē šovakar, bet platformā uz soliņa
-        return nob == 0 and r.get("slots") == "BE" and rez["sunas"].get(r["pid"], {}).get(sod, ("",))[0] == "S"
+        return r["pid"] in sakt
 
     def sp(r, zem=""):
         poz = "/".join(k for k in ["C", "LW", "RW", "D", "G"] if k in r["elig"]) if viet_c and not r["varts"] else r["pos"]
@@ -1397,12 +1446,20 @@ def _fan_sastavs_bloks(rindas0, rindas, pari, vietas, rez, nob, plat, viet):
             vh = rv("IR", "a", f"Move him to the IR spot{f' in {pn}' if pn else ''} first. That frees the roster spot for the new player")
         elif r.get("no_d"):
             d_ = _fan_spelu_diena_no(r["no_d"]) or r["no_d"]              # (v1.1.168) pirmā diena ar spēlēm, ne vienkārši rītdiena
-            vh = rv("NEW", "t", f"You added him after today's games started – he can play from {DN_EN[d_.weekday()]} {d_.day}")
+            kad_ = f"{DN_EN[d_.weekday()]} {d_.day}"
+            vh = (rv(lab, "t", f"You moved him out of IR after today's games started – he can play from {kad_}") if r.get("no_ir") else
+                  rv("NEW", "t", f"You added him after today's games started – he can play from {kad_}"))
+        elif r.get("ir_rit"):                                              # (v1.1.184) platformā jau pārcelts, stājas spēkā nākamajā dienā
+            d_ = _fan_spelu_diena_no(sod + datetime.timedelta(days=1)) or sod + datetime.timedelta(days=1)
+            vh = rv("IR", "", f"You moved him to IR{f' in {pn}' if pn else ''} – it counts from {DN_EN[d_.weekday()]} {d_.day}")
         else:
             vh = rv(lab, ("bn" if v == "BE" else "") + (" w" if _brid(r) else ""), (("On your bench" + (" – but he plays tonight" if _brid(r) else "")) if v == "BE" else
                     "On injured reserve" if v == "IR" else f"In your {v} spot") + (f" in {pn}" if pn else (" – best lineup by our projection" if v not in ("BE", "IR") else "")))
+        uzv = lambda q: str(q["name"]).split(" ", 1)[-1]                   # noqa: E731
         zem = (f'<span class="fn-fo m fn-iro" title="{e(pn) or "Your league"} lets you add nobody while a healthy player is in an IR spot">MOVE OUT OF IR</span>' if _fan_ir_vesels(r) and not izm else
-               '<span class="fn-fo m fn-iro">MOVE TO IR</span>' if pid in uz_ir else "")
+               '<span class="fn-fo m fn-iro">MOVE TO IR</span>' if pid in uz_ir else
+               f'<span class="fn-fo" title="{e(_fan_sakt_teksts(sakt[pid]))}">{"START FOR " + e(uzv(sakt[pid]["o"]).upper()) if sakt[pid]["o"] is not None else "START TONIGHT"}</span>' if pid in sakt and not izm else
+               f'<span class="fn-fo m fn-iro" title="{e(uz_sola[pid]["name"])} should play in this spot tonight">BENCH TONIGHT</span>' if pid in uz_sola and not izm else "")
         tr(vh, sp(r, zem), " ".join(x for x in (gr, "fn-out" if izm or r.get("lidz_d") else "fn-hl" if _brid(r) else "") if x), r, dn, None if izm and q is None else rez["proj_sp"].get(pid, 0))
         a = next((a for a, d in pari if d == pid and a in jauni and jauni[a]["varts"] == r["varts"]), None)
         if a:
@@ -1448,7 +1505,7 @@ def _fan_sastavs_bloks(rindas0, rindas, pari, vietas, rez, nob, plat, viet):
     nes = _fan_nesasaistitie_sar(rindas0)
 
     def nezinamie(k, gr=""):
-        for p in [p for p in nes if (p.get("slots") or "BE") == k and (k != "BE" or (p.get("poz") == "G") == (gr == "G"))]:
+        for p in [p for p in nes if ("IR" if p.get("ir_rit") else p.get("slots") or "BE") == k and (k != "BE" or (p.get("poz") == "G") == (gr == "G"))]:
             tr(rv("Bench" if k == "BE" else k, "bn" if k == "BE" else "", ""), f'<div class="fn-pc"><span class="fn-ft0"></span><div class="fn-nm"><div class="fn-nr"><b>{e(p.get("vards") or "?")}</b></div>'
                '<small>not in our data</small></div></div>', "fn-em ir", tx=f'He is on your {e(pn)} roster, but we have no NHL data for him yet, so the projections do not count him.')
     for v in FAN_ROS_VIETAS + ["BE"]:                                      # laukuma spēlētāji
@@ -2224,7 +2281,7 @@ def fan_kat_prognoze(md, rindas, vietas, rez, nobide=0, r2=None, lk=None):
     pp = round(min(0.99, max(0.01, p_uzv)) * 100)
     ex = sum(x[3] for x in rinda)
     return {"rinda": rinda, "p": p_uzv, "pp": pp, "ex": ex, "n": len(rinda), "r2": r2, "egy": y["est"], "ego": o["est"], "kats": kats,
-            "izk": izk, "iek": iek, "y": y, "gs": (mn, gm["jau"] if gm else 0, iz_o)}
+            "izk": izk, "iek": iek, "y": y, "gs": (mn, gm["jau"] if gm else 0, iz_o), "gs_risks": 1 - iz_y if mn else 0.0}
 
 
 def fan_maca_kat_bloks(md, rindas, vietas, rez, nobide, kand):
@@ -2253,6 +2310,8 @@ def fan_maca_kat_bloks(md, rindas, vietas, rez, nobide, kand):
         w_ = abs(p_ - 0.5) * 100
         poz, kl_p = (f"left:50%;width:{w_:.0f}%", "lb") if p_ >= 0.5 else (f"right:50%;width:{w_:.0f}%", "kr")      # (v1.1.163) pie vidus līnijas – taisna mala
         pk_ = f'{FAN_KAT_NOS[k]}: you should finish with {fmt(k, a_)}, they with {fmt(k, b_)}.{" Lower is better." if k == "gaa" else ""} Your chance to win it: {p_ * 100:.0f}%'
+        if k in ("gaa", "svp") and kp_["gs_risks"] >= 0.03:                    # (v1.1.184) citādi nav saprotams, kāpēc labākam skaitlim iespēja ir zem 50 %
+            pk_ += f'. It includes a {kp_["gs_risks"] * 100:.0f}% risk that your goalies get fewer than {kp_["gs"][0]} starts – then you lose it'
         h += (f'<div class="fn-tug" title="{e(pk_)}"><div class="c"><b>{FAN_KAT[k]}</b><small>{e(FAN_KAT_NOS[k])}</small></div>'
               f'<div class="v{" tt" if p_ > 0.5 else ""}">{fmt(k, a_)}</div><div class="tr"><i class="{kl} {kl_p}" style="{poz}"></i></div>'
               f'<div class="v{" tt" if p_ < 0.5 else ""}">{fmt(k, b_)}</div><div class="p {kl}">{p_ * 100:.0f}%</div></div>')
@@ -2308,20 +2367,29 @@ def _fan_iss(t, n=18):
 
 def _fan_iniciali(t):
     v = [x for x in str(t).replace("'s", "").split() if x[:1].isalnum()]
-    return ("".join(x[0] for x in v[:2]) or "?").upper()
+    return ("".join(x[0] for x in v[:3]) or "?").upper()
+
+
+def _fan_kom_saisin(nos, mana=False):
+    """(v1.1.184) Komandas saīsinājums mača galvā – tas pats, kas platformā un Trade analyzer ("AAT"); ja tāda nav – nosaukuma pirmie burti."""
+    ie = fan_iest()
+    d, mans = fan_liga() if fan_ir_platforma(ie.get("avots")) else None, (ie.get("liga") or {}).get("komanda")
+    t = next((t for t in (d or {}).get("komandas", []) if (t["id"] == mans if mana else t["id"] != mans and t["nos"] == nos)), None)
+    return str((t or {}).get("abbr") or "").strip()[:4] or _fan_iniciali(nos)
 
 
 def _fan_tablo(nos_y, apr_y, nos_o, apr_o, rez_h, apaksa):
-    """(v1.1.151, P3/C1) Tablo: komandas ar iniciāļiem (tava – līgas krāsā), liels rezultāts vidū."""
+    """(v1.1.151, P3/C1) Tablo: komandas ar saīsinājumiem (tava – līgas krāsā), liels rezultāts vidū."""
     e = _html.escape
     L_, i_ = fan_ligas()
     kr = fan_ligas_krasa(fan_iest(), i_) if L_ else "#22d3ee"
     p_ = ("Now: the score at this moment&#10;" if "Now " in apr_y else "") + "Games left: games the lineup still plays in this matchup, bench games not counted&#10;Goalie starts: starts the goalies should still get"
     b_ = ("How many categories each team should win in the end: the chances below added up" if fan_kategorijas() else
           "What each team should have in the end: the points now plus points per game × games left, with the best lineup every day")
-    return (f'<div class="fn-sb"><div class="tp"><div class="av" style="--k:{kr}">{e(_fan_iniciali(nos_y))}</div><div><b>{e(nos_y)}{" <em>(you)</em>" if nos_y != "You" else ""}</b><small title="{p_}">{apr_y}</small></div></div>'
+    ab_y, ab_o = _fan_kom_saisin(nos_y, True), _fan_kom_saisin(nos_o)
+    return (f'<div class="fn-sb"><div class="tp"><div class="av{" g" if len(ab_y) > 3 else ""}" style="--k:{kr}">{e(ab_y)}</div><div><b>{e(nos_y)}{" <em>(you)</em>" if nos_y != "You" else ""}</b><small title="{p_}">{apr_y}</small></div></div>'
             f'<div class="big" title="{b_}"><div class="n">{rez_h}</div><small>{apaksa}</small></div>'
-            f'<div class="tp r"><div class="av o">{e(_fan_iniciali(nos_o))}</div><div><b>{e(nos_o)}</b><small title="{p_}">{apr_o}</small></div></div></div>')
+            f'<div class="tp r"><div class="av o{" g" if len(ab_o) > 3 else ""}">{e(ab_o)}</div><div><b>{e(nos_o)}</b><small title="{p_}">{apr_o}</small></div></div></div>')
 
 
 def _fan_vadibas_grafiks(ned, rez, r2, vad0, br):
@@ -2493,6 +2561,89 @@ def fan_maca_bloks(rindas, vietas, rez, nobide, kand):
                       on_click=_fan_pret_atv, args=(True,), icon=":material/edit:")
 
 
+# ---------------------------------------------------------------- (v1.1.184) šovakar – kurš jāliek sastāvā un tieši kura vietā
+FAN_SAKT_MIN = 0.03       # ja spēlē abi, maiņu iesaka tikai tad, ja soliņa spēlētājs ir vismaz par 3 % labāks
+
+
+def _fan_sakt_pari(rindas, rez, vietas):
+    """Kas platformā sēž uz soliņa, bet šovakar jāliek sastāvā, un kura vietā: {spēlētāja id: {"r": rinda, "k": sastāva vieta, "o": kurš atbrīvo vietu
+    (None – vieta ir tukša), "kapec": "out" – traumēts | "nav" – šovakar nespēlē | "ns" – vārtsargs nesāks | "lab" – spēlē abi, bet soliņa spēlētājs ir
+    labāks | "" – tukša vieta, "caur": (rinda, tās jaunā vieta) – ja vispirms jāpārbīda kāds trešais (līgās ar C / LW / RW vietām)}}.
+    Ņem vērā platformas pozīcijas un to, ka spēlētāju, kura spēle jau sākusies, vairs nevar pārvietot."""
+    d0 = rez["ned"]["sodien"]
+    if d0 not in rez["dienas"] or not any(r.get("slots") for r in rindas):
+        return {}
+    saku = fan_sakusas()[0]
+    st_ = lambda r: rez["sunas"].get(r["pid"], {}).get(d0, ("",))[0]      # noqa: E731
+    der = lambda r, k: k in r["elig"] or (k == "UTIL" and not r["varts"])      # noqa: E731
+    akt = {r["pid"]: r for r in rindas if not r.get("no_d")}               # šodien pievienotie šovakar sastāvā vēl nav
+    kur = {i: r["slots"] for i, r in akt.items() if r.get("slots") not in (None, "BE", "IR")}
+    sec = [k for k in ["C", "LW", "RW", "F", "D", "UTIL", "G"] if int((vietas or {}).get(k) or 0)]
+    brv = {k: int(vietas[k]) for k in sec}
+    for v in list(kur.values()) + [p.get("slots") for p in _fan_nesasaistitie_sar(rindas) if not p.get("no_rit")]:
+        if v in brv:
+            brv[v] -= 1
+
+    def atbrivo(o, r):                                                      # vai o var šovakar atdot vietu spēlētājam r: (kārta, iemesls)
+        if o["team"] in saku:
+            return None
+        s_ = st_(o)
+        if o["out"]:
+            return 1, "out"
+        if not s_:
+            return 2, "nav"
+        if s_ == "NS" and st_(r) == "S":
+            return 2, "ns"
+        return (3, "lab") if s_ == "B" and r["fp"] >= o["fp"] * (1 + FAN_SAKT_MIN) else None
+
+    def iespejas(r, k, izn=()):                                             # kā r tikt vietā k: [(kārta, vietas nr., FP/G, kurš atbrīvo, iemesls), …]
+        out = [(0, sec.index(k), 0.0, None, "")] if brv[k] > 0 else []
+        for i, v in kur.items():
+            a = atbrivo(akt[i], r) if v == k and i not in izn else None
+            if a:
+                out.append((a[0], sec.index(k), akt[i]["fp"], akt[i], a[1]))
+        return out
+    out = {}
+    for r in sorted((r for r in akt.values() if r.get("slots") == "BE" and r["team"] not in saku and st_(r) == "S"), key=lambda r: -r["fp"]):
+        v, limenis, redz = [], [(r, None, [])], {r["pid"]}                  # īsākais ceļš: uzreiz, tad caur vienu, diviem, trim pārbīdītajiem
+        for _ in range(4):
+            sol = [(m, k0, ck, k) for m, k0, ck in limenis for k in sec if der(m, k) and k != kur.get(m["pid"])]
+            v = [x + (k0 or k, ck + ([(m, k)] if m is not r else []), k) for m, k0, ck, k in sol for x in iespejas(r, k, redz)]
+            if v:
+                break
+            limenis = []
+            for m, k0, ck, k in sol:
+                for i in [i for i, v_ in kur.items() if v_ == k and i not in redz and akt[i]["team"] not in saku]:
+                    redz.add(i)
+                    limenis.append((akt[i], k0 or k, ck + ([(m, k)] if m is not r else [])))
+        if not v:
+            continue
+        _a, _b, _c, o, kapec, k, caur, gala = min(v, key=lambda x: x[:3])   # gala – vieta, kas beidzot atbrīvojas
+        if o is None:
+            brv[gala] -= 1
+        else:
+            kur.pop(o["pid"])
+        kur.update({m["pid"]: k2 for m, k2 in caur})
+        kur[r["pid"]] = k
+        out[r["pid"]] = {"r": r, "k": k, "o": o, "kapec": kapec, "caur": caur}
+    return out
+
+
+def _fan_sakt_teksts(x, saite=None, isi=False):
+    """Apakšrinda uzdevumam "Start tonight": kura vietā likt un kāpēc. isi – vairākiem spēlētājiem: "Marner in MacKinnon's spot – no game tonight"."""
+    e, r, o, caur = _html.escape, x["r"], x["o"], x["caur"]
+    uz = lambda q: str(q["name"]).split(" ", 1)[-1]                       # noqa: E731
+    sv = lambda q: (saite(q, uz(q)) if isi and saite else saite(q) if saite else e(uz(q) if isi else q["name"]))      # noqa: E731
+    pied = lambda q: sv(q) + ("'" if str(q["name"]).endswith("s") else "'s")      # noqa: E731
+    kapec = {"out": "he is out injured" if o is not None and str(o["statuss"]) != "SUSPENSION" else "he is suspended", "nav": "no game tonight", "ns": "he should not start tonight",
+             "lab": f'both play, but {e(uz(r))} projects higher ({r["fp"]:.2f} vs {o["fp"]:.2f} {"value" if fan_kategorijas() else "FP"}/G)' if o is not None else ""}.get(x["kapec"], "")
+    if caur:
+        t = f'{pied(caur[0][0])} {x["k"]} spot, move ' + ", ".join(f"{sv(m)} to {k2}" for m, k2 in caur) + (f" and bench {sv(o)}" if o is not None else "")
+    else:
+        t = f"{pied(o)} spot" if o is not None else f'your empty {x["k"]} spot'
+    return (f"{e(uz(r))} in " if isi else "Put him in ") + t + (f" – {kapec}" if kapec else "")
+
+
 # ---------------------------------------------------------------- (v1.1.118) šovakar – brīdinājumi
 def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
     """Šī vakara (ET) brīdinājumi: [(līmenis "s"/"o"/"z"/"i", HTML)]. ESPN – salīdzina ar īsto sastāvu ESPN (r["slots"]):
@@ -2507,7 +2658,10 @@ def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
     pn = e(fan_platformas_nos(fan_iest().get("avots")) if fan_ir_platforma(fan_iest().get("avots")) else "")
     out = []
     nosauk = lambda r: (fan_vartsarga_saite if r["varts"] else fan_karte_saite)(r["pid"], r["name"], "my-team")      # noqa: E731
-    sakt, trau, trau_id = [], [], set()                      # (v1.1.118) apvienoti pa veidiem – viena rinda katram
+    vietas_ = (fan_mans_sastavs() or (None, FAN_VIETAS_NOKL))[1]
+    pari = _fan_sakt_pari(rindas, rez, vietas_)              # (v1.1.184) kurš jāliek sastāvā un kura vietā
+    s_ = lambda r, t=None: (fan_vartsarga_saite if r["varts"] else fan_karte_saite)(r["pid"], t or r["name"], "my-team")      # noqa: E731
+    sakt, trau = [], []                                      # (v1.1.118) apvienoti pa veidiem – viena rinda katram
     saku, visas = fan_sakusas()                                         # (v1.1.155) spēle sākusies – spēlētājs platformā slēgts, uzdevuma vairs nav
     for r in rindas:
         if r["team"] in saku:
@@ -2520,9 +2674,12 @@ def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
                 continue
             info = sak.get((d0, r["team"]))
             uz_sola = sl == "BE"                                        # (v1.1.160) vārtsargs uz soliņa: jāliek sastāvā, ja sāk; ja nesāk – viss kārtībā
+            kur_ = f'<br><small>{_fan_sakt_teksts(pari[r["pid"]], s_)}</small>' if r["pid"] in pari else ""      # (v1.1.184) kura vietā
+            if uz_sola and st_ == "B":
+                continue                                                # abās vārtsargu vietās ir labāki
             if info and info[1].lower().startswith("confirm"):
                 if info[0] == r["name"]:
-                    out.append(("s", f'<b>Start {nosauk(r)}</b> <small>({e(pr)})</small> – confirmed, but on your {pn} bench') if uz_sola else
+                    out.append(("s", f'<b>Start {nosauk(r)}</b> <small>({e(pr)})</small> – confirmed, but on your {pn} bench{kur_}') if uz_sola else
                                ("z", f'{nosauk(r)} <small>({e(pr)})</small> is the <b>confirmed</b> starter tonight'))
                 elif not uz_sola:
                     out.append(("s", f'{nosauk(r)} <b>will not start</b> tonight – {e(info[0])} confirmed for {e(r["team"])}'))
@@ -2530,26 +2687,19 @@ def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
                 if not uz_sola:
                     out.append(("o", f'{nosauk(r)} will <b>probably not start</b> tonight ({e(pr)})'))
             elif uz_sola and st_ == "S":
-                out.append(("o", f'{nosauk(r)} <small>({e(pr)})</small> will <b>probably start</b> tonight, but he is on your {pn} bench'))
+                out.append(("o", f'{nosauk(r)} <small>({e(pr)})</small> will <b>probably start</b> tonight, but he is on your {pn} bench{kur_}'))
             continue
-        if r["out"] and akt and st_:
-            trau_id.add(r["pid"])
-            trau.append(f'{nosauk(r)} <small>({e(FAN_STATUSS.get(str(r["statuss"]), (str(r["statuss"]),))[0])})</small>')
-        elif espn and st_ == "S" and sl == "BE":
-            sakt.append(f'{nosauk(r)} <small>({e(pr)})</small>')
-    nesp = []
-    if espn:
-        nesp = [r for r in rindas if not r["varts"] and r.get("slots") not in (None, "BE", "IR")
-                and not rez["sunas"].get(r["pid"], {}).get(d0)]
-    if sakt:                                                            # (v1.1.150) kam atbrīvot vietu – tajā pašā rindā
-        out.append(("s", "<b>Start tonight:</b> " + ", ".join(sakt) + f'<br><small>On your {pn} bench now'
-                    + (f'. Not playing tonight: {", ".join(nosauk(r) for r in nesp[:3])}{f" +{len(nesp) - 3}" if len(nesp) > 3 else ""}' if nesp else "") + "</small>"))
-    if trau:
-        out.append(("s", '<b>Injured in your lineup:</b> ' + ", ".join(trau) + '<br><small>Move to IR or the bench</small>'))
-    vietas_ = (fan_mans_sastavs() or (None, FAN_VIETAS_NOKL))[1]
+        if r["out"] and akt and st_ and not r.get("ir_rit") and not r.get("lidz_d"):
+            trau.append(r)
+        elif espn and r["pid"] in pari:
+            sakt.append(pari[r["pid"]])
     uz_ir = _fan_uz_ir(rindas, vietas_)
+    trau = [r for r in trau if r["pid"] not in {x["pid"] for x in uz_ir} | {x["o"]["pid"] for x in pari.values() if x["o"] is not None}]
+    if trau:                                                            # (v1.1.184) IR vieta brīva → "Move … to IR", kāds nāk vietā → "Start tonight"; šeit – kad darīt neko nevar
+        out.append(("i", '<b>Injured in your lineup:</b> ' + ", ".join(f'{nosauk(r)} <small>({e(FAN_STATUSS.get(str(r["statuss"]), (str(r["statuss"]),))[0])})</small>' for r in trau)
+                    + "<br><small>Nobody on your bench can take " + ("his spot" if len(trau) == 1 else "their spots") + " tonight" + (", and your IR is full" if int(vietas_.get("IR") or 0) else "") + "</small>"))
     ir_v = _fan_ir_vajag(rindas, vietas_)
-    ir_lietots = False                                                  # (v1.1.156) IR un papildinājums – viens uzdevums
+    ir_lietots, maina = False, None                                     # (v1.1.156) IR un papildinājums – viens uzdevums
     brv = rez["brivas"].get(d0, 0)
     if brv and not visas and not fan_pievieno_no():                     # (v1.1.161) diena platformā slēgta – pievienotais šovakar vairs nespēlētu
         viet_t = f'{brv} empty spot{"s" if brv != 1 else ""} tonight'
@@ -2577,12 +2727,21 @@ def fan_sovakar_bridinajumi(rindas, rez, kand=None, gaj=None):
                 elif not pilns:
                     lab = f'{add_}<br><small>{sp_t} · {viet_t}</small> {fan_pickup_saite(r_.player_id)}'
                 elif m_ is not None:
+                    maina = (m_["pid"], str(r_.name).split(" ", 1)[-1])
                     lab = (f'{add_}, drop {nosauk(m_)}<br><small>{sp_t} · {viet_t}</small> {fan_pickup_saite(r_.player_id, m_["pid"])}')
-        out.append(("o", lab or f'<b>{viet_t}</b>'))
+        if lab:
+            out.append(("o", lab))
+        else:                                                           # (v1.1.184) izdarīt neko nevar – tikai ziņa (Optional), ar pozīciju un iemeslu
+            poz_ = " · ".join(f"{v} {k}" if v > 1 else k for k, v in rez["brivas_poz"].get(d0, {}).items() if k != "G" and v > 0)
+            out.append(("i", f'<b>{viet_t}</b>{f" ({poz_})" if poz_ else ""}<br><small>Nobody on your bench can fill {"it" if brv == 1 else "them"}'
+                        + (", and you have no adds left this week" if ad and ad.get("atl") == 0 else "") + "</small>"))
+    if sakt:                                                            # (v1.1.184) katram – kura vietā; agrāk tikai visu saraksts, kuri šovakar nespēlē
+        sakt.sort(key=lambda x: -x["r"]["fp"])
+        vai = lambda x: f" (or drop him for {e(maina[1])}, see below)" if maina and x["r"]["pid"] == maina[0] else ""      # noqa: E731
+        out.append(("s", "<b>Start tonight:</b> " + ", ".join(f'{nosauk(x["r"])} <small>({e(rez["sunas"][x["r"]["pid"]][d0][1])})</small>' for x in sakt)
+                    + "<br><small>" + "<br>".join(_fan_sakt_teksts(x, s_, len(sakt) > 1) + vai(x) for x in sakt) + "</small>"))
     if uz_ir and not ir_lietots:                                        # (v1.1.150) IR vieta brīva
-        uz_b = [r for r in uz_ir if r.get("slots") == "BE" or r["pid"] not in trau_id]      # aktīvajā sastāvā šovakar – jau rindā "Injured in your active lineup"
-        if uz_b:
-            out.append(("w", f'<b>Move {", ".join(nosauk(r) for r in uz_b)} to IR</b> – frees a roster spot'))
+        out.append(("w", f'<b>Move {", ".join(nosauk(r) for r in uz_ir)} to IR</b> – frees a roster spot'))
     sec = {"s": 0, "o": 1, "w": 1, "i": 2, "z": 3}
     return sorted(out, key=lambda x: sec[x[0]])
 
@@ -2650,7 +2809,7 @@ def _fan_vietu_uzdevumi(rindas, vietas, rez):
     if ves:
         out.append((1, "a", "Roster", "!", f'<b>Move {" and ".join(nosauk(r) for r in ves)} out of IR</b>',
                     f'Healthy again · {pn} lets you add nobody until {"he leaves" if len(ves) == 1 else "they leave"} the IR spot'))
-    sl, sod = _fan_ros_sloti(rindas, vietas), rez["ned"]["sodien"]
+    sl, sod = _fan_ros_sloti(rindas, vietas, True), rez["ned"]["sodien"]
     tuk = [(v, c) for v, c in _fan_tuksas(rindas, vietas, _fan_ros_aiznemts(rindas, sl), rez, sl)
            if c is not None and not rez["sunas"].get(c["pid"], {}).get(sod, ("",))[0]]
     if tuk:
@@ -2714,7 +2873,9 @@ def _fan_ligas_kopsavilkums(k, sn):
         ad = o["adds_atl"] = fan_adds_atlikums()
         beigusies = bool(ad and ad.get("atl") == 0)                            # (v1.1.161) šonedēļ pievienot vairs nevar
         md_k = _fan_maca_kat(0)
-        gaj = o["gaj"] = [] if beigusies else _fan_gajieni_pec(rindas, vietas, kand, md_k, rez=rez_m)
+        sakt_k = _fan_sakt_pari(rindas, rez, vietas)                           # (v1.1.184) kas šovakar jāliek sastāvā – tos pašus neiesaka izmest
+        izv_ = (st.session_state.get("fan_ieteikts", {}).get(k), set(sakt_k))
+        gaj = o["gaj"] = [] if beigusies else _fan_noturet(k, _fan_gajieni_pec(rindas, vietas, kand, md_k, rez=rez_m, izvele=izv_))
         for lv, h in fan_sovakar_bridinajumi(rindas, rez, kand, gaj):
             for l0 in ("my-team", "pickups"):                                     # saites – šajā līgā
                 h = h.replace(f'data-nav="u:{l0}?', f'data-nav="u:{l0}?lg={k}&amp;').replace(f'href="/{l0}?', f'href="/{l0}?lg={k}&amp;')
@@ -2758,14 +2919,14 @@ def _fan_ligas_kopsavilkums(k, sn):
         if sv_ and pedejais and gaj and pid_(gaj[0]) != sv_p[0]:
             o["darbi"], sv_ = [d_ for d_ in o["darbi"] if d_ is not sv_], None
         if gm and gm["risks"]:
-            g1 = None if beigusies else next(iter(_fan_gajieni_pec(rindas, vietas, None, md_k)), None)      # kā Pickups → Goalies
+            g1 = None if beigusies else next(iter(_fan_gajieni_pec(rindas, vietas, None, md_k, izvele=(None, izv_[1]))), None)      # kā Pickups → Goalies
             pap, go, sak_ = ("No adds left this week" if beigusies else ""), _fan_nav_saite("my-team", "Matchup ›", **lg_), "uzreiz"
             if g1 and sv_ and (pedejais or g1["ir"] is not None or (g1["drop"] and g1["drop"]["pid"] == sv_p[1])):      # abus nevar: pirmais tas, kas dod vairāk
                 gt = next((x for x in gaj if pid_(x) == sv_p[0]), None)
                 if gt is None or vert(gt) <= vert(g1):
                     o["darbi"], sv_ = [d_ for d_ in o["darbi"] if d_ is not sv_], None
                 elif not pedejais:
-                    g1, sak_ = next(iter(_fan_gajieni_pec(rindas, vietas, None, md_k, [sv_p])), None), "pec"
+                    g1, sak_ = next(iter(_fan_gajieni_pec(rindas, vietas, None, md_k, [sv_p], izvele=(None, izv_[1]))), None), "pec"
             pirms = [sv_p] if sv_ else []
             if g1 and pedejais and gaj and pid_(gaj[0]) != pid_(g1) and vert(gaj[0]) > vert(g1):      # (v1.1.161) vienīgais papildinājums – labākajam gājienam
                 kur_ = "tonight's move" if sv_ else "the move below"
@@ -2787,7 +2948,7 @@ def _fan_ligas_kopsavilkums(k, sn):
         elif sv_:
             pirms = [sv_p]
         if gaj and pirms and not (pirms == [sv_p] and pid_(gaj[0]) == sv_p[0]):      # labākais jau ir šovakara uzdevumos – otru nerāda
-            gaj_r, gaj_v = (_fan_gajieni_pec(rindas, vietas, kand, md_k, pirms) if not ad or ad.get("atl", 99) > len(pirms) else []), "Best move after that"
+            gaj_r, gaj_v = (_fan_gajieni_pec(rindas, vietas, kand, md_k, pirms, izvele=(None, izv_[1])) if not ad or ad.get("atl", 99) > len(pirms) else []), "Best move after that"
         # (v1.1.156) labākais gājiens
         if gaj_r and not beigusies:
             x = gaj_r[0]
@@ -2800,6 +2961,8 @@ def _fan_ligas_kopsavilkums(k, sn):
                 t_, sp_ = _fan_gajiens_tx(x)            # (v1.1.171) saites kā citiem uzdevumiem – uz My team; Overview tās pārraksta uz sevi ar līgu (_fan_ov_saites)
                 iv_ = [r["name"].split(" ", 1)[-1] for r in rindas if _fan_ir_vesels(r)]
                 sp_ += f' · first move {e(" and ".join(iv_))} out of IR' if iv_ else ""
+                if x["drop"] and x["drop"]["pid"] in sakt_k:                   # (v1.1.184) šovakar viņš vēl spēlē tev – "Start tonight" viņu liek sastāvā
+                    sp_ += f" · do it after tonight's games – {e(str(x['drop']['name']).split(' ', 1)[-1])} still plays for you"
                 o["darbi"].append((3, "g", "This week", "＋", f"{gaj_v}: " + t_[0].lower() + t_[1:], f'{_fan_ieg_t(x)} · {sp_}',
                                    fan_pickup_saite(pid_(x), x["drop"]["pid"] if x["drop"] else None, lg=k, pirms=pirms if gaj_v != "Best move" else ())))
         # sastāvs ar roku – vecs
@@ -3010,11 +3173,32 @@ def _fan_sodien_sakumi(versija, diena):
     return o
 
 
+FAN_SPELE_KAV = pd.Timedelta(minutes=25)                          # (v1.1.184) grafika laiks pagājis tik sen, bet tablo spēle vēl nav sākusies → aizkavēta
+
+
+def fan_sakumi_sovakar():
+    """(v1.1.184) {komanda: sākums UTC} šovakar: NHL grafika laiks, ko precizē tablo (ESPN). Sākusies vai pārcelta agrāk → agrākais laiks. Vēlāku tablo laiku
+    ņem tikai tad, kad grafika laiks jau pagājis un spēle tiešām nav sākusies: 28.12.2026. WPG–SJS tablo pirms spēles rādīja 03:00, bet tā sākās pēc grafika
+    (02:00) – "vēl ir stunda" būtu sliktākā kļūda. Bez tablo – grafiks."""
+    def _rekins():
+        d0, tg = fan_sodien(), pd.Timestamp.now(tz="UTC")
+        sk, tb = dict(_fan_sodien_sakumi(VERSIJA, d0)), fan_nhl_tablo(d0)
+        for k, t in sk.items():
+            s = tb.get(k) or {}
+            t2 = pd.Timestamp(s["t"], unit="s", tz="UTC") if s.get("t") else None
+            if s.get("st") in ("in", "post") and t > tg:
+                sk[k] = tg
+            elif s.get("st") == "pre" and t2 is not None and (t2 < t or t2 > tg >= t + FAN_SPELE_KAV):
+                sk[k] = t2
+        return sk
+    return _fan_vienreiz(("sak_sov", VERSIJA, fan_sodien()), _rekins)
+
+
 def fan_sakusas():
     """(v1.1.155) (komandas, kuru spēle šovakar jau sākusies; vai sākušās visas šodienas spēles)."""
     def _rekins():
         try:
-            sk = _fan_sodien_sakumi(VERSIJA, fan_sodien())
+            sk = fan_sakumi_sovakar()
         except Exception:
             return set(), False
         tg = pd.Timestamp.now(tz="UTC")
@@ -3047,7 +3231,7 @@ def fan_atlikusi_dala():
     vai – ja tablo nav pieejams – pēc pulksteņa (spēle ~2 h 35 min)."""
     def _rekins():
         try:
-            sk = _fan_sodien_sakumi(VERSIJA, fan_sodien())
+            sk = fan_sakumi_sovakar()
         except Exception:
             return {}
         tg, beig, tb = pd.Timestamp.now(tz="UTC"), fan_beigusas(), fan_nhl_tablo(fan_sodien())
@@ -3068,7 +3252,7 @@ def fan_maca_dzivs():
 def _fan_puck_ts():
     """(v1.1.155) ("first" / "next" / "done" / "", sākums UTC | None): nākamā spēle, kas šovakar vēl nav sākusies."""
     try:
-        sk = _fan_sodien_sakumi(VERSIJA, fan_sodien())
+        sk = fan_sakumi_sovakar()
     except Exception:
         sk = {}
     if not sk:
