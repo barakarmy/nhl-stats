@@ -1220,7 +1220,7 @@ IZVELNES_SKRIPTS = """
   // Datorā – pie elementa, tiklīdz uzbrauc (pārlūka paša paskaidrojums parādās pēc sekundes, sīkiem burtiem). Telefonā – pieskaroties, ekrāna apakšā virs
   // joslas, tieši kā tabulu virsrakstiem; pogās un rindās, kur pieskāriens kaut ko izdara, – turot pirkstu.
   function skaidro(w, d) {
-    var V = '176', T = 0, el = null, b = null, tur = 0, nost = 0, pir = 0, PG = 'a, button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"], [data-a]';
+    var V = '185', T = 0, el = null, b = null, tur = 0, nost = 0, pir = 0, PG = 'a, button, input, select, textarea, label, summary, [role="button"], [role="option"], [role="tab"], [data-a]';
     var PAS = { fan_liga_atj: 'Refresh: load your roster, lineup and matchup again now', fan_iest_mainit: 'Team settings: league, team, roster, lineup spots and the FP/G period', fn_popi: 'Scoring: what each stat is worth in your league',
       fn_lk_ed: 'Names and colour, only in this app', fan_liga_cita: 'This league stays. Switch between leagues in the menu at the top', fn_lk_o: 'Fill in the original names. Press Save to keep them' };
     if (w.__nhlSk && w.__nhlSk.v === V) return; if (w.__nhlSk) w.__nhlSk.beigt();
@@ -1248,7 +1248,7 @@ IZVELNES_SKRIPTS = """
     }
     function virs(ev) {
       if (ev.pointerType && ev.pointerType !== 'mouse') return; var e = atr(ev.target); if (e === el) return; var bija = !!el; slept(); if (!e) return;
-      el = e; T = w.setTimeout(function () { if (el === e && e.isConnected) radit(e); }, bija ? 0 : 140);
+      el = e; T = w.setTimeout(function () { if (el === e && e.isConnected && atr(e) === e) radit(e); }, bija ? 0 : 140);      // (v1.1.185) atr vēlreiz: ja lapa pa to laiku pārzīmēta, burbulis bija tukšs
     }
     function sak(ev) {                                     // pieskāriena sākums: turot pirkstu – paskaidrojums arī uz pogas vai rindas
       nost = 0; if (ev.pointerType === 'mouse') { slept(); return; } pir = 1; var e = atr(ev.target); w.clearTimeout(tur); if (!e || !e.closest(PG) || e.closest('a')) return;
