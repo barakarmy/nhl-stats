@@ -2586,6 +2586,7 @@ a.fn-td-go:hover { background: color-mix(in srgb, var(--d-cf) 10%, transparent);
 a.fn-hero-go { margin-left: auto; color: var(--d-c) !important; font-weight: 800; text-decoration: none !important; }
 .fn-sec { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap; }
 .fn-sec h3 { font: 800 18px Inter, sans-serif; margin: 0; padding: 0; color: var(--d-t); } .fn-sec > span { color: var(--d-d); font-size: 12.5px; }
+.fn-sec h3 .fn-nb { display: inline-block; position: relative; top: -8px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; background: #e0242a; color: #fff; font: 800 11.5px/18px Inter, sans-serif; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0; cursor: default; }      /* (v1.1.186) uzdevumu skaits Action feed virsrakstā – kā telefona lietotnēm */
 .fn-sec a { margin-left: auto; color: var(--d-c) !important; font-weight: 800; font-size: 13px; text-decoration: none !important; }
 .fn-dn, .fn-bp { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); box-shadow: var(--d-kart-ena); padding: 2px 6px; }
 .fn-dn-r { display: flex; gap: 12px; align-items: center; padding: 12px 8px; }
