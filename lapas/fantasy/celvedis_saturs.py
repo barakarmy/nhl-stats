@@ -56,7 +56,7 @@ FAN_GD_DALAS = {
         ("Three buttons", "Refresh from ESPN, scoring and team settings.", ".st-key-fan_liga_atj button, .st-key-fn_mt_tb .st-key-fn_popi button, .st-key-fan_iest_mainit button"),
         ("Matchup", "The projected final result, your chance to win, and what helps you: empty lineup spots and goalie starts.", ".fn-mc2 .fn-mc-l, .fn-mc2 .fn-sb, .fn-mc2 .fn-mc-ch"),
         ("Day by day", "The line is your lead: above the middle you are ahead. Under each day – your points against theirs.", ".fn-mc2 .fn-rc-sc"),
-        ("Action feed", "What to do in this league.", ".fn-nowstrip .fn-tl || .fn-side-af"),
+        ("Action feed", "What to do in this league. The red number – how many tasks are waiting.", ".fn-nowstrip .fn-tl || .fn-side-af"),
     ],
     "mr": [                                    # My team – sastāvs
         ("Roster spots", "How many players you have, of how many you may have. Full – every add needs a drop, even if a lineup spot is empty.", ".st-key-fn_ros .fn-tot, .st-key-fn_ros .fn-rvs"),
@@ -312,6 +312,7 @@ FAN_GD_SOLI = {
             ("Which league is it?", "The coloured label says it. The colour is the same as the corners of that league’s card."),
         ], 1),
         ("What the tasks mean", [
+            ("The red number next to Action feed.", "How many tasks are waiting. No number – you are all set."),
             ("Start tonight.", "He plays tonight, but in ESPN he sits on your bench. The line below says whose spot he takes and why."),
             ("Injured in your lineup.", "He will not play, but nobody on your bench can take his spot tonight. If somebody can, or if your IR has room, you see that task instead."),
             ("Will not start.", "Another goalie of his team plays tonight."),
