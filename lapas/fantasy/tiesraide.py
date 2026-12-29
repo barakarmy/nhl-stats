@@ -41,7 +41,7 @@ FAN_SPELE_BEIG = pd.Timedelta(minutes=195)                        # bez tablo: t
 
 def _fan_nhl_tablo_lasit(diena):
     """Dienas spēles no ESPN tablo: {komanda: {"st": "pre" | "in" | "post" | "x" (pārcelta), "atl": atlikusī pamatlaika daļa 0–1, "par": periods,
-    "v": savi vārti, "z": pretinieka vārti}}; kļūda → None."""
+    "v": savi vārti, "z": pretinieka vārti, "t": paredzētais sākums (epoch) | None}}; kļūda → None."""
     import requests
     try:
         parauga = os.environ.get("NHL_ESPN_PARAUGS")
@@ -67,9 +67,10 @@ def _fan_nhl_tablo_lasit(diena):
             atl = 1.0 if st_ == "pre" else 0.0 if st_ in ("post", "x") else min(1.0, max(0.02, ((3 - per) * 1200 + sek) / 3600)) if per <= 3 else 0.02
             pusi = [(FAN_ESPN_KOM_NR.get(_fan_skaitlis((c.get("team") or {}).get("id"))), _fan_skaitlis(c.get("score")) or 0)
                     for c in ((ev.get("competitions") or [{}])[0].get("competitors") or [])]
+            t_ = _fan_laiks_utc(ev.get("date")) if ev.get("date") else None      # (v1.1.184) ESPN paredzētais sākums (sk. fan_sakumi_sovakar)
             if len(pusi) == 2 and all(k for k, _v in pusi):
                 for (k, v), (_p, z) in (pusi, pusi[::-1]):
-                    out[k] = {"st": st_, "atl": atl, "par": per, "v": v, "z": z}
+                    out[k] = {"st": st_, "atl": atl, "par": per, "v": v, "z": z, "t": t_.timestamp() if t_ is not None else None}
         return out or None
     except Exception:
         return None
