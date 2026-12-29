@@ -2712,7 +2712,7 @@ html.gaiss .fn-mt-s i { background: #059669; }
 .fn-sb .tp { display: flex; align-items: center; gap: 11px; min-width: 0; } .fn-sb .tp.r { flex-direction: row-reverse; text-align: right; }
 .fn-sb .av { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font: 900 14px Inter, sans-serif; flex: none;
   background: color-mix(in srgb, var(--k, #22d3ee) 22%, transparent); color: color-mix(in srgb, var(--k, #22d3ee) 80%, #fff); }
-html.gaiss .fn-sb .av { color: color-mix(in srgb, var(--k, #22d3ee) 34%, #0b1f4a); }
+html.gaiss .fn-sb .av { color: color-mix(in srgb, var(--k, #22d3ee) 34%, #0b1f4a); } .fn-sb .av.g { font-size: 12px; letter-spacing: -.02em; }
 .fn-sb .av.o, html.gaiss .fn-sb .av.o { background: rgba(248,113,113,.18); color: var(--d-sark); }
 .fn-sb .tp b { display: block; font-size: 15px; color: var(--d-t); } .fn-sb .tp > div > b { line-height: 1.25; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }      /* (v1.1.174) garš nosaukums – vairākās rindās, ne ar "…" */
 .fn-sb .tp b em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--d-d); }
@@ -2796,7 +2796,7 @@ html.gaiss .fn-sb .av { color: color-mix(in srgb, var(--k, #22d3ee) 34%, #0b1f4a
   .fn-nowstrip { display: block; margin-bottom: 16px; } .fn-nowstrip .fn-tl { margin-bottom: 0; }
   .fn-side-af .fn-afg-now, .fn-side-af .fn-afg-puck, .fn-side-af:has(.fn-afg-now, .fn-afg-puck) .fn-sec { display: none; }      /* (v1.1.170) šie uzdevumi telefonā jau ir augšā – virsraksts bez tiem liekas */
   .fn-sb { grid-template-columns: 1fr 1fr; } .fn-sb .big { grid-column: 1 / 3; grid-row: 1; } .fn-sb .big .n { font-size: 38px; }
-  .fn-sb { align-items: start; } .fn-sb .av { width: 34px; height: 34px; border-radius: 10px; font-size: 12px; } .fn-sb .tp { align-items: flex-start; } .fn-sb .tp b { font-size: 13.5px; }
+  .fn-sb { align-items: start; } .fn-sb .av { width: 36px; height: 36px; border-radius: 10px; font-size: 12px; letter-spacing: -.01em; } .fn-sb .av.g { font-size: 10px; } .fn-sb .tp { align-items: flex-start; } .fn-sb .tp b { font-size: 13.5px; }
   .fn-tb .fn-nr { flex-wrap: wrap; row-gap: 3px; }
   .fn-tug { grid-template-columns: 54px 48px 1fr 48px 40px; gap: 6px; font-size: 12px; } .fn-tug .c small { display: none; } .fn-tug-h { font-size: 8.5px !important; letter-spacing: .02em; }
 }
