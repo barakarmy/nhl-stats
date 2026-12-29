@@ -7,7 +7,8 @@
 #   nos        – līgas nosaukums
 #   komandas   – [{"id", "nos", "abbr", "sastavs": [{"ext_id" (platformas spēlētāja id), "vards", "slots" (C/LW/RW/F/D/G/UTIL/BE/IR),
 #                 "elig" (derīgās vietas), "poz", "inj", "drop_ok", "no_rit" (pievienots – spēlē no rītdienas), "aiziet" (izmests – skaitās tikai
-#                 līdz šodienas beigām)}]}]
+#                 līdz šodienas beigām), "ir_rit" (no rītdienas IR vietā), "no_ir" (no rītdienas atkal sastāvā),
+#                 "slots_rit" (vieta rītdienas sastāvā, ja cita)}]}]
 #   vietas     – {"C": 2, "LW": 2, …} vietu skaits sastāvā
 #   pts, gpts  – punkti par statistiku (laukuma spēlētāji / vārtsargi); kategoriju līgā – tukši
 #   tips       – platformas punktu veids (piem. "H2H_POINTS"; bez "POINT" = kategoriju līga), kat – kategorijas (FAN_KAT atslēgas)
@@ -451,11 +452,24 @@ def _fan_espn_ir_sodien(sp, tsp):
 
 def _fan_espn_apvienot(sast, nak, jau_sodien):
     """(v1.1.161) Šovakara sastāvs + maiņas, kas stājas spēkā nākamajā ESPN dienā. Pievienotajam – "no_rit" (spēlē no rītdienas), izmestajam –
-    "aiziet" (šovakar vēl skaitās). Ja nākamā ESPN diena ir jau šodiena – spēkā ir tikai jaunais sastāvs."""
+    "aiziet" (šovakar vēl skaitās). Ja nākamā ESPN diena ir jau šodiena – spēkā ir tikai jaunais sastāvs.
+    (v1.1.184) Arī pārcelšana uz IR stājas spēkā tikai nākamajā dienā: "ir_rit" – no rītdienas IR vietā; "no_ir" – no rītdienas atkal sastāvā;
+    "slots_rit" – vieta rītdienas sastāvā, ja tā ir cita nekā šovakar.
+    Pievienotajam vieta ir tā, ko ESPN viņam jau ielikusi rītdienai (piem., izmestā aizsarga D vieta), nevis vienmēr soliņš."""
     if jau_sodien:
         return nak
-    jauni, veci = {p["ext_id"] for p in nak}, {p["ext_id"] for p in sast}
-    return [p if p["ext_id"] in jauni else {**p, "aiziet": True} for p in sast] + [{**p, "no_rit": True, "slots": "BE"} for p in nak if p["ext_id"] not in veci]
+    rit, veci, out = {p["ext_id"]: p for p in nak}, {p["ext_id"] for p in sast}, []
+    for p in sast:
+        q = rit.get(p["ext_id"])
+        if q is None:
+            out.append({**p, "aiziet": True})
+        elif q["slots"] == "IR" and p["slots"] != "IR":
+            out.append({**p, "ir_rit": True, "slots_rit": "IR"})
+        elif p["slots"] == "IR" and q["slots"] != "IR":
+            out.append({**p, "slots": q["slots"], "no_rit": True, "no_ir": True})
+        else:                                                 # rītdienas sastāvā jau pārlikts citā vietā (piem., aizpildīta uz IR pārceltā vieta)
+            out.append(p if q["slots"] == p["slots"] else {**p, "slots_rit": q["slots"]})
+    return out + [{**p, "no_rit": True} for p in nak if p["ext_id"] not in veci]
 
 
 def _fan_laiks_utc(x):
