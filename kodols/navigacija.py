@@ -124,6 +124,11 @@ html.gaiss { --nav-fons: rgba(255,255,255,.80); --nav-mala: rgba(11,31,74,.09); 
 @media (max-width: 1240px) { :root { --nav-h: 58px; } }
 @media (max-width: 768px) { :root { --nav-pad: 1rem; } }
 
+/* (v1.1.184) drošībai: pārslēdzot lapu vai cilni, vecās lapas stils pazūd mirkli pirms satura – bez šī logo, foto un ikonas uz brīdi izplestos pa visu
+   ekrānu. :where = nulles svars, tāpēc jebkurš parastais izmērs ir stiprāks */
+:where(img[src*="/logos/nhl/"]) { width: 24px; height: 24px; object-fit: contain; }
+:where(img[src*="/mugs/nhl/"]) { width: 36px; height: 36px; object-fit: cover; border-radius: 50%; }
+:where(.stApp svg:not([width])) { width: 20px; height: 20px; }
 /* tukšie elementi (tikai <style>) un fiksētās joslas ietvars neaizņem vietu lapas augšā */
 .stApp [data-testid="stElementContainer"]:has(> [data-testid="stMarkdown"] [data-testid="stMarkdownContainer"] > style:only-child) { display: none !important; }
 .stApp [data-testid="stLayoutWrapper"]:has(> :is(.st-key-topbar, .st-key-nav_skripts, .st-key-auth_krat, .st-key-auth_lasit)) {
@@ -552,6 +557,7 @@ def augseja_josla(aktiva):
     st.set_page_config(page_title=st.session_state["_cilnes_nos"])
     _str_css = SADALU_STRUKTURA.get(lapas_sadala(aktiva)) or STRUKTURA
     st.markdown(NAV_CSS.replace("__CHEV__", _ik_url("_chev")) + "\n" + _nav_ikonu_css(_str_css) + "\n" + DIZAINS_CSS + "\n" + PROGN_CSS + "\n" + DIZAINS3_CSS + "\n" + DIZAINS4_CSS
+                + "\n" + str(globals().get("SPP_CSS") or "")      # (v1.1.184) Player picks stils paliek arī brīdī, kad lapu pārslēdz (prognozes.py)
                 + "\n" + IELADES_BEIGAS, unsafe_allow_html=True)
     apakssadala = {}                                  # apakšējās joslas poga → vai aktīvā lapa pieder tai
     # kopš v1.1.73: sadaļa – pamatlapa / Predictions / Fantasy (josla: saites starp sadaļām) vai statistika (pilnā izvēlne);
@@ -833,6 +839,21 @@ IZVELNES_SKRIPTS = """
       if (c0) { var pl = c0.offsetWidth + 'px'; if (wr.style.scrollPaddingLeft !== pl) wr.style.scrollPaddingLeft = pl; }   // pielīpošās malas
     });
   }
+  // ---- (v1.1.184) nedēļas skats, kas ekrānā neietilpst (mača grafiks, sastāva tabula), atveras uz šodienas un dienām, kas palikušas, nevis uz pirmdienas.
+  // Nostāda, kad saturs parādās un kad mainās diena vai nedēļa; ja lietotājs jau pats paritinājis, vietu nemaina. ----
+  function sodSkats() {
+    d.querySelectorAll('.fn-rc-sc, .fn-tw.tb-wrap').forEach(function (wr) {
+      if (!wr.clientWidth || wr.__pirksts) return;
+      var gr = wr.classList.contains('fn-rc-sc'), s = wr.querySelector(gr ? '.fn-rd.sd small' : 'thead th.sd'), k = s ? s.textContent : '', c0, q, x0, mx, x;
+      if (wr.__sodK === k && (!k || Math.abs(wr.scrollLeft - wr.__sodX) > 3 || wr.scrollWidth === wr.__sodW)) return;
+      if (!s) { if (wr.__sodK) wr.scrollLeft = 0; wr.__sodK = ''; return; }
+      c0 = gr ? null : wr.querySelector('thead th:first-child'); q = (gr ? s.parentNode : s).getBoundingClientRect(); x0 = q.left - wr.getBoundingClientRect().left + wr.scrollLeft; mx = wr.scrollWidth - wr.clientWidth;
+      x = Math.max(0, Math.min(Math.round(x0 - (c0 ? c0.offsetWidth : 0)), mx));
+      if (!gr && (mx < q.width || s.previousElementSibling.classList.contains('fp') && x0 + q.width <= wr.clientWidth + 2)) x = 0;      // viss gandrīz ietilpst vai redzama jau pirmā diena – paliek redzams arī FP/G
+      if (Math.abs(wr.scrollLeft - x) > 3) wr.scrollLeft = x;
+      wr.__sodK = k; wr.__sodX = wr.scrollLeft; wr.__sodW = wr.scrollWidth;
+    });
+  }
   // ---- pielīpošās kolonnas (c0, c1) telefonā: vilkšana ritina LAPU (nevis tabulu); pa labi – tabulu, kā līdz šim ----
   var vilk = null, inerc = 0;
   function lapa() { return d.querySelector('[data-testid="stMain"]'); }
@@ -868,7 +889,7 @@ IZVELNES_SKRIPTS = """
   if (vecais && vecais.mo) { try { vecais.mo.disconnect(); } catch (e) {} }
   if (vecais && vecais.tch) { try { vecais.tch.forEach(function (n) { d.removeEventListener(n[0], n[1], { capture: true }); }); } catch (e) {} }
   var mraf = 0;
-  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); rsSinh(); vards(); }); });
+  var mo = new w.MutationObserver(function () { if (!mraf) mraf = w.requestAnimationFrame(function () { mraf = 0; rzSinh(); tbSkats(); sodSkats(); rsSinh(); vards(); }); });
   mo.observe(d.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['id', 'class'] });
   var tch = [['touchstart', pirkstsSak, { capture: true, passive: true }], ['touchmove', pirkstsKust, { capture: true, passive: false }],
              ['touchend', pirkstsBeig, { capture: true, passive: true }], ['touchcancel', pirkstsBeig, { capture: true, passive: true }]];
@@ -1580,7 +1601,7 @@ IZVELNES_SKRIPTS = """
   w.addEventListener('resize', plan);
   plan();
   w.__nhlIzv = { reg: reg, mo: mo, tch: tch };
-  tbSkats();
+  tbSkats(); sodSkats();
   var b0 = josla(); if (b0) { b0.classList.remove('nav-aizvert'); b0.classList.remove('izv-atv'); b0.removeAttribute('data-izv'); }          // jauns kadrs = tīrs sākums
   // ---- motīvs (kopš v1.1.57): pēc noklusējuma tumšais; gaišais – ar pogu joslā (saule/mēness). Izvēle glabājas pārlūkā
   // (localStorage "nhl_motivs" = "gaiss" / "tumss"). CSS: tumšais = html:not(.gaiss), gaišais = html.gaiss; klase "tumss" paliek
