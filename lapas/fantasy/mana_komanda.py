@@ -3347,8 +3347,10 @@ def fan_action_feed_html(kop, pirma="", viena=False, tikai=None, virsr=True):
               else '<span class="fn-ah-t"></span>')
         return (f'<div class="fn-ti">{_birka(o)}<div class="tx"><b>{t_}</b>'
                 f'{"<p>" + s_ + "</p>" if s_ else ""}</div>{g_}{x_}</div>')
-    h = (f'<div class="fn-sec"><h3>Action feed</h3><span>'
-         + (f'{stepj} to do' if stepj else "nothing urgent") + '</span></div>') if virsr else ""
+    # (v1.1.186) uzdevumu skaits kā telefona lietotnēm: sarkans burbulis virsraksta stūrī; kad nav ko darīt, burbuļa nav (zem tā ir "You are all set")
+    h = ('<div class="fn-sec"><h3>Action feed'
+         + (f'<span class="fn-nb" title="{stepj} task{"s" if stepj != 1 else ""} to do" aria-label="{stepj} to do">{stepj}</span>' if stepj else "")
+         + '</h3></div>') if virsr else ""
     if not stepj and tikai is None:
         h += (f'<div class="fn-allset"><b>✓ You are all set</b><span>Nothing {"else is " if slepti else ""}urgent right now.</span></div>')
     gar = 0 if viena else max([len(str(x[0]["nos"])) for v in grp.values() for x in v] or [0])      # (v1.1.162) līgu birkas vienādā platumā – teksts vienā līnijā
