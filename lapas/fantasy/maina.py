@@ -175,8 +175,8 @@ def fan_tr_dati():
             for r in rr:
                 liek(r, t["id"])
             ves = [str(r["name"]).split(" ", 1)[-1] for r in rr if _fan_ir_vesels(r)]
-            akt = sum(1 for p in t["sastavs"] if p.get("slots") != "IR" and not p.get("aiziet")) + len(ves)
-            T.append({"id": t["id"], "n": str((fan_knos(ie) if t["id"] == mans else "") or t["nos"]), "ab": str(t.get("abbr") or "")[:3], "br": max(0, lim - akt) if lim else 0,
+            akt = sum(1 for p in t["sastavs"] if p.get("slots") != "IR" and not p.get("aiziet") and not p.get("ir_rit")) + len(ves)
+            T.append({"id": t["id"], "n": str((fan_knos(ie) if t["id"] == mans else "") or t["nos"]), "ab": str(t.get("abbr") or "").strip()[:4], "br": max(0, lim - akt) if lim else 0,
                       "ak": akt, "ms": t.get("mainas_sk")} | ({"iv": ves} if ves and t["id"] == mans else {}))
     elif ms:                                                                   # sastāvs ar roku: mans, šīs nedēļas pretinieks, visi pārējie
         for r in ms[0]:
@@ -737,7 +737,7 @@ function mn(w, d) {
   function html() {
     var par = D.T.filter(function (t) { return t.id !== D.m; }), pil = D.lg || par.length;
     return (pil ? '<div class="mn-pr" data-k="pr" data-sc="pr"><span class="mn-lb">Trade with</span>' + [{ id: 0, n: D.vs, ab: '' }].concat(par).map(function (t) {
-      return '<button type="button" class="mn-pl" data-a="pt:' + t.id + '" aria-pressed="' + (S.pt === t.id) + '">' + (t.ab ? '<i>' + esc(t.ab.slice(0, 3)) + '</i>' : '') + '<span>' + esc(t.n) + '</span></button>'; }).join('') + '</div>' : '')
+      return '<button type="button" class="mn-pl" data-a="pt:' + t.id + '" aria-pressed="' + (S.pt === t.id) + '">' + (t.ab ? '<i>' + esc(t.ab) + '</i>' : '') + '<span>' + esc(t.n) + '</span></button>'; }).join('') + '</div>' : '')
       + '<div class="mn-tb" data-k="tb" role="group" aria-label="Side of the trade">' + [['g', 'You give', S.g], ['n', 'You get', S.n]].map(function (x) { return '<button type="button" data-a="tab:' + x[0] + '" aria-pressed="' + (S.tab === x[0]) + '">' + x[1] + ' <b>' + x[2].length + '</b></button>'; }).join('') + '</div>'
       + '<div class="mn-g t' + S.tab + '" data-k="g">' + saraksts('g') + panelis() + saraksts('n') + '</div>' + (S.op ? '<div class="mn-f" data-k="f" data-a="op"></div>' : '');
   }
