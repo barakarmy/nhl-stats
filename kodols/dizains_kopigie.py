@@ -108,7 +108,8 @@ button:is([data-testid="stBaseButton-primary"], [data-testid="stBaseButton-prima
 .kk-v .n { font-size: 15px; font-weight: 600; color: var(--d-t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .kk-v .n.liels { font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
 .kk-v img { flex: none; width: 30px; height: 30px; object-fit: contain; }
-.kk-a { font-size: 12.5px; color: var(--d-d); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (v1.1.184) logā ap 1100–1300 px apraksts pāriet otrā rindā – agrāk to nogrieza ("model said 7…"); tas pats pamatlapas kartītēs */
+.kk-a { font-size: 12.5px; color: var(--d-d); margin-top: 4px; } html .sk-incl { white-space: normal; height: auto; min-height: 34px; line-height: 1.35; }
 .kk.ar-l .kk-a { padding-right: 112px; }
 .kk-l { position: absolute; right: 14px; bottom: 12px; width: 104px; height: 34px; }
 @media (max-width: 1100px) { .kk-r { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
