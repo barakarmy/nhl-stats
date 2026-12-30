@@ -81,6 +81,7 @@ SINH_RAW = "https://raw.githubusercontent.com/barakarmy/nhl-stats/main/sezonas/"
 SINH_BIEZI = ("vartsargi_sakuma.csv", "koeficienti.csv", "koeficienti_meta.json", "picks_arhivs.csv", "prognozes_arhivs.csv",
               "tiesnesi_planotie.csv", "koeficienti_arhivs.csv")
 SINH_DIENAS_ZIME = "pedeja_atjaunosana.json"
+SINH_JAUNIE = ("lomas.csv",)          # (v1.1.187) dienas faili, kas repozitorijā parādās vēlāk nekā kods: kamēr GitHub tāda nav, par kļūdu to neuzskata
 SINH_INTERVALS, SINH_DIENAS_INTERVALS = 60, 300
 SINH_GAIDA_S = 1.2
 _SINH = {"t": 0.0, "t_d": 0.0, "etag": {}, "statuss": {}, "slegts": None, "pav": None}
@@ -166,6 +167,7 @@ def _sinhronizet(speciali, tagad):
                 with ThreadPoolExecutor(max_workers=6) as ex:
                     rez = list(ex.map(lambda n: (n, _sinh_fails(n, 30)), citi))
                 mainiti += [n for n, m in rez if m]
+                mainiti += [n for n in SINH_JAUNIE if n not in citi and _sinh_fails(n, 30)]
                 if not any(str(_SINH["statuss"].get(n, "")).startswith(("kļūda", "neizdevās")) for n in citi):
                     zime.write_bytes(jaunais)
                     mainiti.append(SINH_DIENAS_ZIME)
