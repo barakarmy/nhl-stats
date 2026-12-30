@@ -66,6 +66,9 @@ def _mekl_iet(v):
     if t_ == "h":                                             # (v1.1.164) Action feed: paslēpt uzdevumu ("+…"), atsaukt ("-…"), rādīt / aizvērt paslēptos ("*1" / "*0")
         st.session_state["_fan_slept_req"] = k                # izpilda Fantasy lapa, kad iestatījumi ir nolasīti (fan_slept_izpildit)
         return
+    if t_ == "n":                                             # (v1.1.187) ziņas telefonā: "n:+<telefons>", "n:-<zīme>", "n:t<zīme>"
+        st.session_state["_fan_zin_req"] = k                  # izpilda Fantasy lapa (fan_zin_izpildit)
+        return
     if t_ == "s":                                             # "s:<atslēga>:+<id>" / "s:<atslēga>:-<id>"
         atsl, _, r_ = k.partition(":")
         if atsl in MEKL_SARAKSTI and r_[:1] in "+-" and r_[1:].isdigit():
