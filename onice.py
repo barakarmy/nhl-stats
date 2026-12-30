@@ -23,7 +23,7 @@ boxscore (speletaji.csv). Ja sakrīt mazāk par 98,5 % – spēli mēģina atkā
 pēc 5 dienām nepilnos datus atstāj un atzīmē "daleji".
 
 Palaišana:
-  python onice.py --aktiva [--max 300]          → sezonas/onice.csv (ikdienas darbplūsmā, pēc bloķētajiem metieniem)
+  python onice.py --aktiva [--max 300]          → sezonas/onice.csv (ikdienas darbplūsmā, pēc bloķētajiem metieniem); pēc tam lomas.py → sezonas/lomas.csv
   python onice.py 20232024 20242025 [--max N]   → sezonas/vesture/<sezona>/onice.csv (vajag arī bloketi.csv)
   python onice.py --aktiva --no-jauna           → pārrēķināt visu (piem. pēc xG modeļa pārapmācības)
 """
@@ -320,6 +320,12 @@ def main(args):
             print(f"Nav {os.path.relpath(mp, BASE)}/speles.csv – izlaists.")
             continue
         kl += apstradat(mp, max_speles, no_jauna)
+    if mapes == [os.path.join(BASE, "sezonas")]:                      # (v1.1.187) PP1 un maiņas no tiem pašiem datiem → sezonas/lomas.csv
+        try:
+            import lomas
+            lomas.atjaunot()
+        except Exception as ex:                                       # noqa: BLE001
+            print(f"lomas.csv netika atjaunots: {type(ex).__name__}: {ex}")
     return 1 if kl else 0
 
 
