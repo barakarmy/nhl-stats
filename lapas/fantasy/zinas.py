@@ -64,7 +64,8 @@ def _fan_zin_telefons(k):
 
 
 def fan_zin_izpildit():
-    """Zvaniņa darbības (kodols/meklesana.py, "n:…"): "+" – ieslēgt šo telefonu vai mainīt tā laikus, "-" – izslēgt, "t" – nosūtīt izmēģinājuma ziņu.
+    """Zvaniņa darbības (kodols/meklesana.py, "n:…"): "+" – ieslēgt šo telefonu vai mainīt tā laikus, "-" – izslēgt, "t" – nosūtīt izmēģinājuma ziņu,
+    "s" (v1.1.189) – lietotne šajā telefonā ir atvērta (to atzīmē klusi; pēc 2 nedēļām bez atvēršanas sūtītājs ziņas pārtrauc).
     Sauc fan_kratuve_sinh, kad konts ir nolasīts. Rezultātu ikonas lapai nodod zvaniņa atribūts data-st (navigacija.py zinasDer)."""
     k = st.session_state.pop("_fan_zin_req", None)
     if not fan_zin_ir():
@@ -88,6 +89,13 @@ def fan_zin_izpildit():
                     z["ier"][prof] = ([y for y in _fan_zin_ier(z) if y["z"] != x["z"]] + [x])[-FAN_ZIN_MAX:]
                 _fan_zin_mainit(_pielikt)
                 rez = "ok"
+        elif k[0] == "s":
+            def _redzets(z):
+                for y in _fan_zin_ier(z):
+                    if y["z"] == k[1:]:
+                        y["l"] = int(time.time())
+            _fan_zin_mainit(_redzets)
+            return
         elif k[0] == "-":
             _fan_zin_mainit(lambda z: z["ier"].__setitem__(prof, [y for y in _fan_zin_ier(z) if y["z"] != k[1:]]))
             rez = "ok"
@@ -99,7 +107,7 @@ def fan_zin_izpildit():
                 r, _kods = push_zinas.sutit(x, {"t": "Ice Math alerts work", "b": "Before the games you get a message like this: Pastrnak in for Hagel (no game).",
                                                 "p": "/fantasy", "k": "tests"}, st.session_state["_fan_zin"]["vapid"], ttl=600, tema="tests")
                 rez = {"ok": "ok", "beidzies": "gone"}.get(r, "err")
-                if r == "beidzies":                           # telefonā ziņas izslēgtas vai ikona noņemta
+                if r == "beidzies":                           # telefonā ziņas izslēgtas
                     _fan_zin_mainit(lambda z: z["ier"].__setitem__(prof, [y for y in _fan_zin_ier(z) if y["z"] != k[1:]]))
     except Exception:                                         # noqa: BLE001
         rez = "err"
@@ -121,7 +129,7 @@ def fan_zin_html():
             return f"{d_:%b} {d_.day}"
         except ValueError:
             return ""
-    ier = [{**{a: x.get(a) for a in ("z", "n", "h", "k")}, "d": kops(x.get("d"))} for x in _fan_zin_ier()]
+    ier = [{**{a: x.get(a) for a in ("z", "n", "h", "k")}, "d": kops(x.get("d")), "s": int((time.time() - (x.get("l") or 0)) // 86400)} for x in _fan_zin_ier()]
     e = _html.escape
     return (f'<span class="fn-zin{" ir" if ier else ""}" role="button" tabindex="0" title="A message on your phone before the games when your lineup needs a change" '
             f'data-kl="{e(kl)}" data-ier="{e(json.dumps(ier, ensure_ascii=False))}" data-st="{e(str(st.session_state.get("_fan_zin_st") or ""))}">'
