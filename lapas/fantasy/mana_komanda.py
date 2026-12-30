@@ -3210,29 +3210,52 @@ def fan_visas_ligas_bloks():
     return True
 
 
+def _fan_dienu_laiki(dienas):
+    """(v1.1.189) {diena: (pirmās, pēdējās spēles sākums Rīgas laikā)} – tām dienām, kas ir kalendārā. Diena ir NHL (un ESPN) diena pēc Amerikas datuma:
+    trešdienas spēles Rīgā notiek no trešdienas vakara līdz ceturtdienas rītam."""
+    def _rekins():
+        kal = _fan_kal_rs()
+        if kal is None or kal.empty:
+            return {}
+        t = pd.to_datetime(kal["sakuma_laiks_utc"], utc=True, errors="coerce")
+        et = t.dt.tz_convert(FAN_ET).dt.date
+        return {d: (x.min().tz_convert(da.LV_TZ), x.max().tz_convert(da.LV_TZ)) for d, x in t[et.isin(set(dienas))].groupby(et)}
+    return _fan_vienreiz(("d_laiki", VERSIJA, dienas[0], dienas[-1]), _rekins)
+
+
+def _fan_dn_laiks(t):
+    """Nedēļas diena un pulksteņa laiks Rīgā: "Thu 05:00"."""
+    t = t.tz_convert(da.LV_TZ)
+    return f"{DN_EN[t.weekday()]} {t:%H:%M}"
+
+
 def fan_sovakar_josla(mani=None):
-    """Overview "Tonight" josla ar nedēļas stabiņiem (HTML). mani – cik manu spēlētāju šovakar spēlē (None – nav komandas)."""
+    """Overview "Tonight" josla ar nedēļas stabiņiem (HTML). mani – cik manu spēlētāju šovakar spēlē (None – nav komandas).
+    (v1.1.189) Laikiem klāt nedēļas diena un pēdējās spēles sākums, zem stabiņiem – ka dienas ir kā ESPN: lietotājs skaitīja pēc Rīgas datuma un domāja, ka te ir kļūda."""
     e, ned = _html.escape, fan_nedela(0)
     sod = ned["sodien"]
     sk = ned["sk"].get(sod, 0)
     sk_v = fan_sakuma_kopsavilkums() if "fan_sakuma_kopsavilkums" in globals() else None
-    pv, pirma = _fan_puck()
+    pv, pirma_t = _fan_puck_ts()
+    ped_t = max(fan_sakumi_sovakar().values()) if pirma_t is not None else None
+    pirma = _fan_dn_laiks(pirma_t) if pirma_t is not None else ""
     nak = "" if sk else _fan_nakama_spelu_diena()                    # (v1.1.160) dienā bez spēlēm – kad nākamās
     sakusas_ = fan_sakusas()[0]
     n_beig = len(fan_beigusas() & sakusas_) // 2                    # (v1.1.158) beigušās un notiekošās atsevišķi
     n_live = len(sakusas_) // 2 - n_beig
-    mx = max([ned["sk"].get(d, 0) for d in ned["dienas"]] + [1])
+    mx, dl = max([ned["sk"].get(d, 0) for d in ned["dienas"]] + [1]), _fan_dienu_laiki(ned["dienas"])
+    kad = lambda d: "" if d not in dl else f', {_fan_dn_laiks(dl[d][0])}' + (f' – {_fan_dn_laiks(dl[d][1])}' if dl[d][1] != dl[d][0] else "") + " in Riga"      # noqa: E731
     stab = "".join(
-        f'<div class="{("vg " if d in ned["vieglas"] else "") + ("sd" if d == sod else "") + (" pg" if d < sod else "")}" title="{DN_EN[d.weekday()]}: {ned["sk"].get(d, 0)} NHL games{" · light night: few teams play, so most fantasy teams have empty spots" if d in ned["vieglas"] else ""}">'
+        f'<div class="{("vg " if d in ned["vieglas"] else "") + ("sd" if d == sod else "") + (" pg" if d < sod else "")}" title="{DN_EN[d.weekday()]} {d:%b} {d.day}: {_fan_dsk(ned["sk"].get(d, 0), "NHL game")}{kad(d)}{" · light night: few teams play, so most fantasy teams have empty spots" if d in ned["vieglas"] else ""}">'
         f'<i style="height:{max(3, round(ned["sk"].get(d, 0) / mx * 46))}px"></i>{DN_EN[d.weekday()]}<br>{ned["sk"].get(d, 0)}</div>'
         for d in ned["dienas"])
     return (
         f'<div class="fn-band"><div><h3>Tonight · {DN_EN[sod.weekday()]} {sod.strftime("%b")} {sod.day}</h3><div class="m">'
         f'<span><b>{sk}</b> game{"s" if sk != 1 else ""}{" · <em>light night</em>" if sod in ned["vieglas"] else ""}{f" · {n_beig} final" if n_beig and n_beig < sk else ""}{f" · {n_live} live" if n_live else ""}</span>'
-        + (f'<span>{pv} puck <b>{e(pirma)}</b></span>' if pirma else (f'<span>{"all games finished" if not n_live else "no more games to start"}</span>' if pv == "done" else ""))
+        + (f'<span>{pv} puck <b>{e(pirma)}</b>{f" · last <b>{e(_fan_dn_laiks(ped_t))}</b>" if ped_t != pirma_t else ""}</span>' if pirma else (f'<span>{"all games finished" if not n_live else "no more games to start"}</span>' if pv == "done" else ""))
         + (f'<span>next games <b>{e(nak)}</b></span>' if nak else "")
         + (f'<span title="Starting goalies already confirmed for tonight, of all who will start">goalies <b>{sk_v[1]}/{sk_v[2]}</b></span>' if sk_v and pirma else "")
-        + (f'<span title="Players from your teams who play tonight">your players <b>{mani}</b></span>' if mani is not None else "") + f'</div></div><div class="fn-bars">{stab}</div></div>')
+        + (f'<span title="Players from your teams who play tonight">your players <b>{mani}</b></span>' if mani is not None else "") + f'</div></div><div class="fn-bars">{stab}<small>NHL days, as in ESPN: a game at 02:00 counts for the day before</small></div></div>')
 
 
 @st.fragment
