@@ -16,6 +16,8 @@ Kad sūta (katram telefonam savs laiks un klusās stundas):
   1) pirmā ziņa – izvēlētās 2 / 4 / 6 stundas pirms šī vakara pirmās spēles, ja sastāvā ir ko mainīt;
   2) vēlāk – tikai tad, ja parādās kas jauns (piem., apstiprināts, ka tavs vārtsargs nesāks);
   3) viens atgādinājums apmēram stundu pirms spēles (vai pirms klusajām stundām), ja maiņas vēl nav izdarītas.
+(v1.1.189) Kad ikonu no telefona noņem, pārlūks to nevienam nepasaka un ziņas nāktu bezgalīgi. Tāpēc, ja lietotne telefonā nav atvērta 2 nedēļas, ziņas sākumā ir jautājums
+"atver un pieraksties, lai ziņas nāktu arī turpmāk"; ja 3 dienu laikā to neatver, telefons saņem pēdējo ziņu "alerts are off", vairs neko, un pazūd no saraksta lietotnē.
 Ja sastāvā nekas nav jāmaina, ziņas nav; ieteikums pievienot spēlētāju tiek tikai pielikts klāt ziņai par sastāvu. Repozitorijs ir publisks, tāpēc žurnālā ir tikai skaitļi – bez līgām, spēlētājiem un telefonu adresēm.
 """
 import csv
@@ -36,6 +38,7 @@ F_IEST, F_ZIN, F_STAV = "fantasy_iestatijumi.json", "fantasy_zinas.json", "fanta
 ATGADINAT_PIRMS = 75 * 60                                     # atgādinājums – ne agrāk kā tik sekundes pirms termiņa
 ATGADINAT_PEC = 60 * 60                                       # un ne ātrāk kā stundu pēc iepriekšējās ziņas
 MAKS_RINDA = 4                                                # tik darbi vienai līgai ziņā; pārējie – "+2 more"
+NELIETO, NELIETO_GAIDA = 14 * 86400, 3 * 86400                # neatvērta tik ilgi → jautā, vai ziņas vēl vajag; tik ilgi gaida atbildi (atvēršanu)
 
 
 # ---------------------------------------------------------------- kad un ko sūtīt (bez tīkla un bez Streamlit)
@@ -109,9 +112,23 @@ def beidzies(stav, x):
     return ((stav.get(x["z"]) or {}).get("beidzies") or 0) > (x.get("l") or 0)
 
 
+def redzets(x):
+    """Kad (epoch) lietotne šajā telefonā pēdējoreiz atvērta (l – atzīmē lietotne reizi 3 dienās); bez atzīmes – diena, kad ziņas ieslēgtas."""
+    try:
+        return x.get("l") or int(datetime.datetime.fromisoformat(f'{x.get("d")}T12:00:00+00:00').timestamp())
+    except ValueError:
+        return 0
+
+
+def pamests(stav, x, tagad):
+    """Vai telefonam jau jautāts, vai ziņas vēl vajag, un lietotne tajā tā arī nav atvērta."""
+    j = (stav.get(x["z"]) or {}).get("jaut") or 0
+    return j > redzets(x) and tagad - j > NELIETO_GAIDA
+
+
 def izlemt(ier, saturs, stav, tagad):
     """→ (ziņa vai None, jaunais stāvoklis šim telefonam). stav = {"d": diena, "a": [nosūtīto darbu atslēgas], "t": pēdējās ziņas laiks, "atg": bija atgādinājums}."""
-    st = dict(stav) if (stav or {}).get("d") == saturs["diena"] else {"d": saturs["diena"], "a": [], "t": 0, "atg": False}
+    st = dict(stav) if (stav or {}).get("d") == saturs["diena"] else {"d": saturs["diena"], "a": [], "t": 0, "atg": False, "jaut": (stav or {}).get("jaut") or 0}
     rindas = [r for l in saturs["ligas"] for r in l["r"] if r["v"] == "sast"]
     if not rindas or not logs(ier, saturs["sakumi"], tagad):
         return None, st
@@ -128,7 +145,12 @@ def izlemt(ier, saturs, stav, tagad):
     else:
         return None, st
     st.update(a=st["a"] + [r["a"] for r in jauni], t=int(tagad), atg=st["atg"] or veids == "atg")
-    return zina(ier, saturs, veids, jauni), st
+    z, l = zina(ier, saturs, veids, jauni), redzets(ier)
+    if tagad - l > NELIETO:                                   # sākumā, jo garas ziņas beigas telefons nogriež
+        z["b"] = "Tap and sign in to keep these alerts – Ice Math was not opened here for 2 weeks.\n" + z["b"]
+        if (st.get("jaut") or 0) <= l:
+            st["jaut"] = int(tagad)
+    return z, st
 
 
 def sakumi_no_kalendara(tagad, fails=None):
@@ -245,20 +267,28 @@ def main(args):
     zin, iest, stav = F.get(F_ZIN) or {}, F.get(F_IEST) or {}, F.get(F_STAV) or {}
     telefoni = {p: [x for x in L or [] if isinstance(x, dict) and x.get("e") and x.get("z") and not beidzies(stav, x)] for p, L in (zin.get("ier") or {}).items()}
     telefoni = {p: L for p, L in telefoni.items() if L and iest.get(p)}
+    tagad = time.time()
     if not telefoni:
         return _atbilde(False, "Neviens telefons ziņas nav ieslēdzis")
-    tagad = time.time()
+    pamesti = [x for L in telefoni.values() for x in L if pamests(stav, x, tagad) and not klusums(x, tagad)]      # 2 nedēļas neatvērts, uz jautājumu neatbildēja
+    telefoni = {p: [x for x in L if x not in pamesti] for p, L in telefoni.items()}
     sak = sakumi_no_kalendara(tagad)
     rezerve = lambda x: logs(x, sak, tagad) or logs(x, [s + 1800 for s in sak], tagad)      # noqa: E731 – spēle var aizkavēties
     aktivi = {p: [x for x in L if rezerve(x)] for p, L in telefoni.items()}
     aktivi = {p: L for p, L in aktivi.items() if L}
     n = sum(len(L) for L in telefoni.values())
     if vai:
-        return _atbilde(bool(aktivi), f"Telefoni: {n}, tagad jāpārbauda: {sum(len(L) for L in aktivi.values())}, šovakar spēles: {len(sak)}")
+        return _atbilde(bool(aktivi or pamesti), f"Telefoni: {n}, tagad jāpārbauda: {sum(len(L) for L in aktivi.values())}, šovakar spēles: {len(sak)}"
+                        + (f", neizmantoti (izslēdz): {len(pamesti)}" if pamesti else ""))
     import push_zinas
     if izmeginat:
-        aktivi = telefoni
+        aktivi, pamesti = {p: L for p, L in telefoni.items() if L}, []
     jauns, nosut, kl = {}, 0, 0
+    for x in pamesti:                                         # pēdējā ziņa, lai neviens negaida ziņas, kas vairs nenāks
+        r, kods = push_zinas.sutit(x, {"t": "Ice Math alerts are off on this phone", "b": "You have not opened Ice Math here for 2 weeks. To turn them on again: Overview → Phone alerts.",
+                                       "p": "/fantasy", "k": "sastavs", "nb": 1}, zin.get("vapid") or {}, ttl=86400, tema="sastavs")
+        jauns[x["z"]] = {**(stav.get(x["z"]) or {}), "beidzies": int(tagad)}
+        print(f"Neizmantots telefons izslēgts: {r} ({kods})")
     for p, L in aktivi.items():
         s = saturs(p, iest[p])
         if s is None:
@@ -275,7 +305,7 @@ def main(args):
             if r == "ok":
                 nosut += 1
                 jauns[x["z"]] = st
-            elif r == "beidzies":                             # ziņas telefonā izslēgtas vai ikona noņemta: vairs nesūta, un lietotnē tas pazūd no saraksta
+            elif r == "beidzies":                             # ziņas telefonā izslēgtas: vairs nesūta, un lietotnē tas pazūd no saraksta
                 jauns[x["z"]] = {**(stav.get(x["z"]) or {}), "beidzies": int(tagad)}
             else:
                 kl += 1
