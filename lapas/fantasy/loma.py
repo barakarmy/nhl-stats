@@ -3,13 +3,21 @@
 #
 # Dati: sezonas/lomas.csv (lomas.py – no NHL maiņu datiem, katru rītu). Kamēr faila nav, nekas netiek rādīts.
 #   PP1 – ir laukumā vismaz pusi komandas vairākuma laika un ir viens no pieciem, kas tur ir visvairāk (pēdējās 2–4 spēles kopā); PP2 – vismaz 20 %.
-#   Maiņa – ar ko kopā viņš spēlē 5 pret 5. Kārtas numuru nosaka pēc tā, cik daudz tās divi galvenie spēlētāji parasti spēlē (aizsargiem – pāra galvenais),
+#   Maiņa – ar ko kopā viņš spēlē 5 pret 5. Kārtas numuru nosaka pēc tā, cik daudz tās divi galvenie spēlētāji parasti ir laukumā (aizsargiem – pāra galvenais),
 #   nevis pēc vienas spēles laika: citādi zvaigznes maiņa, kas vienu vakaru spēlējusi mazāk, izskatītos pēc trešās. 1.–2. maiņa ir "top six".
-#   Izmaiņa – pēdējās spēles pret (līdz) 8 iepriekšējām tajā pašā komandā; jāmainās gan vienībai, gan laikam (vismaz FAN_LOMA_SOLIS), lai loma nemirgotu.
+#   (v1.1.188) Skaita visu laiku (5v5 + vairākums + mazākums): tikai pēc 5v5 Barkova un Kellera maiņas iznāca trešās, jo viņi daudz spēlē vairākumā un mazākumā.
+#   Izmaiņa – pēdējās spēles pret (līdz) 8 iepriekšējām tajā pašā komandā (ne vecākām par FAN_LOMA_DIENAS). (v1.1.188, pēc īstajiem NHL datiem)
+#     • Spēles, kuras viņš nepabeidza (trauma: laukumā mazāk nekā puse no ierastā), neskaita, un to, kurš komandas pēdējās 2 spēlēs nav bijis, par "nolaistu" nesauc.
+#     • Dažas komandas (OTT, PHI) abas vienības lieto vienādi – tur daļa pati svārstās 40–60 % robežās. Tāpēc FAN_LOMA_SOLIS pietiek tikai tad, ja komandai
+#       ir skaidra pirmā vienība (piektais spēlē vismaz par FAN_LOMA_STARPA vairāk nekā sestais); citādi vajag FAN_LOMA_LIELS.
+#     • Maiņai jāmainās arī laikam laukumā (FAN_LOMA_LAIKS), jo divas vienādi noslogotas maiņas kārtas numuru maina arī bez iemesla.
 # Kur redzams: My team sastāvā un Pickups – birka tikai tad, kad loma mainījusies (Pickups arī "PP1"); Fantasy card – signāli "power play" un "Linemates".
 FAN_LOMA_PP1, FAN_LOMA_PP2 = .5, .2             # daļa no komandas vairākuma laika
-FAN_LOMA_SOLIS = .12                            # tik jāmainās daļai, lai teiktu "tikko uz PP1" vai "vairs nav PP1"
+FAN_LOMA_SOLIS, FAN_LOMA_LIELS = .12, .25       # tik jāmainās daļai: ja komandai ir skaidra pirmā vienība / ja nav
+FAN_LOMA_STARPA = .12                           # skaidra pirmā vienība: starpība starp piekto un sesto spēlētāju
 FAN_LOMA_PP_SEK = 240                           # tik sekundes komandas vairākuma vajag, lai daļai varētu ticēt
+FAN_LOMA_DIENAS = 28                            # vecākas spēles neskatās
+FAN_LOMA_LAIKS = .03                            # maiņai: par tik (relatīvi) jāmainās arī laikam 5 pret 5
 
 
 @st.cache_data(show_spinner=False, ttl=3600, max_entries=2)
@@ -17,17 +25,21 @@ def _fan_lomas(versija):
     """{playerId: {"pp": 1 | 2 | 0, "d": daļa tagad | None, "d0": daļa iepriekš | None, "n": cik pēdējās spēles, "pm": "up" | "dn" | "", "m": maiņa pēdējā spēlē
     (0 – nav), "m0": biežākā maiņa iepriekš, "mm": "up" | "dn" | "", "b": [biedru ID], "poz": "F" | "D", "kom": komanda}}."""
     df = da.ielasit_tabulu("lomas")
-    if df is None or df.empty or not {"pp", "pp_kom", "l5", "biedri", "poz"} <= set(df.columns):
+    if df is None or df.empty or not {"pp", "pp_kom", "pk", "l5", "biedri", "poz"} <= set(df.columns):
         return {}
     df = df.sort_values(["datums", "game_id"])
-    R = [(int(r.playerId), str(r.team), str(r.datums), int(r.game_id), str(r.poz), int(r.pp), int(r.pp_kom), int(r.l5),
-          tuple(int(x) for x in str(r.biedri).split("-") if x.isdigit()) if isinstance(r.biedri, str) else ()) for r in df.itertuples()]
-    sp, kops = {}, {}
+    beigas = pd.Timestamp(str(df["datums"].iloc[-1]))
+    df = df[pd.to_datetime(df["datums"].astype(str), errors="coerce") >= beigas - pd.Timedelta(days=FAN_LOMA_DIENAS)]
+    kom5 = {k: max(float(v), 1.0) for k, v in df.groupby(["game_id", "team"])["l5"].sum().items()}
+    # (spēlētājs, komanda, datums, spēle, F/D, vairākums, komandas vairākums, daļa no komandas laika 5 pret 5, maiņas biedri, viss laiks)
+    R = [(int(r.playerId), str(r.team), str(r.datums), int(r.game_id), str(r.poz), int(r.pp), int(r.pp_kom), int(r.l5) / kom5[(r.game_id, r.team)],
+          tuple(int(x) for x in str(r.biedri).split("-") if x.isdigit()) if isinstance(r.biedri, str) else (), int(r.l5) + int(r.pp) + int(r.pk)) for r in df.itertuples()]
+    sp = {}
     for r in R:
         sp.setdefault(r[0], []).append(r)
-        a = kops.setdefault(r[0], [0, 0])
-        a[0], a[1] = a[0] + r[7], a[1] + 1
-    parasti = {p: a[0] / a[1] for p, a in kops.items()}                                  # cik parasti spēlē 5 pret 5
+    vid = lambda L: sum(r[7] for r in L) / len(L)                                        # noqa: E731
+    pilnas = {p: [r for r in L if r[7] >= .5 * vid(L)] for p, L in sp.items()}           # bez spēlēm, kuras viņš nepabeidza
+    parasti = {p: sum(r[9] for r in L) / len(L) for p, L in pilnas.items() if L}         # cik parasti ir laukumā
     speles = {}
     for r in R:
         if r[8]:
@@ -37,12 +49,16 @@ def _fan_lomas(versija):
         svars = lambda c, k=(2 if poz == "F" else 1): sum(sorted((parasti.get(p, 0) for p in c), reverse=True)[:k])      # noqa: E731
         for i, c in enumerate(sorted(L, key=svars, reverse=True), 1):
             kartas.update({(gid, p): i for p in c})
-    beigas, out, tag_d, pir_d = pd.Timestamp(R[-1][2]), {}, {}, {}
-    for pid, L in sp.items():
-        L = [r for r in L if r[1] == L[-1][1]][-12:]                                     # tikai pašreizējā komanda
-        if len(L) < 2 or (beigas - pd.Timestamp(L[-1][2])).days > 12:                    # sen nav spēlējis – loma nav zināma
+    ped = {}                                                                             # komandas pēdējās 2 spēles
+    for kom in {r[1] for r in R}:
+        ped[kom] = sorted({r[3] for r in R if r[1] == kom})[-2:]
+    out, tag_d, pir_d = {}, {}, {}
+    for pid, V in sp.items():
+        kom = V[-1][1]
+        L = [r for r in pilnas[pid] if r[1] == kom][-12:]                                # tikai pašreizējā komanda
+        if len(L) < 2 or (beigas - pd.Timestamp(V[-1][2])).days > 12:                    # sen nav spēlējis – loma nav zināma
             continue
-        kom, poz, n, s = L[-1][1], L[-1][4], 0, 0
+        poz, n, s = L[-1][4], 0, 0
         while n < min(4, len(L)) and (n < 2 or s < FAN_LOMA_PP_SEK):
             n += 1
             s += L[-n][6]
@@ -50,28 +66,41 @@ def _fan_lomas(versija):
         s0 = sum(r[6] for r in pir)
         d = sum(r[5] for r in tag) / s if s >= FAN_LOMA_PP_SEK / 2 else None
         d0 = sum(r[5] for r in pir) / s0 if len(pir) >= 3 and s0 >= FAN_LOMA_PP_SEK else None
+        spele = V[-1][3] in ped[kom]
         K = [kartas.get((r[3], pid), 0) for r in L]
         M, M0 = K[-2:], [x for x in K[:-2][-8:] if x]
         rob = 2 if poz == "F" else 1                                                     # "augša": uzbrucējiem 1.–2. maiņa, aizsargiem 1. pāris
         aug0 = sum(1 for x in M0 if x <= rob) / len(M0) if len(M0) >= 3 else None
-        mm = "" if aug0 is None or not all(M) else "up" if max(M) <= rob and aug0 <= .25 else "dn" if min(M) > rob and aug0 >= .75 else ""
+        mm = ""
+        if aug0 is not None and all(M) and spele:
+            lk = vid(L[-2:]) / max(vid(L[:-2][-8:]), 1e-9) - 1                           # cik vairāk vai mazāk spēlē 5 pret 5
+            mm = "up" if max(M) <= rob and aug0 <= .25 and lk >= FAN_LOMA_LAIKS else "dn" if min(M) > rob and aug0 >= .75 and lk <= -FAN_LOMA_LAIKS else ""
         out[pid] = {"pp": 0, "d": d, "d0": d0, "n": n, "pm": "", "m": K[-1], "m0": max(sorted(set(M0)), key=M0.count) if M0 else 0, "mm": mm, "kom": kom, "b": list(L[-1][8]), "poz": poz}
-        for v, u in ((d, tag_d), (d0, pir_d)):
+        for v, u in ((d if spele else None, tag_d), (d0, pir_d)):
             if v is not None:
-                u.setdefault(kom, []).append((v, pid, L[-1][3]))
-    ped = {kom: sorted({r[3] for r in R if r[1] == kom})[-2:] for kom in tag_d}          # komandas pēdējās 2 spēles
+                u.setdefault(kom, []).append(v)
 
-    def pieci(u, kom, tagad=False):
-        """Pirmā vienība: pieci ar lielāko daļu (un kas ar piekto ir līdzīgi) – tagad tikai tie, kas spēlējuši kādā no komandas pēdējām 2 spēlēm."""
-        V = sorted(((v, p) for v, p, g in u.get(kom, []) if not tagad or g in ped[kom]), reverse=True)
-        return {p for v, p in V if v >= max(FAN_LOMA_PP1, V[min(4, len(V) - 1)][0] - .03)}
-    for kom in tag_d:
-        P1, P0 = pieci(tag_d, kom, True), pieci(pir_d, kom)
-        for d, pid, _g in tag_d[kom]:
-            x = out[pid]
-            x["pp"] = 1 if pid in P1 else 2 if d >= FAN_LOMA_PP2 else 0
-            if x["d0"] is not None:
-                x["pm"] = ("up" if pid in P1 and pid not in P0 and d - x["d0"] >= FAN_LOMA_SOLIS else "dn" if pid in P0 and pid not in P1 and x["d0"] - d >= FAN_LOMA_SOLIS else "")
+    def vieniba(V):
+        """(piektā spēlētāja daļa, vai pirmā vienība ir skaidri nodalīta no otrās)."""
+        V = sorted(V, reverse=True)
+        if not V:
+            return 0.0, False
+        p5 = V[min(4, len(V) - 1)]
+        return p5, p5 - (V[5] if len(V) > 5 else 0) >= FAN_LOMA_STARPA
+    v_t, v_0 = {k: vieniba(tag_d.get(k, [])) for k in ped}, {k: vieniba(pir_d.get(k, [])) for k in ped}
+    for pid, x in out.items():
+        d, d0, (p1, sk1), (p0, sk0) = x["d"], x["d0"], v_t[x["kom"]], v_0[x["kom"]]
+        if d is None:
+            continue
+        spele = sp[pid][-1][3] in ped[x["kom"]]
+        x["pp"] = 1 if d >= max(FAN_LOMA_PP1, p1 - .03 if spele else 0) else 2 if d >= FAN_LOMA_PP2 else 0      # kas ar piekto ir līdzīgi – arī
+        if d0 is None or not spele:
+            continue
+        bija = d0 >= max(FAN_LOMA_PP1, p0 - .1)                                          # iepriekš bija pirmajā vienībā
+        if x["pp"] == 1 and not bija and (d - d0 >= FAN_LOMA_LIELS or (sk1 and d - d0 >= FAN_LOMA_SOLIS)):
+            x["pm"] = "up"
+        elif bija and x["pp"] != 1 and (d0 - d >= FAN_LOMA_LIELS or (sk0 and d0 - d >= FAN_LOMA_SOLIS)):
+            x["pm"] = "dn"
     return out
 
 
