@@ -4,3 +4,4 @@ streamlit<1.70
 scipy
 tzdata
 requests
+cryptography
