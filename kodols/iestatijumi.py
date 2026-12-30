@@ -29,7 +29,7 @@ except ImportError:
 def _parladet_mainitos_modulus():
     import importlib
     import sys as _sys
-    for _nos in ("datu_apstrade", "lokacijas", "xg", "modelis", "fakti", "rulli", "fons", "picks", "i18n"):
+    for _nos in ("datu_apstrade", "lokacijas", "xg", "modelis", "fakti", "rulli", "fons", "picks", "i18n", "push_zinas"):
         _m = _sys.modules.get(_nos)
         _f = getattr(_m, "__file__", None) if _m is not None else None
         if not _f or not os.path.exists(_f):
