@@ -38,9 +38,11 @@ SADALAS = {
     "fantasy": {"nosaukums": "Fantasy", "url": "fantasy", "faili": [
         "lapas/fantasy/fantasy_kopigie.py",       # Fantasy kopīgais: dati, punkti, nedēļa, tabulas, spēlētāja kartīte, CSS
         "lapas/fantasy/pieslegeji.py",            # līgu pieslēdzēji (ESPN; vēlāk Fantrax, Yahoo) → kopīgs līgas formāts – kopš v1.1.134
+        "lapas/fantasy/loma.py",                  # PP1 un maiņas: kurš tikko pacelts vai nolaists – kopš v1.1.187
         "lapas/fantasy/fantasy.py",               # Overview (/fantasy)
         "lapas/fantasy/mana_komanda.py",          # My team: ESPN līga / sastāvs, Roster optimizer (/my-team), Action feed
         "lapas/fantasy/tiesraide.py",             # rezultāts spēļu laikā atjaunojas pats, vārtu gaismas dati – kopš v1.1.165
+        "lapas/fantasy/zinas.py",                 # ziņa telefonā, kad pirms spēlēm jāmaina sastāvs – kopš v1.1.187
         "lapas/fantasy/karte.py",                 # Fantasy card (/fantasy-card) un spēlētāja kartīte logā – kopš v1.1.164
         "lapas/fantasy/nakts.py",                 # Overview "Last night": nakts rezultāts katrai līgai un saraksts logā – kopš v1.1.172
         "lapas/fantasy/streameri.py",             # šī vakara sākuma vārtsargi (Overview un Pickups)
