@@ -59,6 +59,9 @@ if PO_IR and _lapa_nos not in LAPAS_VISAS_SPELES:
                           on_click=lambda k_=_k: st.session_state.__setitem__("sez_dala", k_))
 
 filtrus_paturet()                                          # (v1.1.162) filtri paliek arī pēc atgriešanās no citas lapas
+if callable(globals().get("NHL_UZDEVUMS")):                # (v1.1.187) kods palaists bez lapas (fantasy_zinas.py) – izpilda uzdevumu lapas vietā
+    NHL_UZDEVUMS(globals())
+    st.stop()
 lapas.run()
 
 
