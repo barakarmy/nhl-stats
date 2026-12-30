@@ -280,8 +280,29 @@ def _fan_gist_viss():
     if not gid:
         return {}
     g = _fan_gist_api("GET", f"/gists/{gid}")
+    _fan_gist_zinas(g)
     d = json.loads(((g.get("files") or {}).get(FAN_GIST_FAILS) or {}).get("content") or "{}")
     return d if isinstance(d, dict) else {}
+
+
+FAN_ZIN_FAILS = "fantasy_zinas.json"      # (v1.1.187) telefoni, kas saņem ziņas pirms spēlēm, un sūtītāja atslēgas – tajā pašā privātajā Gist (zinas.py)
+FAN_ZIN_STAV = "fantasy_zinas_stavoklis.json"      # ko sūtītājs (fantasy_zinas.py) šovakar jau nosūtījis; "beidzies" – telefons ziņas vairs nepieņem
+
+
+def _fan_gist_zinas(g):
+    """No jau nolasīta Gist paņem ziņu failu (bez papildu pieprasījuma). Telefonus, kas ziņas vairs nepieņem (izslēgtas telefonā, ikona noņemta), izlaiž."""
+    def _f(nos):
+        try:
+            d = json.loads(((g.get("files") or {}).get(nos) or {}).get("content") or "{}")
+        except ValueError:
+            d = {}
+        return d if isinstance(d, dict) else {}
+    z, stav = _f(FAN_ZIN_FAILS), _f(FAN_ZIN_STAV)
+    dzivs = lambda x: isinstance(x, dict) and ((stav.get(x.get("z")) or {}).get("beidzies") or 0) <= (x.get("l") or 0)      # noqa: E731
+    if isinstance(z.get("ier"), dict):
+        z["ier"] = {p: [x for x in L or [] if dzivs(x)] for p, L in z["ier"].items()}
+    st.session_state["_fan_zin"] = z
+    return z
 
 
 FAN_GIST_SVAIGS_S = 600         # (v1.1.160) ja kopš pēdējās sinhronizācijas pagājis vairāk – lapas sākumā kontu nolasa vēlreiz (cita ierīce?)
@@ -446,6 +467,7 @@ def fan_kratuve_sinh():
     if st.session_state.get("_fan_kr_ok") and st.session_state.get("_fan_gist_ok") and st.session_state.pop("_fan_gist_parnest", False) and fan_iest():
         fan_gist_rakstit(fan_iest())                         # kontā vēl nekā nebija → pārlūka iestatījumi pāriet uz kontu
     fan_slept_izpildit()                                     # (v1.1.164) Action feed × / Undo / Show
+    fan_zin_izpildit()                                       # (v1.1.187) ziņas telefonā: ieslēgt / izslēgt / izmēģināt
     _fan_kr_rakstit_tagad()
 
 
@@ -2587,6 +2609,12 @@ a.fn-hero-go { margin-left: auto; color: var(--d-c) !important; font-weight: 800
 .fn-sec { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; flex-wrap: wrap; }
 .fn-sec h3 { font: 800 18px Inter, sans-serif; margin: 0; padding: 0; color: var(--d-t); } .fn-sec > span { color: var(--d-d); font-size: 12.5px; }
 .fn-sec h3 .fn-nb { display: inline-block; position: relative; top: -8px; box-sizing: border-box; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 2px; border-radius: 9px; background: #e0242a; color: #fff; font: 800 11.5px/18px Inter, sans-serif; text-align: center; font-variant-numeric: tabular-nums; letter-spacing: 0; cursor: default; }      /* (v1.1.186) uzdevumu skaits Action feed virsrakstā – kā telefona lietotnēm */
+/* (v1.1.187) zvaniņš: ziņas telefonā (zinas.py); ieslēgts – aizpildīts */
+.fn-sec .fn-zin { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 99px; border: 1px solid var(--d-b);
+  color: var(--d-d); font: 700 12.5px/1.2 Inter, sans-serif; cursor: pointer; white-space: nowrap; -webkit-user-select: none; user-select: none; }
+.fn-zin svg { flex: none; width: 15px; height: 15px; } .fn-zin:hover { color: var(--d-t); border-color: color-mix(in srgb, var(--d-cf) 45%, transparent); }
+.fn-zin[data-sis="1"] { color: var(--d-c); border-color: color-mix(in srgb, var(--d-cf) 45%, transparent); } .fn-zin[data-sis="1"] svg { fill: currentColor; }
+.fn-zin:focus-visible { outline: 2px solid var(--d-c); outline-offset: 2px; }
 .fn-sec a { margin-left: auto; color: var(--d-c) !important; font-weight: 800; font-size: 13px; text-decoration: none !important; }
 .fn-dn, .fn-bp { border: 1px solid var(--d-b); border-radius: 18px; background: var(--d-kart); box-shadow: var(--d-kart-ena); padding: 2px 6px; }
 .fn-dn-r { display: flex; gap: 12px; align-items: center; padding: 12px 8px; }
@@ -2672,9 +2700,12 @@ html.gaiss .fn-wv { color: var(--d-dz); background: rgba(217,119,6,.14); }
 .fn-al u.on { background: #22d3ee; } html.gaiss .fn-al u.on { background: #0891b2; } .fn-al.z b { color: var(--d-sark); }
 .fn-cd { font-variant-numeric: tabular-nums; white-space: nowrap; text-transform: none; letter-spacing: .02em; } .fn-cd.driz { color: var(--d-sark); }      /* (v1.1.163) atskaite līdz spēlei */
 .fn-mc-c.rr { border-color: rgba(248,113,113,.5); color: var(--d-sark); background: rgba(248,113,113,.08); } .fn-mc-c.rr b { color: var(--d-sark); }
-.fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; white-space: normal !important; overflow: visible !important; } .fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz) > * { margin-left: 0; margin-right: 0; }
+.fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz, .fn-lo) { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; white-space: normal !important; overflow: visible !important; } .fn-tb .fn-nm small:has(.fn-fo, .fn-wv, .fn-sgz, .fn-lo) > * { margin-left: 0; margin-right: 0; }
 .fn-fo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; background: rgba(52,211,153,.13); color: var(--d-zals); }
 .fn-fo.h { background: rgba(251,146,60,.16); color: var(--d-or); } .fn-fo.c { background: rgba(96,165,250,.16); color: #60a5fa; } .fn-fo.m { background: rgba(148,163,184,.16); color: var(--d-d); }
+/* (v1.1.187) loma: tikko uz PP1 vai augšējām maiņām (↑) / no tām nost (↓) */
+.fn-lo { display: inline-block; font: 800 9.5px Inter, sans-serif; letter-spacing: .03em; padding: 3px 5px 3px 6px; border-radius: 5px; margin-left: 6px; white-space: nowrap; color: var(--d-zals); box-shadow: inset 0 0 0 1px currentColor; }
+.fn-lo.dn { color: var(--d-sark); } .fn-lo i { font-style: normal; margin-left: 2px; }
 html.gaiss .fn-fo { color: var(--d-zals); } html.gaiss .fn-fo.h { color: var(--d-or); } html.gaiss .fn-fo.c { color: #1d4ed8; } html.gaiss .fn-fo.m { color: #475569; }
 .fn-per { display: block; font: 800 9px Inter, sans-serif; letter-spacing: .05em; color: var(--d-c); white-space: nowrap; margin-top: 2px; }
 .fn-ro.ok { background: rgba(52,211,153,.16); color: var(--d-zals); }
