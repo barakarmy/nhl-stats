@@ -108,3 +108,31 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python telegram_picks.py --sutit
+
+      # (v1.1.187) Ziņas telefonā, kad pirms spēlēm jāmaina fantasy sastāvs. Vispirms ātra pārbaude (neko neinstalē): vai kāds telefons ziņas ir ieslēdzis un
+      # vai tagad ir laiks. Tikai tad – lietotnes aprēķins un sūtīšana. Vajag noslēpumu GIST_TOKEN (tas pats, kas Streamlit Secrets); bez tā soļi neko nedara.
+      - name: Phone alerts - anyone to check now?
+        id: zin
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+        run: python fantasy_zinas.py --vai-vajag
+
+      - name: Python for the app code
+        if: ${{ !cancelled() && steps.zin.outputs.vajag == 'true' }}
+        continue-on-error: true
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'                               # lietotnes kodam vajag 3.12 vai jaunāku
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Phone alerts - send
+        if: ${{ !cancelled() && steps.zin.outputs.vajag == 'true' }}
+        continue-on-error: true
+        env:
+          GIST_TOKEN: ${{ secrets.GIST_TOKEN }}
+        run: |
+          pip install -r requirements.txt
+          python fantasy_zinas.py --sutit
