@@ -1,8 +1,4 @@
 ﻿game_id,sakums_utc,home_team,away_team,loma,vards,atjaunots_utc,avots
-2026020619,2026-12-28T19:00:00Z,MIN,VGK,referee,Brandon Blandina,2026-12-28 13:15,ScoutingTheRefs
-2026020619,2026-12-28T19:00:00Z,MIN,VGK,referee,Francis Charron,2026-12-28 13:15,ScoutingTheRefs
-2026020619,2026-12-28T19:00:00Z,MIN,VGK,linesman,Travis Gawryletz,2026-12-28 13:15,ScoutingTheRefs
-2026020619,2026-12-28T19:00:00Z,MIN,VGK,linesman,Shandor Alphonso,2026-12-28 13:15,ScoutingTheRefs
 2026020620,2026-12-29T00:00:00Z,BUF,DET,referee,Kendrick Nicholson,2026-12-28 13:15,ScoutingTheRefs
 2026020620,2026-12-29T00:00:00Z,BUF,DET,referee,Carter Sandlak,2026-12-28 13:15,ScoutingTheRefs
 2026020620,2026-12-29T00:00:00Z,BUF,DET,linesman,Devin Berg,2026-12-28 13:15,ScoutingTheRefs
@@ -87,3 +83,7 @@
 2026020640,2026-12-31T02:30:00Z,VAN,SEA,referee,Corey Syvret,2026-12-30 15:15,ScoutingTheRefs
 2026020640,2026-12-31T02:30:00Z,VAN,SEA,linesman,Brandon Gawryletz,2026-12-30 15:15,ScoutingTheRefs
 2026020640,2026-12-31T02:30:00Z,VAN,SEA,linesman,Ryan Gibbons,2026-12-30 15:15,ScoutingTheRefs
+2026020641,2026-12-31T03:00:00Z,LAK,TOR,referee,Tom Chmielewski,2026-12-30 21:15,ScoutingTheRefs
+2026020641,2026-12-31T03:00:00Z,LAK,TOR,referee,Cody Beach,2026-12-30 21:15,ScoutingTheRefs
+2026020641,2026-12-31T03:00:00Z,LAK,TOR,linesman,Caleb Apperson,2026-12-30 21:15,ScoutingTheRefs
+2026020641,2026-12-31T03:00:00Z,LAK,TOR,linesman,Travis Toomey,2026-12-30 21:15,ScoutingTheRefs
