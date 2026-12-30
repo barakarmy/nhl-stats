@@ -299,14 +299,14 @@ html.gaiss .iest-pl.pl-pro { color: #0e7490; } html.gaiss .iest-pl.pl-admin { co
 @media (max-width: 640px) { .iest-pan { left: 12px; right: 12px !important; width: auto; }
   .iest-skats { flex-wrap: wrap; } .iest-skats > span { flex: 1 1 100%; } .iest-skats .iest-seg { flex: 1 1 100%; } .iest-skats .iest-seg button { flex: 1; } }
 /* (v1.1.187) ziņas telefonā: paskaidrojuma panelis ārpus Ice Math lietotnes (lietotnē telefonā panelis ir ikonas lapā) */
-.zin-pan { width: min(380px, calc(100vw - 24px)); } .zin-pan p, .zin-pan li { margin: 0; font-size: 13px; line-height: 1.45; color: var(--nav-t); } .zin-pan b { color: var(--nav-t-akt); }
+.zin-pan { width: min(380px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; } .zin-pan p, .zin-pan li { margin: 0; font-size: 13px; line-height: 1.45; color: var(--nav-t); } .zin-pan b { color: var(--nav-t-akt); }
 .zin-pan ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 5px; } .zin-pan .zin-s { margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--nav-mala); }
 .zin-pan a { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--nav-akc) !important; text-decoration: none !important; }
 .zin-pan .iest-r + .iest-r { border-top: 1px solid var(--nav-mala); } .zin-pan .iest-gal + p { margin-bottom: 10px; } .zin-pan .iest-r > div { display: flex; gap: 6px; flex: none; }
 .zin-b { flex: none; border: 1px solid var(--nav-mala); background: var(--nav-cips); color: var(--nav-t-akt); font: 700 12.5px 'Inter', sans-serif; padding: 7px 11px; border-radius: 10px; cursor: pointer; }
 .zin-b:hover { border-color: var(--nav-akc); } .zin-b[disabled] { opacity: .55; cursor: default; } .zin-pan .zin-z { margin-top: 8px; font-weight: 700; color: var(--nav-t-akt); } .zin-pan .zin-z:empty { display: none; }
 .iest-zin { display: none; } .iest-pan.zin .iest-zin { display: flex; }
-@media (max-width: 640px) { .zin-pan { width: auto; top: auto !important; bottom: calc(84px + env(safe-area-inset-bottom)); } }
+@media (max-width: 640px) { .zin-pan { width: auto; top: auto !important; bottom: calc(84px + env(safe-area-inset-bottom)); max-height: calc(100vh - 108px - env(safe-area-inset-bottom)); } }
 .kj a.kj-skats { display: none; color: var(--d-c) !important; font-weight: 700; cursor: pointer; text-decoration: none; }      /* (v1.1.179) datorā tiešām paslēpts */
 html.skar .kj a.kj-skats { display: inline-flex; }
 
@@ -1866,6 +1866,11 @@ IZVELNES_SKRIPTS = """
     var z = zinEl(); if (!z) return;
     var L = zinIer(z), me = w.__nhlZin, ir = me ? L.some(function (x) { return x.z === me.h; }) : L.length > 0, v = ir ? '1' : '0';
     if (z.getAttribute('data-sis') !== v) z.setAttribute('data-sis', v);
+    // (v1.1.189) lietotne atvērta telefonā, kas saņem ziņas: reizi 3 dienās to atzīmē kontā. Kas 2 nedēļas nav atvērts (piem., ikona noņemta), tam ziņas beidzas (fantasy_zinas.py)
+    if (me && me.h && !w.__nhlZinRedz && L.some(function (x) { return x.z === me.h && x.s >= 3; })) {
+      w.__nhlZinRedz = 1;                  // pēc brīža, un ne tad, kad atvērta kartīte: pārrēķins to aizvērtu
+      w.setTimeout(function redz() { if (logsAtv()) w.setTimeout(redz, 4000); else if (!navIet('n:s' + me.h)) w.__nhlZinRedz = 0; }, 1500);
+    }
     if (me && ir && d.querySelector('.fn-gr')) {                     // Overview: darbu skaits – ciparam uz telefona ikonas
       var nb = d.querySelector('.fn-sec h3 .fn-nb'), n = nb ? parseInt(nb.textContent, 10) || 0 : 0;
       if (w.__nhlDarbi !== n) { w.__nhlDarbi = n; arejai({ nhl: 'darbi', n: n }); }
@@ -1890,10 +1895,11 @@ IZVELNES_SKRIPTS = """
           return '<div class="iest-r"><span>' + zinE(x.n) + '<small>On since ' + zinE(x.d) + ' · first message ' + zinE(x.h) + ' h before the first game</small></span><div><button type="button" class="zin-b" data-zt="' + zinE(x.z)
             + '">Test</button><button type="button" class="zin-b" data-zn="' + zinE(x.z) + '">Turn off</button></div></div>'; }).join('')
       + '<p class="zin-z" role="status">' + zi + '</p>'
+      + (L.some(function (x) { return !/^iP/.test(x.n || ''); }) ? '<p>Removed the icon from the phone? The browser keeps the permission, so messages still come. Turn them off here, or with the button in any message.</p>' : '')
       + (iek ? '<div class="zin-s"><p>Close Ice Math completely and open it again from your home screen – the bell needs its newest version.</p></div>'
         : '<div class="zin-s"><p><b>' + (L.length ? 'Another phone?' : 'Turn it on from your phone') + '</b></p><ol><li>Open Ice Math from its icon on your home screen.</li><li>On Overview tap <b>Phone alerts</b>.</li>'
           + '<li>Tap <b>Turn on</b> and allow notifications.</li></ol><a href="' + ZIN_LAPA + '" target="_blank" rel="noopener">No icon yet? Get it ›</a></div>');
-    if (r) { p.style.setProperty('--iest-r', Math.max(12, d.documentElement.clientWidth - r.right) + 'px'); p.style.top = Math.max(12, Math.min(r.bottom + 8, w.innerHeight - 380)) + 'px'; }
+    if (r) { p.style.setProperty('--iest-r', Math.max(12, d.documentElement.clientWidth - r.right) + 'px'); p.style.display = 'block'; p.style.top = Math.max(12, Math.min(r.bottom + 8, w.innerHeight - p.offsetHeight - 12)) + 'px'; p.style.display = ''; }      // (v1.1.189) pēc īstā augstuma: garāks panelis agrāk zemā logā aizgāja aiz apakšmalas
     return p;
   }
   function zinAizvert() { var p = d.getElementById('nhl-zin'); if (p) p.classList.remove('atv'); }
