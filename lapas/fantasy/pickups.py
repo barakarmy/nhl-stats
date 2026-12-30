@@ -121,6 +121,14 @@ def fan_pk_dati():
         s_ = FAN_STATUSS.get(str(r["statuss"]))
         if s_:
             x["z"] = s_[0]
+        lo = [] if r["varts"] or r["out"] else fan_loma_zimes(pid, True)        # (v1.1.187) PP1 un maiņas: [teksts, "up" | "dn" | "", paskaidrojums]
+        if lo:
+            x["lo"] = lo
+        lx = fan_lomas().get(pid) if not r["varts"] else None                   # kārtošanai "New role": pd – daļa no komandas vairākuma laika, lu – 2 tikko uz PP1, 1 – uz augšējām maiņām
+        if lx and lx["d"] is not None:
+            x["pd"] = round(lx["d"] * 100)
+            if "up" in (lx["pm"], lx["mm"]):
+                x["lu"] = 2 if lx["pm"] == "up" else 1
         if r["out"]:
             x["out"] = 1
         if r.get("no_d"):
@@ -183,6 +191,10 @@ def fan_pk_dati():
            "kl": [[k, FAN_KAT[k].replace("-", "−"), FAN_KAT_NOS[k]] for k in kats], "ad": {k: ad[k] for k in ("atl", "lim") if k in ad} | ({"sez": 1} if ad.get("sez") else {}),
            "zi": _fan_pk_zinas(W, no_, ad) if ms else {"b": "", "r": "", "n": None, "nd": "", "x": 0, "ir": []}, "KR": {k: list(FAN_KOM_KR[k]) for k in kom if k in FAN_KOM_KR}, "fs": f"{sez}{sez + 1}",
            "vd": round(fan_vartsarga_disp(), 4), "K": FAN_DISP_K, "pro": 1 if ir_funkcija("pro") else 0, "pf": fan_platformas_nos(ie.get("avots")) if d else ""}
+    if ms and "atl" in out["ad"] and not out["ad"].get("sez") and out["ad"]["atl"]:      # (v1.1.187) no cik liela ieguvuma papildinājumu vērts tērēt
+        rob = _fan_taupit_robeza(rindas, fan_optimizet(rindas, vietas, 0), bool(kats) and "kb" in W[0])
+        if rob is not None:
+            out["ad"]["sl"] = round(rob, 1)
     if no == 0 and saku:
         out["sa"] = sorted(saku)                                               # šovakar jau spēlē – pievienotais no šīm komandām vairs nepaspēj
     if slegti:                                                                 # … un manējie, kuru vieta ir slēgta: lk – kuri, V0 / G0 – cik vietu šovakar atlicis
@@ -319,7 +331,7 @@ FAN_PK_CSS = """<style>
 .bp .bp-r { min-height: 58px; border-top: 1px solid var(--d-b2); cursor: pointer; -webkit-tap-highlight-color: transparent; } .bp .bp-r.iz { background: color-mix(in srgb, var(--d-zf) 9%, transparent); box-shadow: inset 3px 0 0 var(--d-zf); } .bp .bp-r[aria-pressed="true"] { background: color-mix(in srgb, var(--d-cf) 13%, transparent); box-shadow: inset 3px 0 0 var(--d-c); } .bp .bp-r.bl { filter: blur(4px); opacity: .6; pointer-events: none; user-select: none; } .bp-sp { display: flex; align-items: center; gap: 12px; min-width: 0; } .bp .bp-ve { width: 100%; height: 48px; border-top: 1px solid var(--d-b2); text-align: center; font-weight: 700; font-size: 13px; color: var(--d-c); } .bp-l .bp-tk { border-top: 1px solid var(--d-b2); }
 .bp-av { position: relative; flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: var(--k); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.2); font: 800 12.5px/1 Inter, sans-serif; color: #fff; } .bp-av i { text-shadow: 0 1px 2px rgba(0,0,0,.45); } .bp-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0; } .bp-av.ok i { visibility: hidden; } .bp-av.l { width: 56px; height: 56px; font-size: 17px; } .bp-av.ne { background: color-mix(in srgb, var(--d-zf) 20%, transparent); color: var(--pz); box-shadow: none; }
 .bp-n { flex: 1; min-width: 0; } .bp-n b { display: block; font-size: 14.5px; font-weight: 700; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bp-n small { display: block; font-size: 12px; line-height: 1.4; color: var(--d-d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bp-n1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
-.bp-bi { flex: none; font: 700 10.5px/1 Inter, sans-serif; padding: 4px 6px; border-radius: 7px; white-space: nowrap; background: var(--pf); color: var(--d-m); } .bp-bi.o { background: rgba(251,146,60,.16); color: var(--po); } .bp-bi.y { background: color-mix(in srgb, var(--pt) 16%, transparent); color: var(--pt); } .bp-bi.z { background: color-mix(in srgb, var(--d-zf) 15%, transparent); color: var(--pz); }
+.bp-bi { flex: none; font: 700 10.5px/1 Inter, sans-serif; padding: 4px 6px; border-radius: 7px; white-space: nowrap; background: var(--pf); color: var(--d-m); } .bp-bi.o { background: rgba(251,146,60,.16); color: var(--po); } .bp-bi.y { background: color-mix(in srgb, var(--pt) 16%, transparent); color: var(--pt); } .bp-bi.z { background: color-mix(in srgb, var(--d-zf) 15%, transparent); color: var(--pz); } .bp-bi.lo { background: none; box-shadow: inset 0 0 0 1px var(--d-b); color: var(--d-m); font-weight: 800; } .bp-bi.lo.up { color: var(--d-zals); box-shadow: inset 0 0 0 1px currentColor; } .bp-bi.lo.dn { color: var(--d-sark); box-shadow: inset 0 0 0 1px currentColor; } .bp-bi.lo i { font-style: normal; margin-left: 2px; }
 .bp-dc { justify-self: center; display: grid; place-items: center; width: 42px; height: 30px; border-radius: 9px; font: 700 11.5px/1 Inter, sans-serif; color: var(--d-d); white-space: nowrap; } .bp-dc.tk { opacity: .55; } .bp-dc.pg { opacity: var(--d-pag); } .bp-dc.zv { background: color-mix(in srgb, var(--d-zf) 19%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--d-zf) 42%, transparent); color: color-mix(in srgb, var(--d-zf) 55%, #fff); } .bp-dc.cv { background: color-mix(in srgb, var(--d-cf) 13%, transparent); color: color-mix(in srgb, var(--d-cf) 60%, #fff); }
 .bp-dc.dv { background: color-mix(in srgb, var(--pt) 15%, transparent); color: var(--pt); } .bp-dc.so { background: var(--pf); text-decoration: line-through; } .bp-dc.ng { background: var(--pf); } html.gaiss .bp-dc.zv { color: #065f46; } html.gaiss .bp-dc.cv { color: #0e5a70; } .bp .bp-dc.gar { width: auto; padding: 0 10px; font: 700 11.5px/1 Inter, sans-serif; } .bp-dc.gar u { text-decoration: none; } .bp button.bp-dc { text-align: center; } .bp-pz .bp-dc { display: inline-grid; width: auto; height: 22px; padding: 0 8px; margin-right: 3px; vertical-align: middle; font-size: 10.5px; }
 .bp-nr .tv { display: none; } .bp-tr { text-align: right; font-size: 12.5px; font-weight: 700; color: var(--d-d); } .bp-tr.iz { color: var(--d-t); } .bp-nr { text-align: right; } .bp-nr b { display: block; font-size: 14px; font-weight: 700; } .bp-nr small { font-size: 11px; color: var(--d-d); } .bp-ie { text-align: right; } .bp-ie b { display: block; font: 800 17px/1.1 'Plus Jakarta Sans', Inter, sans-serif; } .bp-ie small { font-size: 11px; line-height: 1.2; color: var(--d-d); white-space: nowrap; }
@@ -617,8 +629,9 @@ function pk(w, d) {
     return (LST[k] = o);
   }
   function diena1(r, b) { return kat(r.w) ? uzv(b, r, D.t.i) : (r.d[D.t.i] || 0); }      // tikai pirmā diena, kad viņš var spēlēt
-  function kartot() { var o = [['fy', D.m ? 'Best for you' : 'Best projection'], ['tr', 'Most added'], ['l', 'Last 14 days'], ['dt', 'More ice time']]; if (S.kas === 'G') return o.slice(0, 2); D.sk.forEach(function (k, j) { o.push(['k' + j, D.kl[KI[k]][2]]); }); return o; }
-  function karto(x) { var s = S.so; return s === 'tr' ? x.d7 : (s === 'l' ? x.l : (s === 'dt' ? x.dt : (s.charAt(0) === 'k' && x.k && x.f !== 'G' ? x.k[+s.slice(1)] : null))); }
+  function kartot() { var o = [['fy', D.m ? 'Best for you' : 'Best projection'], ['tr', 'Most added'], ['l', 'Last 14 days'], ['dt', 'More ice time']]; if (S.kas === 'G') return o.slice(0, 2); if (IRL === null) IRL = Object.keys(P).some(function (k) { return P[k].pd !== undefined; }); if (IRL) o.push(['lo', 'New role (PP1, lines)']); D.sk.forEach(function (k, j) { o.push(['k' + j, D.kl[KI[k]][2]]); }); return o; }
+  var IRL = null;                                                                                                                    // (v1.1.187) vai ir lomu dati (PP1, maiņas)
+  function karto(x) { var s = S.so; if (s === 'lo') return x.pd === undefined ? null : (x.lu || 0) * 1000 + x.pd; return s === 'tr' ? x.d7 : (s === 'l' ? x.l : (s === 'dt' ? x.dt : (s.charAt(0) === 'k' && x.k && x.f !== 'G' ? x.k[+s.slice(1)] : null))); }
   function rindas() {
     var q = norm(S.q).trim(), dd = dienas(S.kad), X, lim = S.n || 12, kk, L;
     if (D.L) return (D.L[S.kad + '|' + S.kas] || []).map(function (i) { return { i: i, z: rez(i, S.kad) }; });
@@ -682,17 +695,18 @@ function pk(w, d) {
   function apst(x, i) { return !!x.cf && ir(x.cf, i); }                                                                             // Daily Faceoff apstiprināts starts
   function stT(x, i) { return apst(x, i) ? '✓' : Math.min(99, Math.round(((x.st || {})[i] || 0) * 100)) + '%'; }
   function stK(x, i) { return apst(x, i) ? 'zv' : (((x.st || {})[i] || 0) >= .5 ? 'dv' : 'ng'); }
-  function birkas(x) { return (x.z ? '<span class="bp-bi o">' + esc(x.z) + '</span>' : '') + (x.wv ? '<span class="bp-bi y" title="On waivers – put in a claim">waivers · ' + esc(x.wv) + '</span>' : ''); }
+  function lomas(x) { return (x.lo || []).map(function (l) { return '<span class="bp-bi lo ' + l[1] + '" title="' + esc(l[2]) + '">' + esc(l[0]) + (l[1] ? '<i>' + (l[1] === 'up' ? '↑' : '↓') + '</i>' : '') + '</span>'; }).join(''); }      // (v1.1.187)
+  function birkas(x) { return lomas(x) + (x.z ? '<span class="bp-bi o">' + esc(x.z) + '</span>' : '') + (x.wv ? '<span class="bp-bi y" title="On waivers – put in a claim">waivers · ' + esc(x.wv) + '</span>' : ''); }
   function meta(x) { return x.p + ' · ' + x.t + (x.f === 'G' ? (x.sva ? ' · ' + sv(x.sva) + ' SV%' : '') : ' · ' + x.g.toFixed(2) + (D.kl.length ? ' <span class="vd">value</span>/G' : ' FP/G')); }
   function forma(x) { return x.l && x.s ? (x.l > x.s * 1.15 ? ' zl' : (x.l < x.s * .85 ? ' sk' : '')) : ''; }                          // pēdējās 14 dienas pret sezonu
   function vards(x, iss) { return '<span class="bp-n"><span class="bp-n1"><b>' + esc(x.n) + '</b>' + birkas(x) + '</span><small>' + (iss ? x.p + ' · ' + x.t : meta(x)) + '</small></span>'; }
   function trends(x) { return '<span class="bp-tr' + (x.d7 >= 1 ? ' zl' : '') + '">' + (x.d7 === undefined || x.d7 === null ? '–' : zm(x.d7, 1) + '%') + '</span>'; }
   function kolona(x) {                                   // kolonna pirms pēdējās: Trend vai rādītājs, pēc kura kārto
     var s = S.so, v = karto(x); if (S.kas === 'G' && s === 'fy' && S.kad !== 's') return '<span class="bp-tr iz">' + speles(x, dienas(S.kad)).toFixed(1) + '</span>'; if (s === 'fy' || s === 'tr') return trends(x);
-    return '<span class="bp-tr iz">' + (v === null || v === undefined ? '–' : (s === 'dt' ? zm(v, 1) + ' min' : v.toFixed(2).replace(/^-0\.00$/, '0.00').replace('-', '−'))) + '</span>';
+    return '<span class="bp-tr iz">' + (v === null || v === undefined ? '–' : (s === 'lo' ? x.pd + '%' : s === 'dt' ? zm(v, 1) + ' min' : v.toFixed(2).replace(/^-0\.00$/, '0.00').replace('-', '−'))) + '</span>';
   }
-  function kolN() { var s = S.so; return S.kas === 'G' && s === 'fy' && S.kad !== 's' ? 'Starts' : s === 'fy' || s === 'tr' ? 'Trend' : (s === 'l' ? '14 days' : (s === 'dt' ? 'Ice time' : D.kl[KI[D.sk[+s.slice(1)]]][1] + '/G')); }
-  function pasN() { var s = S.so; return S.kas === 'G' && s === 'fy' && S.kad !== 's' ? 'Starts he should get in that time' : s === 'fy' || s === 'tr' ? 'How much more or less popular he became in ESPN leagues in 7 days' : s === 'l' ? (D.kl.length ? 'Value' : 'Fantasy points') + ' per game, last 14 days' : s === 'dt' ? 'Ice time per game in the last 5 games against the season' : 'Per game in this category'; }
+  function kolN() { var s = S.so; return S.kas === 'G' && s === 'fy' && S.kad !== 's' ? 'Starts' : s === 'fy' || s === 'tr' ? 'Trend' : (s === 'l' ? '14 days' : (s === 'lo' ? 'PP time' : s === 'dt' ? 'Ice time' : D.kl[KI[D.sk[+s.slice(1)]]][1] + '/G')); }
+  function pasN() { var s = S.so; return S.kas === 'G' && s === 'fy' && S.kad !== 's' ? 'Starts he should get in that time' : s === 'fy' || s === 'tr' ? 'How much more or less popular he became in ESPN leagues in 7 days' : s === 'l' ? (D.kl.length ? 'Value' : 'Fantasy points') + ' per game, last 14 days' : s === 'lo' ? 'Share of his team’s power-play time in his last games. First come players who just moved up to PP1 or a better line' : s === 'dt' ? 'Ice time per game in the last 5 games against the season' : 'Per game in this category'; }
   function vlT(x) {                                      // atlikušās sezonas skaitlis: 2.39 points per start × 32 starts left = 76 (tāpat kā Trade)
     var v = x.f === 'G', n = x.gl; return (n ? (x.v0 || 0) / n : 0).toFixed(2) + (D.kl.length ? ' value' : ' points') + ' per ' + (v ? 'start' : 'game') + ' × ' + n + (v ? ' starts' : ' games') + ' left = ' + Math.round(x.v);
   }
@@ -791,13 +805,14 @@ function pk(w, d) {
         h += '<p class="bp-kp">' + js.charAt(0).toUpperCase() + js.slice(1) + '</p>' + joslas(y.i, r, nd);
         if (kat(nd)) h += katCipi(r, bz0);
       } else h += '<p class="bp-kp">Choose who goes to see what he does for your team.</p>';
-      if (D.zi.r && nd === 0 && D.t && !x.wv) h += '<div class="bp-nt">Today’s games have started. If you add him now, he can play from ' + D.t.n + '.</div>';
+      if (D.zi.r && nd === 0 && D.t && !x.wv) h += '<div class="bp-nt">Today’s games have started. If you add him now, he can play from ' + (D.t.i === 1 ? 'tomorrow' : D.t.n) + '.</div>';
       if (x.wv) h += '<div class="bp-nt">He is on waivers. Put in a claim now; if you get him, he joins you on ' + esc(x.wv) + '.</div>';
     }
     if (D.m) h += kasIet(y.i, kad, y.m);
     if (dr && kad !== 's' && dr.v > x.v * 1.1 + 5) h += '<div class="bp-nt br">' + esc(dr.sv) + ' is worth more for the rest of the season (' + Math.round(dr.v) + ' vs ' + Math.round(x.v) + (D.kl.length ? ' value' : ' points') + ' left).</div>';
     h += skaitli(x);
     if (D.zi.b && (kad === '0' || kad === 't' && nd === 0) && D.m) h += '<div class="bp-nt br">' + esc(D.zi.b) + '</div>';
+    else if (D.m && D.ad.sl && kad === '0' && v !== null && v > 0 && v < D.ad.sl && atlic(0) > 0 && !uzIR(B0)) h += '<div class="bp-nt">' + 'A small gain. Adds are limited, and one later this week is usually worth more – use one from about <b>' + skT(D.ad.sl, kad) + '</b>.</div>';      // (v1.1.187)
     h += '<div class="bp-ac">' + (D.m ? (y.m === null ? '<button type="button" class="bp-cta" data-a="ci" ' + (S.ci ? 'disabled' : '') + '>Choose who goes</button>' : '<button type="button" class="bp-cta' + (on ? ' ne' : '') + '" data-a="' + (on ? 'pl:' + y.i : 'pm:' + y.i + ':' + (y.m || 0)) + '">' + (on ? 'Remove from my moves' : 'Add to my moves') + '</button>') : saite(D.pro ? 'my-team' : 'pricing', '', D.pro ? 'Add my team' : 'See Free vs Pro', 'bp-cta')) + saite('pickups', (x.f === 'G' ? 'g' : 'p') + '=' + y.i, 'Player card', 'bp-bt') + '</div>';
     return '<section class="bp-p' + (S.op ? ' atv' : '') + '" data-k="p"><button type="button" class="bp-h" data-a="op" aria-expanded="' + !!S.op + '">' + av(y.i) + '<span class="bp-n"><b>' + esc(x.n) + '</b><small>' + (dr ? 'for ' + esc(dr.n) : (D.m ? (y.m === 0 ? 'nobody has to go' : 'choose who goes') : meta(x))) + '</small></span><b class="' + sl(v, kad) + '">' + (v === null ? '–' : skT(v, kad)) + '</b>' + ik('up') + '</button><div class="bp-d" data-sc="d">' + h + '</div></section>';
   }
@@ -808,7 +823,7 @@ function pk(w, d) {
   function papild() {                                    // atlikušie papildinājumi
     var a = D.ad, n = atlic(0), l = a.lim, k = a.atl, i, h = ''; if (!D.m || !l) return ''; if (n === undefined) return '<div class="bp-ad">max <b>' + l + '</b> adds a week</div>';
     if (l <= 8) for (i = 0; i < l; i++) h += '<i class="' + (i < n ? 'ir' : (i < k ? 'iz' : '')) + '"></i>';
-    return '<div class="bp-ad' + (n ? '' : ' nav') + '"' + (n < k ? ' title="Counting the moves you are trying"' : ' title="How many players you can still add in this matchup"') + '><b>' + n + '</b> of ' + l + ' adds left' + (a.sez ? ' this season' : '') + (h ? '<span>' + h + '</span>' : '') + '</div>';
+    return '<div class="bp-ad' + (n ? '' : ' nav') + '"' + (n < k ? ' title="Counting the moves you are trying"' : ' title="How many players you can still add in this matchup' + (a.sl ? '. Use one when it brings about ' + (kat(D.W[0]) ? '+' + a.sl + '%' : '+' + a.sl.toFixed(1) + ' points') + ' or more' : '') + '"') + '><b>' + n + '</b> of ' + l + ' adds left' + (a.sez ? ' this season' : '') + (h ? '<span>' + h + '</span>' : '') + '</div>';
   }
   function vadibas() {
     var K = kartot(), ak = K.filter(function (x) { return x[0] === S.so; })[0] || K[0];
