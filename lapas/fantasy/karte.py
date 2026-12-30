@@ -286,6 +286,8 @@ def _fan_signali(r, iepr=None):
             o.append(("up", f"<b>Trending up:</b> {_fc_f(f14)} {vien} over the last 14 days vs {_fc_f(fs)} for the season."))
         elif (f14 - fs) / fs <= -0.15:
             o.append(("dn", f"<b>Cooling off:</b> {_fc_f(f14)} {vien} over the last 14 days vs {_fc_f(fs)} for the season."))
+    if not fan_starpsezona():
+        o += fan_loma_signali(r["player_id"])                              # (v1.1.187) PP1 un maiņa
     if pd.notna(d7) and d7 >= 3:
         o.append(("us", f"<b>Being picked up:</b> rostered % up {d7:.1f} points in 7 days."))
     elif pd.notna(d7) and d7 <= -3:
