@@ -15,8 +15,10 @@ Katrai spēlei un laukuma spēlētājam viena rinda:
 
 Avots – tie paši dati, ko ielādē onice.py (https://api.nhle.com/stats/rest/en/shiftcharts). Glabā tikai pēdējās DIENAS dienas: lomas salīdzina pēdējās
 spēles ar iepriekšējām, sezonas sākums nav vajadzīgs. Spēles bez NHL maiņu datiem izlaiž.
+(v1.1.188) NHL maiņas prasa tikai par pēdējām JAUTA dienām. Vecākām spēlēm tā 30.12.2026 atbildēja ar tukšu sarakstu (izņemot 21.–22.11.), kaut kad spēles bija
+jaunas, dati bija; tāpēc vēsture krājas šajā failā, un veco spēļu prasīšana katru dienu tikai kavētu darbplūsmu par ~3 minūtēm.
 
-Palaiž onice.py --aktiva pats (ikdienas darbplūsmā). Ar roku: python lomas.py [--dienas 45] [--max 400]
+Palaiž onice.py --aktiva pats (ikdienas darbplūsmā). Ar roku: python lomas.py [--dienas 14] [--max 400]
 """
 import csv
 import os
@@ -34,6 +36,8 @@ sys.path.insert(0, BASE)
 IZVADE = os.path.join(BASE, "sezonas", "lomas.csv")
 KOL = ["datums", "game_id", "team", "playerId", "poz", "pp", "pp_kom", "pp1", "pk", "pk_kom", "l5", "maina", "biedri"]
 DIENAS = 45                  # tik dienas glabā (~18 spēles katrai komandai)
+JAUTA = 14                   # tik senas spēles vēl prasa NHL
+MAKS_KL = 6                  # tik spēles pēc kārtas NHL neatbild → šoreiz pietiek (pārējās nākamajā palaidienā)
 MIN_SEK = 8                  # īsāks skaitliskais pārsvars nav noraidījums, bet maiņas brīdis
 PP_MIN = 40                  # tik sekundes vairākumā komandai vajag, lai spēlē varētu pateikt, kurš ir PP1
 MAINA_MIN = 90               # tik sekundes kopā 5 pret 5, lai trijnieku (pāri) sauktu par maiņu
@@ -103,14 +107,14 @@ def spele(gid, datums, mainas, vartsargi, pozicijas):
     return out
 
 
-def atjaunot(dienas=DIENAS, maks=400):
+def atjaunot(dienas=JAUTA, maks=400):
     """Ielādē trūkstošās pēdējo dienu spēles un pārraksta sezonas/lomas.csv."""
     import requests
     from onice import PILNS, URL, _boxscore_toi, mainas_no_api
     mape = os.path.dirname(IZVADE)
-    no = (date.today() - timedelta(days=dienas)).isoformat()
+    no, no_j = ((date.today() - timedelta(days=d)).isoformat() for d in (max(DIENAS, dienas), dienas))      # no kuras dienas glabā un no kuras prasa
     sg = pd.read_csv(os.path.join(mape, "speles.csv"), encoding="utf-8-sig", low_memory=False)
-    sg = sg[sg["home_total"].notna() & (sg["datums"].astype(str) >= no)]
+    sg = sg[sg["home_total"].notna() & (sg["datums"].astype(str) >= no_j)]
     pl = pd.read_csv(os.path.join(mape, "speletaji.csv"), encoding="utf-8-sig", low_memory=False, usecols=["datums", "game_id", "playerId", "pozicija"])
     vg = pd.read_csv(os.path.join(mape, "vartsargi.csv"), encoding="utf-8-sig", low_memory=False, usecols=["game_id", "playerId"])
     poz = {int(p): str(z) for p, z in zip(pd.to_numeric(pl["playerId"], errors="coerce").fillna(0), pl["pozicija"]) if str(z) != "G" and p}
@@ -124,8 +128,8 @@ def atjaunot(dienas=DIENAS, maks=400):
     gf = os.path.join(mape, "onice_gatavs.txt")               # spēles, kurām NHL maiņu datus nav publicējusi
     bez = {x.split(",")[0].strip() for x in open(gf, encoding="utf-8") if x.strip().endswith("bez_datiem")} if os.path.exists(gf) else set()
     darbs = [(int(r.game_id), str(r.datums)) for r in sg.itertuples(index=False) if str(r.game_id) not in ir | bez][-maks:]
-    print(f"lomas.csv: jāielādē {len(darbs)} spēles (glabā no {no})")
-    box, ses, jaunas = _boxscore_toi(mape), requests.Session(), []
+    print(f"lomas.csv: jāielādē {len(darbs)} spēles no {no_j} (glabā no {no})")
+    box, ses, jaunas, tuksas, kl = _boxscore_toi(mape), requests.Session(), [], 0, 0
     for gid, datums in darbs:
         dati = None
         for k in range(2):
@@ -137,12 +141,19 @@ def atjaunot(dienas=DIENAS, maks=400):
             except Exception:                                 # noqa: BLE001
                 pass
             time.sleep(1 + k)
+        kl = kl + 1 if dati is None else 0
+        if kl >= MAKS_KL:
+            print("  NHL neatbild – pārējās spēles nākamajā palaidienā")
+            break
         m, v = mainas_no_api(dati), vid.get(gid, set())
         laiks = sum(b - a for p, _, a, b in m if p not in v) / 60
         if not m or (box.get(str(gid), 0) > 0 and laiks / box[str(gid)] < PILNS):      # datu vēl nav vai tie nav pilni – mēģinās nākamreiz
+            tuksas += 1
             continue
         jaunas += spele(gid, datums, m, v, poz)
         time.sleep(0.15)
+    if tuksas:
+        print(f"  bez (pilniem) NHL maiņu datiem: {tuksas}")
     if not jaunas and len(vecas) == len(L):                   # nekas nav mainījies
         return 0
     visas = sorted(vecas + jaunas, key=lambda r: (str(r["datums"]), int(r["game_id"]), str(r["team"]), -int(r["l5"])))
@@ -158,4 +169,4 @@ def atjaunot(dienas=DIENAS, maks=400):
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    sys.exit(atjaunot(int(a[a.index("--dienas") + 1]) if "--dienas" in a else DIENAS, int(a[a.index("--max") + 1]) if "--max" in a else 400))
+    sys.exit(atjaunot(int(a[a.index("--dienas") + 1]) if "--dienas" in a else JAUTA, int(a[a.index("--max") + 1]) if "--max" in a else 400))
