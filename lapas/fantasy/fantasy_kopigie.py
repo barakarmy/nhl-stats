@@ -290,7 +290,7 @@ FAN_ZIN_STAV = "fantasy_zinas_stavoklis.json"      # ko sūtītājs (fantasy_zin
 
 
 def _fan_gist_zinas(g):
-    """No jau nolasīta Gist paņem ziņu failu (bez papildu pieprasījuma). Telefonus, kas ziņas vairs nepieņem (izslēgtas telefonā, ikona noņemta), izlaiž."""
+    """No jau nolasīta Gist paņem ziņu failu (bez papildu pieprasījuma). Telefonus, kas ziņas vairs nepieņem (izslēgtas telefonā vai tajā 2 nedēļas neatvērta lietotne), izlaiž."""
     def _f(nos):
         try:
             d = json.loads(((g.get("files") or {}).get(nos) or {}).get("content") or "{}")
@@ -2863,7 +2863,8 @@ html.gaiss .fn-sb .av { color: color-mix(in srgb, var(--k, #22d3ee) 34%, #0b1f4a
 .fn-band h3 { margin: 0; padding: 0; font: 800 22px Inter, sans-serif; color: var(--d-t); }
 .fn-band .m { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 6px; color: var(--d-d); font-size: 13px; } .fn-band .m b { color: var(--d-t); }
 .fn-band em { font-style: normal; font-weight: 800; color: var(--d-zals); }
-.fn-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; align-items: end; height: 76px; }
+.fn-bars { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: 76px auto; gap: 0 6px; align-items: end; }
+.fn-bars small { grid-column: 1 / -1; margin-top: 6px; text-align: center; font: 500 10.5px/1.3 Inter, sans-serif; color: var(--d-d); }
 .fn-bars div { text-align: center; font-size: 10.5px; color: var(--d-d); line-height: 1.25; }
 .fn-bars i { display: block; margin: 0 auto 4px; width: 70%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--d-t) 18%, transparent); }
 .fn-bars .vg i { background: var(--d-zf); } .fn-bars .vg { color: var(--d-zals); } .fn-bars .sd { color: var(--d-t); font-weight: 800; }
