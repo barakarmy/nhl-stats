@@ -49,6 +49,7 @@ FAN_GD_DALAS = {
         ("Before puck", "Do these before the first game. The clock shows the time left.", ".fn-tl .fn-afg-puck @22,0,0,0"),
         ("This week", "Moves that help you until Sunday.", ".fn-tl .fn-afg-week @22,0,0,0"),
         ("Open › and ×", "Open the move, or hide the task.", "^.fn-tl a.fn-td-go && ^.fn-tl a.fn-ah"),
+        ("Phone alerts", "A message on your phone before the games, when your lineup needs a change.", ".fn-sec .fn-zin"),
     ],
     "mt": [                                    # My team – lapas augša
         ("Your league", "Tap it to switch to another league.", ".st-key-fn_mt_hd .st-key-fn_lsw"),
@@ -67,6 +68,7 @@ FAN_GD_DALAS = {
         ("Proj", "What he should still add this week. You can sort by it too.", ".st-key-fn_ros .fn-rost th:has([data-so=p]) @4,0,-4,0", ".st-key-fn_ros .fn-rost th:has([data-so=p])"),
         ("Empty", "Nobody is in this spot. The row says who can go there, or lets you add a player.", "^.st-key-fn_ros .fn-rost tr.fn-em:not(.ir)"),
         ("Empty on game days", "Lineup spots with nobody playing that day. A free agent who plays then fills one.", ".st-key-fn_ros tr.fn-br", "^.st-key-fn_ros tr.fn-br .fn-pl"),
+        ("PP1 ↑ or Line 3 ↓", "His role just changed: the first power play or another line. ↑ – more chances to score, ↓ – fewer.", "^.st-key-fn_ros .fn-rost .fn-lo"),
     ],
     "pk": [
         ("When", "Tonight (or the next game day), this week, next week or the rest of the season.", ".bp-v .bp-seg[data-k=skad]"),
@@ -146,6 +148,7 @@ FAN_GD_DALAS = {
         ("Table swipe hint", "On phones a wide table slides once to show there is more.", ""),
         ("League card animation", "The coloured corners move now and then.", ""),
         ("Goal light", "The card flashes red when your player scores.", ""),
+        ("Phone alerts", "A message before the games when your lineup needs a change.", ""),
         ("Layout", "Phones and tablets only: phone, tablet or desktop view.", ""),
     ],
     "ap": [
@@ -166,7 +169,7 @@ FAN_GD_BILDES = {
 # tūres soļi lapām, kuru sadaļai ir vairākas bildes: "<daļu atslēga><daļas numurs no 0>"; pārējās lapās – visas savas daļas pēc kārtas. Soli, kura vietas lapā
 # tobrīd nav (piem., izmēģināšanas panelis vai atbilde, kamēr nekas nav izvēlēts), tūre izlaiž.
 FAN_GD_TURE = {
-    "mt": "mt0 mt1 mt2 pt0 pt1 pt2 pt3 pt5 mt3 mt4 mt5 mr0 mr1 mr2 mr3 mr4 mr5 mr6 mr7".split(),
+    "mt": "mt0 mt1 mt2 pt0 pt1 pt2 pt3 pt5 mt3 mt4 mt5 mr0 mr1 mr2 mr3 mr4 mr5 mr8 mr6 mr7".split(),
     "pk": "pk0 pk1 pk2 pt0 pt1 pt2 pt3 pt4 pt5 pk3 pk4 pk5 pk6 pk7".split(),
     "tr": "tr0 tr1 tr2 tr3 tr4 tr5 te0 te1 te2 te3 te4 te5 te6".split(),
 }
@@ -222,10 +225,10 @@ FAN_GD_KAT = {
 # Soļi – kā FAN_GD_TURE vai cits solis; "pk0", "tr0" – kamēr komandas nav (tad daļas numurs no 0)
 _FAN_GD_PIESK = ("Tap a player", "You see who goes for him, and his numbers.", "^.bp-l .bp-r @0,-4,0,-4")
 FAN_GD_TEL = {
-    "ov": ("", ["ov0", "ov1", "ov2", "ov3", "ov4", "ov5", "ov6", ("Open › and ×", "Open the move, or hide the task.", "^.fn-tl .fn-ti @0,-5,0,0")]),
+    "ov": ("", ["ov0", "ov1", "ov2", "ov3", "ov8", "ov4", "ov5", "ov6", ("Open › and ×", "Open the move, or hide the task.", "^.fn-tl .fn-ti @0,-5,0,0")]),
     "mt": ("", [*"mt0 mt1 mt2 pt0 pt1 pt2 pt3 pt5".split(), (*FAN_GD_DALAS["mt"][5][:2], ".fn-nowstrip .fn-tl"), "mt3", "mt4",      # steidzamie uzdevumi telefonā ir virs mača, citādi – zem tā
                 (*FAN_GD_DALAS["mt"][5][:2], "body:not(:has(.fn-nowstrip)) .fn-side-af"), "mr0", "mr1", "mr2", "mr3",
-                (*FAN_GD_DALAS["mr"][4][:2], "^.st-key-fn_ros .fn-rost tbody .fn-ro:not(.pg) @4,4,4,4", FAN_GD_DALAS["mr"][4][3]), "mr5", "mr6", "mr7"]),
+                (*FAN_GD_DALAS["mr"][4][:2], "^.st-key-fn_ros .fn-rost tbody .fn-ro:not(.pg) @4,4,4,4", FAN_GD_DALAS["mr"][4][3]), "mr5", "mr8", "mr6", "mr7"]),
     "pk": ("!.bp-ks", [*"pk0 pk1 pk2 pt0 pt1 pt2 pt3 pt4 pt5 pk3 pk4 pk5".split(), _FAN_GD_PIESK]),
     "tr": (".mn-tb", ["tr0", ("Two lists", "You give – your players. You get – theirs. Tap to switch.", ".mn-tb"), "tr1", "tr3", "tr4",
                        ("The answer", "Who wins. Tap it to see the numbers, the free agent and the ESPN check.", ".mn-p:has(.mn-ax) .mn-h")]),
@@ -321,6 +324,18 @@ FAN_GD_SOLI = {
             ("Add one, drop another.", "A free agent who helps you more than the player who goes. +4.9 – the points your team gains."),
             ("First move him to IR.", "An injured player can go to your free IR spot. Then nobody has to be dropped."),
             ("Goalie starts: 1.8 of 3 needed.", "Your goalies will probably not reach the minimum of your league. Below it is who to add."),
+            ("Sit your goalie tonight.", "Category leagues only. You already have the starts you need and you lead GAA or SV%, so one more start can only cost you. It comes up rarely – when your win chance grows by 5% or more without him."),
+            ("Save your adds for now.", "The best move brings less than about half a game of one player. Your adds are limited, so wait: something better usually comes later in the week."),
+        ]),
+        ("Phone alerts", [
+            ("What they are.", "A message on your phone when your lineup needs a change before the games: “3 lineup changes before 02:00” and below it who goes in for whom. Nothing to change – no message."),
+            ("Turn them on.", "Open Ice Math from its icon on your home screen → Overview → Phone alerts → Turn on → Allow. No icon yet? See [[ap|Phone app]]. In a normal browser tab they cannot be turned on."),
+            ("When they come.", "The first one 4 hours before the first game (you can choose 2 or 6). Later only if something new comes up, for example a goalie who will not start. And one reminder about an hour before the games, if the changes are still not made. We check every 30 minutes."),
+            ("Quiet time.", "No messages from 0 to 8 by your phone’s clock. You can choose 23 to 8, or switch it off."),
+            ("Send a test.", "In the same window. The message should come in a few seconds."),
+            ("All your leagues.", "One message covers all the leagues in your account. Tasks you hid with × are not in it."),
+            ("Tap the message", "and Overview opens. Make the changes in ESPN – this site never changes your league."),
+            ("Turn them off.", "The same window → Turn off. From a computer: Overview → Phone alerts shows every phone that gets them."),
         ]),
         ("Read a league card", [
             ("The big numbers.", "The projected final result: what both teams have now plus what their players should still add. In a category league – how many categories you should win."),
@@ -379,6 +394,7 @@ FAN_GD_SOLI = {
             ("Goalies.", "✓ – the team confirmed that he starts. ? – he should start, not confirmed. Grey – another goalie should start."),
             ("START FOR … and BENCH TONIGHT.", "He plays tonight but sits on your ESPN bench. The green label says whose spot he takes. The other player should sit tonight: he is injured, has no game or projects lower."),
             ("NEW and DROP.", "NEW – you added him after today’s games started, so he plays from the next game day. DROP – he counts only until the end of today. A move to IR after the first game also counts from the next day."),
+            ("PP1 ↑, PP1 ↓, Line 2 ↑, Line 3 ↓.", "His role changed in the last games. PP1 is the first power play: ↑ – he just got a spot there, ↓ – he lost it. Line 2 ↑ – he now plays higher, with better partners. Points usually follow a few games later. Hold the mouse over it (tap it on a phone) to see the numbers."),
             ("On a phone.", "The table and the chart open on today. Swipe right to see the days before and FP/G."),
             ("Empty on game days.", "The last row: how many lineup spots have nobody playing that day, and which ones. A free agent who plays that day fills one."),
             ("Tap a name.", "His card opens with his numbers and his week."),
@@ -406,7 +422,8 @@ FAN_GD_SOLI = {
             ("When.", "Tonight – who helps in today’s games; on a day without games it is the next game day. This week – until Sunday. Next week – for planning. Rest of season – players to keep."),
             ("Position.", "All, F, D or Goalies. If your league has C, LW and RW spots, you see those."),
             ("The magnifier.", "Finds any free agent by name or team."),
-            ("Sort.", "Best for you, Most added, Last 14 days, More ice time – or one category you need."),
+            ("Sort.", "Best for you, Most added, Last 14 days, More ice time, New role – or one category you need."),
+            ("New role (PP1, lines).", "First the free agents who just got a spot on the first power play, then those who moved to a better line. PP time – his share of the team’s power-play time in the last games. This is how you find a player before everybody else does."),
             ("2 of 4 adds left.", "ESPN lets you add 4 players in this matchup, and you have used 2. A blue dot – you still have it, a ring – used by the moves you are trying, grey – already used."),
             ("Your choice stays", "until you close the browser tab."),
         ]),
@@ -441,6 +458,8 @@ FAN_GD_SOLI = {
             ("Best moves together.", "The best set of moves for the adds you have left. They are chosen so that they fit together."),
             ("Tap one of them", "to see that player."),
             ("Try all.", "Puts all of them in your moves. There you can change each one."),
+            ("Use them early.", "We tested 11 weeks of this season: an add on Monday brought about 2.6 points, on Sunday 1.2. Keeping the last one for the weekend “just in case” cost points."),
+            ("But not on small gains.", "If the best move brings less than about half a game of one player (Pickups and the Action feed tell you), wait. With 4 adds a week that was worth almost 1 point a week."),
         ]),
         ("Goalies", [
             ("The percent", "is his chance to start that day. ✓ means the team confirmed him."),
@@ -532,7 +551,9 @@ FAN_GD_SOLI = {
         ]),
         ("Open full card", [
             ("More numbers.", "Goals, assists, shots, hits and ice time – last 14 days against his season."),
-            ("Signals.", "What stands out: a better last 14 days (“Trending up”), more ice time, goals that should come, a tired team, an easy week."),
+            ("Signals.", "What stands out: a better last 14 days (“Trending up”), the power-play unit, linemates, goals that should come, an easy week."),
+            ("First power-play unit: 64%.", "How much of his team’s power-play time he was on the ice in the last games. The first unit usually gets 55–70%."),
+            ("Linemates.", "Who he plays with at 5-on-5. Line 1 is the best one, line 4 the last. For defensemen – pairs 1 to 3."),
             ("All numbers.", "One table: season, last 30 and last 14 days."),
             ("Full stats card.", "Opens his page in Statistics."),
         ]),
@@ -598,6 +619,7 @@ FAN_GD_SOLI = {
             ("Signed in.", "Your plan, and Log out for this device."),
             ("Theme.", "Dark or light."),
             ("Table swipe hint.", "On a phone wide tables slide a little once, to show that there is more on the right."),
+            ("Phone alerts.", "Set up opens the same window as the bell on Overview. More in [[ov|Overview]]."),
             ("Layout.", "Only on phones and tablets. Phone – made for a small screen. Tablet and Desktop – the wide page, zoomed out to fit."),
             ("On a computer", "the layout follows the window. Make the window narrower and you see the phone version."),
         ]),
@@ -620,6 +642,14 @@ FAN_GD_SOLI = {
             ("Sign in once.", "The app remembers you on its own, separately from the browser."),
             ("Your teams come with you.", "They are kept in your account, so there is nothing to add again."),
             ("Set the look.", "Theme, animations and layout are kept on each device. Set them once in the app: [[se|Settings]]."),
+            ("Turn on phone alerts.", "Overview → Phone alerts → Turn on. Then you get a message before the games when your lineup needs a change. More in [[ov|Overview]]."),
+        ]),
+        ("If phone alerts do not work", [
+            ("There is no Turn on button.", "You opened the site in a browser tab. Open it from the icon on your home screen. If the window says that Ice Math needs its newest version, close the app completely and open it again."),
+            ("iPhone and iPad.", "You need iOS 16.4 or newer, and the icon has to be on the home screen."),
+            ("You pressed Don’t allow.", "Android: hold the Ice Math icon → App info → Notifications → Allow. iPhone: Settings → Notifications → Ice Math."),
+            ("Brave.", "Settings → Privacy → turn on “Use Google services for push messaging”, close Brave completely and try again. Or install the icon from Chrome."),
+            ("The test comes, but nothing in the evening.", "Then there was nothing to change, or it was your quiet time."),
         ]),
         ("Good to know", [
             ("It updates by itself.", "It is the same site without the browser around it. There is nothing to download from the App Store or Google Play."),
@@ -669,6 +699,8 @@ FAN_GD_BUJ = [
     ("Matchup and numbers", "What do 22 / 22 and F 8/9 mean?", "22 / 22 – players on your team, of how many you may have. F 8/9 – eight of your nine forward spots are taken in ESPN, one is empty.", "mt"),
     ("Matchup and numbers", "How do I sort my roster?", "Tap FP/G or Proj at the top of the table. Tap it again to get the ESPN order back.", "mt"),
     ("Adds and waivers", "How many adds do I have left?", "Pickups shows it at the top right. ESPN counts them for the whole matchup, and you may use them all on one day.", "pk"),
+    ("Adds and waivers", "Should I keep an add for the weekend?", "Usually not. In our test of 11 weeks an add on Monday was worth twice as much as one on Sunday, and keeping the last one until Saturday cost about 1 point a week. Wait only when the best move is tiny – the Action feed then says “Save your adds for now”.", "pk ov"),
+    ("Adds and waivers", "What does PP1 ↑ mean?", "He just got a spot on the first power play: at least half of his team’s power-play time in the last games, clearly more than before. We count it every morning from the NHL shift data.", "pk mt fc"),
     ("Adds and waivers", "What is a free agent, and where do I see them all?", "A player nobody in your league has. Pickups shows them all, best for you first. The magnifier finds one by name. In My team and Trade analyzer you can search them too, when you add a player.", "pk tr mt"),
     ("Adds and waivers", "Can I try several players at once?", "Yes. Tap the plus next to each of them. The panel at the top shows who comes, who goes and what all of it is worth. My team shows your week with them.", "pk mt"),
     ("Adds and waivers", "Can I choose myself who goes?", "Yes. Tap the player under DROP and pick another one.", "pk mt"),
@@ -681,6 +713,7 @@ FAN_GD_BUJ = [
     ("Adds and waivers", "Points or win chance – which one matters?", "In a points league – points. In a category league – win chance: ten more shots do not help if you already win shots.", "pk"),
     ("Goalies", "How do you know who starts?", "From Daily Faceoff, checked every 30 minutes before games. ✓ – the team confirmed him. Without news we estimate from recent starts, rest and injuries.", "pk mt"),
     ("Goalies", "What is the goalie minimum?", "Some leagues want, for example, 3 goalie starts a week. With fewer, GAA and SV% do not count for you. The Action feed warns you in time.", "ov mt"),
+    ("Goalies", "Should I sit my goalies to protect GAA and SV%?", "Almost never. We tested 3,641 weekend starts: sitting a goalie helped only in about 2% of them, and in half it clearly hurt. When it does make sense, the Action feed says “Sit … tonight”.", "ov mt"),
     ("Goalies", "My goalie does not start. What now?", "Pickups → Goalies shows free goalies with the best chance to start.", "mt pk"),
     ("Goalies", "What is B2B?", "Back-to-back: the team also played the day before. The second goalie often starts.", "sc mt"),
     ("Trades", "What is “Points left”?", "What he should still score until the end of the season: points per game × games left. For example 2.64 × 48 games = 127.", "tr"),
@@ -697,6 +730,8 @@ FAN_GD_BUJ = [
     ("Data", "Which time do you show?", "Riga time. Days follow the NHL: a game at 03:00 on Wednesday belongs to Tuesday.", "ov sc"),
     ("Data", "What is the small “8 GP” tag?", "He has played only 8 games this season. A few games can fool you, so his projection leans on last season.", "fc"),
     ("Phone app and account", "Is there an app in the App Store or Google Play?", "No. Add the site to your home screen – it opens full screen like an app and updates by itself. See [[ap|Phone app]].", "ap"),
+    ("Phone app and account", "Can I get a message when my lineup needs a change?", "Yes. Open Ice Math from its icon on your home screen → Overview → Phone alerts → Turn on. It covers all leagues in your account.", "ov ap mt"),
+    ("Phone app and account", "Is a phone alert missing?", "We send one only when something has to be changed, and never in your quiet time. Send a test in the Phone alerts window shows if your phone gets them.", "ov ap"),
     ("Phone app and account", "The app asks me to sign in again", "The app and the browser remember you separately. Sign in once in the app and it stays.", "ap"),
     ("Phone app and account", "I see the browser bar in the app", "The icon was made from another page, or Open as Web App was off. Remove it, open the link from this section and add it again.", "ap"),
     ("Phone app and account", "What is free and what is Pro?", "Free: Overview, Schedule, this guide and the top 3 in every list. Pro: your own team, full lists, Trade analyzer and player cards.", ""),
@@ -749,6 +784,8 @@ FAN_GD_ZIMES = [
     ("Schedule", '<span class="fn-pl s">2</span>', "2 or fewer games this week", "sc"),
     ("Next to a player", '<span class="fn-fo h">▲ HOT</span>', "last 14 days much better than his season", "mt"),
     ("Next to a player", '<span class="fn-fo c">▼ COLD</span>', "last 14 days much worse than his season", "mt"),
+    ("Next to a player", '<span class="fn-lo up">PP1<i>↑</i></span>', "just got a spot on the first power play", "mt pk"),
+    ("Next to a player", '<span class="fn-lo dn">Line 3<i>↓</i></span>', "moved down to the third line; ↑ – moved up", "mt pk"),
     ("Next to a player", '<span class="fn-fo">TOI +2:26</span>', "his ice time per game changed by 2 minutes or more", "mt"),
     ("Next to a player", "__DTD__", "minor injury, may play", "mt pk"),
     ("Next to a player", "__OUT__", "injured, will miss the next game", "mt"),
@@ -795,6 +832,7 @@ FAN_GD_SAISIN = [
     ]),
     ("Skaters", [
         ("GP", "Games played."), ("G", FAN_KOL_PASK["G"]), ("A", FAN_KOL_PASK["A"]), ("PPP", FAN_KOL_PASK["PPP"]),
+        ("PP1", "The first power play: the five players the coach sends out first with one man more. They get most of the power-play time and points."), ("PP2", "The second power-play unit."),
         ("SHP", "Points while his team is a man down."), ("SOG", FAN_KOL_PASK["SOG"]),
         ("HIT", FAN_KOL_PASK["HIT"]), ("BLK", FAN_KOL_PASK["BLK"]), ("+/-", "Goals for minus goals against while he is on the ice."),
         ("PIM", "Penalty minutes."), ("FOW", "Faceoffs won."), ("TOI / ATOI", "Ice time per game."),
@@ -816,7 +854,7 @@ FAN_GD_SAISIN = [
         ("B2B", "Back-to-back – the team also played the day before."), ("Waivers", "Dropped not long ago; you need a claim to get him."),
         ("Stream", "Add a player for a few games, then swap him."), ("Swing", "Categories that can still go either way."),
         ("Points left", "What a player should still score until the end of the season."), ("Trade review", "The days a league waits before a trade counts. The others can vote against it."),
-        ("Trade deadline", "The last day for trades."), ("Matchup", "Your week against one opponent."), ("H2H", "Head-to-head – you play one opponent each week."), ("Roto", "Everybody is ranked in every category all season."),
+        ("Trade deadline", "The last day for trades."), ("Matchup", "Your week against one opponent."), ("Line 1–4, pair 1–3", "Forwards play in threes and defensemen in twos. Line 1 and pair 1 play the most and with the best partners."), ("H2H", "Head-to-head – you play one opponent each week."), ("Roto", "Everybody is ranked in every category all season."),
     ]),
     ("Luck", [
         ("xG", "Expected goals – how many goals his shots are usually worth."), ("ixG/60", "Expected goals from his own shots per 60 minutes."),
@@ -828,6 +866,8 @@ FAN_GD_SAISIN = [
         ("Action feed", "The list of things to do: Now, Before puck, This week."), ("Your moves", "The players you are trying. They change nothing in ESPN."),
         ("ESPN check", "What ESPN would say about a trade: roster size, goalies, deadline."), ("Puck", "The start of the first game of the night."),
         ("Goal light", "The red light in the corners of your league card when your player scores."),
+        ("Phone alerts", "A message on your phone before the games, when your lineup needs a change."),
+        ("New role", "A player who just moved to the first power play or to a better line."),
         ("Last night", "How your team did last night, at the bottom of the league card."),
         ("Team settings", "The gear in My team: leagues, names, colour, projections."),
         ("Pro", "The paid plan: your own team, full lists, trades and player cards."),
