@@ -1,11 +1,11 @@
 {
- "ielade": "2027-01-01T15:15:26Z",
- "speles": 5,
+ "ielade": "2027-01-01T18:35:36Z",
+ "speles": 19,
  "kalendara_speles": 24,
- "rindas": 610,
- "kreditu_atlikums": "491",
- "kreditu_izlietots": "9",
+ "rindas": 1425,
+ "kreditu_atlikums": "488",
+ "kreditu_izlietots": "12",
  "papildu": {
-  "2027-01-01": 0
+  "2027-01-01": 1
  }
 }
